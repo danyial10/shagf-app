@@ -1,0 +1,101 @@
+<?php
+
+namespace App;
+
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Iatstuti\Database\Support\CascadeSoftDeletes;
+class User extends Authenticatable
+{
+    use Notifiable;
+
+    use SoftDeletes,CascadeSoftDeletes;
+    protected $cascadeDeletes = ['userprofile','user_address','doctorProfile','userExternals'];
+    protected $dates = ['deleted_at'];
+
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var array
+     */
+    protected $fillable = [
+        'mobileno',  'password','country_code_id',
+    ];
+
+    /**
+     * The attributes that should be hidden for arrays.
+     *
+     * @var array
+     */
+    protected $hidden = [
+        'password', 'remember_token',
+    ];
+
+    const STATUS_REGISTRATION_PENDING = "registration-pending";
+
+     public function userprofile()
+    {
+        return $this->hasOne('App\User_profile');
+    }
+
+     public function doctorProfile()
+    {
+        return $this->hasOne(DoctorProfile::class, 'doctor_id');
+    }
+
+    public function user_address()
+    {
+        return $this->hasMany('App\User_address');
+    }
+
+    public function otpLog()
+    {
+        return $this->hasMany('App\Otp_log');
+    }
+
+    public function countrycode()
+    {
+        return $this->belongsTo('App\Country_code','country_code_id');
+    }
+
+    public function orders()
+    {
+        return $this->hasMany('App\Order');
+    }
+    public function notifications()
+    {
+        return $this->hasMany('App\Notification');
+    }
+
+    public function messages()
+    {
+        return $this->hasMany('App\Message');
+    }
+
+    public function resetmobile()
+    {
+        return $this->hasMany('App\MobileNumberReset');
+    }
+
+    public function user_store()
+    {
+        return $this->hasOne('App\StoreUser');
+    }
+
+    public function driverProfile()
+    {
+        return $this->hasOne('App\DriverProfile','driver_id')->select('driver_id','photo','name');
+    }
+
+    public function userExternals()
+    {
+        return $this->hasMany(UserExternal::class, 'user_id');
+    }
+
+    public function deviceTokens()
+    {
+        return $this->hasMany('App\Device_token');
+    }
+
+}

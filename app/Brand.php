@@ -1,0 +1,18 @@
+<?php
+
+namespace App;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Brand extends Model
+{
+    use SoftDeletes;
+    protected $dates = ['deleted_at'];
+    protected $fillable=['title','image','status'];
+
+    public function cakes()
+    {
+        return $this->hasMany('App\Cake');
+    }
+}

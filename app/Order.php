@@ -1,0 +1,64 @@
+<?php
+
+namespace App;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Iatstuti\Database\Support\CascadeSoftDeletes;
+class Order extends Model
+{
+    use SoftDeletes,CascadeSoftDeletes;
+    protected $cascadeDeletes = ['orderitems'];
+  
+   
+    protected $dates = ['deleted_at'];
+  //  protected $hidden = array('created_at', 'updated_at');
+
+
+    public function orderitems()
+    {
+        return $this->hasMany('App\Order_item');
+    }
+    public function orderstatus()
+    {
+        return $this->belongsTo('App\Order_status','order_status_id');
+    }
+    public function user()
+    {
+        return $this->belongsTo('App\User','user_id');
+    }
+
+   public function order_rating()
+   {
+       return $this->hasOne('App\OrderRating');
+   }
+
+   public function paymentStatus()
+   {
+       return $this->belongsTo('App\PaymentStatus','payment_status_id');
+   }
+
+   public function payment_details()
+   {
+       return $this->hasMany('App\OnlinePayment','order_id');
+   }
+//  order status track
+   public function orderStatusTrack()
+   {
+       return $this->hasOne('App\Order_status_track');
+   }   
+
+   public function orderReturn(){
+       return $this->hasOne('App\OrderReturn');
+   }
+   
+   public function company()
+   {
+       return $this->hasOne('App\Company');
+   }
+   
+   public function branch()
+   {
+       return $this->belongsTo('App\Branch', 'store_id');
+   }
+}

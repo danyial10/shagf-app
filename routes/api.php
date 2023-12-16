@@ -1,0 +1,874 @@
+<?php
+    use Illuminate\Http\Request;
+    use Illuminate\Support\Facades\Route;
+    use App\Http\Controllers\RazorpayPaymentController;
+
+Route::middleware('auth:api')->get('/user', function (Request $request) {
+    return $request->user();
+});
+
+// Chicking open Routes
+Route::get('listAllCountryCodes', 'CountryCodeController@listAllCountryCodes');
+Route::post('userlogin', 'UserAccountController@userLogin');
+Route::post('userRegister', 'UserProfileController@userRegister');
+Route::post('NewUserOtpVerify', 'OtpLogController@NewUserOtpVerify');
+Route::post('otpForRegisteredUser', 'OtpLogController@otpForRegisteredUser');
+Route::post('forgotPassword', 'UserAccountController@forgotPassword');
+Route::post('PasswordChange', 'UserAccountController@PasswordChange');
+Route::get('banners/{type}/{layout}', 'BannerController@banners');
+Route::get('popularDishes', 'CakeController@popularDishes');
+Route::post('getNearbyOutlets', 'CityController@getNearbyOutlets');
+Route::get('listAllCakeCategory', 'CakeCategoryController@listAllCakeCategory');
+Route::post('resendOtp',  'OtpLogController@resendOtp');
+Route::post('calculate-distance',  'CommonController@calculateDistance');
+Route::post('check-ios-version',  'CommonController@checkIosVersion');
+
+
+//Customer Api
+
+Route::get('settings/symptoms', 'SymptomController@index');
+
+Route::prefix('customer')->group(function() {
+    Route::get('countries', 'CountryCodeController@countries');
+    Route::get('countries-deliverable', 'CountryCodeController@deliverableCountries');
+    Route::post('/get-started', 'UserAccountController@getStarted');
+    Route::post('/verify-otp', 'UserAccountController@verifyOtp');
+    Route::group(['middleware' => ['jwt.auth']], function() {
+
+        Route::get('/refresh-qblox', 'RefreshQbloxController@refresh');
+        Route::post('/register', 'UserAccountController@customerRegister');
+        Route::post('book-doctor', 'ServiceBookingDoctorController@store');
+        Route::post('my-doctor-booking', 'ServiceBookingDoctorController@index');
+        Route::post('my-doctor-booking-details/{id}', 'ServiceBookingDoctorController@show');
+        Route::post('booking-payment', 'ServiceBookingDoctorController@bookingPayment');
+
+        Route::get('/favourite', 'FavoriteProductController@favoriteProducts');
+        Route::get('/remove-favourite/{id}', 'FavoriteProductController@removeFavourite');
+        Route::post('/upload-prescription', 'UserProfileController@uploadPrescription');
+        Route::get('/prescriptions', 'UserProfileController@prescriptionsIndex');
+        Route::get('/download-prescription/{id}', 'UserProfileController@prescriptionsDownload');
+        Route::get('/available-doctor', 'DoctorController@availableDoctor');
+        Route::post('update-name', 'CustomerController@updateName');
+        Route::post('update-email', 'CustomerController@updateEmail');
+        Route::post('update-gender', 'CustomerController@updateGender');
+        Route::post('update-dob', 'CustomerController@updateDob');
+        Route::post('update-mobile', 'CustomerController@updateMobile');
+        Route::post('update-mobile-verify', 'CustomerController@updateMobileVerify');
+        Route::post('update-image', 'CustomerController@updatePhoto');
+        
+        // Route::post('add-to-cart', 'CartController@addToCart');
+        Route::post('add-to-cart', 'CartController@addToCustomerCart');
+        Route::get('show-cart', 'CartController@showCustomerCartProducts');
+        Route::get('cart-summary', 'CartController@cartSummary');
+        Route::get('cart-count', 'CartController@cartCount');
+        Route::post('place-order', 'OrderStoreController@placeOrder');
+        
+        Route::get('remove-product/{id}', 'CartController@removeProduct');
+        Route::post('add-notes', 'CartController@addNotes');
+        Route::post('apply-promocode', 'PromoCodeController@applyPromocode');
+        Route::get('remove-promocode', 'PromoCodeController@removePromocode');
+
+         ///pos
+        Route::post('/card-details', 'CardsController@cardDetails');
+        Route::post('/card-link-start', 'CardsController@cardLinkStart');
+        Route::post('/card-link', 'CardsController@cardLink');
+        Route::post('/redeem-start', 'CardsController@redeemStart');
+        Route::post('/card-check', 'CardsController@cardCheck');
+        ///card order
+        Route::post('/card/order', 'CardOrderController@cardOrders');
+        Route::post('/card/add-balance', 'CardOrderController@addBalance');
+        Route::post('/card/payment-status', 'CardOrderController@orderStatus');
+        Route::post('/networkPaymentIntent', 'OrderStoreController@networkPaymentIntent');
+        Route::post('/payment-status-network', 'PaymentController@checkPaymentStatus');
+        Route::post('/payment-status', 'PaymentController@checkPaymentOtherStatus');
+        
+        Route::get('ccavenue-india/payment-status/{order_id}', 'CcavResponseHandlerController@paymentStatus');
+        
+        Route::get('ccavenue-uae/payment-status/{order_id}', 'CcavResponseHandlerController@paymentStatusUae');
+        
+        Route::get('delete','UserAccountController@customerDelete');
+        
+    });
+    Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
+    Route::post('search-product', 'CakeCategoryController@searchProduct');
+    Route::get('blog', ['as' => 'blog', 'uses' => 'AdminBlogController@blogListCustomer']);
+    Route::get('blog/{id}', ['as' => 'showBlog', 'uses' => 'AdminBlogController@show']);
+    Route::get('offers', 'NotificationController@PromotionalNotificationList');
+    Route::get('offers/{store_id}', 'NotificationController@StorePromotionalNotificationList');
+    Route::get('promo-codes', 'PromoCodeController@customerPromocode');
+    Route::get('cities/{id}', 'CityController@ShowCities');
+    Route::get('stores/{id}', 'CityController@ShowBranches');
+    Route::get('store/{id}', 'BranchController@branchesShow');
+    // Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@products');
+    Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@listCakesByCategoryAndStore');
+    Route::get('product-details/{id}/{cart_id}', 'ProductItemController@productDetails');
+    Route::get('featured-products/{id}', 'CakeController@featuredProducts');
+    Route::get('featured-categories/{id}/{store_id}', 'CakeCategoryController@listAllProductCategoryNew');
+    Route::get('categories/{store_id}', 'CakeCategoryController@listAllCakeCategoryNew');
+});
+
+Route::prefix('service-provider')->group(function() {
+    Route::post('get-started', 'ServiceProviderController@getStarted');
+    Route::post('verify-otp', 'ServiceProviderController@verifyOtp');
+
+    Route::group(['middleware' => ['jwt.auth']], function() {
+        Route::get('/refresh-qblox', 'RefreshQbloxController@refresh');
+        Route::get('booking', 'ServiceBookingController@index');
+        Route::get('booking-details/{id}', 'ServiceBookingController@show');
+        Route::post('confirm-booking', 'ServiceBookingController@confirmBooking');
+        Route::post('cancel-booking/{booking_id}', 'ServiceBookingController@cancelBooking');
+        Route::post('search-doctors', 'DoctorController@search');
+    });
+
+});
+
+// old apis
+Route::group(['middleware' => ['jwt.auth']], function() {
+    Route::get('viewDefaultAddress', 'UserAddressController@viewDefaultAddress');
+    Route::get('userdetails', 'UserProfileController@getProfileDetails');
+});
+
+// old admin apis
+Route::prefix('admin')->group(function() {
+    Route::group(['middleware' => ['jwt.auth']], function() {
+        Route::post('orders/failed/send-xml', 'OrderController@sendXMLfailedOrders');
+    });
+});
+
+
+///Forgot password for driver and manager
+Route::post('store/forgotPassword', 'AdminController@forgotPassword');
+Route::post('store/PasswordChange', 'AdminController@PasswordChange');
+Route::post('driver/forgotPassword', 'DriverController@forgotPassword');
+Route::post('driver/PasswordChange', 'DriverController@getStarted');
+
+Route::get('listAllProductCategory/{id}', 'CakeCategoryController@listAllProductCategory');
+Route::post('SearchCategory', 'CakeCategoryController@SearchCategoryWithImmediateParent');
+Route::get('SearchCategoryProductBrand/{query}', 'CakeCategoryController@SearchCategoryProductBrand');
+
+Route::get('getParentCategory/{id}', 'CakeCategoryController@SearchCategoryWithParents');
+
+Route::get('listProductSubCategory/{id}', 'CakeCategoryController@listProductSubCategory');
+
+Route::get('featuredCategoriesWithProducts/{layout}', 'CakeCategoryController@featuredCategoriesWithProducts');
+
+Route::get('listAllBrands', 'BrandController@listAllBrands');
+Route::get('listActiveBrands', 'BrandController@listActiveBrands');
+
+Route::get('displayCakeById/{id}', 'CakeController@displayCakeById');
+Route::get('listAllProductOptions/{id}', 'ProductItemController@listAllProductOptions');
+Route::get('listAllAddons/{id}', 'ProductAddonController@listAllAddons');
+Route::get('showDeliveryCharge', 'DeliveryAreaController@showDeliveryCharge');
+Route::get('viewAllDeliveryArea', 'DeliveryAreaController@viewAllDeliveryArea');
+
+Route::get('sendNewSMS/{mobile}', 'CommonController@sendSMSUAEtest2');
+
+
+
+Route::get('listCakesByCategory/{id}', 'CakeCategoryController@listCakesByCategory');
+Route::get('listProductByCategory/{id}', 'CakeCategoryController@listProductByCategory');
+Route::get('listProductByCategoryAndBrand/{category_id}/{brand_id}', 'CakeCategoryController@listProductByCategoryAndBrand');
+Route::get('listProductByCategoryAndSort/{category_id}/{sort_type}', 'CakeCategoryController@listProductByCategoryAndSort');
+
+
+Route::post('listProductBySearch', 'CakeCategoryController@listProductBySearch');
+
+
+Route::get('listAllSubCategory', 'CakeCategoryController@listAllSubCategory');
+Route::get('listSubCategoryByCategory/{id}', 'CakeCategoryController@listSubCategoryByCategory');
+Route::get('listAllMainCategory', 'CakeCategoryController@listAllMainCategory');
+
+Route::get('customer/related-products/{id}', 'CakeCategoryController@listFiveProductUnderCategory');
+
+Route::get('listFullSub/{id}', 'CakeCategoryController@listFullSub');
+
+Route::get('cakeCategoriesShow/{id}', 'CakeCategoryController@cakeCategoriesShow');
+
+Route::post('getNearStore', 'BranchController@getNearStore');
+//end Chicking open Routes
+
+
+
+
+// Route::post('auth/userlogin', 'AdminController@userLogin');
+
+// Route::post('auth/adminlogin', 'AdminController@adminLogin');
+Route::post('logout', ['as' => 'auth.logout','uses' => 'AdminController@logout']);
+
+
+
+
+Route::get('/testimonials', 'TestimonialController@testimonials');
+Route::get('/timing', 'ProductItemController@timing');
+Route::get('/getDeliverySchedules', 'DeliveryScheduleController@getDeliverySchedules');
+
+
+Route::post('/getLatestAppVersion', 'SettingsController@getLatestAppVersion');
+
+Route::get('/oldtiming', 'ProductItemController@oldtiming');
+
+Route::get('/settings', 'SettingsController@commonSettings');
+
+Route::get('foodCategories', 'FoodCategoryController@categories');
+Route::get('listFoodItems/{id}', 'FoodItemController@listFoodItems');
+Route::get('listDeliverPartners', 'DeliveryPartnerController@listDeliverPartners');
+Route::get('listAllCakes', 'CakeController@listAllCakes');
+
+Route::get('showCallus', 'SettingsController@showCallus');
+
+Route::get('showTerms', 'SettingsController@showTerms');
+Route::get('showAboutus', 'SettingsController@showAboutus');
+Route::get('showPrivacyPolicy', 'SettingsController@showPrivacyPolicy');
+Route::get('showRefundPolicy', 'SettingsController@showRefundPolicy');
+Route::get('showCancelPolicy', 'SettingsController@showCancelPolicy');
+Route::get('showDeliveryAndShipPolicy', 'SettingsController@showDeliveryAndShipPolicy');
+Route::get('ShowCities', 'CityController@ShowCities');
+Route::get('ShowBranches/{id}', 'CityController@ShowBranches');
+Route::get('showAndroidVersion', 'SettingsController@showAndroidVersion');
+Route::get('showIOSVersion', 'SettingsController@showIOSVersion');
+Route::get('getInstantDeliveryCharge', 'SettingsController@displayInstantDeliveryCharge');
+Route::get('page/global-order', 'SettingsController@globalOrderPage');
+
+
+
+
+
+// Route::group(['middleware' => ['jwt.auth']], function() {
+
+    //////////////////////////////////
+    //////Updated 16-05-2019/////////
+    /////////////////////////////////
+
+    //Chicking jwt user roots
+  //  Route::get('getRewards', 'OrderController@getRewards');
+   Route::get('wallet', 'OrderController@getRewards');
+   Route::get('wallet-balance', 'OrderController@walletBalance');
+    Route::post('updateUserStatus', 'UserProfileController@updateUserStatus');
+
+   
+    
+    Route::post('userProfileUpdate/{id}', 'UserProfileController@userProfileUpdate');
+    Route::get('listAllAddress', 'UserAddressController@listAllAddress');
+    
+    Route::post('addAddress', 'UserAddressController@addAddress');
+    Route::post('updateAddress/{id}', 'UserAddressController@updateAddress');
+    Route::post('changeAddress/{id}', 'UserAddressController@changeAddress');
+    Route::post('changeDefaultAddress/{id}', 'UserAddressController@changeDefaultAddress');
+    Route::get('deleteAddress/{id}', 'UserAddressController@deleteAddress');
+    Route::post('orderStore', 'OrderController@orderStoreWithCustomization');
+    Route::get('listOrders', 'OrderController@listOrders');
+    Route::get('listOnGoingOrders', 'OrderController@listOnGoingOrders');
+    Route::get('listPastOrders', 'OrderController@listPastOrders');
+    Route::get('listFavoriteOrders', 'OrderController@listFavoriteOrders');
+    Route::get('listOrderbyID/{id}', 'OrderController@listOrderbyID');
+    // Track order status
+    Route::get('getOrderStatusbyID/{id}', 'OrderController@getOrderStatusbyID');
+    // Track order status
+    Route::post('addNewOrderRating', 'OrderRatingController@addNewOrderRating');
+    Route::get('DisplayRatingbyID/{id}', 'OrderRatingController@DisplayRatingbyID');
+    Route::get('GeneralNotificationList', 'NotificationController@GeneralNotificationwithoutDate');
+    
+    Route::post('NotificationStatusUpdate/{id}', 'NotificationController@NotificationStatusUpdate');
+    Route::post('updateDeviceToken', 'DeviceTokenController@updateDeviceToken');
+
+    // Product store management
+    Route::post('saveProductsToStore', 'ProductStoreController@saveProductsToStore');
+
+    //Add to Cart
+    Route::post('addToCart', 'CartController@addToCarOld');
+    Route::post('updateAddonQty', 'CartController@updateAddonQty');
+    Route::post('addToCartAllProducts', 'CartController@addToCartAllProducts');
+    Route::post('addToCartSingleAddon', 'CartController@addToCartSingleAddon');
+    Route::get('showsCartProducts', 'CartController@showsCartProducts');
+    Route::get('removeCartProduct/{id}', 'CartController@removeCartProduct');
+    Route::get('removeCartAddon/{id}', 'CartController@removeCartAddon');
+    Route::get('removeAllCartProducts', 'CartController@removeAllCartProducts');
+
+    // End Chicking jwt user roots
+
+
+    Route::post('ProfileUpdate/{id}', 'UserProfileController@ProfileUpdate');
+
+    Route::post('ChangeToNewNumber', 'UserAccountController@ChangeToNewNumber');
+    Route::post('OtpForMobileChange', 'OtpLogController@OtpForMobileChange');
+    Route::post('changePassword', 'UserAccountController@changePassword');
+
+    Route::post('checkPromocode', 'PromoCodeController@checkPromocode');
+    Route::get('getNewOtp', 'OtpLogController@getNewOtp');
+    Route::post('mobileNumberChange', 'UserAccountController@mobileNumberChange');
+    Route::get('getPaymentStatus/{id}', 'OrderController@getPaymentStatus');
+     Route::get('showContactus', 'SettingsController@showContactus');
+Route::post('contactUsStore', 'MessageController@contactUsStore');
+Route::get('messageShow/{id}', 'MessageController@messageShow');
+
+Route::get('viewFirstAddress', 'UserAddressController@viewFirstAddress');
+
+
+
+
+
+Route::get('NotificationList', 'NotificationController@NotificationList');
+
+
+
+Route::post('checkPromocode', 'PromoCodeController@checkPromocode');
+
+Route::get('sizeDisplay/{shape}', 'SizeController@sizeDisplay');
+Route::post('toppingsDisplay', 'ToppingController@toppingsDisplay');
+Route::post('basesDisplay', 'BaseController@basesDisplay');
+Route::get('showDesignCharge', 'SettingsController@showDesignCharge');
+Route::post('uploadImage', 'ImageUploadController@uploadImage');
+Route::post('feedbackStore', 'FeedbackController@feedbackStore');
+Route::post('/addDeviceInfo', 'DeviceInformationController@addDeviceInfo');
+
+Route::get('cancelOrder/{id}', 'OrderController@cancelOrder');
+
+//favorite products
+Route::get('addProductTOFavorite/{id}', 'CakeController@addProductTOFavorite');
+Route::get('removeProductFromFavorite/{id}', 'CakeController@removeProductFromFavorite');
+Route::get('checkFavorite/{id}', 'CakeController@checkFavorite');
+
+Route::get('return-reasons', 'OrderReturnController@getAllReturnReason');
+Route::post('store-return', 'OrderReturnController@store');
+Route::get('return-history/{id}', 'OrderReturnController@getReturnHistory');
+Route::get('return-list', 'OrderReturnController@ReturnLists');
+Route::post('change-return-status/{id}', 'OrderReturnController@changeReturnStatus');
+
+Route::prefix('admin')->group( function () {
+    Route::get('doctors', 'DoctorController@index');
+    Route::post('create-doctor', 'DoctorController@store');
+    Route::get('show-doctor/{id}', 'DoctorController@show');
+    Route::post('update-doctor/{id}', 'DoctorController@update');
+    Route::post('delete-doctor/{id}', 'DoctorController@destroy');
+
+    Route::get('service-bookings', 'ServiceBookingController@index');
+    Route::post('update-service-booking/{id}', 'ServiceBookingController@update');
+    Route::get('service-booking/{id}', 'ServiceBookingController@show');
+    Route::post('delete-service-booking/{id}', 'ServiceBookingController@destroy');
+
+    Route::get('settings/symptoms', 'SymptomController@index');
+    Route::post('settings/add-symptom', 'SymptomController@store');
+    Route::post('settings/update-symptom/{id}', 'SymptomController@update');
+    Route::post('settings/delete-symptom/{id}', 'SymptomController@destroy');
+
+    Route::get('show/branches', 'ProductStoreController@branches');
+    Route::get('show/products', 'ProductStoreController@products');
+    Route::get('show/countryProducts/{country_id}', 'ProductStoreController@countryProducts');
+    Route::get('show/products/{id}', 'ProductStoreController@branchProducts');
+    Route::post('products/store', 'ProductStoreController@saveProductsToStore')->name('products.store');
+    
+    Route::post('products/store/bulk', 'ProductStoreController@bulkSaveProductsToStore');
+});
+
+
+// });
+
+
+
+Route::get('listImportedProducts', 'CakeController@listImportedProducts');
+
+Route::get('getAllProductSelectList', 'CakeController@getAllProductSelectList');
+Route::post('SearchAvailableProduct', 'CakeController@SearchAvailableProduct');
+Route::post('linkProductWithImported', 'CakeController@linkProductWithImported');
+Route::post('AddProductOptionWithImported', 'CakeController@AddProductOptionWithImported');
+Route::get('getImportedItemById/{id}', 'CakeController@getImportedItemById');
+
+
+
+
+
+
+Route::post('adminLogin', 'AdminController@adminLogin');
+Route::get('sendTesting', 'NotificationController@send');
+
+Route::post('posUserLogin', 'AdminController@posUserLogin');
+
+Route::group(['middleware' => ['jwt.auth','posuser']], function() {
+
+Route::post('updateProdutDetails', 'CakeController@updateProdutDetails');
+});
+
+/////////////////////////////////////////////////
+/////////////// For admin //////////////////////
+///////////////////////////////////////////////
+
+ Route::post('sendTestUae', 'commonController@sendTestUae');
+ Route::post('sendSMSTest', 'commonController@sendSMSTest');
+ Route::get('downloadOrderPdf/{id}', 'OrderController@downloadOrderPdf');
+ //Route::post('promotionsStore', 'NotificationController@promotionsStore');
+ Route::post('promotionsStore', 'NotificationController@promotionsStore');
+Route::group(['middleware' => ['jwt.auth','roleaccess']], function() {
+
+     //card import
+ Route::post('/card/import', 'CardsImportController@cardImport');
+///pdf invoice
+
+Route::get('download-orders/{date}', 'InvoiceController@DisplayOrderby');
+Route::post('import-delivery-data', 'InvoiceController@uploadDeliveryArea');
+
+Route::post('uploadProductOptionPrice', 'CakeController@uploadProductOptionPrice');
+Route::post('uploadCsv', 'CakeController@uploadCsv');
+
+    Route::get('downloadExcel/{date}', 'OrderController@downloadExcel');
+    Route::post('downloadOrderDelivered', 'OrderController@downloadExcelOrderDelivered');
+    Route::post('downloadOrderCancelled', 'OrderController@downloadExcelOrderCancelled');
+
+    Route::get('downloadPendingList', 'UserAccountController@downloadPendingList');
+    Route::post('downloadOrderList', 'OrderController@downloadOrderList');
+
+    Route::post('order/bulkStatusUpdate', 'OrderController@bulkStatusUpdate');
+
+    Route::post('orderStatusUpdate/{id}', 'OrderController@orderStatusUpdate');
+    // change orders scheduled date and time
+    Route::post('updateScheduledDateTime/{id}', 'OrderController@updateScheduledDateTime');
+    // change orders scheduled date and time
+
+    Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
+    Route::get('foodCategoriesbyID/{id}', 'CakeCategoryController@foodCategoriesbyID');
+    Route::get('cakeCategoriesDestroy/{id}', 'CakeCategoryController@cakeCategoriesDestroy');
+    Route::post('cakeCategoriesStore', 'CakeCategoryController@cakeCategoriesStore');
+    Route::post('cakeCategoriesUpdate/{id}', 'CakeCategoryController@cakeCategoriesUpdate');
+    Route::post('cakeCategoriesStatusUpdate/{id}', 'CakeCategoryController@cakeCategoriesStatusUpdate');
+    Route::post('cakeStore', 'CakeController@cakeStore');
+    Route::post('cakeUpdate/{id}', 'CakeController@cakeUpdate');
+    Route::get('cakeDestroy/{id}', 'CakeController@cakeDestroy');
+    Route::get('cakeShow/{id}', 'CakeController@cakeShow');
+    Route::post('cakeStatusUpdate/{id}', 'CakeController@cakeStatusUpdate');
+    Route::post('addonStatusUpdate/{id}', 'CakeController@addonStatusUpdate');
+    Route::get('cakeList', 'CakeController@cakeList');
+    Route::get('FullProductList', 'CakeController@FullProductList');
+    Route::post('FullProductListFilter', 'CakeController@FullProductListFilter');
+
+
+    Route::get('inactiveFullProductList', 'CakeController@inactiveFullProductList');
+    Route::post('inactiveFullProductListFilter', 'CakeController@inactiveFullProductListFilter');
+
+    Route::post('cakePopularityUpdate/{id}', 'CakeController@cakePopularityUpdate');
+    Route::get('foodCategoryList', 'FoodCategoryController@foodCategoryList');
+    Route::get('foodCategoriesSelectList', 'FoodCategoryController@foodCategoriesSelectList');
+    Route::post('foodCategoryStore', 'FoodCategoryController@foodCategoryStore');
+    Route::get('foodCategoriesShow/{id}', 'FoodCategoryController@foodCategoriesShow');
+    Route::post('foodCategoriesUpdate/{id}', 'FoodCategoryController@foodCategoriesUpdate');
+    Route::post('foodCategoriesStatusUpdate/{id}', 'FoodCategoryController@foodCategoriesStatusUpdate');
+    Route::get('foodCategoriesDestroy/{id}', 'FoodCategoryController@foodCategoriesDestroy');
+    Route::get('foodItemList', 'FoodItemController@foodItemList');
+    Route::post('foodItemStore', 'FoodItemController@foodItemStore');
+    Route::get('displayFoodItemById/{id}', 'FoodItemController@displayFoodItemById');
+    Route::post('EditFoodItemById/{id}', 'FoodItemController@EditFoodItemById');
+    Route::post('foodItemStatusUpdate/{id}', 'FoodItemController@foodItemStatusUpdate');
+    Route::get('foodItemDestroy/{id}', 'FoodItemController@foodItemDestroy');
+    Route::get('deliveryPartnerList', 'DeliveryPartnerController@deliveryPartnerList');
+    Route::post('deliveryPartnerStore', 'DeliveryPartnerController@deliveryPartnerStore');
+    Route::get('deliveryPartnerShow/{id}', 'DeliveryPartnerController@deliveryPartnerShow');
+    Route::post('deliveryPartnerEdit/{id}', 'DeliveryPartnerController@deliveryPartnerEdit');
+    Route::post('deliveryPartnerStatusUpdate/{id}', 'DeliveryPartnerController@deliveryPartnerStatusUpdate');
+    Route::get('deliveryPartnerDestroy/{id}', 'DeliveryPartnerController@deliveryPartnerDestroy');
+
+    Route::get('foodBannersList', 'BannerController@foodBannersList');
+    Route::get('cakeBannersList', 'BannerController@cakeBannersList');
+    Route::get('BannersList', 'BannerController@BannersList');
+    Route::post('bannerStore', 'BannerController@bannerStore');
+    Route::get('bannerShow/{id}', 'BannerController@bannerShow');
+    Route::post('bannerEdit/{id}', 'BannerController@bannerEdit');
+    Route::post('bannerStatusUpdate/{id}', 'BannerController@bannerStatusUpdate');
+    Route::get('bannerDestroy/{id}', 'BannerController@bannerDestroy');
+   //Meta management
+    Route::get('metaList', 'MetaDataController@metaList');
+    Route::post('metaStore', 'MetaDataController@metaStore');
+    Route::get('metaShow/{id}', 'MetaDataController@metaShow');
+    Route::post('metaEdit/{id}', 'MetaDataController@metaEdit');
+    Route::get('metaDestroy/{id}', 'MetaDataController@metaDestroy');
+
+    //Brand Management
+    Route::post('brandStoreAndUpdate/{id}','BrandController@brandStoreAndUpdate');
+    Route::get('brandList','BrandController@brandList');
+    Route::get('brandShow/{id}','BrandController@brandShow');
+    Route::post('brandStatusUpdate/{id}','BrandController@brandStatusUpdate');
+    Route::get('brandDestroy/{id}','BrandController@brandDestroy');
+
+    //Driver Management
+    Route::post('managerDriversLists','DriverController@managerDriversLists');
+    Route::post('addDriver','DriverController@addDriver');
+    Route::get('driverShow/{id}','DriverController@driverShow');
+    Route::post('updateDriver/{id}','DriverController@updateDriver');
+    Route::post('driverDestory/{id}','DriverController@driverDestory');
+    Route::post('driverStatusUpdate/{id}','DriverController@driverStatusUpdate');
+
+
+        //Managers
+    Route::post('storeManagersLists','StoreManagerController@storeManagersLists');
+    Route::post('managerStatusUpdate/{id}','StoreManagerController@managerStatusUpdate');
+    Route::post('addManager','StoreManagerController@addManager');
+    Route::post('updateManager/{id}','StoreManagerController@updateManager');
+    Route::post('managerDestory/{id}','StoreManagerController@managerDestory');
+    Route::get('managerShow/{id}','StoreManagerController@managerShow');
+
+
+    Route::get('ordersearchLists/{id}', 'OrderController@ordersearchLists');
+
+    Route::get('usersList', 'UserAccountController@usersList');
+    Route::get('pendingusersList', 'UserAccountController@pendingusersList');
+
+    Route::get('usersLists', 'UserAccountController@usersLists');
+    Route::get('pendinguserList', 'UserAccountController@pendinguserList');
+    Route::get('downloadUserList', 'UserAccountController@downloadUserList');
+
+    Route::get('userssearchLists/{id}', 'UserAccountController@userssearchLists');
+    Route::get('pendingusersearchList/{id}', 'UserAccountController@pendingusersearchList');
+
+    Route::get('deviceInfo/{id}', 'DeviceInformationController@deviceInfo');
+    Route::get('userView/{id}', 'UserAccountController@userView');
+    Route::get('userDestroy/{id}', 'UserAccountController@userDestroy');
+
+    Route::post('userEdit/{id}', 'UserAccountController@userEdit');
+    Route::post('addressUpdate/{id}', 'UserAccountController@addressUpdate');
+    Route::get('userAddressView/{id}', 'UserAccountController@userAddressView');
+
+    Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
+    Route::get('orderList', 'OrderController@orderList');
+    Route::get('orderLists', 'OrderController@orderLists');
+    Route::get('pendingorderList', 'OrderController@pendingorderList');
+    Route::get('paymentfailedorderList', 'OrderController@paymentfailedorderList');
+    Route::get('ongoingorderList', 'OrderController@ongoingorderList');
+    Route::get('cancelledorderList', 'OrderController@cancelledorderList');
+    Route::get('pastorderList', 'OrderController@pastorderList');
+
+    Route::get('pendingorderLists', 'OrderController@pendingorderLists');
+    Route::get('paymentfailedorderLists', 'OrderController@paymentfailedorderLists');
+    Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
+    Route::get('cancelledorderLists', 'OrderController@cancelledorderLists');
+    Route::get('pastorderLists', 'OrderController@pastorderLists');
+
+    Route::get('pendingordersearchLists/{id}', 'OrderController@pendingordersearchLists');
+    Route::get('paymentfailedordersearchLists/{id}', 'OrderController@paymentfailedordersearchLists');
+    Route::get('ongoingordersearchLists/{id}', 'OrderController@ongoingordersearchLists');
+    Route::get('cancelledordersearchLists/{id}', 'OrderController@cancelledordersearchLists');
+    Route::get('pastordersearchLists/{id}', 'OrderController@pastordersearchLists');
+
+    Route::get('adminDetails', 'AdminController@adminDetails');
+    Route::get('orderDestroy/{id}', 'OrderController@orderDestroy');
+
+    Route::post('insertImage', 'CommonController@insertImage');
+    Route::get('deleteCakeAttribute/{id}', 'Cakecontroller@deleteCakeAttribute');
+    Route::get('orderView/{id}', 'OrderController@orderView');
+    Route::get('DisplayDeliveryCharge', 'SettingsController@DisplayDeliveryCharge');
+    Route::post('UpdateDeliveryCharge', 'SettingsController@UpdateDeliveryCharge');
+    Route::get('promotionsList', 'NotificationController@promotionsList');
+    Route::get('promotionsDestroy/{id}', 'NotificationController@promotionsDestroy');
+    Route::get('promotionsShow/{id}', 'NotificationController@promotionsShow');
+
+    Route::get('cakepromotionsList', 'NotificationController@cakepromotionsList');
+    Route::get('cakepromotionsShow/{id}', 'NotificationController@cakepromotionsShow');
+    Route::get('activeCakeSelectList', 'NotificationController@activeCakeSelectList');
+    Route::post('PromoCodeStore', 'PromoCodeController@PromoCodeStore');
+    Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
+    Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
+    Route::post('PromoCodeStatusUpdate/{id}', 'PromoCodeController@PromoCodeStatusUpdate');
+    Route::get('PromocodeView/{id}', 'PromoCodeController@PromocodeView');
+    Route::post('promoCodeEdit/{id}', 'PromoCodeController@promoCodeEdit');
+    Route::post('updateCakeAttribute/{id}', 'CakeController@updateCakeAttribute');
+    Route::post('addCustomization', 'SizeController@addCustomization');
+    Route::post('UpdateDesignCharge', 'SettingsController@UpdateDesignCharge');
+    Route::post('updateAboutUs', 'SettingsController@updateAboutUs');
+    Route::post('updateContactUs', 'SettingsController@updateContactUs');
+    Route::post('updateIOSVersion', 'SettingsController@updateIOSVersion');
+    Route::post('updateAndroidVersion', 'SettingsController@updateAndroidVersion');
+    Route::post('updateCallUs', 'SettingsController@updateCallUs');
+    Route::post('updateTerms', 'SettingsController@updateTerms');
+    Route::get('fullCitiesList', 'CityController@fullCitiesList');
+    Route::get('CakeNameList', 'CakeController@CakeNameList');
+    Route::get('citySelectList', 'CityController@citySelectList');
+    Route::get('CitiesShow/{id}', 'CityController@CitiesShow');
+    Route::get('cityDestroy/{id}', 'CityController@cityDestroy');
+    Route::post('cityStore', 'CityController@cityStore');
+    Route::post('citiesUpdate/{id}', 'CityController@citiesUpdate');
+    Route::post('CityStatusUpdate/{id}', 'CityController@CityStatusUpdate');
+    
+    Route::get('branchList', 'BranchController@branchList');
+    Route::get('branchesShow/{id}', 'BranchController@branchesShow');
+    Route::get('branchDestroy/{id}', 'BranchController@branchDestroy');
+    Route::get('orderItemShow/{id}', 'OrderController@orderItemShow');
+    Route::post('addNewStore', 'BranchController@branchStore');
+    Route::post('branchUpdate/{id}', 'BranchController@branchUpdate');
+    Route::post('BranchStatusUpdate/{id}', 'BranchController@BranchStatusUpdate');
+    Route::post('branch/bulk-update', 'BranchController@bulkUpdateStores');
+    Route::post('country/bulk-update', 'CountryCodeController@bulkUpdateCountries');
+
+    Route::get('feedbackList', 'FeedbackController@feedbackList');
+    Route::get('sizeList/{shape}', 'SizeController@sizeList');
+    Route::get('baseList/{shape}', 'Basecontroller@baseList');
+    Route::get('toppingList/{shape}', 'ToppingController@toppingList');
+
+
+
+
+    Route::post('order-segregate', 'OrderSegregationController@postSegregate');
+
+
+
+
+
+    // Added 29-11-2018
+
+
+
+
+
+
+    Route::get('cakeCategoriesSelectList', 'CakeCategoryController@cakeCategoriesSelectList');
+    Route::get('cakeCategoriesList', 'CakeCategoryController@cakeCategoriesList');
+    Route::post('addNewProductPackage', 'CakeController@addNewProductPackage');
+    Route::post('editProductPackage', 'CakeController@editProductPackage');
+    Route::post('bulk-update-available-days', 'CakeController@bulkUpdateAvailableDays');
+    Route::get('commonItemList', 'CommonItemController@commonItemList');
+    Route::get('commonItemAttributeList', 'CommonItemController@commonItemAttributeList');
+    Route::get('commonItemAttributeValueList', 'CommonItemController@commonItemAttributeValueList');
+    Route::get('commonItemAttributeValueListByID/{id}', 'CommonItemController@commonItemAttributeValueListByID');
+    Route::get('commonAddonList', 'CommonItemController@commonAddonList');
+
+    Route::get('addonDestroybyId/{id}', 'ProductItemController@addonDestroybyId');
+    Route::get('attributeValueDestroybyId/{id}', 'ProductItemController@attributeValueDestroybyId');
+    Route::get('attributeDestroybyId/{id}', 'ProductItemController@attributeDestroybyId');
+    Route::get('itemDestroybyId/{id}', 'ProductItemController@itemDestroybyId');
+
+    Route::get('DisplayAllProductOptions/{id}', 'ProductItemController@DisplayAllProductOptions');
+    Route::get('DisplayAllProductDetails/{id}', 'ProductItemController@DisplayAllProductDetails');
+
+    Route::get('DisplayAllProductOptionsWithCategory/{id}', 'ProductItemController@DisplayAllProductOptionsWithCategory');
+    Route::get('DisplayOrderbyID/{id}', 'OrderController@DisplayOrderbyID');
+    Route::get('AddonList', 'CommonItemController@AddonList');
+    Route::get('destroyCommonAddon/{id}', 'CommonItemController@destroyCommonAddon');
+    Route::post('CommonAddonStore', 'CommonItemController@CommonAddonStore');
+    Route::post('commonAddonEdit', 'CommonItemController@commonAddonEdit');
+    Route::post('commonAddonStatusUpdate/{id}', 'CommonItemController@commonAddonStatusUpdate');
+    Route::get('AttributeList', 'CommonAttributeController@AttributeList');
+    Route::get('destroyCommonAttribute/{id}', 'CommonAttributeController@destroyCommonAttribute');
+    Route::post('commonAttributeStatusUpdate/{id}', 'CommonAttributeController@commonAttributeStatusUpdate');
+    Route::post('CommonAttributeStore', 'CommonAttributeController@CommonAttributeStore');
+    Route::post('commonAttributeEdit', 'CommonAttributeController@commonAttributeEdit');
+
+
+
+Route::get('AttributeValueList', 'CommonAttributeValueController@AttributeValueList');
+Route::get('destroyCommonAttributeValue/{id}', 'CommonAttributeValueController@destroyCommonAttributeValue');
+Route::post('CommonAttributeValueStore', 'CommonAttributeValueController@CommonAttributeValueStore');
+Route::post('commonAttributeValueEdit', 'CommonAttributeValueController@commonAttributeValueEdit');
+Route::get('ListallCommonItems', 'CommonItemController@ListallCommonItems');
+Route::get('destroyCommonItem/{id}', 'CommonItemController@destroyCommonItem');
+Route::post('CommonItemStore', 'CommonItemController@CommonItemStore');
+Route::post('commonItemEdit', 'CommonItemController@commonItemEdit');
+Route::post('ChangeAdminPassword', 'AdminController@ChangeAdminPassword');
+
+
+Route::get('orderStatusTesting', 'Ordercontroller@orderStatusTesting');
+Route::get('xmlGenerate/{id}', 'CommonController@xmlGenerate');
+Route::get('displayCancelPolicy', 'SettingsController@displayCancelPolicy');
+Route::post('updateCancelPolicy', 'SettingsController@updateCancelPolicy');
+Route::get('displayRefundPolicy', 'SettingsController@displayRefundPolicy');
+Route::post('updateRefundPolicy', 'SettingsController@updateRefundPolicy');
+Route::get('displayDeliveryPolicy', 'SettingsController@displayDeliveryPolicy');
+Route::post('updateDeliveryPolicy', 'SettingsController@updateDeliveryPolicy');
+Route::get('displayPrivacyPolicy', 'SettingsController@displayPrivacyPolicy');
+Route::post('updatePrivacyPolicy', 'SettingsController@updatePrivacyPolicy');
+Route::get('orderStatusList', 'OrderController@orderStatusList');
+
+
+Route::get('DeliveryScheduleList', 'SettingsController@DeliveryScheduleList');
+Route::get('destroyDeliverySchedule/{id}', 'SettingsController@destroyDeliverySchedule');
+Route::get('DeliveryAreaList', 'DeliveryAreaController@DeliveryAreaList');
+Route::post('deliveryAreaStatusUpdate/{id}', 'DeliveryAreaController@deliveryAreaStatusUpdate');
+Route::get('destroyDeliveryLocation/{id}', 'DeliveryAreaController@destroyDeliveryLocation');
+Route::post('DeliveryAreaEdit', 'DeliveryAreaController@DeliveryAreaEdit');
+Route::post('DeliveryAreaValueStore', 'DeliveryAreaController@DeliveryAreaValueStore');
+Route::get('MessageList', 'MessageController@MessageList');
+Route::get('MessageLists', 'MessageController@MessageLists');
+Route::get('MessagesearchLists/{id}', 'MessageController@MessagesearchLists');
+Route::get('RatingList', 'OrderRatingController@RatingList');
+Route::get('availableDaysList', 'AvailableDayController@availableDaysList');
+Route::post('newAttributeValueStore', 'CommonItemController@newAttributeValueStore');
+
+
+
+Route::get('viewAttributeValue/{id}', 'CommonItemController@viewAttributeValue');
+Route::post('commonValueEditWithID/{id}', 'CommonItemController@commonValueEditWithID');
+Route::get('DisplayTiming', 'SettingsController@DisplayTiming');
+Route::post('updateTiming', 'SettingsController@updateTiming');
+Route::post('updateDeliveySchedule', 'SettingsController@updateDeliveySchedule');
+Route::get('listAllPaymentStatus/{id}', 'OrderController@listAllPaymentStatus');
+Route::get('/testimonials/all', 'TestimonialController@displayAll');
+
+Route::post('/testimonials/create', 'TestimonialController@create');
+Route::get('/testimonials/destroy/{id}', 'TestimonialController@destroy');
+Route::get('/testimonials/show/{id}', 'TestimonialController@show');
+Route::post('/testimonials/update/{id}', 'TestimonialController@update');
+Route::post('/testimonials/statusUpdate/{id}', 'TestimonialController@statusUpdate');
+
+
+Route::post('UpdateMinOrderAmount', 'SettingsController@UpdateMinOrderAmount');
+Route::post('UpdateInstantDeliveryCharge', 'SettingsController@UpdateInstantDeliveryCharge');
+Route::post('UpdatePlastoreLink', 'SettingsController@UpdatePlastoreLink');
+
+Route::post('UpdateAppstoreLink', 'SettingsController@UpdateAppstoreLink');
+
+Route::get('displayAppstoreLink', 'SettingsController@displayAppstoreLink');
+
+Route::get('displayMinOrderAmount', 'SettingsController@displayMinOrderAmount');
+
+Route::get('displayInstantDeliveryCharge', 'SettingsController@displayInstantDeliveryCharge');
+
+Route::get('displayPlastoreLink', 'SettingsController@displayPlastoreLink');
+
+//company module added 12-11-2022 by Rahul
+
+Route::get('getAllCompanies', 'CompanyController@getAllCompanies');
+Route::get('getActiveCompanies', 'CompanyController@getActiveCompanies');
+Route::get('getCompanyById/{id}', 'CompanyController@getCompanyById');
+Route::get('changeCompanyStatus/{id}', 'CompanyController@changeCompanyStatus');
+Route::get('deleteCompany/{id}', 'CompanyController@deleteCompany');
+Route::get('changeCompanyPaymentStaus/{id}', 'CompanyController@changeCompanyPaymentStaus');
+Route::post('storeCompany', 'CompanyController@storeCompany');
+Route::post('updateCompany', 'CompanyController@updateCompany');
+
+Route::get('changeBranchPaymentStaus/{id}', 'BranchController@changeBranchPaymentStaus');
+
+});
+
+
+
+//Route::post('ContactUsMessage', 'SettingsController@ContactUsMessage');
+
+Route::get('TimecheckExample', 'CommonController@TimecheckExample');
+
+// Route::get('processPayment/{id}', 'CcavRequestHandlerController@processPayemnt')->name('processPayment');
+// Route::post('afterpayment', 'CcavResponseHandlerController@index');
+// Route::post('cancelpayment', 'CcavResponseHandlerController@cancelPayment');
+
+Route::get('PaymentCompleted', function(){
+    return view('PaymentCompleted');
+})->name('PaymentCompleted');
+
+Route::get('PaymentCancelled', function(){
+    return view('PaymentCancelled');
+})->name('PaymentCancelled');
+
+Route::get('PaymentFailed', function(){
+    return view('PaymentFailed');
+})->name('PaymentFailed');
+
+
+
+
+
+Route::get('processPayment/{id}', 'RazorpayController@processPayment')->name('processPayment');
+Route::post('payment', 'RazorpayController@payment')->name('payment');
+
+Route::post('cancelpayment', 'RazorpayController@cancelpayment')->name('cancelpayment');
+
+
+
+// Route::post('afterpayment', 'CcavResponseHandlerController@index');
+// Route::post('cancelpayment', 'CcavResponseHandlerController@cancelPayment');
+
+//Manager Routes
+// Route::post('managerLogin', 'Manager\ManagerController@managerLogin');
+
+// Route::group(['middleware' => ['jwt.auth', 'manageraccess'],'prefix' => 'manager', 'namespace' => 'Manager'], function () {
+
+//         Route::get('pendingOrders','ManagerController@pendingOrders');
+//         Route::post('pendingOrdersByDate','ManagerController@pendingOrdersByDate');
+//         Route::get('scheduledOrders','ManagerController@scheduledOrders');
+//         Route::get('ongoingOrders','ManagerController@ongoingOrders');
+//         Route::get('orderDetails/{id}', 'ManagerController@orderDetails');
+//         Route::post('orderStatusUpdate/{id}', 'ManagerController@orderStatusUpdate');
+
+// });
+
+//driver Routes
+Route::post('driverLogin', 'DriverController@driverLogin');
+
+Route::group(['middleware' => ['jwt.auth','driverCheck']], function() {
+
+    //Driver Assigned Orders
+    Route::get('driver/driverAssignedOrders', 'DriverController@driverAssignedOrders');
+
+    //Driver Views Order in detail
+    Route::get('driver/driverViewsOrder/{id}', 'DriverController@driverViewsOrder');
+
+    //Driver order status update
+    Route::post('driver/driverOrderStatusUpdate/{id}', 'DriverController@driverOrderStatusUpdate');
+
+    //Driver gets past orders that he has done
+    Route::get('driver/driverPastOrders', 'DriverController@driverPastOrders');
+
+    //Driver Statuses lists
+    Route::get('driver/driverStatusesList', 'DriverController@driverStatusesList');
+    //customer call api 
+    Route::post('driver/call-customer', 'Driver\CallApiController@callCustomer');
+
+});
+
+// store login
+Route::post('storeLogin', 'AdminController@storeLogin');
+
+Route::group(['middleware' => ['jwt.auth','manager_access']], function() {
+    Route::get('/store/listPendingOrders', 'OrderController@store_listPendingOrders');
+    Route::post('/store/listpendingOrdersByDate','OrderController@listpendingOrdersByDate');
+    Route::get('/store/listIntransitOrders', 'OrderController@store_listIntransitOrders');
+    Route::get('/store/listScheduledOrders', 'OrderController@store_listScheduledOrders');
+    Route::get('/store/getOrderbyID/{id}', 'OrderController@store_getOrderbyID');
+
+    Route::get('/store/getAllOrderStatus', 'OrderController@store_getAllOrderStatus');
+    Route::post('/store/changeOrderStatus/{id}', 'OrderController@store_changeOrderStatus');
+
+    Route::get('store/getAllProducts', 'CakeCategoryController@store_allProducts');
+    Route::post('store/getProductsBySearch', 'CakeCategoryController@store_listProductBySearch');
+    Route::get('store/getProductAddons/{id}', 'ProductItemController@store_getProductAddons');
+    Route::post('/store/changeAddonStatus/{id}', 'ProductItemController@store_changeAddonStatus');
+    Route::post('/store/updateAddonDetails/{id}', 'ProductItemController@store_updateAddonDetails');
+    Route::post('/store/updateProductDetails/{id}', 'ProductItemController@store_updateProductDetails');
+    Route::post('/store/changeProductStatus/{id}', 'ProductItemController@store_changeProductStatus');
+    Route::post('updateProductPrice/{id}', 'ProductItemController@updateProductPrice');
+
+    Route::post('/store/assignOrderToDriver','OrderListsForManagerController@assignOrderToDriver');
+    Route::get('/store/driversLists','OrderListsForManagerController@driversLists');
+    // Route::post('updateProductAddonPrice/{id}', 'ProductItemController@updateProductAddonPrice');
+
+    Route::get('/store/getAddonList', 'CommonItemController@commonAddonList');
+
+});
+
+Route::group(['middleware' => ['jwt.auth'],'prefix' => 'admin'], function () {
+    Route::post('create-service', 'ServiceController@store');
+    Route::post('update-service/{id}', 'ServiceController@update');
+    Route::post('delete-service/{id}', 'ServiceController@destroy');
+    Route::get('services', 'ServiceController@index');
+    Route::get('blog', ['as' => 'blogList', 'uses' => 'AdminBlogController@blogList']);
+    Route::post('new-blog', ['as' => 'newBlog', 'uses' => 'AdminBlogController@create']);
+    Route::post('update-blog/{id}', ['as' => 'updateBlog', 'uses' => 'AdminBlogController@update']);
+    Route::post('update-blog-status/{id}', ['as' => 'updateBlogStatus', 'uses' => 'AdminBlogController@statusUpdate']);
+    Route::get('show-blog/{id}', ['as' => 'showBlog', 'uses' => 'AdminBlogController@show']);
+    Route::get('delete-blog/{id}', ['as' => 'deleteBlog', 'uses' => 'AdminBlogController@destroy']);    
+});    
+//webhook
+Route::post('stripe/webhook', 'PaymentController@stripeWebHook');
+Route::post('razorpay/webhook', 'PaymentController@razorpayWebHook');
+Route::post('ngenius/webhook', 'PaymentController@ngeniusWebHook');
+Route::post('uae/webhook', 'CcavResponseHandlerController@uaeWebhook');
+
+//pos/
+Route::post('pos/login', 'Pos\PosLoginController@posLogin')->name('posLogin');
+Route::group(['prefix' => 'pos','middleware' => ['jwt.auth', 'roleaccess']], function () {
+
+    Route::post('add-balance-otp', 'Pos\PosController@addBalanceSms')->name('addBalanceSms');
+    Route::post('add-balance', 'Pos\PosController@cardAddBalance')->name('cardAddBalance');
+    Route::post('activate-start', 'Pos\PosController@activateStart')->name('posStart');
+    Route::post('activate', 'Pos\PosController@cardActivate')->name('posActivate');
+    Route::post('card-verify', 'Pos\PosController@cardVerify')->name('cardVerify');
+    Route::post('redeem', 'Pos\PosController@cardRedeem')->name('posRedeem');
+    Route::post('card-block', 'Pos\PosController@cardBlock')->name('cardBlock');
+    Route::post('redeem-cancel', 'Pos\PosController@redeemCancel')->name('redeemCancel');
+    Route::post('card-transactions', 'Pos\PosController@cardTransaction')->name('cardTransaction');
+    
+    Route::post('order/bulk-status-update', 'OrderController@posBulkStatusUpdate');
+
+});

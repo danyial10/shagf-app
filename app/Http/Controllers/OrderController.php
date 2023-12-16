@@ -1,0 +1,3451 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Base;
+use App\Base_Price;
+use App\Cake;
+use App\Customization;
+use App\Device_token;
+use App\Helpers\FCM;
+use App\Http\Controllers\ApiBaseController as ApiBaseController;
+use App\ImageUpload;
+use App\Notification;
+use App\OnlinePayment;
+use App\Order;
+use App\OrderItemList;
+use App\OrderItemListAddon;
+use App\OrderItemListAttribute;
+use App\OrderItemListAttributeValue;
+use App\Order_item;
+use App\Order_status;
+use App\Order_status_track;
+use App\ProductAddon;
+use App\ProductItem;
+use App\ProductItemAttribute;
+use App\ProductItemAttributeValue;
+use App\PromoCode;
+use App\Settings;
+use App\Size;
+use App\Topping;
+use App\Topping_Price;
+use App\User_address;
+use App\ProductProductCategory;
+use App\Cake_category;
+use App\Branch;
+use App\CartGroup;
+use App\User;
+use App\DriverProfile;
+use App\User_profile;
+use App\LoyaltyPointsLog;
+use App\DeliveryArea;
+use App\RedeemLog;
+use App\Card;
+use Carbon\Carbon;
+use DB;
+use Excel;
+use File;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use JWTAuth;
+use Validator;
+use PDF;
+use Auth;
+use Illuminate\Support\Facades\Log;
+use App\Helpers\StripePayment;
+use App\Helpers\RazorpaySdk;
+use App\Helpers\NetworkPayment;
+class OrderController extends ApiBaseController
+{
+    public function downloadExcel(Request $request,$date_check)
+    {
+
+
+        if( $date_check=='tomorrow'){
+            $date=Carbon::tomorrow()->format('Y-m-d');
+          }elseif($date_check=='yesterday'){
+              $date=Carbon::yesterday()->format('Y-m-d');
+  
+          }else{
+              $date=Carbon::now()->format('Y-m-d');
+  
+          }
+        $data = Order::with('orderstatus', 'orderitems.order_item_addon_relation'
+        , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute')
+        ->whereIn('orders.order_status_id', [1,2,3,4])
+        // ->whereDate('created_at', '>=', $startDate)
+       //  ->where('id', '=', 41)
+        ->whereDate('schedule_date', $date)
+        ->get();
+            // ->map(function ($item) {
+            //     return get_object_vars($item);
+            // });
+
+        return Excel::create('ODDS', function ($excel) use ($data) {
+            $excel->sheet('mySheet', function ($sheet) use ($data) {
+                $sheet->cell('A1', function ($cell) {$cell->setValue('Order ID');});
+                $sheet->cell('B1', function ($cell) {$cell->setValue('Order Date');});
+                $sheet->cell('C1', function ($cell) {$cell->setValue('Payment Mode');});
+                $sheet->cell('D1', function ($cell) {$cell->setValue('Schedule Date');});
+                $sheet->cell('E1', function ($cell) {$cell->setValue('Schedule Time');});
+                $sheet->cell('F1', function ($cell) {$cell->setValue('Status');});
+                $sheet->cell('G1', function ($cell) {$cell->setValue('customer name');});
+                $sheet->cell('H1', function ($cell) {$cell->setValue('customer mobile');});
+                $sheet->cell('I1', function ($cell) {$cell->setValue('Area');});
+                $sheet->cell('J1', function ($cell) {$cell->setValue('customer address');});
+                $sheet->cell('K1', function ($cell) {$cell->setValue('Category');});
+                $sheet->cell('L1', function ($cell) {$cell->setValue('Description');});
+                $sheet->cell('M1', function ($cell) {$cell->setValue('Rate');});
+                $sheet->cell('N1', function ($cell) {$cell->setValue('Unit');});
+                $sheet->cell('O1', function ($cell) {$cell->setValue('Qty');});
+                $sheet->cell('P1', function ($cell) {$cell->setValue('Amount');});
+                $k=2;
+                 if (!empty($data)) {
+                    foreach ($data as $key => $value) {
+                        foreach ($value->orderitems as $key1 => $orderitem){
+                        foreach ($orderitem->order_item_addon_relation as $singleOption){
+                          
+                        $i=$k++;
+                      //  Log::info($value['order_id']);
+                     //  Log::info( $i );
+                        $sheet->cell('A' . $i, $value['order_id']);
+                        $sheet->cell('B' . $i, $value['date_of_purchase']);
+                        $sheet->cell('C' . $i, $value['payment_option']);
+                        $sheet->cell('D' . $i, $value['schedule_date']);
+                        $sheet->cell('E' . $i, $value['schedule_from']);
+                        $sheet->cell('F' . $i, ($value->orderstatus)?$value->orderstatus->title:'');
+                        $sheet->cell('G' . $i, $value['name']);
+                        $sheet->cell('H' . $i, $value['mobile']);
+                        $sheet->cell('I' . $i,$this->userArea($value['user_id']));
+                        $sheet->cell('J' . $i, $value['flat_name'].''.$value['building'].''.$value['landmark'].''.$value['mobile']);
+                        $sheet->cell('K' . $i, $this->productCategory($orderitem->product_id));
+                        $sheet->cell('L' . $i, $orderitem->item_name);
+                        $sheet->cell('M' . $i, ($singleOption->qty!=0 &&$singleOption->price!=0)?$singleOption->price/$singleOption->qty:'');
+                        $sheet->cell('N' . $i, $singleOption->title);
+                        $sheet->cell('O' . $i, $singleOption->qty);
+                        $sheet->cell('P' . $i, $singleOption->price);
+                        
+                    }
+                }
+            }
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
+
+    public function orderStoreWithCustomization(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+
+            'payment_option' => 'required',
+            'transaction_type'                         => 'required|in:takeaway,delivery',
+            // 'user_address_id'                         => 'required|integer',
+            'total_price' => 'required|numeric',
+            'schedule_date' => 'required_if:transaction_type,==,delivery',
+            'schedule_from' => 'required_if:transaction_type,==,delivery',
+            'schedule_to' => 'required_if:transaction_type,==,delivery',
+            // 'order_items.*.quantity'                 => 'required',
+            // 'order_items.*.product_id'                 => 'required|integer',
+            // 'order_items.*.quantity'                 => 'required',
+
+            'store' => 'required',
+
+
+            'pick_up_time' => 'required_if:transaction_type,==,takeaway',
+            'instant_delivery' => 'required|in:yes,no',
+
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        $total_price = round($request->total_price, 2);
+        $attributeAmount = "0";
+        $productQtyPrice = '0';
+        $addonPriceQty = '0';
+        $remarks = "";
+        $data_array=array();
+        if (isset($request->remarks)) {
+            $remarks = $request->remarks;
+        }
+        $order_items = $request->order_items;
+        $is_favorite = $request->is_favorite;
+        $product_total = "0";
+        $payment_option = $request->payment_option;
+        $addess_id = $request->user_address_id;
+        $discount_id = "0";
+        $discount_value = "0";
+        if ($request->promo_code_id) {
+            $promo_code_id = $request->promo_code_id;
+        }
+        if ($request->promo_code_value) {
+            $promo_code_value = round($request->promo_code_value, 2);
+        }
+        $instant_delivery_charge = "0";
+
+        //  $delivery    =  Settings::where('attribute_name','Delivery Charge')->first();
+        $user1 = JWTAuth::parseToken()->toUser();
+
+
+        if ($request->transaction_type && $request->transaction_type == "takeaway") {
+            $delivery_charge = "0";
+        } else {
+            $default_address = $user1->user_address->find($request->user_address_id);
+
+            //  dump($default_address->areaDetails()->exists()) ;
+            // if (!$default_address->areaDetails()->exists()) {
+            //     return  $this->sendNotOk("Sorry, Delivery not available to your location", 606);
+            // }
+            $delivery_charge1 = $default_address->areaDetails;
+
+
+
+
+            if (!$delivery_charge1) {
+                $delivery_charge = "0";
+            } else {
+                $delivery_charge = $delivery_charge1->charge;
+            }
+        }
+
+
+
+        // return $delivery_charge1;
+
+        /* Loop for order items*/
+        $addon_point_total=0;
+        foreach ($order_items as $order_item) {
+            $product_item = Cake::find($order_item['product_id']);
+           // dd( $product_item );
+           Log::info('order_item', [$order_item]);
+           Log::info('product_item', [$product_item]);
+           
+           if($product_item) {
+                $itermideateProductQtyPrice = $product_item->price * $order_item['quantity'];
+            $productQtyPrice = $productQtyPrice + $itermideateProductQtyPrice;
+            $order_item_lists = $order_item['order_item_list'];
+            $order_item_addons = $order_item['order_item_addon'];
+
+            /* Check for order addons*/
+           
+            if ($order_item_addons) {
+
+                /* Loop for order addons*/
+              //  Log::info( $addon_point_total);
+
+                foreach ($order_item_addons as $order_item_addon) {
+                    $addon = ProductAddon::find($order_item_addon['addon_id']);
+                    $addonIntermediate = $addon->price * $order_item_addon['quantity'];
+                    $addonPriceQty = $addonPriceQty + $addonIntermediate;
+                    $addon_point_total=$addon_point_total+ $addon->points;
+                    Log::info( $addon_point_total);
+                }
+          
+             
+            }  
+           }
+            
+
+            /* Loop for order order item list*/
+
+            foreach ($order_item_lists as $order_item_list) {
+                $order_item_list_attributes = $order_item_list['order_item_list_attributes']; //return $order_item_list_attributes;
+                if ($order_item_list_attributes) {
+
+                    /* Loop for order order item list atttributes*/
+
+                    foreach ($order_item_list_attributes as $order_item_list_attribute) {
+                        $order_item_list_attribute_values = $order_item_list_attribute['order_item_list_attribute_values'];
+
+                        /* Loop for order order item list atttribute values*/
+
+                        foreach ($order_item_list_attribute_values as $order_item_list_attribute_value) {
+                            $product_attribute_value = ProductItemAttributeValue::find($order_item_list_attribute_value['item_list_attribute_value_id']);
+                            $intermediate = $order_item_list_attribute_value['quantity'] * $product_attribute_value->price;
+                            $attributeAmount = $attributeAmount + $intermediate;
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        }
+
+        $product_total = $productQtyPrice + $attributeAmount + $addonPriceQty;
+        if($product_total < 10) {
+            return $this->sendNotOk('Minimum order amount should be 200', '305');
+        }
+
+        if ($payment_option == "cash on delivery") {
+            $calculated_amount = round($product_total + $delivery_charge, 2);
+        }
+        if ($payment_option == "collect") {
+            $calculated_amount = round($product_total, 2);
+        }
+        if ($payment_option == "online payment") {
+            $calculated_amount = round($product_total + $delivery_charge, 2);
+        }
+
+        if ($payment_option == "online payment") {
+            $calculated_amount = round($product_total + $delivery_charge, 2);
+        }
+
+        if ($request->instant_delivery == "yes") {
+            $instant_delivery  =  Settings::where('attribute_name','instant_delivery_charge')->first();
+            $instant_delivery_charge = $instant_delivery->attribute_value;
+            $calculated_amount        = $calculated_amount + $instant_delivery_charge;
+        }
+
+        //  Promo code : added on 11/04/2019
+        if ($request->promo_code_id) {
+            $promocode = PromoCode::where('status', 'active')
+                ->find($promo_code_id);
+            if (!$promocode) {
+                return $this->sendNotOk('Invalid promo code id', '412');
+            }
+            $to = Carbon::now();
+            $today = $to->toDateString();
+            $valid_from_result = $promocode->valid_from > $today;
+
+            if ($valid_from_result) {
+                return $this->sendNotOk('Invalid promo code', '304');
+            }
+            $valid_to_result = $today > $promocode->valid_to;
+            if ($valid_to_result) {
+                return $this->sendNotOk('Promo code expired', '305');
+            }
+
+            //      if($valid_to_result){
+            //         return  $this->sendNotOk('Promo code expired','307');
+            //  }
+            $no_of_times = $promocode->no_of_times;
+            $user1 = JWTAuth::parseToken()->toUser();
+            $used_count = Order::where('user_id', $user1->id)
+                ->where('discount_code', $promocode->code)
+                ->where('order_status_id', '<>', 0)
+                ->count();
+            if ($used_count >= $no_of_times) {
+                return $this->sendNotOk('Promo code has already been used', '306');
+            }
+
+            if ($promocode->type == "flat") {
+                $discount_value = $promocode->value;
+            }
+            if ($promocode->type == "percentage") {
+                $intermediate = $calculated_amount * $promocode->value;
+                $discount_value = round($intermediate / 100, 2);
+                // $discount_value = $intermediate/100;
+            }
+            
+            
+
+            if ($promo_code_value != $discount_value) {
+                Log::info("discounted " . $promo_code_value . ' ' . $discount_value);
+            }
+            $calculated_amount = $calculated_amount - $discount_value;
+            $discount_id = $promocode->code;
+        }
+
+       Log::info("total " . $calculated_amount . ' ' . $total_price);
+        Log::debug("calc amount " . $calculated_amount);
+        if($request->wallet=="YES"){
+            $wallet_balance=0;
+            $wallet_amount=User_profile::where('user_id',Auth::user()->id)->first();
+            if($wallet_amount->wallet){
+                $amount = round(( $wallet_amount->wallet > $calculated_amount )? $calculated_amount :$calculated_amount- $wallet_amount->wallet, 2);
+                $wallet_balance = round(($wallet_amount->wallet < $calculated_amount )? 0 :$wallet_amount->wallet - $calculated_amount, 2);
+                Log::debug("amounts " . $amount . " + " . $wallet_balance);
+                $calculated_amount = round(($wallet_amount->wallet > $calculated_amount )? 0 :$calculated_amount- $wallet_amount->wallet, 2);
+                Log::debug("calc amount new " . $calculated_amount);
+            }
+          
+        }
+       
+       //return $calculated_amount . ' ' . $total_price;
+       ///VALUE CARD CHECK
+       if($request->value_card=="YES"){
+        $card_data=Card::where('user_id',Auth::user()->id)->first();
+        
+        $amount = round(($card_data->balance > $calculated_amount )? $calculated_amount :$calculated_amount- $card_data->balance, 2);;
+        $card_balance = round(($card_data->balance < $calculated_amount )? 0 :$card_data->balance - $calculated_amount, 2);
+        Log::debug("amounts " . $amount . " + " . $card_balance);
+        $calculated_amount = round(($card_data->balance > $calculated_amount )? 0 :$calculated_amount- $card_data->balance, 2);
+        Log::debug("calc amount new " . $calculated_amount);
+        
+      
+    } Log::debug("req amount " . $total_price);
+        if ($calculated_amount == $total_price) {
+           Log::debug("price mismatch " . $total_price); 
+        }
+        //if ($calculated_amount == $total_price) {
+            $user = JWTAuth::parseToken()->toUser();
+
+            $dt = Carbon::now();
+            $date_of_purchase = $dt->toDateString();
+            //  $user_address=User_address::find($addess_id);
+            if ($request->transaction_type == "takeaway") {
+                $address_flatname = '';
+                $building = '';
+                $street = '';
+
+                $landmark = '';
+                $other_details = '';
+                $address_type = '';
+            }else{
+                if (!$default_address) {
+                    return $this->sendNotOk('Invalid Address id', '309');
+                }
+
+                if ($default_address->user_id != $user->id) {
+                    return $this->sendNotOk('No permission', '30');
+                }
+
+            $address_flatname = $default_address->flat_name;
+            $building = $default_address->building;
+            $street = $default_address->street;
+            // $address_address = $default_address->address;
+            $landmark = $default_address->landmark;
+            $other_details = $default_address->other_details;
+            $address_type = $default_address->type;
+            // $address_mobile = $user_address->mobile;
+            $space = " ";
+
+            }
+
+
+
+
+
+            //  $delivery_address= $address_flatname.$space. $address_address.$space.$landmark.$space. $other_details;
+
+            $order = new Order;
+            $order->remarks = $remarks;
+            $order->instant_delivery = $request->instant_delivery;
+            $order->instant_delivery_charge = $instant_delivery_charge;
+            // $order->source = $request->source;
+            $order->transaction_type = $request->transaction_type;
+            if ($request->transaction_type=="takeaway") {
+                $order->pick_up_time = $request->pick_up_time;
+            } else {
+                $order->schedule_date = $request->schedule_date;
+                $order->schedule_from = $request->schedule_from;
+                $order->schedule_to = $request->schedule_to;
+            }
+            if ($request->wallet=="YES") {
+                $order->wallet ="YES";
+            } else {
+                $order->wallet = "NO";
+               
+            }
+
+            if ($payment_option == "cash on delivery") {
+                $order->order_status_id = 1;
+            } elseif ($payment_option == "online payment") {
+                $order->order_status_id = 0;
+            }
+            $current_timestamp = Carbon::now()->timestamp;
+            $generated_order_id = "FS" . $current_timestamp . rand(100000, 999999);
+            //  $generated_order_id = "AE".date("Ymdhs").rand(10,99);
+            $order->order_id = $generated_order_id;
+            $order->total_price = $calculated_amount;
+            $order->actual_total = $calculated_amount + $discount_value;
+            $order->payment_option = $payment_option;
+            $order->address_type = $address_type;
+            $order->is_favorite = $is_favorite;
+            $order->date_of_purchase = $date_of_purchase;
+            $order->name = $user1->userprofile->name;
+            //  $delivery_charge    =  Settings::where('attribute_name','Delivery Charge')->first();
+            $order->delivery_charge = $delivery_charge;
+            // $order->address=$address_address;
+            $order->landmark = $landmark;
+            $order->building = $building;
+            $order->street = $street;
+            $order->address_other_details = $other_details;
+            $order->flat_name = $address_flatname;
+            $order->mobile = $user->countrycode->country_code . $user->mobileno;
+
+            $store = Branch::find($request->store);
+            if (!$store) {
+                return   $this->sendNotOk('Invalid Store',54);
+            }
+            $order->store_id = $store->id;
+            $order->store_name = $store->title;
+            if ($payment_option == "cash on delivery") {
+                $order->payment_status_id = "7";
+            }
+
+            if ($payment_option == "online payment") {
+                $order->payment_status_id = "1";
+            }
+            $order->discount_code = $discount_id;
+            $order->discount_price = $discount_value;
+               /////////////07-03-2022------------value plus add card
+               if($request->value_card =="YES"){
+                //   $amount=0;
+                //   $card_data=Card::where('user_id',Auth::user()->id)->first();
+                //   $card_balance=$card_data->balance;//card balance in db
+                //   if($card_balance< $total_price){
+                          
+                //       $card_balance=  (float)$total_price-$card_data->balance;
+                //       $amount= $total_price-$card_balance;
+                //       $card_balance=0;
+                //   }
+                //   else{
+                //       $card_balance=  $card_balance- $total_price;//
+                //       $amount=$total_price;
+                //   }
+                
+            
+                      $otp=$request->otp;
+       
+                      $user= User::find(Auth::user()->id);
+                    
+              
+                    
+                    //  $card_check=Card::where('card_no', $card_no)->where('card_uuid',$card_uuid)->first();
+                   
+                     
+                    $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobileno,$user->country_code_id ,$otp);
+
+                    if ($otp_exist['status'] == "smserror") {
+                        return $this->sendNotOk('Invalid OTP', '303');
+                    }else{
+        
+                          
+                       $card_data->balance= $card_balance;
+                       $card_data->save();
+                       $redeem_log=new RedeemLog();
+                       $redeem_log->card_id= $card_data->id;
+                       $redeem_log->amount=$amount;
+                       $redeem_log->user_id=Auth::user()->id;
+                       $redeem_log->outlet_code=($request->outlet_code)?$request->outlet_code:Null;
+                       $redeem_log->created_on=Carbon::now();
+                       $redeem_log->method='deduct';
+                       $redeem_log->type='value_plus_card';
+                       $redeem_log->mode=$request->source;
+                       $redeem_log->invoice_no=$generated_order_id;
+                       $redeem_log->save();
+                      }
+                   
+               }
+               if($request->value_card=="YES"){
+                   $order->value_card_amount =$amount;
+       
+               }
+       /////////////////////////////////////////// 
+            // $order->total_price=$calculated_amount;
+            if ($user->orders()->save($order)) {
+                $data_array['points']= $addon_point_total;
+                $data_array['id']=  $order->id;
+                $data_array['order_id']= $order->order_id;
+                if($request->wallet=="YES" && $payment_option == "cash on delivery"){
+                    $user_profile_wallet=User_profile::where('user_id',Auth::user()->id)->first();
+                    $point_log_amount=($user_profile_wallet->wallet>$wallet_balance)?$user_profile_wallet->wallet-$wallet_balance:$wallet_balance-$user_profile_wallet->wallet;
+                    LoyaltyPointsLog::Create(
+                        [
+                            'user_id'           => Auth::user()->id,
+                            'type'            => 'redeem',
+                            'order_id'            => $order->id,
+                            'points'  => "-".$point_log_amount,
+                            'created_on'  => date("Y-m-d H:i:s")
+                        ]
+                    );   
+                    
+                    $user_profile_wallet->wallet= $wallet_balance;
+                    $user_profile_wallet->save();
+                  
+                }
+                if( $payment_option == "cash on delivery"){
+                 LoyaltyPointsLog::Create(
+                     [
+                         'user_id'           => Auth::user()->id,
+                         'type'            => 'purchase',
+                         'order_id'            => $order->id,
+                         'points'  => $addon_point_total,
+                         'created_on'  => date("Y-m-d H:i:s")
+                     ]
+                 );
+                 $user_profile=User_profile::where('user_id',Auth::user()->id)->first();
+
+                $user_profile->wallet= $user_profile->wallet+$addon_point_total;
+                $user_profile->save();
+                }
+                $st_track = new Order_status_track;
+                $st_track->order_status_id = $order->order_status_id;
+                $st_track->updated_user_id = $user1->id;
+                $order->orderStatusTrack()->save($st_track);                
+
+                foreach ($order_items as $order_item) {
+                    $product_item = Cake::find($order_item['product_id']);
+                    if($product_item) {
+                    $ordered_item = new Order_item;
+                    $ordered_item->item_name = $product_item->title;
+                    $ordered_item->code = $product_item->code;
+                    $ordered_item->product_id = $product_item->id;
+                    $ordered_item->description = $product_item->description;
+                    $ordered_item->qty = $order_item['quantity'];
+                    $ordered_item->price = $order_item['quantity'] * $product_item->price;
+                    $itemImage = $product_item->image;
+
+                    $imageName = $product_item->image;
+
+                    $ordered_item->image = $imageName;
+
+                    $order_item_save = $order->orderitems()->save($ordered_item);
+
+                    if (!$order_item_save) {
+                        return $this->sendNotOk('Something went wrong', '30');
+                    }
+
+                    if ($order_item['order_item_addon']) {
+                        $order_addons = $order_item['order_item_addon'];
+                        foreach ($order_addons as $order_addon) {
+                            $addon = ProductAddon::with('addon_details')
+                                ->find($order_addon['addon_id']);
+                            // return $addon;
+                            $ordered_addon = new OrderItemListAddon;
+                            $ordered_addon->title = $addon->addon_details->title;
+
+                            // $ordered_addon->code =  $addon->addon_details->code;
+                            $ordered_addon->code = $addon->code;
+                            $ordered_addon->qty = $order_addon['quantity'];
+                            $ordered_addon->price = $addon->price * $order_addon['quantity'];
+                            $order_item_save->order_item_addon_relation()->save($ordered_addon);
+
+                        }
+                    }
+
+                    if ($order_item['order_item_list']) {
+                        $order_item_lists = $order_item['order_item_list'];
+                        foreach ($order_item_lists as $order_item_list) {
+                            $ordered_item_list = new OrderItemList;
+                            $product_item_list = ProductItem::with('item_details')
+                                ->find($order_item_list['item_list_id']);
+
+                            $ordered_item_list->title = $product_item_list->item_details->title;
+                            $ordered_item_list->code = $product_item_list->item_details->code;
+                            $ordered_item_list->qty = $order_item_list['quantity'];
+                            $order_item_list_save = $order_item_save->order_item_list_relation()->save($ordered_item_list);
+                            if ($order_item_list['order_item_list_attributes']) {
+                                $order_item_list_attributes = $order_item_list['order_item_list_attributes'];
+                                foreach ($order_item_list_attributes as $order_item_list_attribute) {
+                                    $product_item_list_attribute = ProductItemAttribute::with('attribute_details')
+                                        ->find($order_item_list_attribute['item_list_attribute_id']);
+                                    $ordered_item_list_attribute = new OrderItemListAttribute;
+                                    $ordered_item_list_attribute->title = $product_item_list_attribute->attribute_details->title;
+                                    $order_item_list_attribute_save = $order_item_list_save->order_item_list_attribute_relation()->save($ordered_item_list_attribute);
+
+                                    if ($order_item_list_attribute['order_item_list_attribute_values']) {
+                                        $order_item_list_attribute_values = $order_item_list_attribute['order_item_list_attribute_values'];
+                                        foreach ($order_item_list_attribute_values as $order_item_list_attribute_value) {
+                                            $ordered_item_list_attribute_value = new OrderItemListAttributeValue;
+                                            $product_item_list_attribute_value = ProductItemAttributeValue::with('attribute_value_details')
+                                                ->find($order_item_list_attribute_value['item_list_attribute_value_id']);
+                                            $ordered_item_list_attribute_value->title = $product_item_list_attribute_value->attribute_value_details->title;
+                                            $ordered_item_list_attribute_value->code = $product_item_list_attribute_value->attribute_value_details->code;
+                                            $ordered_item_list_attribute_value->qty = $order_item_list_attribute_value['quantity'];
+                                            $ordered_item_list_attribute_value->price = $product_item_list_attribute_value->price * $order_item_list_attribute_value['quantity'];
+                                            $order_item_list_attribute_value_save = $order_item_list_attribute_save->order_item_list_attribute_value_relation()->save($ordered_item_list_attribute_value);
+
+                                        }
+                                    }
+
+                                }
+
+                            }
+
+                        }
+
+                    }
+                    }
+
+                }
+
+                //Notification
+
+                if ($order) {
+                    if ($payment_option == "cash on delivery") {
+
+                        //sms
+                        // $fullMobNo = 9744536000;
+                        // $mesg = "New order  ".$order->order_id ." is placed";
+                        // $result = (new CommonController)->sendOrderSMS($fullMobNo, $mesg);
+                        //  $xmlgenerate = true;
+                        $NotTitle = 'Order Status';
+                        $Notmessage = 'Your Order with Order No : ' . $order->order_id . ' has been  Placed';
+
+                        $notification = new Notification;
+                        $notification->title = $NotTitle;
+                        $notification->type = 'order';
+                        $notification->common_id = $order->id;
+                        $notification->description = $Notmessage;
+                        $notification->date_of_notification = $date_of_purchase;
+                        $notification->image = $imageName;
+
+                        $notification->status = 'unread';
+                        $notificationCreate = $user->notifications()->save($notification);
+
+                        $androidTokens = Device_token::where('user_id', $user->id)
+                            ->where('device', 'android')
+                            ->first();
+
+                        if ($androidTokens) {
+                            $fields['registration_ids'][] = $androidTokens->token;
+                            Log::info("Order Status", [$androidTokens->token]);
+
+                            $fields['data']['title'] = $NotTitle;
+                            $fields['data']['message'] = $Notmessage;
+                            // $fields['data']['image'] = "http://www.cgtindia.in/au/api/public/files/catalog/alloy_1.png";
+                            $fields['data']['type'] = 'order';
+                            $fields['data']['id'] = $notificationCreate->id;
+                            $fields['data']['order_id'] = $order->id;
+                            $fields['data']['user_id'] = $user->id;
+
+                            // dump($fields);
+
+                            $url = 'https://fcm.googleapis.com/fcm/send';
+
+                            //building headers for the request
+                            $headers = array(
+                                'Authorization: key =' . config('constants.ChickingAndroid.apiKey'),
+                                'Content-Type:  application/json'
+                            );
+
+                            //Initializing curl to open a connection
+                            $ch = curl_init();
+
+                            //Setting the curl url
+                            curl_setopt($ch, CURLOPT_URL, $url);
+
+                            //setting the method as post
+                            curl_setopt($ch, CURLOPT_POST, true);
+
+                            //adding headers
+                            curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+                            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+                            //disabling ssl support
+                            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+                            //adding the fields in json format
+                            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($fields));
+
+                            //finally executing the curl request
+                            $result6 = curl_exec($ch);
+
+                            // print_r($result6);
+
+                            if ($result6 === false) {
+                                $json['fcm'] = curl_error($ch);
+                            }
+
+                            //Now close the connection
+                            curl_close($ch);
+                        }
+
+                        $iosTokens = Device_token::where('user_id', $user->id)
+                            ->where('device', 'ios')
+                            ->first();
+
+                        if ($iosTokens) {
+                            $iosfields['registration_ids'][] = $iosTokens->token;
+                            Log::info("Order Status", [$iosTokens->token]);
+
+                            $iosfields['notification']['body'] = $Notmessage;
+                            $iosfields['notification']['title'] = $NotTitle;
+
+                            $iosfields['data']['title'] = $NotTitle;
+                            $iosfields['data']['message'] = $Notmessage;
+                            $iosfields['data']['type'] = 'order';
+                            $iosfields['data']['id'] = $notificationCreate->id;
+                            $iosfields['data']['order_id'] = $order->id;
+                            $iosfields['data']['user_id'] = $user->id;
+
+                            $urlios = 'https://fcm.googleapis.com/fcm/send';
+
+                            //for android
+
+                            //building headers for the request
+                            $headersios = array(
+                                'Authorization: key =' . config('constants.ChickingIOS.apiKey'),
+                                'Content-Type:  application/json',
+                            );
+
+                            //Initializing curl to open a connection
+                            $chios = curl_init();
+
+                            //Setting the curl url
+                            curl_setopt($chios, CURLOPT_URL, $urlios);
+
+                            //setting the method as post
+                            curl_setopt($chios, CURLOPT_POST, true);
+
+                            //adding headers
+                            curl_setopt($chios, CURLOPT_HTTPHEADER, $headersios);
+                            curl_setopt($chios, CURLOPT_RETURNTRANSFER, true);
+
+                            //disabling ssl support
+                            curl_setopt($chios, CURLOPT_SSL_VERIFYPEER, false);
+
+                            //adding the fields in json format
+                            curl_setopt($chios, CURLOPT_POSTFIELDS, json_encode($iosfields));
+
+                            //finally executing the curl request
+                            $result67 = curl_exec($chios);
+                            //   print_r($result67);
+                            if ($result67 === false) {
+                                $json['fcm'] = curl_error($chios);
+                            }
+
+                            //Now close the connection
+                            curl_close($chios);
+                        }
+
+                         $managerNotification = (new NotificationController)->sendNotificationToManager($order->id,$imageName);
+
+                        // $xmlgenerate = (new CommonController)->xmlGenerate($order->id);
+                        if (true) {
+                            //  $urlfrom = Storage::url('/xml/'.$order->order_id.'.xml');
+                            // $old_path = public_path().'/xml/'.$order->order_id.'.xml';
+                            // $new_path = public_path().'/js/'.$order->order_id.'.xml';
+                            // Storage::disk('videos')->move($old_path, $new_path);
+                            // $move = File::move($old_path, $new_path);
+                            $cartProducts=CartGroup::where('user_id',$user->id)->delete();
+                            return $this->sendOk( $data_array, 'Order Added Successfully', '301');
+                        } else {
+                            return $this->sendNotOk('Something went Wrong', '308');
+                        }
+                    } else if ($payment_option == "online payment") {
+                        if($user1->countrycode->paymentGatewayData->name =='stripe'){
+                            return StripePayment::stripeIntent( $order->id,$user1);
+                        }else if($user1->countrycode->paymentGatewayData->name =='razorpay'){
+
+                            return RazorpaySdk::razorpayIntent( $order->id,$user1);
+
+                        }else if($user1->countrycode->paymentGatewayData->name =='network_payment'){
+
+                            return NetworkPayment::networkPaymentIntent( $order->id,$user1);
+
+                        }
+                        
+                        else{
+
+                            return $this->sendStatus('pending', $order->id, 'Order Added Successfully,Payment pending', '308');
+
+                        }
+                        //return redirect()->route('processPayment',$order->id);
+                    }
+
+                }
+
+            }
+
+        //}
+
+        //return $this->sendNotOk('Total Price Mismatch', '303');
+
+        // return $order_items['0'];
+
+    }
+
+    /**
+     * List all orders of a purticular user
+     * URL: http://localhost:8003/api/listOrders
+     * METHOD: GET
+     *
+     * @return \Illuminate\Http\Response
+     */
+    public function listOrders()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $user_orders = Order::with('orderstatus:id,title',
+            'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id',
+            'orderitems.order_item_addon_relation:id,order_item_id,title,qty,price,code',
+            'orderitems.order_item_list_relation:id,order_item_id,title,qty,code',
+            'orderitems.order_item_list_relation.order_item_list_attribute_relation:id,order_item_list_id,title',
+            'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation:id,order_item_list_attribute_id,title,qty,price,code')
+            ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total','schedule_date','schedule_from','schedule_to')
+            ->where('user_id', $user->id)
+            ->orderBy('id', 'DESC')
+            ->get();
+        if ($user_orders->isEmpty()) {
+            return $this->sendNotOk('There is no orders', '301');
+        }
+        return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
+
+    }
+
+    /**
+     * Display a listing of the food banners
+     *
+     *
+     * URL: http://localhost:8003/api/listOnGoingOrders
+     *
+     * METHOD: GET
+     *
+     * @return \Illuminate\Http\Response
+     */
+
+    public function listOnGoingOrders()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // $user_orders =  Order::with('orderstatus')
+        // ->where('user_id',$user->id)
+        // ->where('order_status_id','!=','5')
+        // ->orwhere('order_status_id','!=','6')
+
+        // ->orderBy('id','DESC')
+        // ->get();
+
+        $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
+            // ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to')
+            ->with(['branch.city.country'])
+            ->where('user_id', '=', $user->id)->whereIn('order_status_id', [1,3, 4,2])
+            ->orderBy('id', 'DESC')
+            ->get();
+        if ($user_orders->isEmpty()) {
+            return $this->sendNotOk('There is no orders', '301');
+        }
+        return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
+
+    }
+/**
+ * Display a listing of the food banners
+ *
+ *
+ * URL: http://localhost:8003/api/listPastOrders
+ *
+ * METHOD: GET
+ *
+ * @return \Illuminate\Http\Response
+ */
+
+    public function listPastOrders()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // $user_orders =  Order::with('orderstatus')
+        // ->where('user_id',$user->id)
+        // ->where('order_status_id','!=','5')
+        // ->orwhere('order_status_id','!=','6')
+
+        // ->orderBy('id','DESC')
+        // ->get();
+
+        $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
+            // ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to')
+            ->with(['branch.city.country'])
+            ->where('user_id', '=', $user->id)->whereIn('order_status_id', [5, 6])
+            ->orderBy('id', 'DESC')
+            ->get();
+        if ($user_orders->isEmpty()) {
+            return $this->sendNotOk('There is no orders', '301');
+        }
+        return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
+
+    }
+
+/**
+ * Display a listing of the food banners
+ *
+ *
+ * URL: http://localhost:8003/api/listFavoriteOrders
+ *
+ * METHOD: GET
+ *
+ * @return \Illuminate\Http\Response
+ */
+
+    public function listFavoriteOrders()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // $user_orders =  Order::with('orderstatus')
+        // ->where('user_id',$user->id)
+        // ->where('order_status_id','!=','5')
+        // ->orwhere('order_status_id','!=','6')
+
+        // ->orderBy('id','DESC')
+        // ->get();
+
+        $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
+            ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to')
+            ->where('user_id', '=', $user->id)->where('is_favorite', 'yes')
+            ->whereIn('order_status_id', [1, 4, 5, 6])
+            ->orderBy('id', 'DESC')
+            ->get();
+        if ($user_orders->isEmpty()) {
+            return $this->sendNotOk('There is no orders', '301');
+        }
+        return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
+
+    }
+
+    /**
+     * List an orders of a purticular user
+     * URL: http://localhost:8003/api/listOrderbyID/{id}
+     * METHOD: GET
+     *
+     * @return \Illuminate\Http\Response
+     */
+    public function listOrderbyID($id)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $user_orders = Order::with('orderstatus:id,title', 'branch:id,title,currency',
+            'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id,customized',
+            'orderitems.product:id,type',
+            'orderitems.order_item_addon_relation:id,order_item_id,title,qty,price,code',
+            'orderitems.order_item_list_relation:id,order_item_id,title,qty,code',
+            'orderitems.order_item_list_relation.order_item_list_attribute_relation:id,order_item_list_id,title',
+            'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_WithSelected:id,order_item_list_attribute_id,title,qty,price,code',
+            'user:id,mobileno', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute','orderitems.order_return_item','orderReturn')
+            ->with(['branch.city.country'])
+            // ->select('id', 'user_id', 'order_status_id','orders.assigned_to', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'building', 'street', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to', 'transaction_type')
+            ->find($id);
+
+           
+            $new_date =  Carbon::parse($user_orders->created_at);
+    
+           
+            
+            if(!empty($user_orders->orderReturn)){
+        
+
+                    $user_orders->return_value = true;
+    
+            }else{
+                if(!$new_date->addDay()->gte(Carbon::now())){
+
+                    $user_orders->return_value = true;
+    
+                }
+                else{
+                    $user_orders->return_value = false;
+                }
+            }
+            
+            // $user_orders->created_at = Carbon::createFromFormat('Y-m-d H:i:s', $user_orders->created_at)->setTimezone('Asia/Dubai');
+
+           
+        if (!$user_orders) {
+            return $this->sendNotOk('There is no such orders', '303');
+        }
+    //    dd($user_orders->orderstatus->title);
+    
+  
+        if ($user_orders->orderstatus) {
+            $delivery_boy_details=array();
+            if($user_orders->orderstatus->title=="Intransit"){
+                $profile = DriverProfile::where('driver_id',$user_orders->assigned_to)->first();
+                if(  $profile){
+                    $mobile=User::find($user_orders->assigned_to);
+                    $delivery_boy_details['name']= $profile->name; 
+                    $delivery_boy_details['mobile']= $mobile->mobileno; 
+                    $delivery_boy_details['photo']= $profile->photo;
+                    $delivery_boy_details['vaccinated']= $profile->vaccinated; 
+                    $delivery_boy_details['temperature']= $profile->temperature; 
+                    $user_orders->delivery_boy_details=$delivery_boy_details;
+                 //   array_push((array)  $user_orders,$delivery_boy_details);
+                }
+           
+            }
+        }
+       
+        if ($user->id != $user_orders->user_id) {
+            return $this->sendNotOk('No permission', '301');
+        }
+        // $datas=json_encode($user_orders);
+        // $data_array=json_decode($datas);
+        //  $data_array->new_stuff = $delivery_boy_details;
+        //  dd($data_array);
+        // array_push( (array)$data_array,$delivery_boy_details);
+      
+      //  dd($response);
+        return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
+
+    }
+// Track order status
+    public function getOrderStatusbyID($id)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $user_order_statuses = DB::table('order_status_tracks as ost')
+        ->where('ost.order_id', $id)
+        ->leftJoin('order_statuses as os', 'os.id', '=', 'ost.order_status_id')
+        ->leftJoin('orders as o', 'o.id', '=', 'ost.order_id') 
+        ->select('os.title as order_status',
+        'o.user_id as user_id',
+        'ost.created_at as order_status_updated_at'
+        )
+        ->get();
+        if (!$user_order_statuses) {
+            return $this->sendNotOk('There is no such orders', '303');
+        }
+
+        if ($user->id != $user_order_statuses[0]->user_id) {
+            return $this->sendNotOk('No permission', '301');
+        }
+
+        return $this->sendOk($user_order_statuses, 'Order Statuses Fetched Successfully', '302');
+
+    }    
+
+    public function orderItemShow($id)
+    {
+
+        $order_details = Order_item::with('options')->find($id);
+
+        if (!$order_details) {
+            return $this->sendNotOk('There is no such orders', '303');
+        }
+        return $this->sendOk($order_details, 'Order Fetched Successfully', '302');
+
+    }
+
+    /**
+     * Display a listing of the resource. - Orders
+     *
+     * @return \Illuminate\Http\Response
+     *
+     * http://localhost:8003/api/orderList
+     * METHOD: GET
+     *
+     */
+    public function orderLists()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->whereNotIn('order_status_id', [0])
+            ->orderBy('id', 'DESC')
+            ->paginate(20)->toArray();
+
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function ordersearchLists($id)
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->whereNotIn('order_status_id', [0])
+            ->where('order_id', 'LIKE', '%' . $id . '%')
+            ->orderBy('id', 'DESC')
+            ->paginate(20)->toArray();
+
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function orderList()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->whereNotIn('order_status_id', [0])
+            ->orderBy('id', 'DESC')
+            ->get();
+
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function pendingorderList()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->where('order_status_id', 0)
+            ->where('payment_status_id', 1)
+            ->orderBy('id', 'DESC')
+            ->get();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function pendingorderLists()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->where('order_status_id', 0)
+            ->where('payment_status_id', 1)
+            ->orderBy('id', 'DESC')
+            ->paginate(20)->toArray();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function pendingordersearchLists($id)
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->where('order_status_id', 0)
+            ->where('payment_status_id', 1)
+            ->where('order_id', 'LIKE', '%' . $id . '%')
+            ->orderBy('id', 'DESC')
+            ->paginate(20)->toArray();
+
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function cancelledorderList()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->where('order_status_id', 6)
+            ->orderBy('id', 'DESC')
+            ->get();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function cancelledorderLists()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->where('order_status_id', 6)
+            ->orderBy('id', 'DESC')
+            ->paginate(20)->toArray();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function cancelledordersearchLists($id)
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->where('order_status_id', 6)
+            ->where('order_id', 'LIKE', '%' . $id . '%')
+            ->orderBy('id', 'DESC')
+            ->paginate(20)->toArray();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function ongoingorderList()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->whereIn('order_status_id', [1, 2, 3, 4])
+            ->orderBy('id', 'DESC')
+            ->get();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function ongoingorderLists()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->whereIn('order_status_id', [1, 2, 3, 4])
+            ->orderBy('id', 'DESC')
+            ->paginate(100)->toArray();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function ongoingordersearchLists($id)
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->whereIn('order_status_id', [1, 2, 3, 4])
+            ->where('order_id', 'LIKE', '%' . $id . '%')
+            ->orderBy('id', 'DESC')
+            ->paginate(20)->toArray();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function pastorderList()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->where('order_status_id', 5)
+            ->orderBy('id', 'DESC')
+            ->get();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function pastorderLists()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->where('order_status_id', 5)
+            ->orderBy('id', 'DESC')
+            ->paginate(20)->toArray();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function pastordersearchLists($id)
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->where('order_status_id', 5)
+            ->where('order_id', 'LIKE', '%' . $id . '%')
+            ->orderBy('id', 'DESC')
+            ->paginate(20)->toArray();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function paymentfailedorderList()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->whereNotIn('payment_status_id', [1, 2, 7])
+            ->orderBy('id', 'DESC')
+            ->get();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function paymentfailedorderLists()
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->whereNotIn('payment_status_id', [1, 2, 7])
+            ->orderBy('id', 'DESC')
+            ->paginate(20)->toArray();
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    public function paymentfailedordersearchLists($id)
+    {
+
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+            ->whereNotIn('payment_status_id', [1, 2, 7])
+            ->where('order_id', 'LIKE', '%' . $id . '%')
+            ->orderBy('id', 'DESC')
+            ->paginate(20)->toArray();
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+
+    }
+
+    /*
+     *order status update
+     *
+     * @return \Illuminate\Http\Response
+     *
+     * http://localhost:8003/api/orderStatusUpdate/{id}
+     * METHOD: GET
+     *JSON INPUT FORMAT
+
+    {
+
+    "status": "active",
+    "order_status_id" : 1
+    }
+
+     */
+    public function orderStatusUpdate(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        $order = Order::with('orderitems')->find($id);
+
+        if (!$order) {
+            return $this->sendNotOk('Invalid ID', '304');
+        }
+        $image1 = $order->orderitems->last()->image;
+        $order_status = Order_status::find($request->status);
+        $order->orderstatus()->associate($order_status);
+        $saved = $order->save();
+
+        //notification
+        $user = JWTAuth::parseToken()->toUser();
+
+        $update_status_arr = [
+            'status'=>0,
+        ];
+        $update_status = Order_status_track::where('order_id', $id)->update($update_status_arr);
+        // $update_status->status = 0;
+        // $update_status->save();
+
+        $track = new Order_status_track;
+        $track->order_id = $id;
+        $track->order_status_id = $request->status;
+        $track->updated_user_id = $user->id;
+        $save_track = $track->save();
+
+        if ($saved) {
+            $NotTitle = 'Order Status';
+
+            if ($order_status->title === "Intransit") {
+                $Notmessage = 'Your Order with Order No : ' . $order->order_id . ' is in transit and will arrive shortly.';
+            } else if ($order_status->title === "Placed") {
+                $Notmessage = 'Your Order with Order No : ' . $order->order_id . ' has been placed successfully.';
+            } else if ($order_status->title === "Confirmed") {
+                $Notmessage = 'Your Order with Order No : ' . $order->order_id . ' has been Confirmed.';
+            } else if ($order_status->title === "Packed") {
+                $Notmessage = 'Your Order with Order No : ' . $order->order_id . ' has packed and will arrive shortly..';
+            } else if ($order_status->title === "Delivered") {
+                $Notmessage = 'Your Order with Order No : ' . $order->order_id . ' has been delivered successfully..';
+            } else if ($order_status->title === "Delivered") {
+                $Notmessage = 'Your Order with Order No : ' . $order->order_id . ' has been delivered successfully..';
+            } else if ($order_status->title === "Cancelled") {
+                $Notmessage = 'Your Order with Order No : ' . $order->order_id . ' has been cancelled..';
+            } else {
+                $Notmessage = 'Your Order with Order No : ' . $order->order_id . ' is ' . $order_status->title;
+            }
+
+            $notification = new Notification;
+            $notification->title = $NotTitle;
+            $to = Carbon::now();
+            $today = $to->toDateString();
+            $notification->date_of_notification = $today;
+            $notification->type = 'order';
+            $notification->common_id = $order->id;
+            $notification->description = $Notmessage;
+            $notification->image = $image1;
+            $notification->status = 'unread';
+            $notificationCreate = $user->notifications()->save($notification);
+
+            $androidTokens = Device_token::where('user_id', $order->user_id)
+                ->where('device', 'android')
+                ->first();
+
+            if ($androidTokens) {
+                $fields['registration_ids'][] = $androidTokens->token;
+
+                $fields['data']['title'] = $NotTitle;
+                $fields['data']['message'] = $Notmessage;
+                // $fields['data']['image'] = "http://www.cgtindia.in/au/api/public/files/catalog/alloy_1.png";
+                $fields['data']['type'] = 'order';
+                $fields['data']['id'] = $notificationCreate->id;
+                $fields['data']['order_id'] = $order->id;
+                $fields['data']['user_id'] = $order->user_id;
+
+                // dd($fields);
+
+                $url = 'https://fcm.googleapis.com/fcm/send';
+
+                //building headers for the request
+                $headers = array(
+                    'Authorization: key =' . config('constants.ChickingAndroid.apiKey'),
+                    'Content-Type:  application/json',
+                );
+
+                //Initializing curl to open a connection
+                $ch = curl_init();
+
+                //Setting the curl url
+                curl_setopt($ch, CURLOPT_URL, $url);
+
+                //setting the method as post
+                curl_setopt($ch, CURLOPT_POST, true);
+
+                //adding headers
+                curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+                //disabling ssl support
+                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+                //adding the fields in json format
+                curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($fields));
+
+                //finally executing the curl request
+                $result6 = curl_exec($ch);
+
+                // print_r($result6);
+
+                if ($result6 === false) {
+                    $json['fcm'] = curl_error($ch);
+                }
+
+                //Now close the connection
+                curl_close($ch);
+            }
+
+            $iosTokens = Device_token::where('user_id', $order->user_id)
+                ->where('device', 'ios')
+                ->first();
+
+            if ($iosTokens) {
+                $iosfields['registration_ids'][] = $iosTokens->token;
+
+                $iosfields['notification']['body'] = $Notmessage;
+                $iosfields['notification']['title'] = $NotTitle;
+
+                $iosfields['data']['title'] = $NotTitle;
+                $iosfields['data']['message'] = $Notmessage;
+                $iosfields['data']['type'] = 'order';
+                $iosfields['data']['id'] = $notificationCreate->id;
+                $iosfields['data']['order_id'] = $order->id;
+                $iosfields['data']['user_id'] = $order->user_id;
+
+                $urlios = 'https://fcm.googleapis.com/fcm/send';
+
+                //for android
+
+                //building headers for the request
+                $headersios = array(
+                    'Authorization: key =' . config('constants.ChickingIOS.apiKey'),
+                    'Content-Type:  application/json',
+                );
+
+                //Initializing curl to open a connection
+                $chios = curl_init();
+
+                //Setting the curl url
+                curl_setopt($chios, CURLOPT_URL, $urlios);
+
+                //setting the method as post
+                curl_setopt($chios, CURLOPT_POST, true);
+
+                //adding headers
+                curl_setopt($chios, CURLOPT_HTTPHEADER, $headersios);
+                curl_setopt($chios, CURLOPT_RETURNTRANSFER, true);
+
+                //disabling ssl support
+                curl_setopt($chios, CURLOPT_SSL_VERIFYPEER, false);
+
+                //adding the fields in json format
+                curl_setopt($chios, CURLOPT_POSTFIELDS, json_encode($iosfields));
+
+                //finally executing the curl request
+                $result67 = curl_exec($chios);
+
+                if ($result67 === false) {
+                    $json['fcm'] = curl_error($chios);
+                }
+
+                //Now close the connection
+                curl_close($chios);
+            }
+
+            return $this->sendOk($order, 'Order status Updated Successfully', '309');
+        }
+
+        return $this->sendNotOk('We Cannot Process Your Request', '308');
+
+    }
+
+    public function updateScheduledDateTime(Request $request, $id)
+    {
+        $order = Order::find($id);
+        if($request->date_scheduled != "undefined"){
+            $order->schedule_date = $request->date_scheduled;
+        }
+        if($request->scheduled_from != "undefined"){
+            $order->schedule_from = $request->scheduled_from;
+        }
+        if($request->scheduled_to != "undefined"){
+            $order->schedule_to = $request->scheduled_to;
+        } 
+        if($order){
+            $update = $order->save();
+            return $this->sendOk($update, 'Order Schedule Updated Successfully', '309');
+        }else{
+            return $this->sendNotOk('We Cannot Process Your Request', '308');
+        }               
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     *
+     * @param  \App\Order  $order
+     * @return \Illuminate\Http\Response
+     */
+    public function orderView($id)
+    {
+
+        $orders = Order::with('orderstatus', 'orderitems.options', 'user.userprofile')->find($id);
+
+        if (!$orders) {
+            return $this->sendNotOk('There is no such orders', '303');
+        }
+        return $this->sendOk($orders, 'Order Fetched Successfully', '302');
+
+    }
+    /**
+     * Update the specified resource in storage.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \App\Order  $order
+     * @return \Illuminate\Http\Response
+     */
+    public function orderStatusList()
+    {
+        $status = Order_status::all();
+        return $this->sendOk($status->take(6), 'Orders status fetched Successfully', '304');
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     *
+     * @param  \App\Order  $order
+     * @return \Illuminate\Http\Response
+     */
+    public function orderDestroy($id)
+    {
+        $order = Order::find($id);
+        if (!$order) {
+            return $this->sendNotOk('Invalid ID', '304');
+        }
+
+        if ($order->delete()) {
+            return $this->sendResponse('Order deleted Successfully', '309');
+        }
+    }
+
+    public function DisplayOrderbyID($id)
+    {
+        //  $user = JWTAuth::parseToken()->toUser();
+
+        $user_orders = Order::with('orderstatus', 'orderitems.order_item_addon_relation'
+            , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute')->find($id);
+        if (!$user_orders) {
+            return $this->sendNotOk('There is no such orders', '303');
+        }
+
+        // if($user->id!=$user_orders->user_id)
+        // {
+        //     return  $this->sendNotOk('No permission','301');
+        // }
+
+        return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
+
+    }
+
+    public function orderStatusTesting()
+    {
+        // $current_time = Carbon::now();
+        // $current_date = $current_time->toDateString();
+
+        // $datetime_from = (new Carbon($current_time))->subMinutes(23)->toTimeString();
+        //         $orders = Order::with(['orderstatus' => function ($query) {
+        //             $query->where('title','Placed');
+        //             }])
+        //          //   ->where('created_at', '<', Carbon::now()->subMinutes(20)->toDateTimeString())
+        // //          ->whereBetween('created_at',[ Carbon::now()->subMinutes(17)->toDateTimeString(), Carbon::now()->subMinutes(13)->toDateTimeString()])
+        // //    // ->orWhere('created_at', '>', Carbon::now()->subMinutes(25)->toDateTimeString())
+        // //             ->where('order_status_id','1')
+        // //           //  ->get();
+        //             ->update(['order_status_id' => 2]);
+
+        // $time =Carbon::now()->subMinutes(1)->toDateTimeString();
+        $placedOrders = Order::with('orderstatus')
+            ->where('order_status_id', 1)
+            ->where('created_at', '<', Carbon::now()->subMinutes(15)->toDateTimeString())
+            ->get();
+        if ($placedOrders->isNotEmpty()) {
+            foreach ($placedOrders as $placedOrder) {
+                $NotTitle = 'Order Status';
+                $Notmessage = 'Your Order with Order No : ' . $placedOrder->order_id . ' is in transit and will arrive shortly.';
+
+                $notification = new Notification;
+                $notification->title = $NotTitle;
+                $to = Carbon::now();
+                $today = $to->toDateString();
+                $notification->date_of_notification = $today;
+                $notification->type = 'order';
+                $notification->common_id = $placedOrder->id;
+                $notification->description = $Notmessage;
+                $notification->image = 'sample.jpg';
+                $notification->status = 'unread';
+                $notification->user_id = $placedOrder->user_id;
+                $notificationCreate = $notification->save();
+
+                $androidTokens = Device_token::where('user_id', $placedOrder->user_id)
+                    ->where('device', 'android')
+                    ->first();
+
+                if ($androidTokens) {
+                    $fields['registration_ids'][] = $androidTokens->token;
+
+                    $fields['data']['title'] = $NotTitle;
+                    $fields['data']['message'] = $Notmessage;
+                    // $fields['data']['image'] = "http://www.cgtindia.in/au/api/public/files/catalog/alloy_1.png";
+                    $fields['data']['type'] = 'order';
+                    $fields['data']['id'] = $notification->id;
+                    $fields['data']['order_id'] = $placedOrder->id;
+                    $fields['data']['user_id'] = $placedOrder->user_id;
+
+                    // dd($fields);
+
+                    $url = 'https://fcm.googleapis.com/fcm/send';
+
+                    //building headers for the request
+                    $headers = array(
+                        'Authorization: key =' . config('constants.ChickingAndroid.apiKey'),
+                        'Content-Type:  application/json',
+                    );
+
+                    //Initializing curl to open a connection
+                    $ch = curl_init();
+
+                    //Setting the curl url
+                    curl_setopt($ch, CURLOPT_URL, $url);
+
+                    //setting the method as post
+                    curl_setopt($ch, CURLOPT_POST, true);
+
+                    //adding headers
+                    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+                    //disabling ssl support
+                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+                    //adding the fields in json format
+                    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($fields));
+
+                    //finally executing the curl request
+                    $result6 = curl_exec($ch);
+
+                    // print_r($result6);
+
+                    if ($result6 === false) {
+                        $json['fcm'] = curl_error($ch);
+                    }
+
+                    //Now close the connection
+                    curl_close($ch);
+                }
+
+                $iosTokens = Device_token::where('user_id', $placedOrder->user_id)
+                    ->where('device', 'ios')
+                    ->first();
+
+                if ($iosTokens) {
+                    $iosfields['registration_ids'][] = $iosTokens->token;
+
+                    $iosfields['notification']['body'] = $Notmessage;
+                    $iosfields['notification']['title'] = $NotTitle;
+
+                    $iosfields['data']['title'] = $NotTitle;
+                    $iosfields['data']['message'] = $Notmessage;
+                    $iosfields['data']['type'] = 'order';
+                    $iosfields['data']['id'] = $notification->id;
+                    $iosfields['data']['order_id'] = $placedOrder->id;
+                    $iosfields['data']['user_id'] = $placedOrder->user_id;
+
+                    $urlios = 'https://fcm.googleapis.com/fcm/send';
+
+                    //for android
+
+                    //building headers for the request
+                    $headersios = array(
+                        'Authorization: key =' . config('constants.ChickingIOS.apiKey'),
+                        'Content-Type:  application/json',
+                    );
+
+                    //Initializing curl to open a connection
+                    $chios = curl_init();
+
+                    //Setting the curl url
+                    curl_setopt($chios, CURLOPT_URL, $urlios);
+
+                    //setting the method as post
+                    curl_setopt($chios, CURLOPT_POST, true);
+
+                    //adding headers
+                    curl_setopt($chios, CURLOPT_HTTPHEADER, $headersios);
+                    curl_setopt($chios, CURLOPT_RETURNTRANSFER, true);
+
+                    //disabling ssl support
+                    curl_setopt($chios, CURLOPT_SSL_VERIFYPEER, false);
+
+                    //adding the fields in json format
+                    curl_setopt($chios, CURLOPT_POSTFIELDS, json_encode($iosfields));
+
+                    //finally executing the curl request
+                    $result67 = curl_exec($chios);
+
+                    if ($result67 === false) {
+                        $json['fcm'] = curl_error($chios);
+                    }
+
+                    //Now close the connection
+                    curl_close($chios);
+                }
+
+            }
+        }
+        // return $order;
+
+    }
+
+    // public function changePaymentStatus(Request $request)
+    // {
+    //   $order = Order::find($request->id);
+    //   if(!$order){
+    //     return  $this->sendNotOk('There is no such orders','303');
+    //   }
+
+    //   $order->order_status_id = "7";
+    //   if($order->save()){
+    //    // return  $this->sendOk($order,'Order Status changed Successfully','302');
+
+    //    return redirect()->route('/PaymentStatus/success');
+    //   }
+
+    //   return redirect()->route('/PaymentStatus/failed');
+
+    // }
+
+    public function getPaymentStatus($id)
+    {
+        $order = Order::find($id);
+        if (!$order) {
+            return $this->sendNotOk('There is no such orders', '303');
+        }
+        $user = JWTAuth::parseToken()->toUser();
+
+        if ($order->user_id == $user->id) {
+            return $this->sendOk($order->paymentStatus, 'Payment Status Fetched Successfully', '304');
+
+        } else {
+            return $this->sendNotOk('Unauthorized', '403');
+        }
+
+    }
+
+    public function listAllPaymentStatus($id)
+    {
+
+        $order = Order::find($id);
+        if (!$order) {
+            return $this->sendNotOk('There is no such orders', '303');
+        }
+        $paymentDetails = OnlinePayment::with('order')
+            ->where('order_id', $order->id)
+            ->orderBy('id', 'DESC')
+            ->get();
+        if ($paymentDetails->isEmpty()) {
+            return $this->sendNotOk('There is no Payment Details', '308');
+        }
+
+        return $this->sendOk($paymentDetails, 'Payment Details fetched successfully', '304');
+
+    }
+
+    public function orderStoreWithAttributes(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+
+            'payment_option' => 'required',
+            'user_address_id' => 'required|integer',
+            'total_price' => 'required|numeric',
+            // 'order_items.*.product_id'                 => 'required|integer',
+            // 'order_items.*.quantity'                 => 'required',
+
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        $total_price = round($request->total_price, 2);
+        $attributeAmount = "0";
+        $productQtyPrice = '0';
+        $addonPriceQty = '0';
+        $remarks = "";
+        if (isset($request->remarks)) {
+            $remarks = $request->remarks;
+        }
+        $order_items = $request->order_items;
+        $is_favorite = $request->is_favorite;
+        $product_total = "0";
+        $payment_option = $request->payment_option;
+        $addess_id = $request->user_address_id;
+        $discount_id = "0";
+        $discount_value = "0";
+        if ($request->promo_code_id) {
+            $promo_code_id = $request->promo_code_id;
+        }
+        if ($request->promo_code_value) {
+            $promo_code_value = round($request->promo_code_value, 2);
+        }
+
+        //  $delivery    =  Settings::where('attribute_name','Delivery Charge')->first();
+        $user1 = JWTAuth::parseToken()->toUser();
+        $default_address = $user1->user_address->find($request->user_address_id);
+
+        //  dump($default_address->areaDetails()->exists()) ;
+        if (!$default_address->areaDetails()->exists()) {
+            return $this->sendNotOk("Sorry,Delivery not available to your location", 606);
+        }
+        $delivery_charge1 = $default_address->areaDetails;
+
+        if (!$delivery_charge1) {
+            $delivery_charge = "0";
+        } else {
+            $delivery_charge = $delivery_charge1->charge;
+        }
+
+        // return $delivery_charge1;
+
+        /* Loop for order items*/
+
+        foreach ($order_items as $order_item) {
+            $product_item = Cake::find($order_item['product_id']);
+            $itermideateProductQtyPrice = $product_item->price * $order_item['quantity'];
+            $productQtyPrice = $productQtyPrice + $itermideateProductQtyPrice;
+            //  $order_item_lists= $order_item['order_item_list'];
+            $order_item_addons = $order_item['order_item_addon'];
+
+            /* Check for order addons*/
+
+            if ($order_item_addons) {
+
+                /* Loop for order addons*/
+
+                foreach ($order_item_addons as $order_item_addon) {
+                    $addon = ProductAddon::find($order_item_addon['addon_id']);
+                    $addonIntermediate = $addon->price * $order_item_addon['quantity'];
+                    $addonPriceQty = $addonPriceQty + $addonIntermediate;
+
+                }
+
+            }
+
+            /* Loop for order order item list*/
+
+            // foreach ($order_item_lists as $order_item_list) {
+            //     $order_item_list_attributes= $order_item_list['order_item_list_attributes'];
+            //     if($order_item_list_attributes){
+
+            //         /* Loop for order order item list atttributes*/
+
+            //         foreach ($order_item_list_attributes as $order_item_list_attribute) {
+            //             $order_item_list_attribute_values= $order_item_list_attribute['order_item_list_attribute_values'];
+
+            //              /* Loop for order order item list atttribute values*/
+
+            //             foreach ($order_item_list_attribute_values as $order_item_list_attribute_value) {
+            //                 $product_attribute_value = ProductItemAttributeValue::find($order_item_list_attribute_value['item_list_attribute_value_id']);
+            //                 $intermediate = $order_item_list_attribute_value['quantity']*$product_attribute_value->price;
+            //                 $attributeAmount =$attributeAmount+ $intermediate;
+
+            //             }
+
+            //         }
+
+            //     }
+
+            // }
+
+            //     if($value['customized']=="yes"){
+            //         $custom_options =  $value['custom_options'];
+            //         $size_id = $custom_options['0']['size_id'];
+            //         $base_price_id = $custom_options['0']['base_price_id'];
+            //         $topping_price_id = $custom_options['0']['topping_price_id'];
+
+            //         $design_setting = Settings::where('attribute_name','design_charge')->first();
+            //         $design_charge = $design_setting->attribute_value;
+            //         $size = Size::find($size_id);
+            //         if(!$size){
+            //             return  $this->sendNotOk('Invalid size','801');
+            //         }
+            //         $size_price = $size->price;
+            //         $base_price_full = Base_Price::find($base_price_id);
+            //         if(!$base_price_full){
+            //             return  $this->sendNotOk('Invalid Base','802');
+            //         }
+            //         $base_price = $base_price_full->price;
+
+            //         $topping_price_full = Topping_Price::find($topping_price_id);
+            //         if(!$topping_price_full){
+            //             return  $this->sendNotOk('Invalid Topping','803');
+            //         }
+            //         $topping_price = $topping_price_full->price;
+            //         $custom_total =  $design_charge+$topping_price+$base_price+$size_price;
+            //         $product_total= $product_total+$custom_total;
+
+            //     }
+            //    else {
+            //     $product_item=Cake::find($value['product_id']);
+
+            //     $product_attributes = $product_item->cake_attributes->where('qty',$value['quantity'] )->first();
+            //     if(!$product_attributes){
+            //         return  $this->sendNotOk('Invalid Qty','303');
+            //     }
+            //     $product_price = $product_attributes->price;
+            //     $product_qty = $product_attributes->qty;
+            //     $product_total= $product_total+$product_price;
+            //    }
+
+        }
+
+        $product_total = $productQtyPrice + $attributeAmount + $addonPriceQty;
+
+        //  return $product_total;
+
+        if ($payment_option == "cash on delivery") {
+            $calculated_amount = round($product_total + $delivery_charge, 2);
+        }
+        if ($payment_option == "collect") {
+            $calculated_amount = round($product_total, 2);
+        }
+        if ($payment_option == "online payment") {
+            $calculated_amount = round($product_total + $delivery_charge, 2);
+        }
+        //return $calculated_amount;
+
+        //  Promo code : added on 11/04/2019
+        if ($request->promo_code_id) {
+            $promocode = PromoCode::where('status', 'active')
+                ->find($promo_code_id);
+            if (!$promocode) {
+                return $this->sendNotOk('Invalid promo code id', '412');
+            }
+            $to = Carbon::now();
+            $today = $to->toDateString();
+            $valid_from_result = $promocode->valid_from > $today;
+
+            if ($valid_from_result) {
+                return $this->sendNotOk('Invalid promo code', '304');
+            }
+            $valid_to_result = $today > $promocode->valid_to;
+            if ($valid_to_result) {
+                return $this->sendNotOk('Promo code expired', '305');
+            }
+
+            //      if($valid_to_result){
+            //         return  $this->sendNotOk('Promo code expired','307');
+            //  }
+            $no_of_times = $promocode->no_of_times;
+            $user1 = JWTAuth::parseToken()->toUser();
+            $used_count = Order::where('user_id', $user1->id)
+                ->where('discount_code', $promocode->code)
+                ->where('order_status_id', '<>', 0)
+                ->count();
+            if ($used_count >= $no_of_times) {
+                return $this->sendNotOk('Promo code has already been used', '306');
+            }
+
+            if ($promocode->type == "flat") {
+                $discount_value = $promocode->value;
+            }
+            if ($promocode->type == "percentage") {
+                $intermediate = $calculated_amount * $promocode->value;
+                $discount_value = round($intermediate / 100, 2);
+                // $discount_value = $intermediate/100;
+            }
+
+            if ($promo_code_value != $discount_value) {
+                Log::info("discounted " . $promo_code_value . ' ' . $discount_value);
+                //return $this->sendNotOk('Discount Amount mismatch', '3408');
+            }
+            $discount_id = $promocode->code;
+        }
+
+        if ($calculated_amount == $total_price) {
+            $user = JWTAuth::parseToken()->toUser();
+
+            $dt = Carbon::now();
+            $date_of_purchase = $dt->toDateString();
+            //  $user_address=User_address::find($addess_id);
+
+            if (!$default_address) {
+                return $this->sendNotOk('Invalid Address id', '309');
+            }
+
+            if ($default_address->user_id != $user->id) {
+                return $this->sendNotOk('No permission', '30');
+            }
+
+            $address_flatname = $default_address->flat_name;
+            $building = $default_address->building;
+            $street = $default_address->street;
+            // $address_address = $default_address->address;
+            $landmark = $default_address->landmark;
+            $other_details = $default_address->other_details;
+            $address_type = $default_address->type;
+            // $address_mobile = $user_address->mobile;
+            $space = " ";
+
+            //  $delivery_address= $address_flatname.$space. $address_address.$space.$landmark.$space. $other_details;
+
+            $order = new Order;
+            $order->remarks = $remarks;
+            if ($payment_option == "cash on delivery") {
+                $order->order_status_id = 1;
+            } elseif ($payment_option == "online payment") {
+                $order->order_status_id = 0;
+            }
+            $current_timestamp = Carbon::now()->timestamp;
+            $generated_order_id = "FS" . $current_timestamp . rand(100000, 999999);
+            //  $generated_order_id = "AE".date("Ymdhs").rand(10,99);
+            $order->order_id = $generated_order_id;
+            $order->total_price = $calculated_amount - $discount_value;
+            $order->actual_total = $calculated_amount;
+            $order->payment_option = $payment_option;
+            $order->address_type = $address_type;
+            $order->is_favorite = $is_favorite;
+            $order->date_of_purchase = $date_of_purchase;
+            // $order->name=$address_name;
+            $delivery_charge = Settings::where('attribute_name', 'Delivery Charge')->first();
+            $order->delivery_charge = $delivery_charge1->charge;
+            // $order->address=$address_address;
+            $order->landmark = $landmark;
+            $order->building = $building;
+            $order->street = $street;
+            $order->address_other_details = $other_details;
+            $order->flat_name = $address_flatname;
+            $order->mobile = $user->countrycode->country_code . $user->mobile;
+            $order->area_code = $delivery_charge1->code;
+            $order->area_name = $delivery_charge1->name;
+            if ($payment_option == "cash on delivery") {
+                $order->payment_status_id = "7";
+            }
+
+            if ($payment_option == "online payment") {
+                $order->payment_status_id = "1";
+            }
+            $order->discount_code = $discount_id;
+            $order->discount_price = $discount_value;
+
+            // $order->total_price=$calculated_amount;
+            if ($user->orders()->save($order)) {
+
+                foreach ($order_items as $order_item) {
+                    $product_item = Cake::find($order_item['product_id']);
+
+                    $ordered_item = new Order_item;
+                    $ordered_item->item_name = $product_item->title;
+                    $ordered_item->code = $product_item->code;
+                    $ordered_item->product_id = $product_item->id;
+                    $ordered_item->description = $product_item->description;
+                    $ordered_item->qty = $order_item['quantity'];
+                    $ordered_item->price = $order_item['quantity'] * $product_item->price;
+                    $itemImage = $product_item->image;
+
+                    $folder_name = "cakes";
+                    $save_folder_name = "ordered_items";
+                    $extension = File::extension($itemImage);
+                    $source_directory = public_path('images/' . $folder_name . '/' . $itemImage);
+                    if (File::exists($source_directory)) {
+                        $four_digit_random_number = mt_rand(1000, 9999);
+                        $imageName = date("Ymdhis") . '_' . time() . $four_digit_random_number . '.' . $extension;
+                        $detination_directory = public_path('images/' . $save_folder_name . '/' . $imageName);
+
+                        if (File::exists($detination_directory)) {
+                            $status = [
+                                'status' => 'notok',
+                                'statuscode' => '4000',
+                                'message' => 'error',
+                                'data' => 'File Name Already Exist.',
+                            ];
+                            return response()->json($status);
+                        }
+
+                        $success = File::copy($source_directory, $detination_directory);
+
+                    }
+                    $ordered_item->image = $imageName;
+                    $order_item_save = $order->orderitems()->save($ordered_item);
+
+                    if (!$order_item_save) {
+                        return $this->sendNotOk('Something went wrong', '30');
+                    }
+
+                    if ($order_item['order_item_addon']) {
+                        $order_addons = $order_item['order_item_addon'];
+                        foreach ($order_addons as $order_addon) {
+                            $addon = ProductAddon::with('addon_details')
+                                ->find($order_addon['addon_id']);
+                            $ordered_addon = new OrderItemListAddon;
+                            $ordered_addon->title = $addon->addon_details->title;
+                            $ordered_addon->code = $addon->addon_details->code;
+                            $ordered_addon->qty = $order_addon['quantity'];
+                            $ordered_addon->price = $addon->price * $order_addon['quantity'];
+                            $order_item_save->order_item_addon_relation()->save($ordered_addon);
+
+                        }
+                    }
+
+                    //  if($order_item['order_item_list']){
+                    //     $order_item_lists = $order_item['order_item_list'];
+                    //     foreach ($order_item_lists as $order_item_list) {
+                    //        $ordered_item_list=new OrderItemList;
+                    //        $product_item_list = ProductItem::with('item_details')
+                    //        ->find($order_item_list['item_list_id']);
+
+                    //        $ordered_item_list->title=$product_item_list->item_details->title;
+                    //        $ordered_item_list->code=$product_item_list->item_details->code;
+                    //        $ordered_item_list->qty=$order_item_list['quantity'];
+                    //        $order_item_list_save = $order_item_save->order_item_list_relation()->save($ordered_item_list);
+                    //        if($order_item_list['order_item_list_attributes']){
+                    //             $order_item_list_attributes = $order_item_list['order_item_list_attributes'];
+                    //            foreach ($order_item_list_attributes as $order_item_list_attribute) {
+                    //             $product_item_list_attribute = ProductItemAttribute::with('attribute_details')
+                    //             ->find($order_item_list_attribute['item_list_attribute_id']);
+                    //             $ordered_item_list_attribute=new OrderItemListAttribute;
+                    //             $ordered_item_list_attribute->title= $product_item_list_attribute->attribute_details->title;
+                    //             $order_item_list_attribute_save=$order_item_list_save->order_item_list_attribute_relation()->save($ordered_item_list_attribute);
+
+                    //             if($order_item_list_attribute['order_item_list_attribute_values']){
+                    //                 $order_item_list_attribute_values=$order_item_list_attribute['order_item_list_attribute_values'];
+                    //                 foreach ($order_item_list_attribute_values as $order_item_list_attribute_value) {
+                    //                     $ordered_item_list_attribute_value=new OrderItemListAttributeValue;
+                    //                     $product_item_list_attribute_value = ProductItemAttributeValue::with('attribute_value_details')
+                    //                     ->find($order_item_list_attribute_value['item_list_attribute_value_id']);
+                    //                     $ordered_item_list_attribute_value->title =  $product_item_list_attribute_value->attribute_value_details->title;
+                    //                     $ordered_item_list_attribute_value->code =  $product_item_list_attribute_value->attribute_value_details->code;
+                    //                     $ordered_item_list_attribute_value->qty =  $order_item_list_attribute_value['quantity'];
+                    //                     $ordered_item_list_attribute_value->price = $product_item_list_attribute_value->price* $order_item_list_attribute_value['quantity'];
+                    //                     $order_item_list_attribute_value_save=$order_item_list_attribute_save->order_item_list_attribute_value_relation()->save($ordered_item_list_attribute_value);
+
+                    //                 }
+                    //             }
+
+                    //            }
+
+                    //        }
+
+                    //     }
+
+                    //  }
+
+                }
+
+                //    foreach ($order_items as $key => $value) {
+
+                //     if($value['customized']=="yes"){
+
+                //         $order_item = new Order_item;
+                //         $custom_options =  $value['custom_options'];
+                //         $base_price_id = $custom_options['0']['base_price_id'];
+                //          $topping_price_id = $custom_options['0']['topping_price_id'];
+                //         $base_id= $custom_options['0']['base_id'];
+                //         $topping_id= $custom_options['0']['topping_id'];
+                //         $size1_id= $custom_options['0']['size_id'];
+                //         $edited_image= $custom_options['0']['edited_image'];
+                //         $base = Base::find($base_id);
+                //         $top = Topping::find($topping_id);
+                //         $size = Size::find($size1_id);
+                //         $size_price = $size->price;
+
+                //         $order_item->item_name = $top->title;
+                //         $order_item->customized = "yes";
+                //         $order_item->qty = $size->size;
+
+                //         // $order_item->price = $top->price;
+                //         $base_price_full = Base_Price::find($base_price_id);
+
+                //          $base_price = $base_price_full->price;
+
+                //          $topping_price_full = Topping_Price::find($topping_price_id);
+
+                //          $topping_price = $topping_price_full->price;
+                //          $custom_total =  $design_charge+$topping_price+$base_price+$size_price;
+                //          $order_item->price = $custom_total;
+
+                //         $image_name = ImageUpload::find($edited_image);
+
+                //          $folder_name="designs";
+                //          $save_folder_name="ordered_items";
+                //          $extension = File::extension($image_name->image);
+                //          $source_directory = public_path('images/'.$folder_name.'/'.$image_name->image);
+                //          if(File::exists($source_directory))
+                //          {
+                //            $four_digit_random_number = mt_rand(1000, 9999);
+                //            $imageName = date("Ymdhis").'_'.time().$four_digit_random_number.'.'.$extension;
+                //            $detination_directory = public_path('images/'.$save_folder_name.'/'.$imageName);
+
+                //            if(File::exists($detination_directory))
+                //            {
+                //                $status = [
+                //                    'status'=>'notok',
+                //                    'statuscode'=>'4000',
+                //                    'message'=>'error',
+                //                    'data' => 'File Name Already Exist.'
+                //                ];
+                //                return response()->json($status);
+                //             }
+
+                //                $success = File::copy($source_directory,$detination_directory);
+
+                //        }
+
+                //          $order_item->image = $imageName;
+                //          $order_item_save = $order->orderitems()->save($order_item);
+                //          if( !$order_item_save){
+                //             return  $this->sendNotOk('Something went wrong','30');
+                //          }
+
+                //         $custom = new Customization;
+                //         $custom->shape=$custom_options['0']['shape'];
+                //         $custom->type=$custom_options['0']['type'];
+                //         $original_image= $custom_options['0']['original_image'];
+                //         $custom->topping_name=$top->title;
+                //         $custom->base_name=$base->title;
+                //         $custom->topping_price=$topping_price;
+                //         $custom->base_price=$base_price;
+                //         $custom->design_price=$design_charge;
+                //         $custom->size_price=$size_price;
+                //          $topping_image = $top->image;
+                //          $base_image = $base->image;
+                //         $foldertp_name="toppings";
+                //         $save_folder_name="customization";
+
+                //         $extension = File::extension($topping_image);
+                //         $source_directory = public_path('images/'.$foldertp_name.'/'. $topping_image);
+                //         if(File::exists($source_directory))
+                //         {
+                //           $four_digit_random_number = mt_rand(1000, 9999);
+                //           $topping_img = date("Ymdhis").'_'.time().$four_digit_random_number.'.'.$extension;
+                //           $detination_directory = public_path('images/'.$save_folder_name.'/'.$topping_img);
+
+                //           if(File::exists($detination_directory))
+                //           {
+                //               $status = [
+                //                   'status'=>'notok',
+                //                   'statuscode'=>'4000',
+                //                   'message'=>'error',
+                //                   'data' => 'File Name Already Exist.'
+                //               ];
+                //               return response()->json($status);
+                //            }
+
+                //               $success = File::copy($source_directory,$detination_directory);
+
+                //       }
+
+                //      $custom->topping_image=$topping_img;
+
+                //       $folderbase_name="bases";
+                //         $save_folder_name="customization";
+                //         $extension = File::extension($base_image);
+                //         $source_directory = public_path('images/'.$folderbase_name.'/'. $base_image);
+                //         if(File::exists($source_directory))
+                //         {
+                //           $four_digit_random_number = mt_rand(1000, 9999);
+                //           $base_img = date("Ymdhis").'_'.time().$four_digit_random_number.'.'.$extension;
+                //           $detination_directory = public_path('images/'.$save_folder_name.'/'.$base_img);
+
+                //           if(File::exists($detination_directory))
+                //           {
+                //               $status = [
+                //                   'status'=>'notok',
+                //                   'statuscode'=>'4000',
+                //                   'message'=>'error',
+                //                   'data' => 'File Name Already Exist.'
+                //               ];
+                //               return response()->json($status);
+                //            }
+
+                //               $success = File::copy($source_directory,$detination_directory);
+
+                //       }
+
+                //         $custom->base_image=$base_img;
+                //         $image_name = ImageUpload::find($original_image);
+                //         $folderdesign_name="designs";
+                //         $save_folder_name="customization";
+                //         $extension = File::extension($base_image);
+                //         $source_directory = public_path('images/'.$folderdesign_name.'/'. $image_name->image);
+                //         if(File::exists($source_directory))
+                //         {
+                //           $four_digit_random_number = mt_rand(1000, 9999);
+                //           $design_img = date("Ymdhis").'_'.time().$four_digit_random_number.'.'.$extension;
+                //           $detination_directory = public_path('images/'.$save_folder_name.'/'.$design_img);
+
+                //           if(File::exists($detination_directory))
+                //           {
+                //               $status = [
+                //                   'status'=>'notok',
+                //                   'statuscode'=>'4000',
+                //                   'message'=>'error',
+                //                   'data' => 'File Name Already Exist.'
+                //               ];
+                //               return response()->json($status);
+                //            }
+
+                //               $success = File::copy($source_directory,$detination_directory);
+
+                //       }
+
+                //         $custom->design_image=$design_img;
+
+                //         $custom_item_save = $order_item->options()->save($custom);
+
+                //     }
+                //     else{
+                //         $product_details=Cake::find($value['product_id']);
+                //       $order_item = new Order_item;
+                //       $order_item->item_name = $product_details->title;
+                //       $order_item->customized = "no";
+                //       $folder_name="cakes";
+                //       $save_folder_name="ordered_items";
+                //       $extension = File::extension($product_details->image);
+                //       $source_directory = public_path('images/'.$folder_name.'/'.$product_details->image);
+                //       if(File::exists($source_directory))
+                //       {
+                //         $four_digit_random_number = mt_rand(1000, 9999);
+                //         $imageName = date("Ymdhis").'_'.time().$four_digit_random_number.'.'.$extension;
+                //         $detination_directory = public_path('images/'.$save_folder_name.'/'.$imageName);
+
+                //         if(File::exists($detination_directory))
+                //         {
+                //             $status = [
+                //                 'status'=>'notok',
+                //                 'statuscode'=>'4000',
+                //                 'message'=>'error',
+                //                 'data' => 'File Name Already Exist.'
+                //             ];
+                //             return response()->json($status);
+                //          }
+
+                //             $success = File::copy($source_directory,$detination_directory);
+
+                //     }
+                //     $order_item->image = $imageName;
+                //       $product_attib = $product_details->cake_attributes->where('qty',$value['quantity'] )->first();
+                //       $order_item->qty = $product_attib->qty;
+                //       $order_item->price = $product_attib->price;
+                //      $order_item_save = $order->orderitems()->save($order_item);
+                //      if( !$order_item_save){
+                //         return  $this->sendNotOk('Something went wrong','30');
+                //      }
+
+                //     }
+
+                //    }
+
+                //Notification
+
+                if ($order) {
+                    if ($payment_option == "cash on delivery") {
+                        //  $xmlgenerate = true;
+                        //     $NotTitle = 'Order Status';
+                        //     $Notmessage =  'Your Order with Order No : '. $order->order_id . ' has been  Placed';
+
+                        //     $notification = new Notification;
+                        //     $notification->title = $NotTitle;
+                        //     $notification->type = 'order';
+                        //     $notification->common_id = $order->id;
+                        //     $notification->description = $Notmessage;
+                        //     $notification->date_of_notification = $date_of_purchase;
+                        //     $notification->image = $imageName;
+
+                        //     $notification->status = 'unread';
+                        //    $notificationCreate = $user->notifications()->save($notification);
+
+                        //     $androidTokens = Device_token::where('user_id', $user->id)
+                        //     ->where('device','android')
+                        //     ->first();
+
+                        //         if($androidTokens)
+                        //         {
+                        //             $fields['registration_ids'][] = $androidTokens->token;
+
+                        //             $fields['data']['title'] = $NotTitle;
+                        //             $fields['data']['message'] = $Notmessage;
+                        //             // $fields['data']['image'] = "http://www.cgtindia.in/au/api/public/files/catalog/alloy_1.png";
+                        //             $fields['data']['type'] = 'order';
+                        //             $fields['data']['id'] = $notificationCreate->id;
+                        //             $fields['data']['order_id'] = $order->id;
+                        //             $fields['data']['user_id'] = $user->id;
+
+                        //            // dump($fields);
+
+                        //             $url = 'https://fcm.googleapis.com/fcm/send';
+
+                        //             //building headers for the request
+                        //             $headers = array(
+                        //                 'Authorization: key ='. config('constants.ChickingAndroid.apiKey'),
+                        //                 'Content-Type:  application/json'
+                        //             );
+
+                        //             //Initializing curl to open a connection
+                        //             $ch = curl_init();
+
+                        //             //Setting the curl url
+                        //             curl_setopt($ch, CURLOPT_URL, $url);
+
+                        //             //setting the method as post
+                        //             curl_setopt($ch, CURLOPT_POST, true);
+
+                        //             //adding headers
+                        //             curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+                        //             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+                        //             //disabling ssl support
+                        //             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+                        //             //adding the fields in json format
+                        //             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($fields));
+
+                        //             //finally executing the curl request
+                        //             $result6 = curl_exec($ch);
+
+                        //             // print_r($result6);
+
+                        //             if ($result6 === FALSE) {
+                        //                 $json['fcm'] = curl_error($ch);
+                        //             }
+
+                        //             //Now close the connection
+                        //             curl_close($ch);
+                        //         }
+
+                        //         $iosTokens = Device_token::where('user_id', $user->id)
+                        //          ->where('device','ios')
+                        //         ->first();
+
+                        //         if($iosTokens)
+                        //         {
+                        //             $iosfields['registration_ids'][] = $iosTokens->token;
+
+                        //             $iosfields['notification']['body'] =   $Notmessage;
+                        //             $iosfields['notification']['title'] = $NotTitle;
+
+                        //             $iosfields['data']['title'] = $NotTitle;
+                        //             $iosfields['data']['message'] = $Notmessage;
+                        //             $iosfields['data']['type'] = 'order';
+                        //             $iosfields['data']['id'] = $notificationCreate->id;
+                        //             $iosfields['data']['order_id'] = $order->id;
+                        //             $iosfields['data']['user_id'] = $user->id;
+
+                        //             $urlios = 'https://fcm.googleapis.com/fcm/send';
+
+                        //             //for android
+
+                        //             //building headers for the request
+                        //             $headersios = array(
+                        //                 'Authorization: key ='. config('constants.ChickingIOS.apiKey'),
+                        //                 'Content-Type:  application/json'
+                        //             );
+
+                        //             //Initializing curl to open a connection
+                        //             $chios = curl_init();
+
+                        //             //Setting the curl url
+                        //             curl_setopt($chios, CURLOPT_URL, $urlios);
+
+                        //             //setting the method as post
+                        //             curl_setopt($chios, CURLOPT_POST, true);
+
+                        //             //adding headers
+                        //             curl_setopt($chios, CURLOPT_HTTPHEADER, $headersios);
+                        //             curl_setopt($chios, CURLOPT_RETURNTRANSFER, true);
+
+                        //             //disabling ssl support
+                        //             curl_setopt($chios, CURLOPT_SSL_VERIFYPEER, false);
+
+                        //             //adding the fields in json format
+                        //             curl_setopt($chios, CURLOPT_POSTFIELDS, json_encode($iosfields));
+
+                        //             //finally executing the curl request
+                        //             $result67 = curl_exec($chios);
+                        //           //   print_r($result67);
+                        //             if ($result67 === FALSE) {
+                        //                 $json['fcm'] = curl_error($chios);
+                        //             }
+
+                        //             //Now close the connection
+                        //             curl_close($chios);
+                        //         }
+
+                        //      $xmlgenerate = (new CommonController)->xmlGenerate($order->id);
+                        if (true) {
+                            //  $urlfrom = Storage::url('/xml/'.$order->order_id.'.xml');
+                            // $old_path = public_path().'/xml/'.$order->order_id.'.xml';
+                            // $new_path = public_path().'/js/'.$order->order_id.'.xml';
+                            // Storage::disk('videos')->move($old_path, $new_path);
+                            // $move = File::move($old_path, $new_path);
+                          //  $order->points= $addon_point_total;
+                            return $this->sendOk($order, 'Order Added Successfully', '301');
+                        } else {
+                            return $this->sendNotOk('Something went Wrong', '308');
+                        }
+                    } else if ($payment_option == "online payment") {
+                        return $this->sendStatus('pending', $order->id, 'Order Added Successfully,Payment pending', '308');
+                        //return redirect()->route('processPayment',$order->id);
+                    }
+
+                }
+
+            }
+
+        }
+
+        return $this->sendNotOk('Total Price Mismatch', '303');
+
+        // return $order_items['0'];
+
+    }
+
+    public function cancelOrder($id)
+    {
+        $order = Order::find($id);
+        if (!$order) {
+            return $this->sendNotOk('Invalid order ID', '454');
+        }
+
+        // if ($order->payment_option == "online payment") {
+        //     return $this->sendNotOk('Cancellation not available for prepaid orders, To cancel this order please Contact us', '458');
+        // }
+
+        if ($order->order_status_id == "1" || $order->order_status_id == "2" || $order->order_status_id == "6") {
+            $order->order_status_id = 6;
+            if ($order->save()) {
+                return $this->sendResponse('Your order has been cancelled', 787);
+            }
+        }
+
+        return $this->sendNotOk('Your order now being processed and can no longer be cancelled', 54);
+
+    }
+
+    public function downloadOrderPdf($id)
+    {
+        $order = Order::with('orderstatus', 'orderitems.order_item_addon_relation'
+        , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute')->find($id);
+        $pdf = PDF::loadView('pdf.order',compact('order'));
+        return $pdf->download('invoice.pdf');
+    }
+
+    public function store_listPendingOrders()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
+            ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at', 'schedule_date as date_of_purchase')
+            ->has('orderitems')
+            ->whereIn('order_status_id', [1])
+            ->orderBy('schedule_date', 'ASC')
+            ->get();
+        if ($user_orders->isEmpty()) {
+            return $this->sendNotOk('There is no orders', '301');
+        }
+        return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
+
+    }
+
+    public function listpendingOrdersByDate(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+                'date' => 'required',
+        ]);
+
+        if($validator->fails())
+        {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $user = JWTAuth::parseToken()->toUser();
+        $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
+            ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at', 'schedule_date as date_of_purchase')
+            ->has('orderitems')
+            ->whereIn('order_status_id', [1])
+            ->orderBy('schedule_date', 'ASC')
+            ->whereDate('schedule_date', '=', $request->date)
+            ->get();
+        if ($user_orders->isEmpty()) {
+            return $this->sendNotOk('There is no orders', '301');
+        }
+        return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
+
+    }
+
+
+    public function store_listIntransitOrders()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
+            ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at', 'schedule_date as date_of_purchase')
+            ->where('store_id', '=', $user->user_store->store->id)->whereIn('order_status_id', [4])
+            ->orderBy('schedule_date', 'ASC')
+            ->get();
+        if ($user_orders->isEmpty()) {
+            return $this->sendNotOk('There is no orders', '301');
+        }
+        return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
+
+    }
+
+
+    public function store_listScheduledOrders()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
+            ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at', 'schedule_date as date_of_purchase')
+            ->where('store_id', '=', $user->user_store->store->id)
+            ->whereIn('order_status_id', [2,3])
+            ->orderBy('schedule_date', 'ASC')
+            ->get();
+        if ($user_orders->isEmpty()) {
+            return $this->sendNotOk('There is no orders', '301');
+        }
+        return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
+
+    }
+
+
+    public function store_getOrderbyID($id)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $user_orders = Order::with('orderstatus:id,title',
+            'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id',
+            'orderitems.order_item_addon_relation:id,order_item_id,title,qty,price,code',
+            'orderitems.order_item_list_relation:id,order_item_id,title,qty,code',
+            'orderitems.order_item_list_relation.order_item_list_attribute_relation:id,order_item_list_id,title',
+            'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_WithSelected:id,order_item_list_attribute_id,title,qty,price,code',
+            'user:id,mobileno', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute')
+            ->select('id', 'user_id', 'order_status_id','transaction_type','total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'building', 'street', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','store_id','schedule_date','schedule_from','schedule_to')
+            ->find($id);
+        if (!$user_orders) {
+            return $this->sendNotOk('There is no such orders', '303');
+        }
+
+        // if ($user->id != $user_orders->user_id) {
+        //     return $this->sendNotOk('No permission', '301');
+        // }
+        //  return $user_orders->store_id;
+
+
+        if ($user->user_store->store->id != $user_orders->store_id) {
+            return $this->sendNotOk('No permission', '301');
+        }
+
+        return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
+
+    }
+
+
+    public function store_getAllOrderStatus()
+    {
+        $fullStatus = Order_status::all();
+
+        return $this->sendOk($fullStatus->take(6), 'Order Statuses Successfully', '302');
+
+    }
+
+
+    public function store_changeOrderStatus(Request $request,$id)
+    {
+
+        $user = JWTAuth::parseToken()->toUser();
+
+        $validator = Validator::make($request->all(), [
+
+
+            'status_id' => 'required|in:2,3,4,5,6',
+
+
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+
+        $order = Order::where('id',$id)->where('store_id',$user->user_store->store->id)->first();
+
+        if (!$order) {
+            return $this->sendNotOk('Invalid ID', '301');
+        }
+
+       // return $order;
+
+        if ($order->order_status_id<$request->status_id) {
+            $order->order_status_id = $request->status_id;
+
+
+            if ($order->save()) {
+
+                $update_status_arr = [
+                    'status'=>0,
+                ];
+                $update_status = Order_status_track::where('order_id', $id)->update($update_status_arr);
+                // $update_status->status = 0;
+                // $update_status->save();
+        
+                $track = new Order_status_track;
+                $track->order_id = $id;
+                $track->order_status_id = $request->status_id;
+                $track->updated_user_id = $user->id;
+                $save_track = $track->save();
+
+               $notification   = (new NotificationController)->orderStatusChangeNotification($order->id);
+                return $this->sendOk($order, 'Order Status changed Successfully', '302');
+            }
+        }
+
+
+        return $this->sendNotOk('Something went wrong', '301');
+
+
+
+
+
+
+    }
+    
+    public function getRewards()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+       
+        $log_datas=LoyaltyPointsLog::where('user_id',$user->id)->latest()->take(10)->get();
+        // ->where('type','purchase')->where('type','referrals')->
+        // where('type','visit')->get();
+        //  $visit=$purchase=$referrals=$total_wallet=0;
+        $total_wallet=0;
+          $loyalty_data=array();
+          //dd(count( $log_datas));
+         if(count( $log_datas)>0){
+            $user_profile=User_profile::where('user_id',$user->id)->first();
+
+            if(empty($user_profile->referral_code)){
+
+                $user_profile->referral_code = (new UserProfileController)->generateRandomString(6);
+                $user_profile->save();
+
+            }
+
+          foreach( $log_datas as  $log_data){
+        //     if($log_data->type=='visit'){
+        //         $visit=1;
+        //     }if($log_data->type=='purchase'){
+        //         $purchase=1;
+        //    }if($log_data->type=='referrals'){
+        //          $referrals= 1;
+        //    }
+           $transaction['date']=date('d-m-Y', strtotime($log_data->created_on));
+           $transaction['order_id']=$log_data->order_id;
+           $transaction['type']=$log_data->type;
+           $transaction['value']=$log_data->points;
+           array_push($loyalty_data,  $transaction);
+          $total_wallet+=$log_data->points;
+        }
+
+       // $total_count=$visit+$purchase+$referrals;
+      //  if(  $total_count==3){
+            // $user_profile=User_profile::where('user_id',$user->id)->first();
+
+            // $user_profile->wallet= $total_wallet;
+            // $user_profile->save();
+
+            
+            $referral_sum = LoyaltyPointsLog::where(['user_id'=> $user->id,'type'=>'referrals'])->sum('points');
+            $visit_sum = LoyaltyPointsLog::where(['user_id'=> $user->id,'type'=>'visit'])->sum('points');
+            $purchase_sum = LoyaltyPointsLog::where(['user_id'=> $user->id,'type'=>'purchase'])->sum('points');
+
+
+            $data = array (
+                'ref_url' => route('signup',['ref'=>$user_profile->referral_code]),
+                'wallet_balance' => $user_profile->wallet,
+                'wallet_history' => $loyalty_data,
+                'referral_code' => $user_profile->referral_code,
+                'wallet_type' =>
+                                [
+                                'visit' => $visit_sum,
+                                'purchase' => $purchase_sum,
+                                'referral' => $referral_sum
+                                ]
+
+                
+            );
+            return $this->sendOk($data, 'wallet data Fetched Successfully', '302');
+
+        //}
+
+      //  dd( $loyalty_data);
+        }
+       // dd($log_data);
+        // $data = array (
+        //     'total_rewards' => 20,
+        //     'reward_history' => array(
+        //         array(
+        //             'date' => '21-12-2021',
+        //             'order_id' => 'AE1232231122121',
+        //             'type' => 'add',
+        //             'value' => 10,
+        //         ),
+        //         array(
+        //             'date' => '21-12-2021',
+        //             'order_id' => 'AE154455343434',
+        //             'type' => 'add',
+        //             'value' => 10,
+        //         ),
+        //         array(
+        //             'date' => '21-12-2021',
+        //             'order_id' => 'AE152232323232',
+        //             'type' => 'deduct',
+        //             'value' => 10,
+        //         ),
+        //     )
+        // );
+        return $this->sendNotOk('wallet data not found', '301');
+
+    }
+
+    public  function generateRandomString($length = 20) {
+        $characters = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        $charactersLength = strlen($characters);
+        $randomString = '';
+        for ($i = 0; $i < $length; $i++) {
+            $randomString .= $characters[rand(0, $charactersLength - 1)];
+        }
+        return $randomString;
+    }
+
+    public  function walletBalance(Request $request) {
+        $user = JWTAuth::parseToken()->toUser();
+        $user_profile=User_profile::where('user_id',$user->id)->first();
+        $data = array (
+            'wallet_balance' => $user_profile->wallet,
+                   
+        );
+        return $this->sendOk($data, 'wallet balance Fetched Successfully', '302');
+
+    }
+
+    public  function bulkStatusUpdate(Request $request) {
+        $validator = Validator::make($request->all(), [
+
+           'status_id' => 'required|exists:order_statuses,id',
+
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        $Notmessage="";
+        if(
+            count($request->orders) >0
+        ){
+
+            foreach($request->orders as $order){
+
+
+                if( Order::find($order['order_id'])){
+                    $status_check=Order_status_track::where('order_id',$order['order_id'])->where('order_status_id',$request->status_id)->first();
+                    if(!$status_check){
+                    $order_status=Order::find($order['order_id']);
+                    $order_status->order_status_id = $request->status_id;
+                    $order_status->save();
+
+                    $track = new Order_status_track;
+                    $track->order_id = $order_status->id;
+                    $track->order_status_id = $request->status_id;
+                    $track->updated_user_id = $order_status->user_id;
+                    $save_track = $track->save();
+        
+                    $NotTitle = 'Order Status';
+        
+                    if ($request->status_id == 2) {
+                        $NotTitle = 'Order Confirmed';
+                        $Notmessage = 'Order confirmed! Thank you for choosing Chicking.';
+                    } else if ($request->status_id == 3) {
+                        $NotTitle = 'Order Preparing';
+                        $Notmessage = "Order preparing! We're working on getting your delicious meal ready.";
+                    } else if ($request->status_id == 4) {
+                        $NotTitle = 'Order Despatched';
+                        $Notmessage = 'Order dispatched! Your mouthwatering meal is on its way to you.';
+                    } else if ($request->status_id == 5) {
+                        $NotTitle = 'Order Delivered';
+                        $Notmessage = "Order delivered! Enjoy your meal from Chicking. Thank you for choosing us!";
+                    } else if ($request->status_id == 6) {
+                        $NotTitle = 'Order Cancelled';
+                        $Notmessage = "Order cancelled. We apologize for any inconvenience caused. If you have paid in advance, please note that the refund will be processed within 7 working days. If you have any questions or need further assistance, please contact our customer support.Thank you.";
+                    }else if ($request->status_id == 1) {
+                        $NotTitle = 'Order Placed';
+                        $Notmessage = 'Thank you for choosing Chicking! Order placed successfully.';
+                    } else if ($request->status_id == 7) {
+                        $Notmessage = 'your order payment is success';
+                    }   
+        //dd( $Notmessage);
+                   $this->fcmUpdate( $order_status,$NotTitle,$Notmessage);
+                }
+                }
+            }
+        }
+       // dd(count($request->orders));
+        return response()->json([
+            'status' => 'ok',
+            'statuscode'    => '302',
+            'message' => 'orders status updated Successfully',
+    
+        ]);   
+
+    }
+    
+    public  function posBulkStatusUpdate(Request $request) {
+        $validator = Validator::make($request->all(), [
+
+           'status_id' => 'required|exists:order_statuses,id',
+
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        $Notmessage="";
+        if(
+            count($request->orders) >0
+        ){
+
+            foreach($request->orders as $order){
+
+
+                if( Order::find($order['order_id'])){
+                    $status_check=Order_status_track::where('order_id',$order['order_id'])->where('order_status_id',$request->status_id)->first();
+                    if(!$status_check){
+                    $order_status=Order::find($order['order_id']);
+                    $order_status->order_status_id = $request->status_id;
+                    $order_status->save();
+
+                    $track = new Order_status_track;
+                    $track->order_id = $order_status->id;
+                    $track->order_status_id = $request->status_id;
+                    $track->updated_user_id = $order_status->user_id;
+                    $save_track = $track->save();
+        
+                    $NotTitle = 'Order Status';
+        
+                    if ($request->status_id == 2) {
+                        $NotTitle = 'Order Confirmed';
+                        $Notmessage = 'Order confirmed! Thank you for choosing Chicking.';
+                        
+                    } else if ($request->status_id == 3) {
+                        $NotTitle = 'Order Preparing';
+                        $Notmessage = "Order preparing! We're working on getting your delicious meal ready.";
+                    } else if ($request->status_id == 4) {
+                        $NotTitle = 'Order Despatched';
+                        $Notmessage = 'Order dispatched! Your mouthwatering meal is on its way to you.';
+                    } else if ($request->status_id == 5) {
+                        $NotTitle = 'Order Delivered';
+                        $Notmessage = "Order delivered! Enjoy your meal from Chicking. Thank you for choosing us!";
+                    } else if ($request->status_id == 6) {
+                        $NotTitle = 'Order Cancelled';
+                        $Notmessage = "Order cancelled. We apologize for any inconvenience caused. If you have paid in advance, please note that the refund will be processed within 7 working days. If you have any questions or need further assistance, please contact our customer support.Thank you.";
+                    }else if ($request->status_id == 1) {
+                        $NotTitle = 'Order Placed';
+                        $Notmessage = 'Thank you for choosing Chicking! Order placed successfully.';
+                    } else if ($request->status_id == 7) {
+                        $Notmessage = 'your order payment is success';
+                    }  
+        //dd( $Notmessage);
+                    $fcm = new FCM;
+                    $fcm->sendFCM('order', $NotTitle, $Notmessage, $order_status);
+                }
+                }
+            }
+        }
+       // dd(count($request->orders));
+        return response()->json([
+            'status' => 'ok',
+            'statuscode'    => '302',
+            'message' => 'orders status updated Successfully',
+    
+        ]);   
+
+    }
+
+    public  function fcmUpdate($order,$NotTitle,$Notmessage){
+
+        $notification = new Notification;
+        $notification->title = $NotTitle;
+        $to = Carbon::now();
+        $today = $to->toDateString();
+        $notification->date_of_notification = $today;
+        $notification->type = 'order';
+        $notification->common_id = $order->id;
+        $notification->description = $Notmessage;
+        $notification->image =  $order->orderitems->last()->image;
+        $notification->status = 'unread';
+        $notification->user_id = $order->user_id;
+
+      //  $user=User::find($order->user_id);
+        //$notificationCreate = $user->notifications()->save($notification);
+        $notification->save(); 
+
+        $androidTokens = Device_token::where('user_id', $order->user_id)
+            ->where('device', 'android')
+            ->first();
+
+        if ($androidTokens) {
+            $fields['registration_ids'][] = $androidTokens->token;
+
+            $fields['data']['title'] = $NotTitle;
+            $fields['data']['message'] = $Notmessage;
+            // $fields['data']['image'] = "http://www.cgtindia.in/au/api/public/files/catalog/alloy_1.png";
+            $fields['data']['type'] = 'order';
+            $fields['data']['id'] = $notification->id;
+            $fields['data']['order_id'] = $order->id;
+            $fields['data']['user_id'] = $order->user_id;
+
+            // dd($fields);
+
+            $url = 'https://fcm.googleapis.com/fcm/send';
+
+            //building headers for the request
+            $headers = array(
+                'Authorization: key =' . config('constants.ChickingAndroid.apiKey'),
+                'Content-Type:  application/json',
+            );
+
+            //Initializing curl to open a connection
+            $ch = curl_init();
+
+            //Setting the curl url
+            curl_setopt($ch, CURLOPT_URL, $url);
+
+            //setting the method as post
+            curl_setopt($ch, CURLOPT_POST, true);
+
+            //adding headers
+            curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+            //disabling ssl support
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+            //adding the fields in json format
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($fields));
+
+            //finally executing the curl request
+            $result6 = curl_exec($ch);
+
+            // print_r($result6);
+
+            if ($result6 === false) {
+                $json['fcm'] = curl_error($ch);
+            }
+
+            //Now close the connection
+            curl_close($ch);
+        }
+
+        $iosTokens = Device_token::where('user_id', $order->user_id)
+            ->where('device', 'ios')
+            ->first();
+           
+        if ($iosTokens) {
+            $iosfields['registration_ids'][] = $iosTokens->token;
+
+            $iosfields['notification']['body'] = $Notmessage;
+            $iosfields['notification']['title'] = $NotTitle;
+
+            $iosfields['data']['title'] = $NotTitle;
+            $iosfields['data']['message'] = $Notmessage;
+            $iosfields['data']['type'] = 'order';
+            $iosfields['data']['id'] = $notification->id;
+            $iosfields['data']['order_id'] = $order->id;
+            $iosfields['data']['user_id'] = $order->user_id;
+
+            $urlios = 'https://fcm.googleapis.com/fcm/send';
+
+            //for android
+
+            //building headers for the request
+            $headersios = array(
+                'Authorization: key =' . config('constants.ChickingIOS.apiKey'),
+                'Content-Type:  application/json',
+            );
+
+            //Initializing curl to open a connection
+            $chios = curl_init();
+
+            //Setting the curl url
+            curl_setopt($chios, CURLOPT_URL, $urlios);
+
+            //setting the method as post
+            curl_setopt($chios, CURLOPT_POST, true);
+
+            //adding headers
+            curl_setopt($chios, CURLOPT_HTTPHEADER, $headersios);
+            curl_setopt($chios, CURLOPT_RETURNTRANSFER, true);
+
+            //disabling ssl support
+            curl_setopt($chios, CURLOPT_SSL_VERIFYPEER, false);
+
+            //adding the fields in json format
+            curl_setopt($chios, CURLOPT_POSTFIELDS, json_encode($iosfields));
+
+            //finally executing the curl request
+            $result67 = curl_exec($chios);
+
+            if ($result67 === false) {
+                $json['fcm'] = curl_error($chios);
+            }
+
+            //Now close the connection
+            curl_close($chios);
+        }
+
+    }
+
+    // public function downloadExcelOrderDelivered(Request $request)
+    // {
+
+    //     $validator = Validator::make($request->all(), [
+    //         'start_date' => 'required|date_format:Y-m-d',
+    //         'end_date'=> 'nullable|date_format:Y-m-d',
+    //      ]);
+ 
+ 
+    //      if($validator->fails())
+    //      {
+             
+    //          return  $this->sendError('Validation Failed',$validator->messages());
+
+    //      }
+    //      $query = Order::query();
+    //      $query->with('orderstatus', 'orderitems.order_item_addon_relation'
+    //     , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute')
+    //     ->where('orders.order_status_id', 5);
+
+    //     if (isset($request->start_date) && !$request->end_date) {
+    //         $from =date("Y-m-d", strtotime($request->start_date));
+    //        $query->whereDate('orders.schedule_date', '>=', $from);
+    //         }
+       
+    //       if (isset($request->start_date) && isset($request->end_date)) {
+    //           $from =date("Y-m-d", strtotime($request->start_date));
+    //           $to =date("Y-m-d", strtotime($request->end_date));
+    //       // dd($from);
+    //           $query->whereBetween('orders.schedule_date', [$from, $to]);
+    //        //   dd( $query);
+    //       }
+    //       $data=  $query->get();
+    // //  dd(  $data);
+    //       return Excel::create('farmasea', function ($excel) use ($data) {
+    //         $excel->sheet('mySheet', function ($sheet) use ($data) {
+    //             $sheet->cell('A1', function ($cell) {$cell->setValue('Order ID');});
+    //             $sheet->cell('B1', function ($cell) {$cell->setValue('Order Date');});
+    //             $sheet->cell('C1', function ($cell) {$cell->setValue('Payment Mode');});
+    //             $sheet->cell('D1', function ($cell) {$cell->setValue('Schedule Date');});
+    //             $sheet->cell('E1', function ($cell) {$cell->setValue('Schedule Time');});
+    //             $sheet->cell('F1', function ($cell) {$cell->setValue('Status');});
+    //             $sheet->cell('G1', function ($cell) {$cell->setValue('customer name');});
+    //             $sheet->cell('H1', function ($cell) {$cell->setValue('customer mobile');});
+    //             $sheet->cell('I1', function ($cell) {$cell->setValue('Area');});
+    //             $sheet->cell('J1', function ($cell) {$cell->setValue('customer address');});
+    //             $sheet->cell('K1', function ($cell) {$cell->setValue('Category');});
+    //             $sheet->cell('L1', function ($cell) {$cell->setValue('Description');});
+    //             $sheet->cell('M1', function ($cell) {$cell->setValue('Rate');});
+    //             $sheet->cell('N1', function ($cell) {$cell->setValue('Unit');});
+    //             $sheet->cell('O1', function ($cell) {$cell->setValue('Qty');});
+    //             $sheet->cell('P1', function ($cell) {$cell->setValue('Amount');});
+    //             $k=2;
+    //              if (!empty($data)) {
+    //                 foreach ($data as $key => $value) {
+    //                     // dd($value->orderitems)
+    //                     foreach ($value->orderitems as $key1 => $orderitem){
+    //                     foreach ($orderitem->order_item_addon_relation as $singleOption){
+                        
+    //                     $i=$k++;
+                      
+    //                     $sheet->cell('A' . $i, $value['order_id']);
+    //                     $sheet->cell('B' . $i, $value['date_of_purchase']);
+    //                     $sheet->cell('C' . $i, $value['payment_option']);
+    //                     $sheet->cell('D' . $i, $value['schedule_date']);
+    //                     $sheet->cell('E' . $i, $value['schedule_from']);
+    //                     $sheet->cell('F' . $i, ($value->orderstatus)?$value->orderstatus->title:'');
+    //                     $sheet->cell('G' . $i, $value['name']);
+    //                     $sheet->cell('H' . $i, $value['mobile']);
+    //                     $sheet->cell('I' . $i,$this->userArea($value['user_id']));
+    //                     $sheet->cell('J' . $i, $value['flat_name'].''.$value['building'].''.$value['landmark'].''.$value['mobile']);
+    //                     $sheet->cell('K' . $i, $this->productCategory($orderitem->product_id));
+    //                     $sheet->cell('L' . $i, $orderitem->item_name);
+    //                     $sheet->cell('M' . $i, ($singleOption->qty!=0 &&$singleOption->price!=0)?$singleOption->price/$singleOption->qty:'');
+    //                     $sheet->cell('N' . $i, $singleOption->title);
+    //                     $sheet->cell('O' . $i, $singleOption->qty);
+    //                     $sheet->cell('P' . $i, $singleOption->price);
+                        
+    //                 }
+    //             }
+    //         }
+    //             }
+    //         });
+    //     })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    // }
+
+
+    public function productCategory($cake_id){
+
+       $cat_id= ProductProductCategory::where('cake_id',$cake_id)->first();
+
+       $cat_name= Cake_category::find($cat_id->cake_category_id);
+     //  dd(  $cat_name);
+       $name=($cat_name)?$cat_name->title:'';
+       return $name;
+    }
+
+    public function userArea($user_id){
+
+        $area_id= User_address::where('user_id',$user_id)->first();
+ 
+        $area_data= DeliveryArea::find($area_id->area_id);
+      //  dd(  $cat_name);
+        $name=($area_data)?$area_data->name:'';
+        return $name;
+     }
+  
+
+  
+  
+
+    public function downloadOrderList(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'start_date' => 'required|date_format:Y-m-d',
+            'end_date'=> 'nullable|date_format:Y-m-d',
+            'type'=> 'required|in:pending,failed,cancelled,past'
+
+         ]);
+ 
+         if($validator->fails())
+         {
+             
+             return  $this->sendError('Validation Failed',$validator->messages());
+
+         }
+        $type=$request->type;
+        $query = Order::query();
+         $query->with('orderstatus', 'orderitems.order_item_addon_relation'
+        , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute');
+      
+           if($type=='pending'){
+            $query->where('orders.order_status_id', 0)
+            ->where('orders.payment_status_id', 1);
+           }elseif($type=='failed'){
+            $query->whereNotIn('orders.payment_status_id', [1, 2, 7]);
+           }elseif($type=='cancelled'){
+            $query->where('orders.order_status_id', 6);
+        
+           }elseif($type=='past'){
+           
+            $query->where('orders.order_status_id', 5);
+           }
+    
+        
+        if (isset($request->start_date) && !$request->end_date) {
+            $from =date("Y-m-d", strtotime($request->start_date));
+           $query->whereDate('orders.schedule_date', '>=', $from);
+            }
+       
+          if (isset($request->start_date) && isset($request->end_date)) {
+              $from =date("Y-m-d", strtotime($request->start_date));
+              $to =date("Y-m-d", strtotime($request->end_date));
+          // dd($from);
+              $query->whereBetween('orders.schedule_date', [$from, $to]);
+           //   dd( $query);
+          }
+          $data=  $query->get();
+          //dd( $data);
+          return Excel::create('odds', function ($excel) use ($data) {
+            $excel->sheet('mySheet', function ($sheet) use ($data) {
+                $sheet->cell('A1', function ($cell) {$cell->setValue('Order ID');});
+                $sheet->cell('B1', function ($cell) {$cell->setValue('Order Date');});
+                $sheet->cell('C1', function ($cell) {$cell->setValue('Payment Mode');});
+                $sheet->cell('D1', function ($cell) {$cell->setValue('Schedule Date');});
+                $sheet->cell('E1', function ($cell) {$cell->setValue('Schedule Time');});
+                $sheet->cell('F1', function ($cell) {$cell->setValue('Status');});
+                $sheet->cell('G1', function ($cell) {$cell->setValue('customer name');});
+                $sheet->cell('H1', function ($cell) {$cell->setValue('customer mobile');});
+                $sheet->cell('I1', function ($cell) {$cell->setValue('Area');});
+                $sheet->cell('J1', function ($cell) {$cell->setValue('customer address');});
+                $sheet->cell('K1', function ($cell) {$cell->setValue('Category');});
+                $sheet->cell('L1', function ($cell) {$cell->setValue('Description');});
+                $sheet->cell('M1', function ($cell) {$cell->setValue('Rate');});
+                $sheet->cell('N1', function ($cell) {$cell->setValue('Unit');});
+                $sheet->cell('O1', function ($cell) {$cell->setValue('Qty');});
+                $sheet->cell('P1', function ($cell) {$cell->setValue('Amount');});
+                $k=2;
+                 if (!empty($data)) {
+                    foreach ($data as $key => $value) {
+                        foreach ($value->orderitems as $key1 => $orderitem){
+                        foreach ($orderitem->order_item_addon_relation as $singleOption){
+                        
+                        $i=$k++;
+               
+                        $sheet->cell('A' . $i, $value['order_id']);
+                        $sheet->cell('B' . $i, $value['date_of_purchase']);
+                        $sheet->cell('C' . $i, $value['payment_option']);
+                        $sheet->cell('D' . $i, $value['schedule_date']);
+                        $sheet->cell('E' . $i, $value['schedule_from']);
+                        $sheet->cell('F' . $i, ($value->orderstatus)?$value->orderstatus->title:'');
+                        $sheet->cell('G' . $i, $value['name']);
+                        $sheet->cell('H' . $i, $value['mobile']);
+                        $sheet->cell('I' . $i,$this->userArea($value['user_id']));
+                        $sheet->cell('J' . $i, $value['flat_name'].''.$value['building'].''.$value['landmark'].''.$value['mobile']);
+                        $sheet->cell('K' . $i, $this->productCategory($orderitem->product_id));
+                        $sheet->cell('L' . $i, $orderitem->item_name);
+                        $sheet->cell('M' . $i, ($singleOption->qty!=0 &&$singleOption->price!=0)?$singleOption->price/$singleOption->qty:'');
+                        $sheet->cell('N' . $i, $singleOption->title);
+                        $sheet->cell('O' . $i, $singleOption->qty);
+                        $sheet->cell('P' . $i, $singleOption->price);
+                        
+                    }
+                }
+            
+
+            }
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
+    
+    
+    public function placeOrder(Request $request)
+    {
+        return $this->sendOk([], 'Order Placed Successfully', '302');
+
+    }
+
+    public function sendXMLfailedOrders(Request $request) {
+        $xmlgenerate = (new CommonController)->xmlGenerate($request->order_id);
+
+        if($xmlgenerate) {
+            return $this->sendOk([], 'XML send Successfully', '302');
+        } else {
+            return $this->sendNotOk('XML Failed', '302');
+        }
+    }
+}
+

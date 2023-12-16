@@ -1,0 +1,601 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Branch;
+use App\Cake;
+use App\CartGroup;
+use App\CartNew;
+use App\Device_token;
+use App\Helpers\RazorpaySdk;
+use App\Helpers\StripePayment;
+use App\Helpers\NetworkPayment;
+use App\Helpers\FCM;
+use App\LoyaltyPointsLog;
+use App\Notification;
+use App\Order;
+use App\Order_item;
+use App\Order_status_track;
+use App\OrderItemList;
+use App\OrderItemListAddon;
+use App\OrderItemListAttribute;
+use App\OrderItemListAttributeValue;
+use App\ProductAddon;
+use App\ProductItem;
+use App\User;
+use App\RedeemLog;
+use App\Card;
+use App\ProductItemAttribute;
+use App\ProductItemAttributeValue;
+use App\PromoCode;
+use App\Settings;
+use App\User_profile;
+use App\User_address;
+
+use App\Http\Controllers\CartController as CartController;
+
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+use Tymon\JWTAuth\Facades\JWTAuth;
+
+class OrderStoreController extends ApiBaseController
+{
+    public function placeOrder(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            // 'payment_option' => 'required',
+            // 'promo_code_id' => 'nullable',
+            // 'value_plus_card' => 'required|in:yes,no',
+            // 'schedule_date' => 'required_if:transaction_type,==,delivery',
+            // 'schedule_from' => 'required_if:transaction_type,==,delivery',
+            // 'schedule_to' => 'required_if:transaction_type,==,delivery',
+            // 'source' => 'required',
+            // 'store' => 'required',
+            // 'transaction_type' => 'required|in:takeaway,delivery',
+            // 'pick_up_time' => 'required_if:transaction_type,==,takeaway',
+            // 'user_address_id' => 'required|integer',
+            // 'is_favorite' => 'required|in:yes,no',
+            // 'wallet' => 'required|in:yes,no',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        
+        Log::info('OrderStoreController - $request', [$request->all()]);
+        
+        DB::beginTransaction();
+        try {
+            $user = JWTAuth::parseToken()->toUser();
+            
+            if($user->status != "active") {
+                return $this->sendNotOk('Please logout and login again', '500');
+            }
+            
+            $store = Branch::with(['city', 'city.country'])->find($request->store);
+            
+            if($store->status != 'active') {
+                return $this->sendNotOk('Store is closed. Please try again', '500');
+            }
+
+            $total_price = 0;
+            $attributeAmount = 0;
+            $productQtyPrice = 0;
+            $addonPriceQty = 0;
+            $remarks = "";
+            $data_array = array();
+            $is_favorite = "no";
+            $product_total = "0";
+            $payment_option = $request->payment_option;
+            $addess_id = $request->user_address_id;
+            $discount_id = "0";
+            $discount_value = "0";
+            if ($request->promo_code_id) {
+                $promo_code_id = $request->promo_code_id;
+            }
+            $instant_delivery_charge = "0";
+            $delivery_charge = "0";
+            $addon_point_total = 0;
+            $packing_charge = 0;
+            $tax = 0;
+
+            $default_address = user_address::with('country')->where('id', $addess_id)->first();
+
+            /* Loop for order items*/
+
+            $user_id = $user->id;
+            // Converting cart items to order items format
+            $cart = CartNew::with(['cake', 'cartAddons' => function ($query) use ($user_id) {
+                $query->join('product_addons', 'cart_addons.product_addon_id', 'product_addons.id')
+                    ->select(
+                        'product_addons.id',
+                        'product_addons.cake_id',
+                        'product_addons.price',
+                        'product_addons.common_addon_id',
+                        'product_addons.status',
+                        'product_addons.code',
+                        'product_addons.mrp',
+                        'product_addons.store_id',
+                        'cart_addons.product_addon_id',
+                        'cart_addons.quantity',
+                        'cart_addons.cart_id as cart_id'
+                    )
+                    ->where('product_addons.deleted_at', null)
+                    ->where('product_addons.status', 'active')
+                    ->with([
+                        'addon_details' => function ($q) {
+                            $q->select('id', 'title', 'code');
+                        }
+                    ]);
+            }, 'itemsList'])
+                ->where('cart.user_id', $user_id)
+                ->get();
+
+            $cartTotal = 0;
+            
+            
+            foreach($cart as $cartItem){
+                $cartIndividualTotal = 0;
+                $cartIndividualTotal += $cartItem->cake->price;
+                foreach($cartItem->cartAddons as $cartAddon){
+                    $totalCartAddonPrice = $cartAddon->quantity * $cartAddon->price;
+                    $cartIndividualTotal += $totalCartAddonPrice;
+                }
+                foreach($cartItem->itemsList as $cartItemsList){
+                    foreach($cartItemsList->cartItemAttributes as $cartItemAttribute){
+                        if($cartItemAttribute->productItemAttributeValues){
+                            $cartItemAttributeValue = $cartItemAttribute->productItemAttributeValues;
+                            //foreach($cartItemAttributeValue as $value){
+                                $totalCartItemAttributePrice = $cartItemAttribute->quantity * $cartItemAttributeValue->price;
+                                $cartIndividualTotal += $totalCartItemAttributePrice;
+                            //}
+                        }
+                    }
+                }
+                $cartItem->total = $cartIndividualTotal * $cartItem->qty;
+                $cartTotal += $cartItem->total;
+            }
+            
+            $orderMin = Settings::where('attribute_name','minimum_order_amount')->first();
+
+            $calculated_amount = 0;
+            $product_total = $cartTotal;
+            if ($product_total < $orderMin->attribute_value) {
+                return $this->sendNotOk('Minimum order amount should be ' . $orderMin->attribute_value, '305');
+            }
+
+            if ($payment_option == "cod" || $payment_option == "online-payment") {
+                $calculated_amount = round($product_total, 2);
+            }
+            
+            
+            if ($request->instant_delivery == "yes") {
+                $instant_delivery  =  Settings::where('attribute_name', 'instant_delivery_charge')->first();
+                $instant_delivery_charge = $instant_delivery->attribute_value;
+                $calculated_amount  = $calculated_amount + $instant_delivery_charge;
+            }
+            
+            $cartGroup = CartGroup::where('user_id', $user->id)->whereNotNull('promo_code_id')->first();
+
+            if (isset($cartGroup->promo_code_id)) {
+                $promo_code_id = $cartGroup->promo_code_id;
+                $promocode = PromoCode::where('status', 'active')
+                    ->find($promo_code_id);
+                if (!$promocode) {
+                    return $this->sendNotOk('Invalid promo code id', '412');
+                }
+                $to = Carbon::now();
+                $today = $to->toDateString();
+                $valid_from_result = $promocode->valid_from > $today;
+
+                if ($valid_from_result) {
+                    return $this->sendNotOk('Invalid promo code', '304');
+                }
+                $valid_to_result = $today >= $promocode->valid_to;
+                if ($valid_to_result) {
+                    return $this->sendNotOk('Promo code expired', '305');
+                }
+
+                $no_of_times = $promocode->no_of_times;
+                $used_count = Order::where('user_id', $user->id)
+                    ->where('discount_code', $promocode->code)
+                    ->where('order_status_id', '<>', 0)
+                    ->count();
+                if ($used_count >= $no_of_times) {
+                    return $this->sendNotOk('Promo code has already been used', '306');
+                }
+
+                if ($promocode->type == "flat") {
+                    $discount_value = $promocode->value;
+                }
+                if ($promocode->type == "percentage") {
+                    $intermediate = $calculated_amount * $promocode->value;
+                    $discount_value = round($intermediate / 100, 2);
+                }
+
+                
+                $calculated_amount = $calculated_amount - $discount_value;
+                $discount_id = $promocode->code;
+            }
+            
+            
+
+            if ($request->wallet == 'yes') {
+                $wallet_balance = 0;
+                $wallet_amount = User_profile::where('user_id', Auth::user()->id)->first();
+                if ($wallet_amount->wallet) {
+                    $amount = round(($wallet_amount->wallet > $calculated_amount) ? $calculated_amount : $calculated_amount - $wallet_amount->wallet, 2);
+                    $wallet_balance = round(($wallet_amount->wallet < $calculated_amount) ? 0 : $wallet_amount->wallet - $calculated_amount, 2);
+                    $calculated_amount = round(($wallet_amount->wallet > $calculated_amount) ? 0 : $calculated_amount - $wallet_amount->wallet, 2);
+                }
+            }
+            ///VALUE CARD CHECK
+            if($request->value_card=="YES"){
+             $card_data=Card::where('user_id',Auth::user()->id)->first();
+             
+             $amount = round(($card_data->balance > $calculated_amount )? $calculated_amount :$calculated_amount- $card_data->balance, 2);;
+             $card_balance = round(($card_data->balance < $calculated_amount )? 0 :$card_data->balance - $calculated_amount, 2);
+             Log::debug("amounts " . $amount . " + " . $card_balance);
+             $calculated_amount = round(($card_data->balance > $calculated_amount )? 0 :$calculated_amount- $card_data->balance, 2);
+             Log::debug("calc amount new " . $calculated_amount);
+             
+           
+            }
+            
+            if (!$store) {
+                return   $this->sendNotOk('Invalid Store', 54);
+            }
+            
+            if($default_address) {
+                $delivery_km_min = Settings::where('attribute_name','delivery_km_min')->first();
+                $delivery_km_buffer = Settings::where('attribute_name','delivery_km_buffer')->first();
+                $base_charge = $store->city->country->delivery_base_charge;
+                
+                $distance = round(app(CartController::class)->distance($default_address->latitude, $default_address->longitude, $store->latitude, $store->longitude, "K"));
+                $distance = $distance + $delivery_km_buffer->attribute_value;
+                
+                $additional_charge = $distance > $delivery_km_min->attribute_value ? $store->city->country->delivery_km_charge : 0;
+                $delivery_charge = $base_charge + $additional_charge;
+                
+                $calculated_amount = $calculated_amount + $delivery_charge;
+            }
+            
+            if($store->city->country->packing_charge_global >0 && in_array($request->transaction_type, ['global_takeaway', 'global_delivery'])) {
+                $packing_charge = $store->city->country->packing_charge_global;
+                $calculated_amount = $calculated_amount + $packing_charge;
+            }
+            
+            $uaePromotionModule = Settings::where('attribute_name','uae_promotion')->first();
+            
+            if($request->source == 'android' || $request->source == 'ios') {
+                $orderSource = "mobileApp";
+            } else {
+                $orderSource = "web";
+            }
+        
+            if(in_array($request->transaction_type, ['global_takeaway', 'global_delivery']) && $uaePromotionModule->attribute_value == 'yes' && $orderSource == 'mobileApp') {
+                $promotion = round($calculated_amount * .15, 2);
+                $discount_value = $discount_value + $promotion;
+                
+                $calculated_amount = $calculated_amount - $promotion;
+            }
+            
+            if($store->city->country->tax_included == 'no') {
+                $tax = ($calculated_amount * $store->city->country->tax_percentage) / 100;
+                $tax = number_format($tax, 2);
+                $calculated_amount = $calculated_amount + $tax;
+            }
+            
+            
+                
+            
+
+            $dt = Carbon::now();
+            $date_of_purchase = $dt->toDateString();
+
+            if ($request->transaction_type == "takeaway" || $request->transaction_type == "global_takeaway") {
+                $address_flatname = $store->title;
+                $building = '';
+                $street = '';
+                $landmark = '';
+                $other_details = '';
+                $address_type = '';
+                $latlng = '';
+                $delivery_contact_name = '';
+                $delivery_contact_phone = '';
+            } else {
+                if (!$default_address) {
+                    return $this->sendNotOk('Invalid Address id', '309');
+                }
+
+                $address_flatname = $default_address->flat_name;
+                $building = $default_address->building;
+                $street = $default_address->street;
+                $landmark = $default_address->landmark;
+                $other_details = $default_address->address;
+                $address_type = $default_address->type;
+                $latlng = $default_address->latitude . ',' . $default_address->longitude;
+                $delivery_contact_name = $default_address->name;
+                $delivery_contact_phone = $default_address->country->country_code . $default_address->mobile;
+            }
+
+            $order = new Order;
+            $order->remarks = $remarks;
+            $order->instant_delivery = $request->instant_delivery;
+            $order->instant_delivery_charge = $instant_delivery_charge;
+            $order->transaction_type = $request->transaction_type;
+
+            if ($request->transaction_type == "takeaway" || $request->transaction_type == "global_takeaway") {
+                $order->pick_up_time = $request->pick_up_time;
+            } elseif ($request->transaction_type == "scheduled") {
+                $order->schedule_date = $request->schedule_date;
+                $order->schedule_from = $request->schedule_from;
+                $order->schedule_to = $request->schedule_to;
+            }
+            if ($request->wallet == "yes") {
+                $order->wallet = "yes";
+            } else {
+                $order->wallet = "no";
+            }
+
+            if ($payment_option == "cod") {
+                $order->order_status_id = 1;
+                $order->payment_status_id = "7";
+            } elseif ($payment_option == "online-payment") {
+                $order->order_status_id = 0;
+                $order->payment_status_id = "1";
+            }
+            $current_timestamp = Carbon::now()->timestamp;
+            $created_at = Carbon::now()->setTimezone($store->city->country->time_zone);
+            $generated_order_id = $current_timestamp . rand(100000, 999999) . '_' . $store->outlet_code;
+            $order->order_id = $generated_order_id;
+            $order->total_price = $calculated_amount;
+            $order->actual_total = $product_total;
+            $order->payment_option = $payment_option;
+            $order->address_type = $address_type;
+            $order->is_favorite = $is_favorite;
+            $order->date_of_purchase = $date_of_purchase;
+            $order->name = $user->userprofile->name;
+            $order->mobile = $user->countrycode->country_code . $user->mobileno;
+            $order->delivery_contact_name = $delivery_contact_name;
+            $order->delivery_contact_phone = $delivery_contact_phone;
+            $order->delivery_charge = $delivery_charge;
+            $order->landmark = $landmark;
+            $order->building = $building;
+            $order->street = $street;
+            $order->address_other_details = $other_details;
+            $order->flat_name = $address_flatname;
+            $order->latlng = $latlng;
+            $order->store_id = $store->id;
+            $order->store_name = $store->title;
+            $order->outlet_code = $store->outlet_code;
+            $order->discount_code = $discount_id;
+            $order->discount_price = $discount_value;
+            $order->tax = $tax;
+            $order->packing_charge = $packing_charge;
+            $order->source = $request->source;
+            $order->created_at = $created_at;
+            $user->orders()->save($order);
+
+            $data_array['points'] = $addon_point_total;
+            $data_array['id'] =  $order->id;
+            $data_array['order_id'] = $order->order_id;
+            $data_array['amount'] = $calculated_amount;
+
+            if ($request->wallet == 'yes' && $payment_option == 'cod') {
+                $user_profile_wallet = User_profile::where('user_id', Auth::user()->id)->first();
+                $point_log_amount = ($user_profile_wallet->wallet > $wallet_balance) ? $user_profile_wallet->wallet - $wallet_balance : $wallet_balance - $user_profile_wallet->wallet;
+                LoyaltyPointsLog::create(
+                    [
+                        'user_id'           => Auth::user()->id,
+                        'type'            => 'redeem',
+                        'order_id'            => $order->id,
+                        'points'  => "-" . $point_log_amount,
+                        'created_on'  => date("Y-m-d H:i:s")
+                    ]
+                );
+
+                $user_profile_wallet->wallet = $wallet_balance;
+                $user_profile_wallet->save();
+            }
+
+            if ($payment_option == "cod") {
+                LoyaltyPointsLog::create([
+                    'user_id'           => Auth::user()->id,
+                    'type'            => 'purchase',
+                    'order_id'            => $order->id,
+                    'points'  => $addon_point_total,
+                    'created_on'  => date("Y-m-d H:i:s")
+                ]);
+                $user_profile = User_profile::where('user_id', Auth::user()->id)->first();
+                $user_profile->wallet = $user_profile->wallet + $addon_point_total;
+                $user_profile->save();
+            }
+                  /////////////---------value plus add card
+                  if($request->value_card =="YES"){
+                  
+                    
+                
+                        //   $otp=$request->otp;
+           
+                          $user= User::find(Auth::user()->id);
+                        
+                  
+                        
+                        //  $card_check=Card::where('card_no', $card_no)->where('card_uuid',$card_uuid)->first();
+                       
+                         
+                
+                              
+                           $card_data->balance= $card_balance;
+                           $card_data->save();
+                           $redeem_log=new RedeemLog();
+                           $redeem_log->card_id= $card_data->id;
+                           $redeem_log->amount=$amount;
+                           $redeem_log->user_id=Auth::user()->id;
+                           $redeem_log->outlet_code=($request->outlet_code)?$request->outlet_code:Null;
+                           $redeem_log->created_on=Carbon::now();
+                           $redeem_log->method='deduct';
+                           $redeem_log->type='value_plus_card';
+                           $redeem_log->mode=$request->source;
+                           $redeem_log->invoice_no=$generated_order_id;
+                           $redeem_log->save();
+                         
+                       
+                   }
+                   if($request->value_card=="YES"){
+                       $order->value_card_amount =$amount;
+           
+                   }
+           /////////////////////////////////////////// 
+            $st_track = new Order_status_track();
+            $st_track->order_status_id = $order->order_status_id;
+            $st_track->updated_user_id = $user->id;
+            $st_track->created_at = $created_at;
+            $order->orderStatusTrack()->save($st_track);
+            
+            foreach ($cart as $order_item) {
+
+                $product_item = Cake::find($order_item->cake_id);
+                if (!$product_item) {
+                    continue;
+                }
+                
+                $orderItemQuantity = $order_item->qty;
+                $ordered_item = new Order_item();
+                $ordered_item->item_name = $product_item->title;
+                $ordered_item->code = $product_item->code;
+                $ordered_item->product_id = $product_item->id;
+                $ordered_item->description = $product_item->description;
+                $ordered_item->qty = $orderItemQuantity;
+                $ordered_item->price = $orderItemQuantity * $product_item->price;
+                $imageName = $product_item->image;
+                $ordered_item->image = $imageName;
+                $ordered_item->customized = $order_item->notes;
+                $order_item_save = $order->orderitems()->save($ordered_item);
+
+                if (!$order_item_save) {
+                    return $this->sendNotOk('Something went wrong', '30');
+                }
+
+                $cartAddons = $order_item->cartAddons;
+                if ($cartAddons->isNotEmpty()) {
+              
+                    foreach ($cartAddons as $order_addon) {
+                        $addon = ProductAddon::with('addon_details')->find($order_addon->product_addon_id);
+                       
+                        $ordered_addon = new OrderItemListAddon();
+                        $ordered_addon->title = $addon->addon_details->title;
+                        $ordered_addon->code = $addon->addon_details->code ? $addon->addon_details->code : $addon->code;
+                        
+                        if($ordered_item->price == 0) {
+                            $addon_qty = $ordered_item->qty;
+                        } else {
+                            $addon_qty = $order_addon->quantity;
+                        }
+                        
+                        $ordered_addon->qty =  $addon_qty ;
+                        $ordered_addon->price = $addon->price * $addon_qty;
+                        $order_item_save->order_item_addon_relation()->save($ordered_addon);
+                    }
+                }
+
+                if ($order_item->itemsList->isNotEmpty()) {
+                    $order_item_lists = $order_item->itemsList;
+                    
+                    foreach ($order_item_lists as $order_item_list) {
+                        
+                        $product_item= $order_item_list->productItem;
+                        $product_item_list = $product_item->item_details;
+                        $ordered_item_list = new OrderItemList();
+                        
+                        
+                        $orderItemListQuantity = 0;
+                        $ordered_item_list->title = $product_item_list->title;
+                        $ordered_item_list->code = $product_item_list->code;
+                        $ordered_item_list->qty = $orderItemListQuantity;
+                        $order_item_list_save = $order_item_save->order_item_list_relation()->save($ordered_item_list);
+
+                        if ($order_item_list->cartItemAttributes->isNotEmpty()) {
+                            $order_item_list_attributes = $order_item_list->cartItemAttributes;
+                            
+                            
+                            foreach ($order_item_list_attributes as $order_item_list_attribute) {
+                                $product_item_list_attribute = $order_item_list_attribute->productItemAttributeValues;
+
+                                if($product_item_list_attribute){
+                                    $ordered_item_list_attribute = new OrderItemListAttribute();
+                                    $ordered_item_list_attribute->title = $product_item_list_attribute->attribute_value_details->title;
+                                    $order_item_list_attribute_save = $order_item_list_save->order_item_list_attribute_relation()->save($ordered_item_list_attribute);
+
+                                    // $order_item_list_attribute_values = $product_item_list_attribute->attribute_values;
+                                    // foreach ($order_item_list_attribute_values as $order_item_list_attribute_value) {
+                                    $order_item_list_attribute_valueQuantity = $orderItemQuantity * $order_item_list_attribute->quantity;
+                                    
+                                    $orderItemListQuantity = $order_item_list_attribute_valueQuantity + $orderItemListQuantity;
+                                    
+                                    
+                                    $ordered_item_list_attribute_value = new OrderItemListAttributeValue();
+
+                                    $ordered_item_list_attribute_value->title = $product_item_list_attribute->attribute_value_details->title;
+                                    $ordered_item_list_attribute_value->code = $product_item_list_attribute->attribute_value_details->code;
+                                    $ordered_item_list_attribute_value->qty = $order_item_list_attribute_valueQuantity;
+                                    $ordered_item_list_attribute_value->price = $product_item_list_attribute->price * $order_item_list_attribute_valueQuantity;
+                                    $order_item_list_attribute_save->order_item_list_attribute_value_relation()->save($ordered_item_list_attribute_value);
+                                    // }
+                                }
+                            }
+                            
+                            $ordered_item_list->qty = $orderItemListQuantity;
+                            $ordered_item_list->save();
+                        }
+                    }
+                }
+            }
+
+            DB::commit();
+            //Notification
+            if ($order) {
+                
+                if ($payment_option == "cod") {
+                    $xmlgenerate = (new CommonController)->xmlGenerate($order->id);
+                    if ($xmlgenerate) {
+                        CartGroup::where('user_id', $user->id)->delete();
+                        
+                        $notificationTitle = "Order Placed";
+                        $notificationMessage = "Thank you for choosing Chicking! Order placed successfully.";
+                        $fcm = new FCM;
+                        $fcm->sendFCM('order', $notificationTitle, $notificationMessage, $order);
+                        return $this->sendOk($data_array, 'Order Added Successfully', '301');
+                    } else {
+                        return $this->sendNotOk('Something went Wrong', '308');
+                    }
+                } else if ($payment_option == "online-payment") {
+                    if ($store->payment_gateway_id == 1) {
+                        return StripePayment::stripeIntent($order->id, $user,$addess_id);
+                    } else if ($store->payment_gateway_id == 4) {
+                        return RazorpaySdk::razorpayIntent($order->id, $user);
+                    } else if($store->payment_gateway_id == 5){
+
+                        return NetworkPayment::networkPaymentIntent( $order->id,$user,$request->source);
+
+                    } else if($store->payment_gateway_id == 3) {
+                        return $this->sendStatus('pending', env("APP_URL", NULL) . 'ccavenue-india/process/' . $order->id, 'Order Added Successfully,Payment pending', '308');
+                    } else if($store->payment_gateway_id == 6) {
+                        return $this->sendStatus('pending', env("APP_URL", NULL) . 'ccavenue-uae/process/' . $order->id, 'Order Added Successfully,Payment pending', '308');
+                        // return $this->sendStatus('pending', 'https://uae.chickingdelivery.com/initiate-payment?order_id=' . $order->id . '&total_price=' . $calculated_amount  . '&source=' . $order->source , 'Order Added Successfully,Payment pending', '308');
+                        
+                    }
+                }
+            }
+        } catch (\Exception $e) {
+            Log::error('OrderStoreController - orderStore error', [$e]);
+            DB::rollback();
+            return $this->sendNotOk($e . 'Something went wrong', '500');
+        }
+    }
+}
