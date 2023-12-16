@@ -1,5 +1,4 @@
 /node_modules
-/public/
 /storage/*.key
 /vendor
 .env
@@ -15,3 +14,15 @@ yarn-error.log
 /storage
 .DS_Store
 error_log
+/public/__MACOSX/
+/public/blog/
+/public/css/
+/public/csv_uploads
+/public/fonts/
+/public/images/
+/public/img/
+/public/js/
+/public/storage
+/public/uploads/
+/public/web-app/
+/public/xml/
