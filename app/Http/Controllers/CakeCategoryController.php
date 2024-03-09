@@ -51,8 +51,7 @@ class CakeCategoryController extends ApiBaseController
         $branch = Branch::query()->with('city')->findOrFail($store_id);
         $countryId = $branch->city->country_id;
         
-        $cake_category = Cake_category::has('products')
-            ->select('id', 'branch_id', 'title', 'image')->orderBy('sorting_order', 'ASC')
+        $cake_category = Cake_category::select('id', 'branch_id', 'title','title_ar', 'image')->orderBy('sorting_order', 'ASC')
             ->with('branch')
             ->where('country_code_id', $countryId)
             ->where('status', 'active')
@@ -105,7 +104,7 @@ class CakeCategoryController extends ApiBaseController
         $countryId = $branch->city->country_id;
         if ($id == "home") {
             $cake_category = Cake_category::doesnthave('category')
-                ->select('id', 'branch_id', 'title', 'image')->orderBy('sorting_order', 'ASC')
+                ->select('id', 'branch_id', 'title', 'title_ar', 'image')->orderBy('sorting_order', 'ASC')
                 ->with('branch')
                 ->where('status', 'active')
                 ->where('country_code_id', $countryId)
@@ -113,14 +112,14 @@ class CakeCategoryController extends ApiBaseController
                 ->get();
         } elseif ($id == "all") {
             $cake_category = Cake_category::doesnthave('category')
-                ->select('id', 'branch_id',  'title', 'image')->orderBy('sorting_order', 'ASC')
+                ->select('id', 'branch_id',  'title','title_ar', 'image')->orderBy('sorting_order', 'ASC')
                 ->with('branch')
                 ->where('country_code_id', $countryId)
                 ->where('status', 'active')
                 ->get();
         } else {
             $cake_category = Cake_category::doesnthave('category')
-                ->select('id', 'branch_id',  'title', 'image')->orderBy('sorting_order', 'ASC')
+                ->select('id', 'branch_id',  'title','title_ar', 'image')->orderBy('sorting_order', 'ASC')
                 ->with('branch')
                 ->where('country_code_id', $countryId)
                 ->where('status', 'active')
@@ -850,12 +849,11 @@ class CakeCategoryController extends ApiBaseController
         $validator = Validator::make($request->all(), [
 
             'title'                         => 'required|max:255|string',
+            'title_ar'                         => 'required|max:255|string',
             'sorting_order'                         => 'required',
             'image' => ['required', 'regex:/\.(jpg|jpeg|png|gif)(?:[\?\#].*)?$/i'],
             'status'        => 'required|in:active,inactive',
-            'slug'        => 'required|max:255|string',
-            'featured'        => 'required|string',
-            'layout'        => "required_if:featured,==,yes",
+            'featured'        => 'required|string'
 
 
         ]);
@@ -864,13 +862,11 @@ class CakeCategoryController extends ApiBaseController
             return  $this->sendError('Validation Failed', $validator->messages());
         }
 
-        $slugexist = Cake_category::select('id')->where('slug', '=', $request->slug)->count();
-        if ($slugexist > 0) {
-            return  $this->sendNotOk('Slug Already exist', '308');
-        }
+        
 
         $cake_category = new Cake_category;
         $cake_category->title = $request->title;
+        $cake_category->title_ar = $request->title_ar;
         $cake_category->sorting_order = $request->sorting_order;
         // if ($request->has('image'))  {
         //     $file = $request->file('image');
@@ -881,7 +877,7 @@ class CakeCategoryController extends ApiBaseController
         $cake_category->image = $request->image;
         $cake_category->status = $request->status;
         $cake_category->slug = $request->slug;
-        $cake_category->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
+        $cake_category->country_code_id = $request->country_code_id ? $request->country_code_id : 3;
         $saved = $cake_category->save();
 
         //  return $request->sub_categories;
@@ -948,6 +944,7 @@ class CakeCategoryController extends ApiBaseController
         $validator = Validator::make($request->all(), [
 
             'title'                         => 'max:255|string',
+            'title_ar'                         => 'max:255|string',
             'image' => ['regex:/\.(jpg|jpeg|png|gif)(?:[\?\#].*)?$/i'],
             'status'        => 'in:active,inactive',
             'slug'        => 'max:255|string',
@@ -971,6 +968,9 @@ class CakeCategoryController extends ApiBaseController
 
         if (isset($request->title)) {
             $cake_category->title = $request->title;
+        }
+        if (isset($request->title_ar)) {
+            $cake_category->title_ar = $request->title_ar;
         }
         if ($request->has('image'))  {
             // $file = $request->file('image');
@@ -1459,7 +1459,7 @@ class CakeCategoryController extends ApiBaseController
     
     public function listCakesByCategoryAndStore(Request $request, $id, $branchId)
     {
-        Log::info("menu page type " . $request->type);
+        Log::info("menu page type ", [$request->all()]);
         $store = Branch::with(['city', 'city.country'])->find($branchId);
         
         $to = Carbon::now()->setTimezone($store->city->country->time_zone);
@@ -1479,7 +1479,7 @@ class CakeCategoryController extends ApiBaseController
                 },
             ]);
             
-            $mainquery->with('available');
+            $mainquery->with('available', 'categories');
             
             if($branchId){
                 $mainquery->join('product_stores', 'cakes.id', 'product_stores.cake_id');
@@ -1525,8 +1525,31 @@ class CakeCategoryController extends ApiBaseController
                 } else {
                     $mainquery->where('cakes.global_menu', 'no');
                 }
+            
+            if($request->package_type == 'free') {
+                $mainquery->where('cakes.free', $request->package_type);
+            }
+            
+            if($request->package_type == 'free') {
+                $mainquery->where('cakes.free', $request->package_type);
+            }
+            
+            if(isset($request->buddy_count)) {
+                if($request->buddy_count == '1-1') {
+                    $mainquery->where('cakes.buddies', 0);
+                } else {
+                    $buddy_count = explode('-', $request->buddy_count); 
+                    $mainquery->whereBetween('buddies', [$buddy_count[0], $buddy_count[1]]);
+                }
+            }
+            
+            
+            if($request->sessions) {
+                $sessions = explode('-', $request->sessions); 
+                $mainquery->whereBetween('sessions', [$sessions[0], $sessions[1]]);
+            }
 
-            $cakes = $mainquery->where('cakes.status', 'active')
+            $cakes = $mainquery->where('cakes.status', 'active')->where('free',  '<>', 'promo')
             
             ->paginate(10)
             ->toArray();

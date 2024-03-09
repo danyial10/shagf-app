@@ -183,6 +183,8 @@ class BannerController extends ApiBaseController
                     $banner->destination_id = $request->destination_id;
                 }else if($request->destination_type=="category"){
                   $banner->destination_id = $request->destination_id;
+                }else if($request->destination_type=="external"){
+                  $banner->destination_id = $request->destination_id;
                 }
                 else{
                     $banner->destination_id = "0";
@@ -300,7 +302,9 @@ class BannerController extends ApiBaseController
                         $banner->destination_id = $request->destination_id;
                     }elseif($request->destination_type=="category"){
                       $banner->destination_id = $request->destination_id;
-                    } else{
+                    }else if($request->destination_type=="external"){
+                  $banner->destination_id = $request->destination_id;
+                } else{
                         $banner->destination_id = "0";
                     }
             }

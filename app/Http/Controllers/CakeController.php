@@ -15,6 +15,7 @@ use App\ProductItemAttributeValue;
 use App\UploadedProduct;
 use App\FavoriteProduct;
 use App\Branch;
+use App\ProductStore;
 
 use Carbon\Carbon;
 use Excel;
@@ -873,6 +874,8 @@ class CakeController extends ApiBaseController
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
+        $request->price = 0;
+        $request->brand_id = 1;
         //     $cake_attributes = $request->cake_attributes;
         //     $id = $request->cake_category_id;
         //     $cake = new Cake;
@@ -915,6 +918,7 @@ class CakeController extends ApiBaseController
 
         $package = new Cake;
         $package->title = $request->title;
+        $package->title_ar = $request->title_ar;
         $package->slug = $request->slug;
         // if ($request->has('image'))  {
         //     $file = $request->file('image');
@@ -924,6 +928,7 @@ class CakeController extends ApiBaseController
         // }
         $package->image = "images/cakes/" . $request->image;
         $package->description = $request->description;
+        $package->description_ar = $request->description_ar;
         $package->status = $request->status;
         $package->code = $request->code;
         $package->type = $request->type;
@@ -939,6 +944,10 @@ class CakeController extends ApiBaseController
         $package->brand_id = $request->brand_id;
         $package->country_code_id = $country_code_id;
         $package->global_menu = $request->global_menu;
+        $package->sessions = $request->sessions;
+        $package->validity_days = $request->validity_days;
+        $package->buddies = $request->buddies;
+        
         $packageSaved = $package->save();
         if ($packageSaved) {
 
@@ -1029,6 +1038,15 @@ class CakeController extends ApiBaseController
                 $uploadedProduct->status = "linked";
                 $uploadedProduct->save();
             }
+            
+            ProductStore::updateOrCreate([
+                'branch_id' => 15,
+                'cake_id' => $package->id,
+            ],[
+                'branch_id' => 15,
+                'cake_id' => $package->id,
+                'status' => 'active'
+            ]);
             return $this->sendOk($package, 'Pacakge added Successfully', '304');
         }
 
@@ -1056,10 +1074,12 @@ class CakeController extends ApiBaseController
         $validator = Validator::make($request->all(), [
 
             'title' => 'required|max:255|string',
+            'title_ar' => 'required|max:255|string',
             'slug' => 'required|max:255|string',
             'type' => 'required',
             'image' => ['required', 'regex:/\.(jpg|jpeg|png|gif)(?:[\?\#].*)?$/i'],
             'description' => 'required',
+            'description_ar' => 'required',
             'is_popular' => 'required|in:yes,no',
             'status' => 'required|in:active,inactive',
             // 'price'        => 'required',
@@ -1072,7 +1092,9 @@ class CakeController extends ApiBaseController
             //   'product_items.*.item'                 => 'required',
             'product_items.*.qty' => 'required',
             'available_days' => 'required',
-
+            'sessions' => 'required',
+            'validity_days' => 'required',
+            'buddies' => 'required',
             "product_addons" => "required_if:type,==,Single",
             //'categories' => 'required_if:category_deleted,==,yes',
         ], $messages);
@@ -1091,6 +1113,7 @@ class CakeController extends ApiBaseController
 
         $package = Cake::find($request->cake_id);
         $package->title = $request->title;
+        $package->title_ar = $request->title_ar;
         $package->type = $request->type;
         $package->code = $request->code;
         // if ($request->has('image'))  {
@@ -1101,6 +1124,7 @@ class CakeController extends ApiBaseController
         // }
         $package->image = $request->image;
         $package->description = $request->description;
+        $package->description_ar = $request->description_ar;
         $package->status = $request->status;
         $package->slug = $request->slug;
         $package->brand_id = $request->brand_id;
@@ -1111,9 +1135,12 @@ class CakeController extends ApiBaseController
         $package->from_time_section = $request->opening_time_section;
         $package->to_time_section = $request->closing_time_section;
         $package->is_popular = $request->is_popular;
-            $package->price = $request->price;
-            $package->country_code_id = $country_code_id;
+        $package->price = $request->price;
+        $package->country_code_id = $country_code_id;
         $package->global_menu = $request->global_menu;
+        $package->sessions = $request->sessions;
+        $package->validity_days = $request->validity_days;
+        $package->buddies = $request->buddies;
         //  $package->cake_category_id = $request->category_id;
         $packageSaved = $package->save();
         if ($packageSaved) {

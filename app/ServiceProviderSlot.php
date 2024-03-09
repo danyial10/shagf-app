@@ -1,0 +1,28 @@
+<?php
+
+namespace App;
+
+use Illuminate\Database\Eloquent\Model;
+
+class ServiceProviderSlot extends Model
+{
+    public function serviceProvider()
+    {
+        return $this->belongsTo('App\User','service_provider_id');
+    }
+    
+    public function userAddress()
+    {
+        return $this->belongsTo('App\User_address','address_id');
+    }
+    
+    public function order()
+    {
+        return $this->belongsTo('App\Order','order_id');
+    }
+    
+    public function customer()
+    {
+        return $this->belongsTo('App\User','user_id');
+    }
+}

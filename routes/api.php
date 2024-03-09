@@ -8,14 +8,10 @@ Route::middleware('auth:api')->get('/user', function (Request $request) {
 });
 
 // Chicking open Routes
+
 Route::get('listAllCountryCodes', 'CountryCodeController@listAllCountryCodes');
-Route::post('userlogin', 'UserAccountController@userLogin');
-Route::post('userRegister', 'UserProfileController@userRegister');
-Route::post('NewUserOtpVerify', 'OtpLogController@NewUserOtpVerify');
 Route::post('otpForRegisteredUser', 'OtpLogController@otpForRegisteredUser');
-Route::post('forgotPassword', 'UserAccountController@forgotPassword');
-Route::post('PasswordChange', 'UserAccountController@PasswordChange');
-Route::get('banners/{type}/{layout}', 'BannerController@banners');
+
 Route::get('popularDishes', 'CakeController@popularDishes');
 Route::post('getNearbyOutlets', 'CityController@getNearbyOutlets');
 Route::get('listAllCakeCategory', 'CakeCategoryController@listAllCakeCategory');
@@ -29,10 +25,33 @@ Route::post('check-ios-version',  'CommonController@checkIosVersion');
 Route::get('settings/symptoms', 'SymptomController@index');
 
 Route::prefix('customer')->group(function() {
+    // Init
+    Route::get('settings', 'SettingsController@commonSettings');
+    Route::get('languages', 'LanguagesTranslationController@downloadLanguages');
+    Route::get('get-languages', 'LanguagesTranslationController@getLanguages');
+    Route::post('nearest-store', 'BranchController@getNearStore');
+    
+    // Auth
+    Route::post('get-help', 'SettingsController@getHelp');
     Route::get('countries', 'CountryCodeController@countries');
+    Route::get('cities/{id}', 'CityController@ShowCities');
+    Route::get('goals', 'GoalController@goals');
     Route::get('countries-deliverable', 'CountryCodeController@deliverableCountries');
+    
+    Route::post('login', 'UserAccountController@userLogin');
+    Route::get('terms', 'SettingsController@showTerms');
+    Route::post('register-user', 'UserAccountController@userRegister');
+    Route::post('register-step-1', 'UserAccountController@registerStep1');
+    Route::post('register-step-2', 'UserAccountController@registerStep2');
+    Route::post('register-step-3', 'UserAccountController@registerStep3');
+    Route::post('forgot-password', 'UserAccountController@forgotPassword');
+    Route::post('update-password', 'UserAccountController@PasswordChange');
+    
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
+    
+    Route::get('banners/{type}/{layout}', 'BannerController@banners');
+    
     Route::group(['middleware' => ['jwt.auth']], function() {
 
         Route::get('/refresh-qblox', 'RefreshQbloxController@refresh');
@@ -48,13 +67,8 @@ Route::prefix('customer')->group(function() {
         Route::get('/prescriptions', 'UserProfileController@prescriptionsIndex');
         Route::get('/download-prescription/{id}', 'UserProfileController@prescriptionsDownload');
         Route::get('/available-doctor', 'DoctorController@availableDoctor');
-        Route::post('update-name', 'CustomerController@updateName');
-        Route::post('update-email', 'CustomerController@updateEmail');
-        Route::post('update-gender', 'CustomerController@updateGender');
-        Route::post('update-dob', 'CustomerController@updateDob');
-        Route::post('update-mobile', 'CustomerController@updateMobile');
-        Route::post('update-mobile-verify', 'CustomerController@updateMobileVerify');
-        Route::post('update-image', 'CustomerController@updatePhoto');
+        
+        
         
         // Route::post('add-to-cart', 'CartController@addToCart');
         Route::post('add-to-cart', 'CartController@addToCustomerCart');
@@ -88,6 +102,49 @@ Route::prefix('customer')->group(function() {
         
         Route::get('delete','UserAccountController@customerDelete');
         
+        // Home
+        Route::get('next-session', 'ServiceProviderSlotController@nextSession');
+        Route::get('free-session', 'ServiceProviderSlotController@freeSession');
+        Route::get('session-confirmation-pending', 'ServiceProviderSlotController@pendingSessions');
+        Route::post('confirm-session', 'ServiceProviderSlotController@confirmSession');
+        Route::post('rate-session', 'ServiceProviderSlotController@rateSession');
+        Route::post('reject-session', 'ServiceProviderSlotController@rejectSession');
+        
+        
+        // Checkout
+        Route::post('add-address', 'UserAddressController@addAddress');
+        Route::get('my-address', 'UserAddressController@listAllAddress');
+        Route::post('update-address/{id}', 'UserAddressController@updateAddress');
+        
+        // My Bookings
+        Route::get('ongoing-orders', 'OrderController@listOnGoingOrders');
+        Route::get('past-orders', 'OrderController@listPastOrders');
+        Route::get('order/{id}', 'OrderController@listOrderbyID');
+        
+        // schedule sessions
+        Route::get('sessions/{order_id}', 'ServiceProviderSlotController@getSessions');
+        Route::get('session/{session_id}', 'ServiceProviderSlotController@getSessionDetails');
+        Route::get('slots/{order_id}', 'ServiceProviderSlotController@getSlots');
+        Route::post('schedule-session', 'ServiceProviderSlotController@scheduleSession');
+        Route::get('return-reasons', 'OrderReturnController@getAllReturnReason');
+        Route::post('cancel-session', 'ServiceProviderSlotController@cancelSession');
+        
+        // my profile
+        Route::get('profile', 'UserProfileController@getProfileDetails');
+        Route::post('update-name', 'CustomerController@updateName');
+        Route::post('update-email', 'CustomerController@updateEmail');
+        Route::post('update-gender', 'CustomerController@updateGender');
+        Route::post('update-dob', 'CustomerController@updateDob');
+        Route::post('update-mobile', 'CustomerController@updateMobile');
+        Route::post('update-mobile-verify', 'CustomerController@updateMobileVerify');
+        Route::post('update-image', 'CustomerController@updatePhoto');
+        Route::post('update-city', 'CustomerController@updateCity');
+        Route::post('update-nationality', 'CustomerController@updateNationality');
+        Route::post('update-govtid', 'CustomerController@updateGovtID');
+        
+        // my goals
+        Route::get('my-goals', 'UserGoalController@index');
+        
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
     Route::post('search-product', 'CakeCategoryController@searchProduct');
@@ -96,7 +153,7 @@ Route::prefix('customer')->group(function() {
     Route::get('offers', 'NotificationController@PromotionalNotificationList');
     Route::get('offers/{store_id}', 'NotificationController@StorePromotionalNotificationList');
     Route::get('promo-codes', 'PromoCodeController@customerPromocode');
-    Route::get('cities/{id}', 'CityController@ShowCities');
+    
     Route::get('stores/{id}', 'CityController@ShowBranches');
     Route::get('store/{id}', 'BranchController@branchesShow');
     // Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@products');
@@ -125,7 +182,7 @@ Route::prefix('service-provider')->group(function() {
 // old apis
 Route::group(['middleware' => ['jwt.auth']], function() {
     Route::get('viewDefaultAddress', 'UserAddressController@viewDefaultAddress');
-    Route::get('userdetails', 'UserProfileController@getProfileDetails');
+    
 });
 
 // old admin apis
@@ -184,7 +241,7 @@ Route::get('listFullSub/{id}', 'CakeCategoryController@listFullSub');
 
 Route::get('cakeCategoriesShow/{id}', 'CakeCategoryController@cakeCategoriesShow');
 
-Route::post('getNearStore', 'BranchController@getNearStore');
+
 //end Chicking open Routes
 
 
@@ -207,7 +264,7 @@ Route::post('/getLatestAppVersion', 'SettingsController@getLatestAppVersion');
 
 Route::get('/oldtiming', 'ProductItemController@oldtiming');
 
-Route::get('/settings', 'SettingsController@commonSettings');
+
 
 Route::get('foodCategories', 'FoodCategoryController@categories');
 Route::get('listFoodItems/{id}', 'FoodItemController@listFoodItems');
@@ -216,7 +273,7 @@ Route::get('listAllCakes', 'CakeController@listAllCakes');
 
 Route::get('showCallus', 'SettingsController@showCallus');
 
-Route::get('showTerms', 'SettingsController@showTerms');
+
 Route::get('showAboutus', 'SettingsController@showAboutus');
 Route::get('showPrivacyPolicy', 'SettingsController@showPrivacyPolicy');
 Route::get('showRefundPolicy', 'SettingsController@showRefundPolicy');
@@ -248,19 +305,19 @@ Route::get('page/global-order', 'SettingsController@globalOrderPage');
    
     
     Route::post('userProfileUpdate/{id}', 'UserProfileController@userProfileUpdate');
-    Route::get('listAllAddress', 'UserAddressController@listAllAddress');
     
-    Route::post('addAddress', 'UserAddressController@addAddress');
-    Route::post('updateAddress/{id}', 'UserAddressController@updateAddress');
+    
+    
+    
     Route::post('changeAddress/{id}', 'UserAddressController@changeAddress');
     Route::post('changeDefaultAddress/{id}', 'UserAddressController@changeDefaultAddress');
     Route::get('deleteAddress/{id}', 'UserAddressController@deleteAddress');
     Route::post('orderStore', 'OrderController@orderStoreWithCustomization');
     Route::get('listOrders', 'OrderController@listOrders');
-    Route::get('listOnGoingOrders', 'OrderController@listOnGoingOrders');
-    Route::get('listPastOrders', 'OrderController@listPastOrders');
+    
+    
     Route::get('listFavoriteOrders', 'OrderController@listFavoriteOrders');
-    Route::get('listOrderbyID/{id}', 'OrderController@listOrderbyID');
+    
     // Track order status
     Route::get('getOrderStatusbyID/{id}', 'OrderController@getOrderStatusbyID');
     // Track order status
@@ -328,18 +385,62 @@ Route::get('addProductTOFavorite/{id}', 'CakeController@addProductTOFavorite');
 Route::get('removeProductFromFavorite/{id}', 'CakeController@removeProductFromFavorite');
 Route::get('checkFavorite/{id}', 'CakeController@checkFavorite');
 
-Route::get('return-reasons', 'OrderReturnController@getAllReturnReason');
+
 Route::post('store-return', 'OrderReturnController@store');
 Route::get('return-history/{id}', 'OrderReturnController@getReturnHistory');
 Route::get('return-list', 'OrderReturnController@ReturnLists');
 Route::post('change-return-status/{id}', 'OrderReturnController@changeReturnStatus');
 
 Route::prefix('admin')->group( function () {
-    Route::get('doctors', 'DoctorController@index');
-    Route::post('create-doctor', 'DoctorController@store');
-    Route::get('show-doctor/{id}', 'DoctorController@show');
-    Route::post('update-doctor/{id}', 'DoctorController@update');
-    Route::post('delete-doctor/{id}', 'DoctorController@destroy');
+    // sales
+    Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
+    Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive');
+    Route::post('update-trainer', 'OrderController@adminUpdateTrainer');
+    Route::post('update-expiry', 'OrderController@adminUpdateExpiry');
+    Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
+    
+    
+    // slots
+    Route::get('bookings', 'ServiceProviderSlotController@adminBookingsList');
+    Route::get('packages/{user_id}', 'OrderController@adminPackagesCustomer');
+    Route::get('slots/{trainer_id}', 'ServiceProviderSlotController@adminTrainerSlots');
+    Route::post('reschedule-session', 'ServiceProviderSlotController@adminRescheduleSession');
+    Route::get('view-parq/{order_id}', 'OrderController@adminOrderParq');
+    Route::post('new-session', 'ServiceProviderSlotController@adminAddSession');
+    
+    // countries
+    Route::get('countries', 'CountryCodeController@adminCountriesList');
+    Route::post('update-country-status/{id}', 'CountryCodeController@CountryStatusUpdate');
+    
+    // translations
+    Route::get('translations', 'LanguagesTranslationController@adminTranslationsList');
+    Route::get('translations-pages', 'LanguagesTranslationController@adminTranslationsPages');
+    Route::post('update-translations-page', 'LanguagesTranslationController@adminUpdateTranslationsPage');
+    
+    // goals
+    Route::get('goals', 'GoalController@adminGoalsList');
+    Route::get('goal/{goal_id}', 'GoalController@adminGoal');
+    Route::post('update-goal/{goal_id}', 'GoalController@adminUpdateGoal');
+    Route::post('update-goal-status/{goal_id}', 'GoalController@adminGoalStatusUpdate');
+    Route::post('add-goal', 'GoalController@adminAddGoal');
+    
+    // settings > cancel reasons
+    Route::get('cancel-reasons', 'SettingReturnReasonController@adminCancelReasonsList');
+    Route::get('cancel-reason/{goal_id}', 'SettingReturnReasonController@adminCancelReason');
+    Route::post('update-cancel-reason/{goal_id}', 'SettingReturnReasonController@adminUpdateCancelReason');
+    Route::post('update-cancel-reason-status/{goal_id}', 'SettingReturnReasonController@adminCancelReasonStatusUpdate');
+    Route::post('add-cancel-reason', 'SettingReturnReasonController@adminAddCancelReason');
+    
+    // Service Providers
+    Route::get('service-providers', 'ServiceProviderController@adminServiceProviders');
+    Route::post('add-service-provider', 'ServiceProviderController@adminAddServiceProvider');
+    Route::get('service-provider/{id}', 'ServiceProviderController@adminViewServiceProvider');
+    Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
+    Route::post('delete-service-provider/{id}', 'ServiceProviderController@adminDeleteServiceProvider');
+    Route::get('service-provider/slots/{id}', 'ServiceProviderSlotController@adminServiceProviderSlots');
+    Route::post('service-provider/add-slot', 'ServiceProviderSlotController@adminServiceProviderAddSlot');
+    Route::post('service-provider/update-slot', 'ServiceProviderSlotController@adminServiceProviderUpdateSlot');
+    Route::get('service-provider/delete-slot/{slot_id}', 'ServiceProviderSlotController@adminServiceProviderDeleteSlot');
 
     Route::get('service-bookings', 'ServiceBookingController@index');
     Route::post('update-service-booking/{id}', 'ServiceBookingController@update');

@@ -94,7 +94,7 @@ class PromoCodeController extends ApiBaseController
             'code' 						=> 'required',
             'status'        => 'in:active,inactive',
             'type'        => 'in:percentage,flat',
-           
+            
             'value' 					=> 'required|numeric',
             'valid_from' 				=> 'required|date',
             'valid_to' 				=> 'required|date',
@@ -114,6 +114,7 @@ class PromoCodeController extends ApiBaseController
 
         $promocode = new PromoCode;
         $promocode->code = $request->code;
+        $promocode->product_id = $request->product_id;
         $promocode->status = $request->status;
         $promocode->type = $request->type;
         $promocode->value = $request->value;
@@ -125,6 +126,7 @@ class PromoCodeController extends ApiBaseController
         $promocode->minimum_order_amount = $request->minimum_order_amount;
         $promocode->maximum_discount_amount = $request->maximum_discount_amount;
         $promocode->first_time_user = $request->first_time_user ? $request->first_time_user : "NO";
+        $promocode->featured = $request->featured ? $request->featured : 'no';
        if($promocode->save()) {
         return  $this->sendOk($promocode,'Promocode added Successfully','304');  
        }
@@ -258,6 +260,9 @@ class PromoCodeController extends ApiBaseController
        if(isset($request->code)){
         $promocode->code = $request->code;
        }
+       if(isset($request->code)){
+        $promocode->product_id = $request->product_id;
+       }
        if(isset($request->status)){
         $promocode->status = $request->status;
        }
@@ -284,6 +289,8 @@ class PromoCodeController extends ApiBaseController
        if (isset($request->maximum_discount_amount)) {
             $promocode->maximum_discount_amount = $request->maximum_discount_amount;
         }
+        
+        $promocode->featured = $request->featured ? $request->featured : 'no';
        
        if($promocode->save()) {
         return  $this->sendOk($promocode,'Promocode Updated Successfully','304');  

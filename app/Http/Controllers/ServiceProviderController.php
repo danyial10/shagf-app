@@ -184,4 +184,189 @@ class ServiceProviderController extends ApiBaseController
 
         
     }
+    
+    public function adminServiceProviders(Request $request)
+    {
+        $data = User::query()->with('serviceProviderProfile')
+            ->where(function ($data) use ($request) {
+                if ($request->filled('filter')){
+                $data->where('mobileno', $request->filter)
+                    ->orWhereHas('serviceProviderProfile', function (Builder $query) use ($request) {
+                        $query->where('name', 'like', "%" . $request->filter . "%")
+                            ->orWhere('email', 'like', "%" . $request->filter. "%");
+                    });
+                }
+            })
+            ->where('type', 7)
+            ->latest()
+            ->paginate(10);
+
+        return  $this->sendOk($data, 'Service Providers fetched successfully', '304');
+    }
+    
+    public function adminServiceProvidersActive(Request $request)
+    {
+        $data = User::with('serviceProviderProfile')
+            ->where('type', 7)
+            ->where('status', 'active')
+            ->latest()
+            ->get();
+
+        return  $this->sendOk($data, 'Service Providers fetched successfully', '304');
+    }
+
+    public function adminAddServiceProvider(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required',
+            'name_ar' => 'required',
+            'email' => [
+                'required',
+                Rule::unique("service_provider_profiles", 'email')
+            ],
+            'mobileno' => [
+                'required',
+                'digits_between:8,10',
+                Rule::unique("users", 'mobileno')
+            ],
+            'country_code_id' => 'required',
+            'type' => 'required',
+            'category' => 'required',
+            'nationality_id' => 'required',
+            'image' => 'required',
+            'gender' => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $service_provider = new User();
+        $service_provider->mobileno = $request->get('mobileno');
+        $service_provider->email = $request->get('email');
+        $service_provider->country_code_id = $request->get('country_code_id');
+        $service_provider->type = 7;
+        $service_provider->status = 'active';
+        $service_provider->save();
+
+        $service_provider->serviceProviderProfile()->create([
+           'name' => $request->get('name'),
+           'name_ar' => $request->get('name_ar'),
+           'email' => $request->get('email'),
+           'designation' => '',
+           'description' => $request->get('description'),
+           'type' => $request->get('type'),
+           'gender' => $request->get('gender'),
+           'photo' => $request->get('image'),
+           'govt_id' => $request->get('govt_id'),
+           'dob' => $request->get('dob'),
+           'country_code_id' => $request->get('nationality_id'),
+           'address' => $request->get('address'),
+           'category' => $request->get('category'),
+        ]);
+
+        $quickBloxActive = SettingsModule::query()
+            ->where('name', 'quickblox')
+            ->where('status', 'active')->first();
+
+        if ($quickBloxActive) {
+            try {
+
+                $data = (new QuickBlox())->createUser($service_provider);
+
+                $qbloxId = $data['user_response']['user']['id'] ?? null;
+
+                $service_provider->userExternals()->create([
+                   "uuid" => $qbloxId,
+                   "vendor" => "qblox",
+                ]);
+
+            } catch (\Exception $e) {
+                Log::info("quickblox error" . $e->getMessage(), [$e]);
+                logger()->error($e->getMessage(), ["exception" => $e]);
+            }
+        }
+
+        if (!$service_provider) {
+            return  $this->sendNotOk('Service Provider not stored','305');
+        }
+        return  $this->sendOk($service_provider,'Service Provider stored successfully','304');
+
+    }
+
+    public function adminViewServiceProvider($id)
+    {
+        $service_provider = User::with('serviceProviderProfile', 'serviceProviderProfile.nationality', 'countrycode')->findOrFail($id);
+        return  $this->sendOk($service_provider,'service provider fetched successfully', 200);
+    }
+
+    public function adminUpdateServiceProvider($id, Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required',
+            'name_ar' => 'required',
+            'email' => [
+                'required'
+            ],
+            'mobileno' => [
+                'required',
+                'digits_between:8,10'
+            ],
+            'country_code_id' => 'required',
+            'type' => 'required',
+            'category' => 'required',
+            'nationality_id' => 'required',
+            'image' => 'required',
+            'gender' => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $service_provider = User::findOrFail($id);
+        $service_provider->mobileno = $request->get('mobileno');
+        $service_provider->email = $request->get('email');
+        $service_provider->country_code_id = $request->get('country_code_id');
+        $service_provider->type = 7;
+        $service_provider->status = 'active';
+        $service_provider->save();
+
+        $service_provider->serviceProviderProfile()->update([
+            'name' => $request->get('name'),
+            'name_ar' => $request->get('name_ar'),
+            'email' => $request->get('email'),
+           'designation' => '',
+           'description' => $request->get('description'),
+           'type' => $request->get('type'),
+           'gender' => $request->get('gender'),
+           'photo' => $request->get('image'),
+           'govt_id' => $request->get('govt_id'),
+           'dob' => $request->get('dob'),
+           'country_code_id' => $request->get('nationality_id'),
+           'address' => $request->get('address'),
+           'category' => $request->get('category'),
+        ]);
+
+        if (!$service_provider) {
+            return  $this->sendNotOk('Service provider not updated','305');
+        }
+        return  $this->sendOk($service_provider,'service provider updated successfully','304');
+
+    }
+
+    public function adminDeleteServiceProvider($id)
+    {
+        $doctor = User::findOrFail($id);
+        $doctor->userprofile()->delete();
+        $doctor->doctorProfile()->delete();
+        $doctor->userExternals()->delete();
+        $doctor->delete();
+
+        if (!$doctor) {
+            return  $this->sendNotOk('Doctor not deleted','305');
+        }
+        return  $this->sendOk(null,'Doctor deleted successfully','304');
+
+    }
 }

@@ -2290,4 +2290,56 @@ class CommonController extends ApiBaseController
             return false;
         }
     }
+    
+    public function SendNotification($data) {
+        Log::info('data', [$data]);
+        $smsProvider = $data['customer']['countrycode']['sms_provider'];
+        $params['country_code'] = $data['customer']['countrycode']['country_code'];
+        $params['mobile'] = $data['customer']['mobileno'];
+        $params['email'] = $data['customer']['email'];
+        $params['message'] = $data['message'];
+        
+        if($data['sms']) {
+            switch ($smsProvider) {
+                case(\App\SettingsSmsProvider::MSG91):
+                    $response = (new \App\Helpers\Msg91)->sendTxSMS($mobileno, $country_codes_details->country_code, $message);
+                    break;
+                case(\App\SettingsSmsProvider::XPRESS_SMS):
+                    $response = (new \App\Helpers\XpressSms)->sendTxSMS($country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TWILIO):
+                    $response = (new \App\Helpers\Twilio)->sendTxSMS($params);
+                    break;
+                case(\App\SettingsSmsProvider::TEXT_LOCAL):
+                    $response = (new \App\Helpers\TextLocalMessaging)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+
+                case(\App\SettingsSmsProvider::CONNECT_BIND):
+                    $response = (new \App\Helpers\ConnectBind)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+
+                case(\App\SettingsSmsProvider::I_SMART):
+                    $response = (new \App\Helpers\ISmart)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::BROADNET):
+                    $response = (new \App\Helpers\Broadnet)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::MSHASTRA):
+                    $response = (new \App\Helpers\MShastra)->sendTxSMS($params);
+                    break;
+            }
+        }
+        
+        if($data['email']) {
+            
+        }
+        
+        if($data['push']) {
+            
+        }
+        
+        return true;
+    }
 }

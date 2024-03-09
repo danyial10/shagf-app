@@ -18,4 +18,5 @@ class SettingsSmsProvider extends Model
     const CONNECT_BIND = "connectBind";
     const I_SMART = "iSmart";
     const BROADNET = "broadnet";
+    const MSHASTRA = "mshatra";
 }

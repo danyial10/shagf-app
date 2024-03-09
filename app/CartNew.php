@@ -34,6 +34,16 @@ class CartNew extends Model
     {
         return $this->hasMany(CartItem::class, 'cart_id')->with('cartItemAttributes','productItem');
     }
+    
+    public function cartBuddies()
+    {
+        return $this->hasMany(CartBuddie::class, 'cart_id');
+    }
+    
+    public function cartParqs()
+    {
+        return $this->hasMany(CartParq::class, 'cart_id');
+    }
 
     public function favorites()
     {

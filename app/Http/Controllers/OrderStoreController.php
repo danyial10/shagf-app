@@ -31,6 +31,8 @@ use App\PromoCode;
 use App\Settings;
 use App\User_profile;
 use App\User_address;
+use App\OrderBuddie;
+use App\OrderParq;
 
 use App\Http\Controllers\CartController as CartController;
 
@@ -131,7 +133,7 @@ class OrderStoreController extends ApiBaseController
                             $q->select('id', 'title', 'code');
                         }
                     ]);
-            }, 'itemsList'])
+            }, 'itemsList', 'cartGroup'])
                 ->where('cart.user_id', $user_id)
                 ->get();
 
@@ -164,7 +166,8 @@ class OrderStoreController extends ApiBaseController
 
             $calculated_amount = 0;
             $product_total = $cartTotal;
-            if ($product_total < $orderMin->attribute_value) {
+            if($product_total <= 0) $payment_option = 'cod';
+            if ($product_total < $orderMin->attribute_value && $payment_option != 'cod') {
                 return $this->sendNotOk('Minimum order amount should be ' . $orderMin->attribute_value, '305');
             }
 
@@ -375,10 +378,12 @@ class OrderStoreController extends ApiBaseController
             $order->outlet_code = $store->outlet_code;
             $order->discount_code = $discount_id;
             $order->discount_price = $discount_value;
-            $order->tax = $tax;
+            $order->tax = $calculated_amount * .15;
             $order->packing_charge = $packing_charge;
             $order->source = $request->source;
+            $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
             $order->created_at = $created_at;
+            $order->service_provider_id = $cartItem->cartGroup->service_provider_id;
             $user->orders()->save($order);
 
             $data_array['points'] = $addon_point_total;
@@ -555,6 +560,35 @@ class OrderStoreController extends ApiBaseController
                         }
                     }
                 }
+                
+                $cartBuddies = $order_item->cartBuddies;
+                if ($cartBuddies->isNotEmpty()) {
+              
+                    foreach ($cartBuddies as $buddy) {
+                        OrderBuddie::create([
+                            'order_id' => $order->id,
+                            'name' => $buddy['name'],
+                            'country_code_id' => $buddy['country_code_id'],
+                            'mobile' => $buddy['mobile'],
+                        ]);
+                    }
+                }
+                
+                $cartParqs = $order_item->cartParqs;
+                Log::error('OrderStoreController - order_id', [$order->id]);
+                if ($cartAddons->isNotEmpty()) {
+                    foreach ($cartParqs as $cartParq) {
+                        OrderParq::updateOrCreate([
+                            'order_id' => $order->id
+                        ], [
+                            'order_id' => $order->id,
+                            'q1' => $cartParq['q1'],
+                            'q1_text' => $cartParq['q1_text'],
+                            'q2' => $cartParq['q2'],
+                            'q2_text' => $cartParq['q2_text']
+                        ]);
+                    }
+                }
             }
 
             DB::commit();
@@ -562,14 +596,15 @@ class OrderStoreController extends ApiBaseController
             if ($order) {
                 
                 if ($payment_option == "cod") {
-                    $xmlgenerate = (new CommonController)->xmlGenerate($order->id);
+                    //$xmlgenerate = (new CommonController)->xmlGenerate($order->id);
+                    $xmlgenerate = true;
                     if ($xmlgenerate) {
                         CartGroup::where('user_id', $user->id)->delete();
                         
-                        $notificationTitle = "Order Placed";
-                        $notificationMessage = "Thank you for choosing Chicking! Order placed successfully.";
-                        $fcm = new FCM;
-                        $fcm->sendFCM('order', $notificationTitle, $notificationMessage, $order);
+                        // $notificationTitle = "Order Placed";
+                        // $notificationMessage = "Thank you for choosing Chicking! Order placed successfully.";
+                        // $fcm = new FCM;
+                        // $fcm->sendFCM('order', $notificationTitle, $notificationMessage, $order);
                         return $this->sendOk($data_array, 'Order Added Successfully', '301');
                     } else {
                         return $this->sendNotOk('Something went Wrong', '308');
@@ -585,6 +620,9 @@ class OrderStoreController extends ApiBaseController
 
                     } else if($store->payment_gateway_id == 3) {
                         return $this->sendStatus('pending', env("APP_URL", NULL) . 'ccavenue-india/process/' . $order->id, 'Order Added Successfully,Payment pending', '308');
+                    } else if($store->payment_gateway_id == 8) {
+                        Log::info('OrderStoreController - payment url myfatoorah', [env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id]);
+                        return $this->sendStatus('pending', env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id, 'Order Added Successfully,Payment pending', '308');
                     } else if($store->payment_gateway_id == 6) {
                         return $this->sendStatus('pending', env("APP_URL", NULL) . 'ccavenue-uae/process/' . $order->id, 'Order Added Successfully,Payment pending', '308');
                         // return $this->sendStatus('pending', 'https://uae.chickingdelivery.com/initiate-payment?order_id=' . $order->id . '&total_price=' . $calculated_amount  . '&source=' . $order->source , 'Order Added Successfully,Payment pending', '308');

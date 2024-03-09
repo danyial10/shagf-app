@@ -73,7 +73,7 @@ class UserAddressController extends ApiBaseController
       
         if($user_address->isempty())
         {
-            return  $this->sendNotOk('There is no Address added','301');
+            return  $this->sendOk([],'Fetched Packages','301');
         }
         return  $this->sendOk($user_address->toArray(),'Address fetched Successfully','302');
     }
@@ -175,13 +175,13 @@ class UserAddressController extends ApiBaseController
             'name' => 'required',
             'mobile' => 'required',
             'country_code_id' => 'required',
-            'flat_name'  => 'required',
+            //'flat_name'  => 'required',
            // 'address'  => 'required',
             'type'  => 'required',
-            'landmark'  => 'required',
-            'building'  => 'required',
-            'street'  => 'required',
-            'area_id'  => 'required',
+            'address'  => 'required',
+            //'building'  => 'required',
+            //'street'  => 'required',
+            //'area_id'  => 'required',
             'store_id'  => 'required',
 
             
@@ -199,15 +199,15 @@ class UserAddressController extends ApiBaseController
         $address->country_code_id = $request->country_code_id;
         $address->store_id = $request->store_id;
         $address->mobile = $request->mobile;
-        $address->flat_name=$request->flat_name;
+        $address->flat_name='';
         $address->address=$request->address;
-        $address->area_id=$request->area_id;
+        $address->area_id=0;
         $address->latitude=$request->latitude;
         $address->longitude=$request->longitude;
         $address->landmark = $request->landmark;
         $address->type = $request->type;
-        $address->building = $request->building;
-        $address->street = $request->street;
+        $address->building = "";
+        $address->street = "";
       
         if(isset($request->other_details))
         {
@@ -235,9 +235,9 @@ class UserAddressController extends ApiBaseController
            
         }
         
-        if($user->user_address()->save($address))
+        if($data = $user->user_address()->save($address))
         {
-            return  $this->sendResponse('Address Created Successfully','301'); 
+            return  $this->sendOk($data, 'Address Created Successfully','301'); 
         }
         return  $this->sendNotOk('We cant Process Your request','301');     
         
@@ -466,11 +466,11 @@ class UserAddressController extends ApiBaseController
             'name' => 'required',
             'mobile' => 'required',
             'country_code_id' => 'required',
-            'flat_name' => 'required',
+            // 'flat_name' => 'required',
             'address' => 'required',
             'type' => 'required',
             'is_default' => 'required',
-            'area_id' => 'required',
+            // 'area_id' => 'required',
             'store_id' => 'required',
         ]);
 
@@ -518,8 +518,8 @@ class UserAddressController extends ApiBaseController
                     ->update(['is_default' => 'no']);
         }
 
-        if ($user->user_address()->save($address)) {
-            return  $this->sendResponse('Address Created Successfully','301');
+        if ($data = $user->user_address()->save($address)) {
+            return  $this->sendOk($data, 'Address Updated Successfully','301');
         }
 
     }

@@ -12,6 +12,9 @@ use App\PromoCode;
 use App\Branch;
 use App\User_address;
 use App\Settings;
+use App\CartBuddie;
+use App\CartParq;
+use App\User;
 
 use Illuminate\Http\Request;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
@@ -95,6 +98,13 @@ class CartController extends ApiBaseController
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
+        
+        if($request->trainer_code) {
+            $serviceProvider = User::where('id', $request->trainer_code)->where('type', 7)->first();
+            if(!$serviceProvider)
+                return $this->sendNotOk('Invalid Trainer code ', 1003);
+        }
+        
 
         $user = JWTAuth::parseToken()->toUser();
         $userId = $user->id;
@@ -115,7 +125,8 @@ class CartController extends ApiBaseController
                         $cartGroup = CartGroup::create([
                             'user_id' => $userId,
                             'promo_code_id' => null,
-                            'store_id' => $request->store_id
+                            'store_id' => $request->store_id,
+                            'service_provider_id' => $request->trainer_code
                         ]);
                     }
                     if (isset($product['repeat']) && $product['repeat'] == "false") {
@@ -148,7 +159,8 @@ class CartController extends ApiBaseController
                         $cartGroup = CartGroup::create([
                             'user_id' => $userId,
                             'promo_code_id' => null,
-                            'store_id' => $request->store_id
+                            'store_id' => $request->store_id,
+                            'service_provider_id' => $request->trainer_code
                         ]);
                     }
                     
@@ -196,6 +208,34 @@ class CartController extends ApiBaseController
                         }
                     }
                 }
+                
+                if (isset($request->buddies)) {
+                    foreach($request->buddies as $buddy) {
+                        Log::info('addToCustomerCart buddy', [$buddy]);
+                        CartBuddie::create([
+                            'cart_id' => $cart->id,
+                            'name' => $buddy['name'],
+                            'country_code_id' => $buddy['country_code_id'],
+                            'mobile' => $buddy['mobile'],
+                        ]);
+                    }
+                    
+                }
+                
+                if ($request->filled('parq')) {
+                    $parq = $request->parq;
+                    
+                        CartParq::updateOrCreate([
+                            'cart_id' => $cart->id
+                        ], [
+                            'cart_id' => $cart->id,
+                            'q1' => $parq[0]['q1'],
+                            'q1_text' => $parq[0]['q1_text']? $parq[0]['q1_text'] : 'NA',
+                            'q2' => $parq[1]['q2'],
+                            'q2_text' => $parq[1]['q2_text']? $parq[1]['q2_text'] : 'NA',
+                        ]);
+                    
+                }
             }
     
             if ($request->filled('promo_code_id')) {
@@ -204,6 +244,8 @@ class CartController extends ApiBaseController
                     'promo_code_id' => $request->promo_code_id,
                 ]);
             }
+            
+            
             DB::commit();
             return $this->sendOk([], 'Added  to cart Successfully', '302');
             
@@ -297,8 +339,9 @@ class CartController extends ApiBaseController
         );
         
         $total = $cartTotal;
+        $deliveryModule = false;
         
-        if($request->address_id && in_array($type, ['delivery', 'global-delivery'])) {
+        if($deliveryModule && $request->address_id && in_array($type, ['delivery', 'global-delivery'])) {
             $user_address = User_address::find($request->address_id);
             $delivery_km_min = Settings::where('attribute_name','delivery_km_min')->first();
             $delivery_km_buffer = Settings::where('attribute_name','delivery_km_buffer')->first();
@@ -376,14 +419,16 @@ class CartController extends ApiBaseController
         if($branch->city->country->tax_included == 'no') {
             $tax = ($total * $branch->city->country->tax_percentage) / 100;
             $tax = number_format($tax, 2);
+            $total = $total + $tax;
         } else {
-            $tax = 0;
+            $tax = ($total * $branch->city->country->tax_percentage) / (100 + $branch->city->country->tax_percentage) ;
+            $cart[0]['value'] = round($total - $tax, 2);
         }
         
         
         $cart[] = array(
             "label" => $branch->city->country->tax_label ? $branch->city->country->tax_label : 'Tax',
-            "value" => $tax ? $tax : "Included",
+            "value" => $tax ? round($tax,2) : "Included",
             "type" => "add"
         );
         
@@ -391,7 +436,7 @@ class CartController extends ApiBaseController
         
         $cart[] = array(
             "label" => "Total",
-            "value" => number_format($total + $tax, 2),
+            "value" => number_format($total, 2),
             "type" => ""
         );
         

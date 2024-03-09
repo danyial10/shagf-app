@@ -4,12 +4,7 @@
 
 <style type="text/css">
     
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Kannada:wght@500&family=Tiro+Kannada&display=swap');
-
-       
 body{
-    font-family: 'Noto Serif Kannada', serif;
-    font-family: 'Tiro Kannada', serif; 
     font-size: 10px;
 }
 

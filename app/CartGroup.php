@@ -8,10 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 class CartGroup extends Model
 {
     protected $table = 'cart_group';
+    
+    protected $guarded = false;
 
     // use SoftDeletes;
 //    protected $fillable = ['product_addon_id', 'cake_id', 'quantity', 'user_id'];
-    protected $fillable = ['promo_code_id', 'user_id', 'store_id'];
+    //protected $fillable = ['promo_code_id', 'user_id', 'store_id', 'service_provider_id'];
 
     public function addons()
     {

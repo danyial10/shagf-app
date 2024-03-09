@@ -673,8 +673,8 @@ class ProductItemController extends ApiBaseController
         if($token != '') {
           $user = JWTAuth::parseToken()->toUser();
 
-          $product_items = Cake::select('id','title','type','image','description','cake_category_id','is_popular','price','available_from','available_to','from_time','from_time_section','to_time','to_time_section')
-          ->with('item_list.item_details:id,title,image,code','addons.addon_details:id,title,price','item_list.item_attributes.attribute_details:id,title','item_list.item_attributes.attribute_values.attribute_value_details:id,common_attribute_id,title')
+          $product_items = Cake::
+          with('item_list.item_details:id,title,image,code','addons.addon_details:id,title,price','item_list.item_attributes.attribute_details:id,title','item_list.item_attributes.attribute_values.attribute_value_details:id,common_attribute_id,title')
           
           ->with(['favorites'=>function($query) use($user){
             // $query->select('id');

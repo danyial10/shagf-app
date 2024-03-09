@@ -29,7 +29,7 @@ class User extends Authenticatable
      * @var array
      */
     protected $hidden = [
-        'password', 'remember_token',
+        'password', 'remember_token','qb_password', 'deleted_at','updated_at'
     ];
 
     const STATUS_REGISTRATION_PENDING = "registration-pending";
@@ -39,14 +39,14 @@ class User extends Authenticatable
         return $this->hasOne('App\User_profile');
     }
 
-     public function doctorProfile()
+     public function serviceProviderProfile()
     {
-        return $this->hasOne(DoctorProfile::class, 'doctor_id');
+        return $this->hasOne('App\ServiceProviderProfile', 'service_provider_id');
     }
 
     public function user_address()
     {
-        return $this->hasMany('App\User_address');
+        return $this->hasMany('App\User_address', 'user_id');
     }
 
     public function otpLog()
@@ -61,7 +61,7 @@ class User extends Authenticatable
 
     public function orders()
     {
-        return $this->hasMany('App\Order');
+        return $this->hasMany('App\Order', 'user_id');
     }
     public function notifications()
     {
@@ -92,10 +92,33 @@ class User extends Authenticatable
     {
         return $this->hasMany(UserExternal::class, 'user_id');
     }
+    
+    public function userGoals()
+    {
+        return $this->hasMany(UserGoal::class, 'user_id');
+    }
 
     public function deviceTokens()
     {
         return $this->hasMany('App\Device_token');
+    }
+
+    public function sessions()
+    {
+        return $this->hasMany('App\ServiceProviderSlot', 'user_id');
+    }
+    
+    public function calculateTotalAmountSpent()
+    {
+        return $this->orders->whereIn('order_status_id', [1])->sum('total_price');
+    }
+    
+    public function calculateTotalFreePackages()
+    {
+        // Count the order items with product_id = 384 for each order and sum them
+        return $this->orders->flatMap(function ($order) {
+            return $order->orderitems()->where('product_id', 384)->count();
+        })->sum();
     }
 
 }

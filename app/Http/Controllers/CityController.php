@@ -16,12 +16,12 @@ class CityController extends ApiBaseController
      */
     public function ShowCities($id)
     {
-        $cities = City::where('status','active')->where('country_id',$id)->get();
+        $cities = City::where('status','active')->where('country_id',3)->get();
         if($cities->isEmpty()){
             return  $this->sendNotOk('There is no City added','301');
         }
         
-        return  $this->sendOk($cities->toArray(),'city fetched Successfully','302');
+        return  $this->sendOk($cities,'city fetched Successfully','302');
     }
 
     /**

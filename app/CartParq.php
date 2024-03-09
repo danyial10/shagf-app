@@ -4,8 +4,9 @@ namespace App;
 
 use Illuminate\Database\Eloquent\Model;
 
-class DoctorProfile extends Model
+class CartParq extends Model
 {
-    const TYPE_JUNIOR = 'junior';
+    protected $table = 'cart_parqs';
+    
     protected $guarded = false;
 }

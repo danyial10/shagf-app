@@ -4,10 +4,10 @@ namespace App;
 
 use Illuminate\Database\Eloquent\Model;
 
-class PaymentsDetails extends Model
+class PaymentsDetail extends Model
 {
-    //order_id
-    protected $guarded = ['billing_zip','billing_tel','delivery_zip','delivery_tel'];
+    protected $table = 'payments_details';
+    protected $guarded = false;
 
     public function order()
     {

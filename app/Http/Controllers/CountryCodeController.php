@@ -189,4 +189,45 @@ class CountryCodeController extends ApiBaseController
         }
         
     }
+    
+    public function adminCountriesList()
+    {
+        $data = Country_code::where('status', 'active')->paginate(50);
+
+        if ($data->isEmpty()) {
+            return  $this->sendNotOk('There is no Active Country codes','303');
+        }
+
+        return  $this->sendOk($data,'Countries fetched successfully','303');
+    }
+    
+    public function CountryStatusUpdate(Request $request, $id)
+    {   
+        $validator = Validator::make($request->all(), [
+           
+            
+            'status'        => 'in:active,inactive',
+           
+            
+        ]);
+ 
+        if($validator->fails())
+        {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }  
+         $data = Country_code::find($id);
+         if(!$data){
+            return  $this->sendNotOk('Invalid ID','304');
+        }
+ 
+        $data->status = $request->status;
+        $saved = $data->save();
+ 
+        if ($saved) {
+            return  $this->sendOk($data,'Country status Updated Successfully','309');  
+        }
+ 
+       return  $this->sendNotOk('We Cannot Process Your Request','308');  
+ 
+    }
 }

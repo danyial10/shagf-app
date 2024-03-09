@@ -184,67 +184,7 @@ class OtpLogController extends SendSmsLogController
      */
 
     
-    public function NewUserOtpVerify(Request $request){
-        $validator = Validator::make($request->all(), [
-            'user_id' 		=> 'required',
-            'otp' 	=> 'required',
-        ]);
-
-        if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
-           
-        }
-
-        $otp=$request->otp;
-
-        $user= User::find($request->user_id);
-        if(!$user){
-            
-            return $this->sendNotOk('Invalid User','303');
-        }
-        $otp_exist =$this->verifyOtpNewSms($user->mobileno,$user->country_code_id,$otp);
-       // dd($otp_exist);
-        if($otp_exist['status']=="smserror"){
-            return $this->sendNotOk('Invalid OTP','303');
-        }
-       
-
-        $expiryTime = date("Y-m-d H:i:s", strtotime('-1 hour',strtotime(date("Y-m-d H:i:s"))));
-
-		$currentTime = date("Y-m-d H:i:s");
-                
-		// if(($otp_exist->otp==$otp)&&($otp_exist->expire_at < $currentTime)){
-        //     return $this->sendNotOk('OTP expired','1002');
-        // }
-        if($otp_exist['status']=="success"){
-            // $otp_exist->expire_at = $expiryTime;
-            // $otp_exist->save();
-            $user->status="active";
-            if($user->save()) {
-                Config::set('jwt.user', 'App\User'); 
-                Config::set('auth.providers.users.model', \App\User::class);
-                $token = null;
-                $token = JWTAuth::fromUser($user);
-                if($request->get('token'))
-                {
-
-                    $result = (new DeviceTokenController)->getDeviceToken($request->get('token'),$user->id);
-                 }
-                if($token){
-
-                    return response()->json([
-                    'status' => 'ok',
-                    'statuscode'    => '402',
-                    'message' => 'OTP verified,user logged in successfully',
-                    'token' => $token,
-                    'data'    => $user,
-                    ]);
-                }              
-                      
-            }
-            }
-         return $this->sendNotOk('Invalid OTP','304');
-    }
+    
 
     /**
      * Generate OTP for nonverified users(registered)

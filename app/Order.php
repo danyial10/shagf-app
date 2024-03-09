@@ -42,6 +42,11 @@ class Order extends Model
    {
        return $this->hasMany('App\OnlinePayment','order_id');
    }
+   
+   public function paymentDetails()
+   {
+       return $this->hasOne('App\PaymentsDetail','order_id')->where('order_status', 'success');
+   }
 //  order status track
    public function orderStatusTrack()
    {
@@ -61,4 +66,15 @@ class Order extends Model
    {
        return $this->belongsTo('App\Branch', 'store_id');
    }
+   
+   public function serviceProvider()
+    {
+        return $this->belongsTo('App\User','service_provider_id');
+    }
+    
+    public function sessions()
+    {
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id');
+    }
+    
 }

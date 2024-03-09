@@ -32,4 +32,14 @@ class User_profile extends Model
     {
         return $this->belongsTo('App\User');
     }
+    
+    public function nationality()
+    {
+        return $this->belongsTo('App\Country_code','country_code_id');
+    }
+    
+    public function city()
+    {
+        return $this->belongsTo('App\City','city_id');
+    }
 }

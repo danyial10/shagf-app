@@ -1023,7 +1023,11 @@ public function updateAndroidVersion(Request $request)
             'delivery_notes' => $delivery_notes->attribute_value,
             'maintenance_banner' => $up_banner->attribute_value,
             'maintenance_text' => $up_notes->attribute_value,
-            'mobile_screenshot' =>  'img/mobile-app.png'
+            'mobile_screenshot' =>  'img/mobile-app.png',
+            'language_changed' => 'yes',
+            'store_id' => 15,
+            'currency' => 'SAR',
+            'currency_ar' => 'ريال'
         ];
         
         if($up_status->attribute_value == 1) {
@@ -1109,6 +1113,27 @@ public function updateAndroidVersion(Request $request)
         }
         return $this->sendOk($details, 'details retrieved successfully.','301');
     }
+    
+    
+    
+    
+    
+    public function getHelp(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'country_code_id' => 'required|integer',
+            'mobile' => 'required|integer'
+        ]);
 
+        if($validator->fails())
+        {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+        
+
+        return  $this->sendOk([],'We will get back to you in 24 hours','302');
+    }
+
+    
 
 }

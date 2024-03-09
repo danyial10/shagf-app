@@ -6,7 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use App\User_profile;
+use App\User;
 
 class RegisterOtp extends Mailable
 {
@@ -17,9 +17,9 @@ class RegisterOtp extends Mailable
      *
      * @return void
      */
-    public function __construct($details,$otp)
+    public function __construct($email,$otp)
     {
-        $this->details = $details;
+        $this->email = $email;
         $this->otp = $otp;
 
     }
@@ -31,12 +31,13 @@ class RegisterOtp extends Mailable
      */
     public function build()
     {
-        $to=User_profile::where('user_id',$this->details)->first();
         $otp=$this->otp;
-        $from_address=env('MAIL_FROM_ADDRESS');
-        return $this->from($from_address)
-        ->to( $to->email)
-        ->subject('Chicking registration OTP')
+        $from_address = env('MAIL_FROM_ADDRESS');
+        $from_name = env('MAIL_FROM_NAME');
+        $subject = env('MAIL_FROM_NAME') . ' registration OTP';
+        return $this->from($from_address, $from_name)
+        ->to($this->email)
+        ->subject($subject)
         ->view('template.user-register-mail', compact(['otp']));
 
     }

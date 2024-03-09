@@ -382,10 +382,10 @@ class BranchController extends ApiBaseController
         ->first();
 
         if (!$branch) {
-            return  $this->sendNotOk('Your Area is not Deliverable ','308');
+            return  $this->sendOk([], 'Sorry you selected address outside our coverage Area, Please the address from Riyadh','308');
         }
 
-        return  $this->sendOk($branch,'Store fetched successfully','309');
+        return  $this->sendOk($branch,'Sorry you selected address outside our coverage Area, Please use the address from Riyadh','309');
     }
 
     public function changeBranchPaymentStaus($id)

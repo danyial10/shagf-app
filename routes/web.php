@@ -96,3 +96,8 @@ Route::get('ccavenue-uae/success', 'CcavResponseHandlerController@successWebUae'
 Route::get('ccavenue-uae/cancelled', 'CcavResponseHandlerController@cancelWebUae')->name('CCAvenueCancelledUae');
 Route::get('ccavenue-uae/mobile-web/success', 'CcavResponseHandlerController@successMobileWebUae')->name('CCAvenueSuccessUaeMobile');
 Route::get('ccavenue-uae/mobile-web/cancelled', 'CcavResponseHandlerController@cancelMobileWebUae')->name('CCAvenueCancelledUaeMobile');
+
+Route::get('fatoorah/process/{id}', 'FatoorahController@processPayemnt');
+Route::post('fatoorah/after-payment', 'FatoorahController@afterPayment');
+Route::get('fatoorah/success', 'FatoorahController@successWeb')->name('FatoorahSuccess');
+Route::get('fatoorah/cancelled', 'FatoorahController@cancelWeb')->name('FatoorahCancel');

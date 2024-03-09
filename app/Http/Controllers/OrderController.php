@@ -41,6 +41,10 @@ use App\LoyaltyPointsLog;
 use App\DeliveryArea;
 use App\RedeemLog;
 use App\Card;
+use App\OrderBuddie;
+use App\OrderParq;
+use App\ServiceProviderSlot;
+
 use Carbon\Carbon;
 use DB;
 use Excel;
@@ -55,6 +59,8 @@ use Illuminate\Support\Facades\Log;
 use App\Helpers\StripePayment;
 use App\Helpers\RazorpaySdk;
 use App\Helpers\NetworkPayment;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
+
 class OrderController extends ApiBaseController
 {
     public function downloadExcel(Request $request,$date_check)
@@ -904,7 +910,9 @@ class OrderController extends ApiBaseController
 
         $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
             // ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to')
+            ->with('orderitems.product', 'orderitems.product.categories')
             ->with(['branch.city.country'])
+            ->with('payment_details')
             ->where('user_id', '=', $user->id)->whereIn('order_status_id', [1,3, 4,2])
             ->orderBy('id', 'DESC')
             ->get();
@@ -940,6 +948,7 @@ class OrderController extends ApiBaseController
         $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
             // ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to')
             ->with(['branch.city.country'])
+            ->with('orderitems.product', 'orderitems.product.categories')
             ->where('user_id', '=', $user->id)->whereIn('order_status_id', [5, 6])
             ->orderBy('id', 'DESC')
             ->get();
@@ -998,8 +1007,10 @@ class OrderController extends ApiBaseController
         $user = JWTAuth::parseToken()->toUser();
 
         $user_orders = Order::with('orderstatus:id,title', 'branch:id,title,currency',
-            'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id,customized',
-            'orderitems.product:id,type',
+            'serviceProvider.serviceProviderProfile',
+            'orderitems',
+            'orderitems.product',
+            'orderitems.product.categories',
             'orderitems.order_item_addon_relation:id,order_item_id,title,qty,price,code',
             'orderitems.order_item_list_relation:id,order_item_id,title,qty,code',
             'orderitems.order_item_list_relation.order_item_list_attribute_relation:id,order_item_list_id,title',
@@ -1244,7 +1255,7 @@ class OrderController extends ApiBaseController
     public function ongoingorderList()
     {
 
-        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'paymentDetails')
             ->whereIn('order_status_id', [1, 2, 3, 4])
             ->orderBy('id', 'DESC')
             ->get();
@@ -1255,18 +1266,143 @@ class OrderController extends ApiBaseController
 
     }
 
-    public function ongoingorderLists()
+    public function ongoingorderLists(Request $request)
     {
-
-        $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus')
+        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails')
             ->whereIn('order_status_id', [1, 2, 3, 4])
-            ->orderBy('id', 'DESC')
-            ->paginate(100)->toArray();
+            ->orderBy('id', 'DESC');
+            
+        if (isset($request->s_customer_name)) {
+            $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
+        }
+        if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
+            $mobile = $request->s_customer_country_code_id.$request->s_customer_mobile;
+            $query->where('mobile', $mobile);
+        }
+        
+        if (isset($request->s_customer_email)) {
+            $query->whereHas('user', function ($q) use ($request) {
+                $q->where('email', 'LIKE', "%{$request->s_customer_email}%");
+            });
+        }
+        if (isset($request->s_customer_id)) {
+            $query->where('user_id', $request->s_customer_id);
+        }
+        
+        if (isset($request->s_trainer_name)) {
+            $query->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
+            });
+        }
+        if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+        }
+        
+        if (isset($request->s_trainer_email)) {
+            $query->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('email', 'LIKE', "%{$request->s_trainer_email}%");
+            });
+        }
+        if (isset($request->s_trainer_id)) {
+            $query->where('service_provider_id', $request->s_trainer_id);
+        }
+        
+        if (isset($request->s_invoice_no)) {
+            $query->where('order_id', $request->s_invoice_no);
+        }
+        
+        if (isset($request->s_invoice_date)) {
+            $query->where('date_of_purchase', $request->s_invoice_date);
+        }
+        
+        if (isset($request->s_sales_type) && $request->s_sales_type == 'wallet') {
+            $query->where('wallet', "YES");
+        }
+        
+        if (isset($request->s_payment_mode) && $request->s_payment_mode <> 'gateway') {
+            $query->where('wallet', "YES");
+        }
+        
+        if (isset($request->s_coupon_applied)) {
+            if($request->s_coupon_applied == 'yes') {
+                $query->where('discount_code', "<>", "0");
+            } elseif($request->s_coupon_applied == 'no') {
+                $query->where('discount_code', "0");
+            }
+        }
+        
+        if($request->export == 'yes') {
+            $orders = $query->get();
+            return $this->downloadOrderList($orders);
+        }
+       
+        $orders = $query->paginate(100)->toArray();
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');
         // }
         return $this->sendOk($orders, 'Orders fetched Successfully', '304');
 
+    }
+    
+    public function downloadOrderList($data)
+    {
+        
+          //dd( $data);
+          return Excel::create('odds', function ($excel) use ($data) {
+            $excel->sheet('mySheet', function ($sheet) use ($data) {
+                $sheet->cell('A1', 'Invoice No');
+                $sheet->cell('B1', 'Customer Name');
+                $sheet->cell('C1', 'Customer Mobile');
+                $sheet->cell('D1', 'Customer Email');
+                $sheet->cell('E1', 'Address');
+                $sheet->cell('F1', 'Item Bought');
+                $sheet->cell('G1', 'Sales Type');
+                $sheet->cell('H1', 'Category');
+                $sheet->cell('I1', 'Trainee');
+                $sheet->cell('J1', 'Expiry Date');
+                $sheet->cell('K1', 'Trainer Name');
+                $sheet->cell('L1', 'Trainer Mobile');
+                $sheet->cell('M1', 'Trainer Email');
+                $sheet->cell('N1', 'Sessions');
+                $sheet->cell('O1', 'Purchase Date');
+                $sheet->cell('P1', 'Invoice Amount');
+                $sheet->cell('Q1', 'Discount Amount');
+                $sheet->cell('R1', 'Coupon Code');
+                $sheet->cell('S1', 'Tax');
+                $sheet->cell('T1', 'Paid Amount');
+                $sheet->cell('Q1', 'Payment Mode');
+                $k=2;
+                if (!empty($data)) {
+                    foreach ($data as $key => $value) {
+                        $i=$k++;
+                        $sheet->cell('A' . $i, $value['order_id']);
+                        $sheet->cell('B' . $i, $value['user']['userprofile']['name']);
+                        $sheet->cell('C' . $i, '+' . $value['user']['countrycode']['country_code'] . $value['user']['mobileno']);
+                        $sheet->cell('D' . $i, $value['user']['email']);
+                        $sheet->cell('E' . $i, $value['address_other_details']);
+                        $sheet->cell('F' . $i, $value['orderitems'][0]['item_name']);
+                        $sheet->cell('G' . $i, "Package");
+                        $sheet->cell('H' . $i,  $value['orderitems'][0]['product']['categories'][0]['title']);
+                        $sheet->cell('I' . $i, $value['user']['userprofile']['name']);
+                        $sheet->cell('J' . $i, $value['expiry_date']);
+                        $sheet->cell('K' . $i, '');
+                        $sheet->cell('L' . $i, '');
+                        $sheet->cell('M' . $i, '');
+                        $sheet->cell('N' . $i, '');
+                        $sheet->cell('O' . $i, $value['created_at']);
+                        $sheet->cell('P' . $i, $value['total_price']);
+                        $sheet->cell('Q' . $i, $value['discount_price']);
+                        $sheet->cell('R' . $i, $value['discount_code'] == '0' ? 'NA' : $value['discount_code']);
+                        $sheet->cell('S' . $i, $value['tax']);
+                        $sheet->cell('T' . $i, $value['actual_total']);
+                        $sheet->cell('Q' . $i, $value['payment_option'] == 'online-payment' ? 'Online Payment' : 'Cash on delivery');
+                    }
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
 
     public function ongoingordersearchLists($id)
@@ -2643,7 +2779,27 @@ class OrderController extends ApiBaseController
     {
         $order = Order::with('orderstatus', 'orderitems.order_item_addon_relation'
         , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute')->find($id);
-        $pdf = PDF::loadView('pdf.order',compact('order'));
+        $qr = $this->generateZATCAQRCode($order);
+        
+        // Generate PDF
+        $pdf = PDF::loadView('pdf.order', compact('order', 'qr'));
+    
+        // Set the directory path
+        $directoryPath = 'app/public/customers/' . $order->user_id;
+    
+        // Ensure the directory exists
+        if (!Storage::exists($directoryPath)) {
+            Storage::makeDirectory($directoryPath);
+        }
+    
+        // Save PDF to storage folder
+        $pdfFileName = $order->order_id . '.pdf';
+        $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
+    
+        // Optionally, you can also save the file path in the database or return the path for further use.
+        $order->invoice = 'storage/customers/' . $order->user_id . '/' . $pdfFileName;
+        $order->save();
+        
         return $pdf->download('invoice.pdf');
     }
 
@@ -3330,106 +3486,7 @@ class OrderController extends ApiBaseController
   
   
 
-    public function downloadOrderList(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'start_date' => 'required|date_format:Y-m-d',
-            'end_date'=> 'nullable|date_format:Y-m-d',
-            'type'=> 'required|in:pending,failed,cancelled,past'
-
-         ]);
- 
-         if($validator->fails())
-         {
-             
-             return  $this->sendError('Validation Failed',$validator->messages());
-
-         }
-        $type=$request->type;
-        $query = Order::query();
-         $query->with('orderstatus', 'orderitems.order_item_addon_relation'
-        , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute');
-      
-           if($type=='pending'){
-            $query->where('orders.order_status_id', 0)
-            ->where('orders.payment_status_id', 1);
-           }elseif($type=='failed'){
-            $query->whereNotIn('orders.payment_status_id', [1, 2, 7]);
-           }elseif($type=='cancelled'){
-            $query->where('orders.order_status_id', 6);
-        
-           }elseif($type=='past'){
-           
-            $query->where('orders.order_status_id', 5);
-           }
     
-        
-        if (isset($request->start_date) && !$request->end_date) {
-            $from =date("Y-m-d", strtotime($request->start_date));
-           $query->whereDate('orders.schedule_date', '>=', $from);
-            }
-       
-          if (isset($request->start_date) && isset($request->end_date)) {
-              $from =date("Y-m-d", strtotime($request->start_date));
-              $to =date("Y-m-d", strtotime($request->end_date));
-          // dd($from);
-              $query->whereBetween('orders.schedule_date', [$from, $to]);
-           //   dd( $query);
-          }
-          $data=  $query->get();
-          //dd( $data);
-          return Excel::create('odds', function ($excel) use ($data) {
-            $excel->sheet('mySheet', function ($sheet) use ($data) {
-                $sheet->cell('A1', function ($cell) {$cell->setValue('Order ID');});
-                $sheet->cell('B1', function ($cell) {$cell->setValue('Order Date');});
-                $sheet->cell('C1', function ($cell) {$cell->setValue('Payment Mode');});
-                $sheet->cell('D1', function ($cell) {$cell->setValue('Schedule Date');});
-                $sheet->cell('E1', function ($cell) {$cell->setValue('Schedule Time');});
-                $sheet->cell('F1', function ($cell) {$cell->setValue('Status');});
-                $sheet->cell('G1', function ($cell) {$cell->setValue('customer name');});
-                $sheet->cell('H1', function ($cell) {$cell->setValue('customer mobile');});
-                $sheet->cell('I1', function ($cell) {$cell->setValue('Area');});
-                $sheet->cell('J1', function ($cell) {$cell->setValue('customer address');});
-                $sheet->cell('K1', function ($cell) {$cell->setValue('Category');});
-                $sheet->cell('L1', function ($cell) {$cell->setValue('Description');});
-                $sheet->cell('M1', function ($cell) {$cell->setValue('Rate');});
-                $sheet->cell('N1', function ($cell) {$cell->setValue('Unit');});
-                $sheet->cell('O1', function ($cell) {$cell->setValue('Qty');});
-                $sheet->cell('P1', function ($cell) {$cell->setValue('Amount');});
-                $k=2;
-                 if (!empty($data)) {
-                    foreach ($data as $key => $value) {
-                        foreach ($value->orderitems as $key1 => $orderitem){
-                        foreach ($orderitem->order_item_addon_relation as $singleOption){
-                        
-                        $i=$k++;
-               
-                        $sheet->cell('A' . $i, $value['order_id']);
-                        $sheet->cell('B' . $i, $value['date_of_purchase']);
-                        $sheet->cell('C' . $i, $value['payment_option']);
-                        $sheet->cell('D' . $i, $value['schedule_date']);
-                        $sheet->cell('E' . $i, $value['schedule_from']);
-                        $sheet->cell('F' . $i, ($value->orderstatus)?$value->orderstatus->title:'');
-                        $sheet->cell('G' . $i, $value['name']);
-                        $sheet->cell('H' . $i, $value['mobile']);
-                        $sheet->cell('I' . $i,$this->userArea($value['user_id']));
-                        $sheet->cell('J' . $i, $value['flat_name'].''.$value['building'].''.$value['landmark'].''.$value['mobile']);
-                        $sheet->cell('K' . $i, $this->productCategory($orderitem->product_id));
-                        $sheet->cell('L' . $i, $orderitem->item_name);
-                        $sheet->cell('M' . $i, ($singleOption->qty!=0 &&$singleOption->price!=0)?$singleOption->price/$singleOption->qty:'');
-                        $sheet->cell('N' . $i, $singleOption->title);
-                        $sheet->cell('O' . $i, $singleOption->qty);
-                        $sheet->cell('P' . $i, $singleOption->price);
-                        
-                    }
-                }
-            
-
-            }
-                }
-            });
-        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
-    }
     
     
     public function placeOrder(Request $request)
@@ -3447,5 +3504,121 @@ class OrderController extends ApiBaseController
             return $this->sendNotOk('XML Failed', '302');
         }
     }
+    
+    public function adminPackagesCustomer($user_id) {
+        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions', 'orderitems.product')
+            ->where('user_id', $user_id)
+            ->whereIn('order_status_id', [1, 2, 3, 4])
+            ->orderBy('id', 'DESC');
+            
+        
+       
+        $orders = $query->paginate(100)->toArray();
+        // if (!$orders) {
+        //     return  $this->sendNotOk('There is no orders','309');
+        // }
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+    }
+    
+    public function adminOrderBuddies($order_id) {
+        $data = OrderBuddie::with('countrycode')->where('order_id', $order_id)->get();
+        return $this->sendOk($data, 'Buddies fetched Successfully', '304');
+    }
+    
+    public function adminUpdateTrainer(Request $request) {
+        $validator = Validator::make($request->all(), [
+           'order_id' => 'required|exists:orders,id',
+           'trainer_id' => 'required'
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        
+        $order = Order::where('id', $request->order_id)->first();
+        
+        $trainer_sessions = ServiceProviderSlot::
+            whereIn('status', array('scheduled', 'enroute', 'completed', 'confirmed'))
+            ->where('service_provider_id', $order->service_provider_id)->first();
+            
+        //if($trainer_sessions)
+            //return  $this->sendNotOk('Trainer already have sessions. Try rescheduling from sessions page','309');
+        
+        $order->service_provider_id = $request->trainer_id;
+        $order->save();
+        
+        return $this->sendOk($order, 'Trainer updated Successfully', '304');
+    }
+    
+    public function adminUpdateExpiry(Request $request) {
+        $validator = Validator::make($request->all(), [
+           'order_id' => 'required|exists:orders,id',
+           'expiry_date' => 'required'
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        
+        $order = Order::where('id', $request->order_id)->first();
+        if($order->expiry_date > $request->expiry_date)
+            return  $this->sendNotOk('New expiry date should be greater than current expiry date','309');
+        $order->expiry_date = $request->expiry_date;
+        $order->save();
+        
+        return $this->sendOk($order, 'Trainer updated Successfully', '304');
+    }
+    
+    public function generateZATCAQRCode($order)
+    {
+        $predefinedDate = Carbon::create($order->created_date);
+
+        $formattedTimestamp = $predefinedDate->toIso8601String();
+        $formattedTimestampWithZ = $formattedTimestamp . 'Z';
+        // Fields specified for the ZATCA QR Code
+        $fields = [
+            '1' => 'Shagf',
+            '2' => '302263385700003',
+            '3' => $formattedTimestampWithZ,
+            '4' => $order->total_price,
+            '5' => $order->tax
+        ];
+
+        // Encode TLV for each field
+        $tlvData = '';
+        foreach ($fields as $tag => $value) {
+            $tlvData .= $this->encodeTLV($tag, $value);
+        }
+
+        // Generate QR code
+        $base64EncodedTLV = base64_encode($tlvData);
+        $qrCode = QrCode::format('png')->size(200)->generate($base64EncodedTLV);
+
+        // Save or display the image
+        $qrCodePath = public_path('zatca_qr_code.png');
+        file_put_contents($qrCodePath, $qrCode);
+
+        // Return the path or URL to the generated QR code
+        return $qrCodePath;
+    }
+
+    private function encodeTLV($tag, $value)
+    {
+        // Encode TLV format
+        $tagByte = chr((int)$tag);
+        $valueByte = utf8_encode($value);
+        $lengthByte = chr(strlen($valueByte));
+    
+        $tlvEncoded = $tagByte . $lengthByte . $valueByte;
+        Log::info('tlv' , [$tlvEncoded]);
+        return $tlvEncoded;
+    }
+    
+    public function adminOrderParq($order_id) {
+        $data = OrderParq::where('order_id', $order_id)->first();
+        return $this->sendOk($data, 'parq fetched Successfully', '304');
+    }
+    
+    
 }
 

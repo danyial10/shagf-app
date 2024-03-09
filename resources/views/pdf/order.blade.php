@@ -1,88 +1,190 @@
-<html>
-    <head>
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+		<title>Invoice</title>
+
+		<!-- Invoice styling -->
+		<style>
+			body {
+				font-family: 'Helvetica Neue', 'Helvetica', Helvetica, Arial, sans-serif;
+				text-align: center;
+				color: #777;
+			}
+
+			body h1 {
+				font-weight: 300;
+				margin-bottom: 0px;
+				padding-bottom: 0px;
+				color: #000;
+			}
+
+			body h3 {
+				font-weight: 300;
+				margin-top: 10px;
+				margin-bottom: 20px;
+				font-style: italic;
+				color: #555;
+			}
+
+			body a {
+				color: #06f;
+			}
+
+			.invoice-box {
+				max-width: 800px;
+				margin: auto;
+				padding: 30px;
+				border: 1px solid #eee;
+				box-shadow: 0 0 10px rgba(0, 0, 0, 0.15);
+				font-size: 16px;
+				line-height: 24px;
+				font-family: 'Helvetica Neue', 'Helvetica', Helvetica, Arial, sans-serif;
+				color: #555;
+			}
+
+			.invoice-box table {
+				width: 100%;
+				line-height: inherit;
+				text-align: left;
+				border-collapse: collapse;
+			}
+
+			.invoice-box table td {
+				padding: 5px;
+				vertical-align: top;
+			}
+
+			.invoice-box table tr td:nth-child(2) {
+				text-align: right;
+			}
+
+			.invoice-box table tr.top table td {
+				padding-bottom: 20px;
+			}
+
+			.invoice-box table tr.top table td.title {
+				font-size: 45px;
+				line-height: 45px;
+				color: #333;
+			}
+
+			.invoice-box table tr.information table td {
+				padding-bottom: 40px;
+			}
+
+			.invoice-box table tr.heading td {
+				background: #eee;
+				border-bottom: 1px solid #ddd;
+				font-weight: bold;
+			}
+
+			.invoice-box table tr.details td {
+				padding-bottom: 20px;
+			}
+
+			.invoice-box table tr.item td {
+				border-bottom: 1px solid #eee;
+			}
+
+			.invoice-box table tr.item.last td {
+				border-bottom: none;
+			}
+
+			.invoice-box table tr.total td:nth-child(2) {
+				border-top: 2px solid #eee;
+				font-weight: bold;
+			}
+
+			@media only screen and (max-width: 600px) {
+				.invoice-box table tr.top table td {
+					width: 100%;
+					display: block;
+					text-align: center;
+				}
+
+				.invoice-box table tr.information table td {
+					width: 100%;
+					display: block;
+					text-align: center;
+				}
+			}
+		</style>
+	</head>
+
+	<body>
+		<div class="invoice-box">
+			<table>
+				<tr class="top">
+					<td colspan="2">
+						<table>
+							<tr>
+								<td class="title">
+									<img src="https://dev74.codegreen.technology/nawat/admin/img/logo.png" alt="Shagf" style="width: 100%; max-width: 300px" />
+								</td>
+
+								<td>
+									Invoice #: {{$order->order_id}}<br />
+									Created: {{$order->created_at}}<br />
+									Paid via : {{$order->payment_option}}<br />
+								</td>
+							</tr>
+						</table>
+					</td>
+				</tr>
+
+				<tr class="information">
+					<td colspan="2">
+						<table>
+							<tr>
+								<td>
+									Shagf<br />
+									Duabi<br />
+									UAE
+								</td>
+
+								<td>
+									{{$order->user->userprofile->name}}<br />
+									{{$order->address_other_details}}
+								</td>
+							</tr>
+						</table>
+					</td>
+				</tr>
+
+				<tr class="heading">
+					<td>Item</td>
+
+					<td>Price</td>
+				</tr>
+
+                @foreach ($order->orderitems as $orderitem)
+                @foreach ($orderitem->order_item_addon_relation as $singleOption)
+				<tr class="item">
+					<td>{{$orderitem->item_name}}</td>
+
+					<td>{{round($singleOption->price * (100 / 115), 2)}}</td>
+				</tr>
+				@endforeach
+                @endforeach
 
 
-<style type="text/css">
-    
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Kannada:wght@500&family=Tiro+Kannada&display=swap');
+				<tr class="total">
+					<td></td>
 
-       
-body{
-    font-family: 'Noto Serif Kannada', serif;
-    font-family: 'Tiro Kannada', serif; 
-    font-size: 10px;
-}
-
-table, caption, tbody, tfoot, thead, tr, th, td {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  line-height:11px;
-  vertical-align: baseline;
-}
-tr {
-    height:2px;
-}
-table {
-  border-collapse: collapse;
-  border-spacing: 0;
-}
-</style>
-<body>
-<table  style="width:250px;">
-    <tr>
-        <td>    <img src="{{ public_path('img/logo.jpg') }}" style="width: 100px"></td>
-    </tr>
-    <tr>
-        <td>
-        {{$order->order_id}} at {{$order->created_at}}<br>
-        {{$order->user->userprofile->name}} | {{$order->payment_option}}<br>
-        
-        </td>
-    </tr>
-</table>
-<br>
-<table  style="width:250px;">
-  <thead style="border-bottom:1px solid #000;border-top:1px solid #000">
-    <tr>
-        <th width="40%">Itm</th>
-        <th width="15%">Price</th>
-        <th width="15%">Unit</th>
-        <th width="15%">Qty</th>
-        <th width="15%">Total</th>
-    </tr>
-  </thead>
-  <tbody style="border-bottom:1px solid #000;">
-    @foreach ($order->orderitems as $orderitem)
-    @foreach ($orderitem->order_item_addon_relation as $singleOption)
-    <tr>
-        <td width="40%">{{$orderitem->item_name}}</td>
-        <td width="15%">{{$singleOption->price/$singleOption->qty}}</td>
-        <td width="15%">{{$singleOption->title}}</td>
-        <td width="15%">{{$singleOption->qty}}</td>
-        <td width="15%">{{$singleOption->price}}</td>
-    </tr>
-    @endforeach
-    @endforeach
-  </tbody>
-</table>
-<table>
-    <tr>
-        <td>
-        Subtotal :  {{$order->actual_total}} | Discount  :  {{$order->discount_price}} | Paid :  {{$order->total_price}}
-        </td>
-    </tr>
-</table>
-<table  style="width:250px;">
-    <tr>
-        <td>
-        Delivery Address ({{$order->address_type}})<br>
-        {{$order->flat_name}}, {{$order->building}}, 
-        Landmark :  {{$order->landmark}}<br>
-        Scheduled on : {{$order->schedule_date}} at {{$order->schedule_from}} - {{$order->schedule_to}}
-        </td>
-    </tr>
-</table>
-
-</body>
+					<td>
+					    Total: {{$order->total_price}}<br>
+					    <small>(Inclusive of 15% Tax)</small></td>
+				</tr>
+				<tr>
+                    <td>
+                <img src="{!! $qr !!}">
+                    </td>
+                </tr>
+			</table>
+		</div>
+	</body>
 </html>
+

@@ -11,7 +11,7 @@ use Twilio\Rest\Client;
 
 class Twilio
 {
-    public function sendSMS($mobileNumber, $message)
+    public function sendSMS($mobileNumber, $message, $six_digit_random_number)
     {
         $account_sid = env('TWILIO_ACCOUNT_SID');
         $auth_token = env('TWILIO_AUTH_TOKEN');
@@ -19,13 +19,21 @@ class Twilio
 
         $client = new Client($account_sid, $auth_token);
 
-        $client->messages->create(
+        $response = $client->messages->create(
             $mobileNumber,
             array(
                 'from' => $twilio_number,
                 'body' => $message,
             )
         );
+        
+        $json['sms']['smsid'] = '';
+        $json['sms']['err'] = '';
+        $json['sms']['mobile'] = $mobileNumber;
+        $json['otp'] = $six_digit_random_number;
+
+
+        return $json;
     }
 
     public function sendOtp($mobileNumber)
@@ -40,8 +48,16 @@ class Twilio
         $otplog->phone = $mobileNumber;
         $otplog->save();
 
-        $message = "Your OTP Verification Code from Chicking is ". $six_digit_random_number . " .Do not share it with anyone";
+        $message = "Your OTP Verification Code from " . env('APP_NAME') . " is ". $six_digit_random_number . " .Do not share it with anyone";
 
-        $this->sendSMS('+' . $mobileNumber, $message);
+        return $this->sendSMS('+' . $mobileNumber, $message, $six_digit_random_number);
+    }
+    
+    public function sendTxSMS($params)
+    {
+        $message = $params['message'];
+        $mobile = '+' . $params['country_code'] . $params['mobile'];
+
+        return $this->sendSMS($mobile, $message, 0);
     }
 }
