@@ -7,6 +7,7 @@ use App\ServiceProviderSlot;
 use App\Settings;
 use App\Http\Controllers\CommonController;
 use App\User;
+use App\Device_token;
 
 use Illuminate\Http\Request;
 use Validator;
@@ -14,6 +15,9 @@ use JWTAuth;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\Log;
+use Spatie\IcalendarGenerator\Components\Calendar;
+use Spatie\IcalendarGenerator\Components\Event;
+use Excel;
 
 class ServiceProviderSlotController extends ApiBaseController
 {
@@ -31,7 +35,7 @@ class ServiceProviderSlotController extends ApiBaseController
     }
     
     public function getSessionDetails($session_id) {
-        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'userAddress',  'order.orderitems')
+        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'userAddress',  'order.orderitems','serviceProvider.countryCode' )
             ->where('id', $session_id)
             ->first();
 
@@ -84,27 +88,59 @@ class ServiceProviderSlotController extends ApiBaseController
         $data->order_id = $request->order_id;
         $data->address_id = $request->address_id;
         $data->user_id = $user->id;
-        $data->save();
-
-        if($data) {
+        $saved = $data->save();
+        //return $data['order']['orderitems'][0]['item_name'];
+        if($saved) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
-            $package_name = $data['order']['orderitems'][0]['item_name'];
+            
+            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+            
+            $slot = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order.orderitems')->where('id', $request->slot_id)->first();
+
+            $package_name = $slot['order']['orderitems'][0]['item_name'];
+            $trainer_name =  $slot['serviceProvider']['serviceProviderProfile']['name'];
+            
             $customer_name = $customer['userprofile']['name'];
-            $trainer_name =  $data['serviceProvider']['serviceProviderProfile']['name'];
-            $date = $data->date;
-            $time = $data->time;
+            $date = $slot->date;
+            $time = $slot->time;
             $customer_care_email = "customercare@shagfapp.com";
             
-            $message = "Hello $customer_name, Thank you for booking $package_name session with $trainer_name on $date at $time.  For any assistance, please contact $customer_care_email";
-        
+            if($customer['userprofile']['language'] == 'ar') {
+                $message = "مرحبًا " . $customer_name . "، شكرًا لحجزك جلسة " . $package_name . " مع " . $trainer_name . " في " . $date . " في " . $time . ". لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email . ".";
+            } else {
+                $message = "Hello $customer_name, Thank you for booking $package_name session with $trainer_name on $date at $time.  For any assistance, please contact $customer_care_email";
+            }
             $sendData['sms'] = true;
-            $sendData['email'] = false;
-            $sendData['push'] = false;
+            $sendData['email'] = true;
+            $sendData['push'] = true;
             $sendData['customer'] = $customer;
             $sendData['message'] = $message;
-            $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            $sendData['subject'] = "Shagf - New session scheduled";
+            (new CommonController())->SendNotification($sendData);
             // send notification end
-            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+            
+            // ics
+            $startsAt = Carbon::parse("$date $time");
+            $endsAt = $startsAt->copy()->addHour();
+            $event = Event::create()
+                ->name("$package_name session")
+                ->description("$package_name session with $trainer_name on $date at $time")
+                ->startsAt($startsAt)
+                ->endsAt($endsAt);
+            
+            $calendar = Calendar::create()
+                ->event($event);
+            
+            // Generate the .ics content
+            $icsContent = $calendar->get();
+            
+            // Save the .ics file to storage
+            $filePath = storage_path("app/public/ics/$slot->id.ics");
+            file_put_contents($filePath, $icsContent);
+            
+            $data1['calendar'] = config('app.url') . "storage/ics/$slot->id.ics";
+            Log::info('ics file path', [$data1['calendar']]);
+            return $this->sendOk($data1, 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');
         }
@@ -113,7 +149,7 @@ class ServiceProviderSlotController extends ApiBaseController
     public function nextSession() {
         $user = JWTAuth::parseToken()->toUser();
         
-        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'userAddress',  'order.orderitems', 'order.orderitems.product')
+        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'userAddress',  'order.orderitems', 'order.orderitems.product','serviceProvider.countryCode')
             ->where('user_id', $user->id)
             ->where('status', '<>', 'free')
             ->where('status', '<>', 'cancelled')
@@ -136,10 +172,10 @@ class ServiceProviderSlotController extends ApiBaseController
         
         Log::info("order count , settings count", [$order, $promo_session->attribute_value]);
         
-        if($order > $promo_session->attribute_value)
+        if($order >= $promo_session->attribute_value)
             return $this->sendNotOk([], 'No Session available', '302');
             
-        $data = array('package_id' => 384);
+        $data = array('package_id' => 384, 'image' => "storage/images/promo/promo-1.jpeg");
 
         if($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
@@ -160,10 +196,18 @@ class ServiceProviderSlotController extends ApiBaseController
         $user = JWTAuth::parseToken()->toUser();
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->slot_id)->first();
-        if($data->status == "confirmed" || $data->status == "completed")
-            return $this->sendNotOk('You Cant cancel completed session!', '302');
-        if($data->date <= Carbon::today())
+        if($data->status == "confirmed" || $data->status == "completed" || $data->status == "enroute")
+            return $this->sendNotOk('You Cant cancel this session!', '302');
+        // Convert $data->date to a Carbon instance
+        $dateFromDB = Carbon::parse($data->date);
+        
+        // Subtract 24 hours from the date from the database
+        $twentyFourHoursAgo = $dateFromDB->subHours(24);
+
+        // Check if the given date is before or equal to 24 hours ago
+        if (Carbon::now() <= $twentyFourHoursAgo) {
             return $this->sendNotOk('You can cancel before 1 day only!', '302');
+        }
         $data->status = "cancelled";
         $data->save();
         
@@ -176,19 +220,27 @@ class ServiceProviderSlotController extends ApiBaseController
 
         if($data) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+            
             $customer_name = $data['customer']['userprofile']['name'];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
             $customer_care_email = "customercare@shagfapp.com";
             
-            $message = "Hello $customer_name, Your training session with $trainer_name booked on $date at $time has been cancelled. For information please contact $customer_care_email";
+            if($customer['userprofile']['language'] == 'ar') {
+                $message = "مرحبًا " . $customer_name . "، تم إلغاء جلسة التدريب الخاصة بك مع " . $trainer_name . " المحجوزة في " . $date . " و " . $time . ". للحصول على مزيد من المعلومات يرجى الاتصال بنا على " . $customer_care_email . ".";
+            } else {
+                $message = "Hello $customer_name, Your training session with $trainer_name booked on $date at $time has been cancelled. For information please contact $customer_care_email";
+            }
+            
         
             $sendData['sms'] = true;
-            $sendData['email'] = false;
-            $sendData['push'] = false;
+            $sendData['email'] = true;
+            $sendData['push'] = true;
             $sendData['customer'] = $data['customer'];
             $sendData['message'] = $message;
+            $sendData['subject'] = "Shagf - Session cancelled";
             $data['notifications'] = (new CommonController())->SendNotification($sendData);
             // send notification end
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
@@ -228,19 +280,28 @@ class ServiceProviderSlotController extends ApiBaseController
 
         if($data) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+            
             $customer_name = $data['customer']['userprofile']['name'];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
             $customer_care_email = "customercare@shagfapp.com";
             
-            $message = "Hello $customer_name , Thank you for confirming the session delivered by $trainer_name on $date at $time. For any assistance, please contact $customer_care_email";
+            if($customer['userprofile']['language'] == 'ar') {
+                $message = "مرحبًا " . $customer_name . "، شكرًا لتأكيدك الجلسة التي قدمها " . $trainer_name . " في " . $date . " و " . $time . ". لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email . ".";
+
+            } else {
+                $message = "Hello $customer_name , Thank you for confirming the session delivered by $trainer_name on $date at $time. For any assistance, please contact $customer_care_email";
+            }
+            
         
             $sendData['sms'] = true;
-            $sendData['email'] = false;
-            $sendData['push'] = false;
+            $sendData['email'] = true;
+            $sendData['push'] = true;
             $sendData['customer'] = $data['customer'];
             $sendData['message'] = $message;
+            $sendData['subject'] = "Shagf - Session confirmed";
             $data['notifications'] = (new CommonController())->SendNotification($sendData);
             // send notification end
             
@@ -298,17 +359,156 @@ class ServiceProviderSlotController extends ApiBaseController
     
     // Admin 
     
-    public function adminBookingsList() {
-        $data = ServiceProviderSlot::with('order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile')
+    public function adminBookingsList(Request $request) {
+        $query = ServiceProviderSlot::with('order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'order.sessions')
             ->where('status', '<>', 'free')
-            ->where('status', '<>', 'cancelled')
-            ->paginate(100)->toArray();
+            ->where('status', '<>', 'cancelled');
+            
+        if (isset($request->s_customer_name)) {
+            $query->whereHas('order.user.userprofile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+            });
+        }
+        if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
+            $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_customer_mobile);
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+            });
+        }
+        
+        if (isset($request->s_customer_email)) {
+            $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('email', $request->s_customer_email);
+            });
+        }
+        if (isset($request->s_customer_id)) {
+            $query->where('user_id', $request->s_customer_id);
+        }
+        
+        if (isset($request->s_trainer_name)) {
+            $query->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
+            });
+        }
+        if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+        }
+        
+        if (isset($request->s_trainer_email)) {
+            $query->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('email', 'LIKE', "%{$request->s_trainer_email}%");
+            });
+        }
+        if (isset($request->s_trainer_id)) {
+            $query->where('service_provider_id', $request->s_trainer_id);
+        }
+        
+        if (isset($request->s_invoice_no)) {
+            $query->whereHas('order', function ($q) use ($request) {
+                $q->where('order_id', $request->s_invoice_no);
+            });
+        }
+        
+        if (isset($request->s_invoice_date)) {
+            $query->whereHas('order', function ($q) use ($request) {
+                $q->where('date_of_purchase', $request->s_invoice_date);
+            });
+        }
+        
+        if (isset($request->s_created_date)) {
+            $query->where('created_at', $request->s_created_date);
+        }
+        
+        if (isset($request->s_scheduled_date)) {
+            $query->where('date', $request->s_scheduled_date);
+        }
+        
+        if (isset($request->s_slot_id)) {
+            $query->where('id', $request->s_slot_id);
+        }
+        
+        if (isset($request->s_status)) {
+            $query->where('status', $request->s_status);
+        }
+        
+        if($request->export == 'yes') {
+            $orders = $query->get();
+            return $this->downloadSessionsList($orders);
+        }
+        
+        $data = $query->paginate(100)->toArray();
 
         if($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');
         }
+    }
+    
+    public function downloadSessionsList($data)
+    {
+        
+          //dd( $data);
+          return Excel::create('odds', function ($excel) use ($data) {
+            $excel->sheet('mySheet', function ($sheet) use ($data) {
+                $sheet->cell('A1', 'Session ID');
+                $sheet->cell('B1', 'Customer Name');
+                $sheet->cell('C1', 'Customer Mobile');
+                $sheet->cell('D1', 'Customer Email');
+                $sheet->cell('E1', 'Address');
+                $sheet->cell('F1', 'Package');
+                $sheet->cell('G1', 'Invoice No');
+                $sheet->cell('H1', 'Category');
+                $sheet->cell('I1', 'Trainee');
+                $sheet->cell('J1', 'Expiry Date');
+                $sheet->cell('K1', 'Trainer Name');
+                $sheet->cell('L1', 'Trainer Mobile');
+                $sheet->cell('M1', 'Trainer Email');
+                $sheet->cell('N1', 'Invoice Date');
+                $sheet->cell('O1', 'Created Date');
+                $sheet->cell('P1', 'Scheduled Date');
+                $sheet->cell('Q1', 'Total Sessions');
+                $sheet->cell('R1', 'Remaining Sessions');
+                $sheet->cell('S1', 'Status');
+                $sheet->cell('T1', 'ETA');
+                $sheet->cell('U1', 'Rating');
+                $sheet->cell('V1', 'Comments');
+                $k=2;
+                if (!empty($data)) {
+                    foreach ($data as $key => $value) {
+                        //if(is_array($value)) {
+                            $i=$k++;
+                            $sheet->cell('A' . $i, $value->id);
+                            $sheet->cell('B' . $i, $value['order']['user']['userprofile']['name']);
+                            $sheet->cell('C' . $i, '+' . $value['order']['user']['countrycode']['country_code'] . $value['order']['user']['mobileno']);
+                            $sheet->cell('D' . $i, $value['order']['user']['email']);
+                            $sheet->cell('E' . $i, $value['order']['address_other_details']);
+                            $sheet->cell('F' . $i, $value['order']['orderitems'][0]['item_name']);
+                            $sheet->cell('G' . $i, $value['order']['order_id']);
+                            $sheet->cell('H' . $i,  $value['order']['orderitems'][0]['product']['categories'][0]['title']);
+                            $sheet->cell('I' . $i, $value['order']['user']['userprofile']['name']);
+                            $sheet->cell('J' . $i, $value['order']['expiry_date']);
+                            $sheet->cell('K' . $i, $value['order']['serviceProvider']['serviceProviderProfile']['name']);
+                            $sheet->cell('L' . $i, '+' . $value['order']['serviceProvider']['countrycode']['country_code'] . $value['order']['serviceProvider']['mobileno']);
+                            $sheet->cell('M' . $i, $value['order']['serviceProvider']['email']);
+                            $sheet->cell('N' . $i, $value['order']['date_of_purchase']);
+                            $sheet->cell('O' . $i, $value['created_at']);
+                            $sheet->cell('P' . $i, $value['date'] . ' at ' . $value['time']);
+                            $sheet->cell('Q' . $i, $value['order']['orderitems'][0]['product']['sessions']);
+                            $sheet->cell('R' . $i, $value['order']['orderitems'][0]['product']['sessions'] - count($value['order']['sessions']));
+                            $sheet->cell('S' . $i, $value['status']);
+                            $sheet->cell('T' . $i, 'NA');
+                            $sheet->cell('U' . $i, $value['rating']);
+                            $sheet->cell('V' . $i, $value['comments']);
+                        //}
+                        
+                    }
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
     
     public function adminServiceProviderSlots(Request $request, $service_provider_id) {
@@ -375,32 +575,84 @@ class ServiceProviderSlotController extends ApiBaseController
         
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->session_id)->first();
         Log::info('sendData', [$data]);
+        if($request->status == 'completed')
+            $data->completed_on = Carbon::now();
         $data->status = $request->status;
         
         if($data->save()) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+            
             $customer_name = $data['customer']['userprofile']['name'];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
             $customer_care_email = "customercare@shagfapp.com";
+            $sendData['subject'] = "Shagf - Session status updated";
+            $package_name = "";
             
-            if($request->status == 'scheduled') {
-                $message = "Hello $customer_name, Thank you for booking $package_name session with $trainer_name on $date at $time.  For any assistance, please contact $customer_care_email";
+            if($request->status == 'enroute') {
+                if($data['customer']['userprofile']['language'] == 'ar') {
+                    $message = "أهلاً " . $customer_name . "، نبي نبلغك أن المدرب: " . $trainer_name . " جايك في الطريق على الموقع المحدد لاعطائك الجلسة المحجوزة في " . $date . " في " . $time . ". لطلب أي مساعدة، فضلاً تواصل معنا على $customer_care_email";
+                } else {
+                    $message = "Hello $customer_name, This to inform you that our  Trainer: $trainer_name is on the way to your choosen place to deliver the session booked on $date at $time. For any further assistance, please contact us at $customer_care_email";
+                }
+                
+            } elseif($request->status == 'scheduled') {
+                if($data['customer']['userprofile']['language'] == 'ar') {
+                   $message = "مرحبًا " . $customer_name . "، شكرًا لحجزك جلسة " . $package_name . " مع " . $trainer_name . " في " . $date . " و " . $time . ".";
+
+                    $message.= "لأي مساعدة، يرجى الاتصال بنا على " . $customer_care;
+
+                } else {
+                    $message = "Hello $customer_name, Thank you for booking session with $trainer_name on $date at $time.  For any assistance, please contact $customer_care_email";
+                }
+                
             } elseif($request->status == 'confirmed') {
-                $message = "Hello $customer_name , Thank you for confirming the session delivered by $trainer_name on $date at $time. For any assistance, please contact $customer_care_email";
+                if($data['customer']['userprofile']['language'] == 'ar') {
+                    $message = "مرحبًا " . $customer_name . "، شكرًا لتأكيدك الجلسة التي قدمها " . $trainer_name . " في " . $date . " و " . $time . ".";
+
+                    $message .= "لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email . ".";
+                } else {
+                    $message = "Hello $customer_name , Thank you for confirming the session delivered by $trainer_name on $date at $time. For any assistance, please contact $customer_care_email";
+                }
+                
             } elseif($request->status == 'cancelled') {
-                $message = "Hello $customer_name, Your training session with $trainer_name booked on $date at $time has been cancelled. For information please contact $customer_care_email";
+                $new = new ServiceProviderSlot;
+                $new->service_provider_id = $data->service_provider_id;
+                $new->date = $data->date;
+                $new->time = $data->time;
+                $new->status = "free";
+                $new->save();
+                
+                if($data['customer']['userprofile']['language'] == 'ar') {
+                    $message = "مرحبًا " . $customer_name . "، تم إلغاء جلسة التدريب الخاصة بك مع " . $trainer_name . " المحجوزة في " . $date . " و " . $time . ".";
+
+                    $message .= "للحصول على مزيد من المعلومات يرجى الاتصال بنا على " . $customer_care_email . ".";
+                } else {
+                    $message = "Hello $customer_name, Your training session with $trainer_name booked on $date at $time has been cancelled. For information please contact $customer_care_email";
+                }
+                
             } elseif($request->status == 'completed') {
-                $message = "Hello $customer_name, Your session was successfully conducted by our trainer $trainer_name on $date at $time. For any assistance, please contact $customer_care_email";
+                if($data['customer']['userprofile']['language'] == 'ar') {
+                    $message = "مرحبًا " . $customer_name . "، تم إجراء الجلسة بنجاح من قبل مدربنا " . $trainer_name . " في " . $date . " و " . $time . ".";
+
+                    $message .= "لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email . ".";
+                } else {
+                    $message = "Hello $customer_name, Your session was successfully conducted by our trainer $trainer_name on $date at $time. For any assistance, please contact $customer_care_email";
+                }
+                
             }
         
-            $sendData['sms'] = true;
-            $sendData['email'] = false;
-            $sendData['push'] = false;
-            $sendData['customer'] = $data['customer'];
-            $sendData['message'] = $message;
-            $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            if(isset($message)) {
+                $sendData['sms'] = true;
+                $sendData['email'] = true;
+                $sendData['push'] = true;
+                $sendData['customer'] = $data['customer'];
+                $sendData['message'] = $message;
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            }
+            
             // send notification end
             
             return $this->sendOk($data, 'Sessions updated Successfully', '302');
@@ -464,12 +716,50 @@ class ServiceProviderSlotController extends ApiBaseController
             return  $this->sendError('Validation Failed',$validator->messages());
         }
         
-        $data = ServiceProviderSlot::where('id', $request->session_id)->first();
+        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->session_id)->first();
+        $current_trainer_id = $data->service_provider_id;
         $data->service_provider_id = $request->trainer_id;
         $data->date = $request->date;
         $data->time = $request->time;
         
         if($data->save()) {
+            // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+            
+            $customer_name = $data['customer']['userprofile']['name'];
+            $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
+            $date = $data->date;
+            $time = $data->time;
+            $customer_care_email = "customercare@shagfapp.com";
+            $package_name = "";
+            
+            if($current_trainer_id == $request->trainer_id) {
+                $sendData['subject'] = "Shagf - Resheduled";
+                if($data['customer']['userprofile']['language'] == 'ar') {
+                    $message = "Hello $customer_name, We have rescheduled your session to $date at $time. For any further assistance, please contact us at $customer_care_email";
+                } else {
+                    $message = "Hello $customer_name, We have rescheduled your session to $date at $time. For any further assistance, please contact us at $customer_care_email";
+                }
+            } else {
+                $sendData['subject'] = "Shagf - Trainer and schedule updated";
+                if($data['customer']['userprofile']['language'] == 'ar') {
+                    $message = "Hello $customer_name, We have assigned $trainer_name as a trainer for your session on $date at $time. For any further assistance, please contact us at $customer_care_email";
+                } else {
+                    $message = "Hello $customer_name, We have assigned $trainer_name as a trainer for your session $date at $time. For any further assistance, please contact us at $customer_care_email";
+                }
+                
+            }
+        
+            if(isset($message)) {
+                $sendData['sms'] = true;
+                $sendData['email'] = true;
+                $sendData['push'] = true;
+                $sendData['customer'] = $data['customer'];
+                $sendData['message'] = $message;
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            }
+            
+            // send notification end
             return $this->sendOk($data, 'Sessions updated Successfully', '302');
         } else {
             return $this->sendNotOk('Failed', '302');

@@ -139,8 +139,9 @@ class OrderStoreController extends ApiBaseController
 
             $cartTotal = 0;
             
-            
+            $cart_product_ids = array();
             foreach($cart as $cartItem){
+                $cart_product_ids[] = $cartItem->cake_id;
                 $cartIndividualTotal = 0;
                 $cartIndividualTotal += $cartItem->cake->price;
                 foreach($cartItem->cartAddons as $cartAddon){
@@ -185,44 +186,49 @@ class OrderStoreController extends ApiBaseController
             $cartGroup = CartGroup::where('user_id', $user->id)->whereNotNull('promo_code_id')->first();
 
             if (isset($cartGroup->promo_code_id)) {
-                $promo_code_id = $cartGroup->promo_code_id;
-                $promocode = PromoCode::where('status', 'active')
-                    ->find($promo_code_id);
-                if (!$promocode) {
-                    return $this->sendNotOk('Invalid promo code id', '412');
+                $discountValue = (new CartController)->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal, $cart_product_ids);
+                $discount_value = $discountValue['discount_value'];
+                if($discount_value > 0) {
+                    $calculated_amount = $calculated_amount - $discount_value;
+                    $discount_id = $discountValue['code'];
                 }
-                $to = Carbon::now();
-                $today = $to->toDateString();
-                $valid_from_result = $promocode->valid_from > $today;
+                // $promo_code_id = $cartGroup->promo_code_id;
+                // $promocode = PromoCode::where('status', 'active')
+                //     ->find($promo_code_id);
+                // if (!$promocode) {
+                //     return $this->sendNotOk('Invalid promo code id', '412');
+                // }
+                // $to = Carbon::now();
+                // $today = $to->toDateString();
+                // $valid_from_result = $promocode->valid_from > $today;
 
-                if ($valid_from_result) {
-                    return $this->sendNotOk('Invalid promo code', '304');
-                }
-                $valid_to_result = $today >= $promocode->valid_to;
-                if ($valid_to_result) {
-                    return $this->sendNotOk('Promo code expired', '305');
-                }
+                // if ($valid_from_result) {
+                //     return $this->sendNotOk('Invalid promo code', '304');
+                // }
+                // $valid_to_result = $today >= $promocode->valid_to;
+                // if ($valid_to_result) {
+                //     return $this->sendNotOk('Promo code expired', '305');
+                // }
 
-                $no_of_times = $promocode->no_of_times;
-                $used_count = Order::where('user_id', $user->id)
-                    ->where('discount_code', $promocode->code)
-                    ->where('order_status_id', '<>', 0)
-                    ->count();
-                if ($used_count >= $no_of_times) {
-                    return $this->sendNotOk('Promo code has already been used', '306');
-                }
+                // $no_of_times = $promocode->no_of_times;
+                // $used_count = Order::where('user_id', $user->id)
+                //     ->where('discount_code', $promocode->code)
+                //     ->where('order_status_id', '<>', 0)
+                //     ->count();
+                // if ($used_count >= $no_of_times) {
+                //     return $this->sendNotOk('Promo code has already been used', '306');
+                // }
 
-                if ($promocode->type == "flat") {
-                    $discount_value = $promocode->value;
-                }
-                if ($promocode->type == "percentage") {
-                    $intermediate = $calculated_amount * $promocode->value;
-                    $discount_value = round($intermediate / 100, 2);
-                }
+                // if ($promocode->type == "flat") {
+                //     $discount_value = $promocode->value;
+                // }
+                // if ($promocode->type == "percentage") {
+                //     $intermediate = $calculated_amount * $promocode->value;
+                //     $discount_value = round($intermediate / 100, 2);
+                // }
 
                 
-                $calculated_amount = $calculated_amount - $discount_value;
-                $discount_id = $promocode->code;
+                
             }
             
             
@@ -291,6 +297,9 @@ class OrderStoreController extends ApiBaseController
                 $tax = ($calculated_amount * $store->city->country->tax_percentage) / 100;
                 $tax = number_format($tax, 2);
                 $calculated_amount = $calculated_amount + $tax;
+            } else {
+                $tax = ($calculated_amount * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage) ;
+                $original_amount = round($calculated_amount + $discount_value - $tax, 2);
             }
             
             
@@ -354,10 +363,10 @@ class OrderStoreController extends ApiBaseController
             }
             $current_timestamp = Carbon::now()->timestamp;
             $created_at = Carbon::now()->setTimezone($store->city->country->time_zone);
-            $generated_order_id = $current_timestamp . rand(100000, 999999) . '_' . $store->outlet_code;
+            $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
             $order->order_id = $generated_order_id;
             $order->total_price = $calculated_amount;
-            $order->actual_total = $product_total;
+            $order->actual_total = $original_amount;
             $order->payment_option = $payment_option;
             $order->address_type = $address_type;
             $order->is_favorite = $is_favorite;
@@ -378,7 +387,7 @@ class OrderStoreController extends ApiBaseController
             $order->outlet_code = $store->outlet_code;
             $order->discount_code = $discount_id;
             $order->discount_price = $discount_value;
-            $order->tax = $calculated_amount * .15;
+            $order->tax = $tax;
             $order->packing_charge = $packing_charge;
             $order->source = $request->source;
             $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);

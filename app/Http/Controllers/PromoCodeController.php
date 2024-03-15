@@ -1,14 +1,18 @@
 <?php
 
 namespace App\Http\Controllers;
-use JWTAuth;
-use Carbon\Carbon;
+
 use App\PromoCode;
 use App\Order;
+use App\CartGroup;
+use App\CartNew;
+
 use Validator;
 use Illuminate\Http\Request;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
-use App\CartGroup;
+use Illuminate\Support\Facades\Log;
+use JWTAuth;
+use Carbon\Carbon;
 
 class PromoCodeController extends ApiBaseController
 {
@@ -302,8 +306,13 @@ class PromoCodeController extends ApiBaseController
     
     public function customerPromocode(PromoCode $promoCode)
     {
+        $currentDate = Carbon::now();
+        
         $promocodes = PromoCode::orderBy('id', 'DESC')
         ->where('featured', 'yes')
+        ->where('status', 'active')
+        ->where('valid_from', '<=', $currentDate) // Check if the start date is before or equal to the current date
+        ->where('valid_to', '>=', $currentDate) // Check if the expiry date is after or equal to the current date
         ->paginate(5)
         ->toArray();
         return  $this->sendOk($promocodes,'promocodes fetched Successfully','304'); 
@@ -319,6 +328,8 @@ class PromoCodeController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
         
+        $user = JWTAuth::parseToken()->toUser();
+        
         $promocode = PromoCode::where('code',$request->promo_code )
             ->where('status', 'active')
             ->first();
@@ -326,6 +337,24 @@ class PromoCodeController extends ApiBaseController
         if(!$promocode){
             return  $this->sendNotOk('Invalid promo code','303');
         }
+        
+        if($promocode->product_id) {
+            $searchCakeId = $promocode->product_id;
+            $cakeIdFound = false;
+            $cart_product_ids = CartNew::select('cake_id')->where('user_id', $user->id)->get();
+            
+            foreach ($cart_product_ids as $item) {
+                if ($item['cake_id'] == $searchCakeId) {
+                    $cakeIdFound = true;
+                    break; // Exit the loop since we found the cake_id
+                }
+            }
+            
+            if (!$cakeIdFound) {
+                return  $this->sendNotOk('Invalid promo code','304');
+            }
+        }
+        
         $valid_from = $promocode->valid_from;
         $valid_to = $promocode->valid_to;
         $dt = Carbon::now();
@@ -341,8 +370,8 @@ class PromoCodeController extends ApiBaseController
         }
 
         $no_of_times = $promocode->no_of_times;
-        $user1 = JWTAuth::parseToken()->toUser();
-        $used_count = Order::where('user_id',$user1->id)
+        
+        $used_count = Order::where('user_id',$user->id)
             ->where('discount_code',$promocode->code )
             ->where('order_status_id','<>',0 )
             ->where('order_status_id','<>',6 )
@@ -352,7 +381,6 @@ class PromoCodeController extends ApiBaseController
             return  $this->sendNotOk('Promo code has already been used','306');
         }
         
-        $user = JWTAuth::parseToken()->toUser();
         $cartGroup = CartGroup::where('user_id', $user->id)->first();
         if($cartGroup) {
             $cartGroup->promo_code_id = $promocode->id;

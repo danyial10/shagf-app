@@ -187,17 +187,27 @@ class ServiceProviderController extends ApiBaseController
     
     public function adminServiceProviders(Request $request)
     {
-        $data = User::query()->with('serviceProviderProfile')
-            ->where(function ($data) use ($request) {
-                if ($request->filled('filter')){
-                $data->where('mobileno', $request->filter)
-                    ->orWhereHas('serviceProviderProfile', function (Builder $query) use ($request) {
-                        $query->where('name', 'like', "%" . $request->filter . "%")
-                            ->orWhere('email', 'like', "%" . $request->filter. "%");
-                    });
-                }
-            })
-            ->where('type', 7)
+        $query = User::with('serviceProviderProfile')
+            ->where('type', 7);
+            
+        if (isset($request->s_trainer_name)) {
+            $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
+            });
+        }
+        if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
+            $query->where('country_code_id', $request->s_trainer_country_code_id);
+            $query->where('mobileno', $request->s_trainer_mobile);
+        }
+        
+        if (isset($request->s_trainer_email)) {
+            $query->where('email', 'LIKE', "%{$request->s_trainer_email}%");
+        }
+        if (isset($request->s_trainer_id)) {
+            $query->where('id', $request->s_trainer_id);
+        }
+            
+        $data = $query
             ->latest()
             ->paginate(10);
 

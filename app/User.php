@@ -61,7 +61,7 @@ class User extends Authenticatable
 
     public function orders()
     {
-        return $this->hasMany('App\Order', 'user_id');
+        return $this->hasMany('App\Order', 'user_id')->where('order_status_id', '>', 0);
     }
     public function notifications()
     {
@@ -105,7 +105,7 @@ class User extends Authenticatable
 
     public function sessions()
     {
-        return $this->hasMany('App\ServiceProviderSlot', 'user_id');
+        return $this->hasMany('App\ServiceProviderSlot', 'user_id')->where('status', '<>', 'cancelled');
     }
     
     public function calculateTotalAmountSpent()
@@ -113,12 +113,13 @@ class User extends Authenticatable
         return $this->orders->whereIn('order_status_id', [1])->sum('total_price');
     }
     
-    public function calculateTotalFreePackages()
+    public function countPurchasedProduct($productId = 384)
     {
-        // Count the order items with product_id = 384 for each order and sum them
-        return $this->orders->flatMap(function ($order) {
-            return $order->orderitems()->where('product_id', 384)->count();
-        })->sum();
+        return $this->orders()
+            ->where('order_status_id', '>', 0)
+            ->whereHas('orderitems', function ($query) use ($productId) {
+                $query->where('product_id', $productId);
+            });
     }
 
 }

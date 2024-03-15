@@ -647,14 +647,45 @@ class CakeController extends ApiBaseController
 
     public function FullProductList(Request $request)
     {
-        $country_code_id = $request->country_id ? $request->country_id : 0;
-        $cake = Cake::orderByRaw("FIELD(is_popular , 'yes', 'no') ASC")
+        $country_code_id = $request->country_id ? $request->country_id : 3;
+        $query = Cake::with('categories')
             ->where('status', 'active')
             ->where('country_code_id', $country_code_id)
-            ->with('country')
+            ->with('country');
+        if (isset($request->s_package_name)) {
+            $query->where('title', 'LIKE', "%{$request->s_package_name}%");
+        }
+        
+        if (isset($request->s_sessions)) {
+            $query->where('title', $request->s_sessions);
+        }
+        if (isset($request->s_package_id)) {
+            $query->where('id', $request->s_package_id);
+        }
+        
+        if (isset($request->s_type)) {
+            if($request->s_type == 'single') {
+                $query->where('buddies', 0);
+            } elseif ($request->s_type == 'buddies') {
+                $query->where('buddies', '>', 0);
+            }
+            
+        }
+        
+        if (isset($request->s_created_date)) {
+            $query->where('created_at', $request->s_created_date);
+        }
+        
+        if (isset($request->s_category_id)) {
+            $query->whereHas('categories', function ($q) use ($request) {
+                $q->where('cake_category_id', $request->s_category_id);
+            });
+        }
+            
+        $data = $query
             ->orderBy('title', 'ASC')
             ->paginate(15);
-        return $this->sendOk($cake, 'Cake  fetched Successfully', '304');
+        return $this->sendOk($data, 'Cake  fetched Successfully', '304');
     }
 
     public function FullProductListFilter(Request $request)

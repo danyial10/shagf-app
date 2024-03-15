@@ -261,10 +261,12 @@ class UserAccountController extends ApiBaseController
              ->where('country_code_id',$request->country_code_id)
              ->where('type', 6)
              ->where('status', '!=','deleted')
+             ->where('status', '!=','unverified')
             ->first();
          } else if($request->mode == "email") {
              $user = User::where('email',$request->email)
              ->where('status', '!=','deleted')
+             ->where('status', '!=','unverified')
              ->where('type', 6)
             ->first();
             
@@ -278,9 +280,9 @@ class UserAccountController extends ApiBaseController
          
          if(!$user)
          {
-             return  $this->sendNotOk('Invalid user','308'); 
+             return  $this->sendNotOk('Customer is not registered','308'); 
          }
-         if($user->status=="active" || $user->status=="unverified")
+         if($user->status=="active")
          {
             $smsProvider = $country_codes_details->smsProvider;
             //Log::info('$smsProvider', [$smsProvider]);
@@ -326,7 +328,7 @@ class UserAccountController extends ApiBaseController
             {
                 try {
 
-                $mail_sent = Mail::send(new RegisterOtp( $user->id, $response['otp']));
+                $mail_sent = Mail::send(new RegisterOtp( $user->email, $response['otp']));
                     Log::info("mail sent", [$mail_sent]);
                 } catch (\Exception $e) {
                     Log::info( $e->getMessage());  
@@ -528,23 +530,115 @@ class UserAccountController extends ApiBaseController
 
     }
 
-    public function usersLists()
+    public function usersLists(Request $request)
     {
         
-        $users = User::with('userprofile', 'countrycode', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions')
+        $query = User::with('userprofile', 'countrycode', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
             ->where('type', '6')
             ->where('status', '!=', 'registration-pending')
-            ->where('status', '!=', 'unverified')
+            ->where('status', '!=', 'unverified');
+        
+        if (isset($request->s_customer_name)) {
+            $query->whereHas('userprofile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+            });
+        }
+        if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
+            $query->where('country_code_id', $request->s_customer_country_code_id);
+            $query->where('mobileno', $request->s_customer_mobile);
+        }
+        
+        if (isset($request->s_customer_email)) {
+            $query->where('email', $request->email);
+        }
+        if (isset($request->s_customer_id)) {
+            $query->where('id', $request->s_customer_id);
+        }
+        
+        if (isset($request->s_created_at)) {
+            $query->where('created_at', $request->s_created_at);
+        }
+        
+        if (isset($request->s_status)) {
+            $query->where('status', $request->s_status);
+        }
+        
+        if($request->export == 'yes') {
+            $data = $query->get();
+            return $this->downloadCustomersList($data);
+        }
+        
+        $data = $query
             ->orderBy('id', 'DESC')
             ->paginate(20);
         
         // Calculate totalAmountSpent and totalFreePackages for each user
-        $users->each(function ($user) {
-            $user->totalAmountSpent = $user->calculateTotalAmountSpent();
-            $user->totalFreePackages = $user->calculateTotalFreePackages();
+        $data->each(function ($data) {
+            $data->totalAmountSpent = $data->calculateTotalAmountSpent();
         });
-        return  $this->sendOk($users,'users fetched Successfully','304');  
+        return  $this->sendOk($data,'users fetched Successfully','304');  
 
+    }
+    
+    public function downloadCustomersList($data)
+    {
+        
+          //dd( $data);
+          return Excel::create('odds', function ($excel) use ($data) {
+            $excel->sheet('mySheet', function ($sheet) use ($data) {
+                $sheet->cell('A1', 'Invoice No');
+                $sheet->cell('B1', 'Customer Name');
+                $sheet->cell('C1', 'Customer Mobile');
+                $sheet->cell('D1', 'Customer Email');
+                $sheet->cell('E1', 'Address');
+                $sheet->cell('F1', 'Item Bought');
+                $sheet->cell('G1', 'Sales Type');
+                $sheet->cell('H1', 'Category');
+                $sheet->cell('I1', 'Trainee');
+                $sheet->cell('J1', 'Expiry Date');
+                $sheet->cell('K1', 'Trainer Name');
+                $sheet->cell('L1', 'Trainer Mobile');
+                $sheet->cell('M1', 'Trainer Email');
+                $sheet->cell('N1', 'Sessions');
+                $sheet->cell('O1', 'Purchase Date');
+                $sheet->cell('P1', 'Invoice Amount');
+                $sheet->cell('Q1', 'Discount Amount');
+                $sheet->cell('R1', 'Coupon Code');
+                $sheet->cell('S1', 'Tax');
+                $sheet->cell('T1', 'Paid Amount');
+                $sheet->cell('Q1', 'Payment Mode');
+                $k=2;
+                if (!empty($data)) {
+                    foreach ($data as $key => $value) {
+                        //if(is_array($value)) {
+                            $i=$k++;
+                        $sheet->cell('A' . $i, $value['order_id']);
+                        $sheet->cell('B' . $i, $value['user']['userprofile']['name']);
+                        $sheet->cell('C' . $i, '+' . $value['user']['countrycode']['country_code'] . $value['user']['mobileno']);
+                        $sheet->cell('D' . $i, $value['user']['email']);
+                        $sheet->cell('E' . $i, $value['address_other_details']);
+                        $sheet->cell('F' . $i, $value['orderitems'][0]['item_name']);
+                        $sheet->cell('G' . $i, "Package");
+                        $sheet->cell('H' . $i,  $value['orderitems'][0]['product']['categories'][0]['title']);
+                        $sheet->cell('I' . $i, $value['user']['userprofile']['name']);
+                        $sheet->cell('J' . $i, $value['expiry_date']);
+                        $sheet->cell('K' . $i, $value['serviceProvider']['serviceProviderProfile']['name']);
+                            $sheet->cell('L' . $i, '+' . $value['serviceProvider']['countrycode']['country_code'] . $value['serviceProvider']['mobileno']);
+                            $sheet->cell('M' . $i, $value['serviceProvider']['email']);
+                        $sheet->cell('N' . $i, $value['orderitems'][0]['product']['sessions']);
+                        $sheet->cell('O' . $i, $value['created_at']);
+                        $sheet->cell('P' . $i, $value['total_price']);
+                        $sheet->cell('Q' . $i, $value['discount_price']);
+                        $sheet->cell('R' . $i, $value['discount_code'] == '0' ? 'NA' : $value['discount_code']);
+                        $sheet->cell('S' . $i, $value['tax']);
+                        $sheet->cell('T' . $i, $value['actual_total']);
+                        $sheet->cell('Q' . $i, $value['payment_option'] == 'online-payment' ? 'Online Payment' : 'Cash on delivery');
+                        //}
+                        
+                    }
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
 
     public function userssearchLists($id)
@@ -1564,7 +1658,7 @@ public function userArea($user_id){
         }
 
 
-        $userExist = User::where('email',$request->email)->orWhere('mobileno',$mobileno)->first();
+        $userExist = User::where('email',$request->email)->orWhere('mobileno',$mobileno)->where('status', '<>', 'deleted')->first();
 
         if ($userExist) {
             
@@ -1679,8 +1773,18 @@ public function userArea($user_id){
            {
 
             try {
+                
+                $six_digit_random_number = mt_rand(1000, 9999);
 
-                $mail_sent = Mail::send(new RegisterOtp( $user->email, $response['otp']));
+                $expiryTime = date("Y-m-d H:i:s", strtotime('+1 hour',strtotime(date("Y-m-d H:i:s"))));
+        
+                $otplog = new Otp_log;
+                $otplog->otp = $six_digit_random_number;
+                $otplog->expire_at = $expiryTime;
+                $otplog->phone = $user->email;
+                $otplog->save();
+
+                $mail_sent = Mail::send(new RegisterOtp($user->email, $six_digit_random_number));
                     Log::info("mail sent", [$mail_sent]);
                 } catch (\Exception $e) {
                     Log::info("mail sent", [$e->getMessage()]);  
@@ -1741,7 +1845,7 @@ public function userArea($user_id){
 
         
         
-        $user= User::where('email', $request->email)->first();
+        $user= User::where('email', $request->email)->latest()->first();
         if(!$user){
             return $this->sendNotOk('Invalid User','303');
         }
@@ -1775,14 +1879,26 @@ public function userArea($user_id){
                 }
             } else {
                 
-                $otpLog = Otp_log::where('phone', $country_codes_details->country_code.$mobile)->latest()->first();
+                $otpLog_sms = Otp_log::where('phone', $country_codes_details->country_code.$mobile)->latest()->first();
+                
     
-                if ($otpLog->otp != $otp_sms || $otpLog->otp != $otp_email) {
-                    return $this->sendNotOk('Invalid OTP', '303');
+                if ($otpLog_sms->otp != $otp_sms) {
+                    return $this->sendNotOk('Invalid SMS OTP', '303');
                 }
     
-                if ($otpLog->expire_at < Carbon::now()) {
-                    return $this->sendNotOk('OTP Expired', '303');
+                if ($otpLog_sms->expire_at < Carbon::now()) {
+                    return $this->sendNotOk('SMS OTP Expired', '303');
+                }
+                
+                $otpLog_email = Otp_log::where('phone', $request->email)->latest()->first();
+                
+    
+                if ($otpLog_email->otp != $otp_email) {
+                    return $this->sendNotOk('Invalid Email OTP', '303');
+                }
+    
+                if ($otpLog_email->expire_at < Carbon::now()) {
+                    return $this->sendNotOk('Email OTP Expired', '303');
                 }
             }
         }
@@ -1807,7 +1923,8 @@ public function userArea($user_id){
 		// if(($otp_exist->otp==$otp)&&($otp_exist->expire_at < $currentTime)){
         //     return $this->sendNotOk('OTP expired','1002');
         // }
-        if($otpLog){
+
+        if($otpLog_sms && $otpLog_email){
             // $otp_exist->expire_at = $expiryTime;
             // $otp_exist->save();
             $user->status="verified";
@@ -1927,6 +2044,9 @@ public function userArea($user_id){
         }
         
         if($request->custom) {
+            $user->userprofile()->update([
+              "custom_goal" => $request->custom
+            ]);
             // $custom_goals = explode(',', $request->custom);
             // foreach($custom_goals as $goal) {
             //     $user_goal = new Goal;

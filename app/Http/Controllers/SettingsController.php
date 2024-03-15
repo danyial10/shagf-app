@@ -3,11 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Settings;
+use App\User;
+use App\DeliverySchedule;
+use App\Country_code;
+
 use JWTAuth;
 use Validator;
-use App\DeliverySchedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
+
 class SettingsController extends ApiBaseController
 {
     /**
@@ -1026,6 +1032,7 @@ public function updateAndroidVersion(Request $request)
             'mobile_screenshot' =>  'img/mobile-app.png',
             'language_changed' => 'yes',
             'store_id' => 15,
+            'enable_customer_care_chat' => 'no',
             'currency' => 'SAR',
             'currency_ar' => 'ريال'
         ];
@@ -1120,9 +1127,10 @@ public function updateAndroidVersion(Request $request)
     
     public function getHelp(Request $request)
     {
+        //Log:info("get help request", [$request->all()]);
         $validator = Validator::make($request->all(), [
             'country_code_id' => 'required|integer',
-            'mobile' => 'required|integer'
+            'mobile' => 'required'
         ]);
 
         if($validator->fails())
@@ -1130,8 +1138,46 @@ public function updateAndroidVersion(Request $request)
             return  $this->sendError('Validation Failed',$validator->messages());
         }
         
+        $firstNumber = substr($request->mobile, 0, 1);
+            if($firstNumber== "0"){
+                $mobileno =  ltrim($request->mobile, $request->mobile[0]); 
+            }else{
+                
+                $mobileno=$request->mobile;
+            }
+        $customer = User::with('userprofile', 'countrycode')
+            ->where('mobileno', $mobileno)
+            ->where('country_code_id', $request->country_code_id)
+            ->where('status', 'active')
+            ->first();
+            
+        $country_code = Country_code::where('id', $request->country_code_id)->first();
+        if(!$customer) {
+            $customer['countrycode'] = $country_code;
+            $customer['mobileno'] = $mobileno;
+        }
+        // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+            $customer_name = isset($customer['userprofile']['name']) ? $customer['userprofile']['name'] : 'Customer';
+            
+            if($request->language == 'ar') {
+                $message = "مرحبًا " . $customer_name . "، شكرًا لتقديم استفسارك إلينا. يُرجى السماح لنا بمراجعته والرد عليك خلال يومي عمل.";
 
-        return  $this->sendOk([],'We will get back to you in 24 hours','302');
+            } else {
+                $message = "Hello $customer_name, Thank you for submitting your query to us. Kindly, allow us two working days to review and get back to you.";
+            }
+            
+        
+            $sendData['sms'] = true;
+            $sendData['email'] = false;
+            $sendData['push'] = false;
+            $sendData['customer'] = $customer;
+            $sendData['message'] = $message;
+            $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            // send notification end
+        
+         
+
+        return  $this->sendOk([],$message,'302');
     }
 
     

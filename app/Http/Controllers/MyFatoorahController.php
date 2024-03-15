@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Order;
 use App\CartGroup;
 use App\PaymentsDetail;
+use App\User;
+use App\Device_token;
 
 use App\Helpers\TinyUrlHelper;
 
@@ -12,7 +14,8 @@ use MyFatoorah\Library\PaymentMyfatoorahApiV2;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-
+use PDF;
+use Illuminate\Support\Facades\Storage;
 
 class MyFatoorahController extends Controller {
 
@@ -113,25 +116,21 @@ class MyFatoorahController extends Controller {
                     
                     if ($data->InvoiceStatus == 'Paid') {
                         Log::info('myfatoorah paid ');
-                        $qr = $this->generateZATCAQRCode($order);
+                        $qr = (new OrderController())->generateZATCAQRCode($order);
         
                         // Generate PDF
                         $pdf = PDF::loadView('pdf.order', compact('order', 'qr'));
                     
                         // Set the directory path
-                        $directoryPath = 'app/public/customers/' . $order->user_id;
-                    
-                        // Ensure the directory exists
-                        if (!Storage::exists($directoryPath)) {
-                            Storage::makeDirectory($directoryPath);
-                        }
+                        $directoryPath = 'app/public/customers/';
+                
                     
                         // Save PDF to storage folder
                         $pdfFileName = $order->order_id . '.pdf';
                         $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
                     
                         // Optionally, you can also save the file path in the database or return the path for further use.
-                        $order->invoice = 'storage/customers/' . $order->user_id . '/' . $pdfFileName;
+                        $order->invoice = 'storage/customers/' . $pdfFileName;
                         $order->payment_status_id="2";
                         $order->order_status_id=1;
                         $order->save();
@@ -139,21 +138,29 @@ class MyFatoorahController extends Controller {
                         CartGroup::where('user_id', $order->user_id)->delete();
                         
                         // send notification start.
+                        $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
                         $package_name = $order['orderitems'][0]['item_name'];
                         $customer_name = $customer['userprofile']['name'];
-                        $order_id = $data->CustomerReference;
+                        $invoice_no = $data->CustomerReference;
                         $invoice_url = env('APP_URL') . $order->invoice;
                         $invoice_url_short = TinyUrlHelper::shorten($invoice_url);;
                         $customer_care_email = "customercare@shagfapp.com";
                         
-                        $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no ($invoice_url_short). For any assistance please contact us at $customer_care_email";
+                        if($customer['userprofile']['name'] == 'ar') {
+                            $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
+
+                        } else {
+                            $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no ($invoice_url_short). For any assistance please contact us at $customer_care_email";
+                        }
+                        
                     
                         $sendData['sms'] = true;
-                        $sendData['email'] = false;
-                        $sendData['push'] = false;
+                        $sendData['email'] = true;
+                        $sendData['push'] = true;
                         $sendData['customer'] = $customer;
                         $sendData['message'] = $message;
-                        $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                        $sendData['subject'] = "Shagf - Package purchased";
+                        (new CommonController())->SendNotification($sendData);
                         // send notification end
                         
                         

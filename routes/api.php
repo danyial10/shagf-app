@@ -145,6 +145,9 @@ Route::prefix('customer')->group(function() {
         // my goals
         Route::get('my-goals', 'UserGoalController@index');
         
+        // settings / language
+        Route::post('set-language', 'CustomerController@setLanguage');
+        
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
     Route::post('search-product', 'CakeCategoryController@searchProduct');

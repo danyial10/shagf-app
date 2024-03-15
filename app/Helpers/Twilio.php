@@ -48,7 +48,7 @@ class Twilio
         $otplog->phone = $mobileNumber;
         $otplog->save();
 
-        $message = "Your OTP Verification Code from " . env('APP_NAME') . " is ". $six_digit_random_number . " .Do not share it with anyone";
+        $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
 
         return $this->sendSMS('+' . $mobileNumber, $message, $six_digit_random_number);
     }

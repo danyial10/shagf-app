@@ -233,6 +233,16 @@ class CustomerController extends ApiBaseController
 
     }
     
-    
+    public function setLanguage(Request $request)
+    {
+        
+        /** @var User $user */
+        $user = JWTAuth::parseToken()->toUser();
+        $user->userprofile()->update([
+          "language" => $request->language
+        ]);
+        return  $this->sendOK([],'Language updated successfully', '200');
+
+    }
 
 }

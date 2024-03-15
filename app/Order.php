@@ -74,7 +74,6 @@ class Order extends Model
     
     public function sessions()
     {
-        return $this->hasMany('App\ServiceProviderSlot', 'order_id');
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
-    
 }

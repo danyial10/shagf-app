@@ -1,17 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 	<head>
-		<meta charset="utf-8" />
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-
 		<title>Invoice</title>
-
 		<!-- Invoice styling -->
 		<style>
+            @font-face {
+                font-family: 'amiri';
+                src: url('Amiri-Regular.ttf') format('truetype');
+                font-weight: normal;
+                font-style: normal;
+            }
 			body {
-				font-family: 'Helvetica Neue', 'Helvetica', Helvetica, Arial, sans-serif;
-				text-align: center;
+			    font-family: 'amiri', sans-serif;
+				text-align: left;
 				color: #777;
+				font-size:15px;
 			}
 
 			body h1 {
@@ -19,6 +24,7 @@
 				margin-bottom: 0px;
 				padding-bottom: 0px;
 				color: #000;
+				text-align: left;
 			}
 
 			body h3 {
@@ -27,6 +33,7 @@
 				margin-bottom: 20px;
 				font-style: italic;
 				color: #555;
+				text-align: left;
 			}
 
 			body a {
@@ -34,15 +41,15 @@
 			}
 
 			.invoice-box {
-				max-width: 800px;
+				max-width: 900px;
 				margin: auto;
-				padding: 30px;
+				padding: 20px;
 				border: 1px solid #eee;
 				box-shadow: 0 0 10px rgba(0, 0, 0, 0.15);
-				font-size: 16px;
-				line-height: 24px;
-				font-family: 'Helvetica Neue', 'Helvetica', Helvetica, Arial, sans-serif;
+				font-size: 12px;
+				line-height: 15px;
 				color: #555;
+				text-align: left;
 			}
 
 			.invoice-box table {
@@ -53,12 +60,16 @@
 			}
 
 			.invoice-box table td {
-				padding: 5px;
+				padding: 2px;
+				text-align: left;
 				vertical-align: top;
 			}
 
-			.invoice-box table tr td:nth-child(2) {
+			.invoice-box table tr td:nth-child(7),
+			.invoice-box table tr.information td:nth-child(3),
+			.invoice-box table tr.information td:nth-child(4){
 				text-align: right;
+				font-weight: bold;
 			}
 
 			.invoice-box table tr.top table td {
@@ -66,8 +77,8 @@
 			}
 
 			.invoice-box table tr.top table td.title {
-				font-size: 45px;
-				line-height: 45px;
+				font-size: 18px;
+				line-height: 20px;
 				color: #333;
 			}
 
@@ -79,6 +90,7 @@
 				background: #eee;
 				border-bottom: 1px solid #ddd;
 				font-weight: bold;
+				text-align:left;
 			}
 
 			.invoice-box table tr.details td {
@@ -93,22 +105,28 @@
 				border-bottom: none;
 			}
 
-			.invoice-box table tr.total td:nth-child(2) {
+			.invoice-box table tr.total td:nth-child(7) {
 				border-top: 2px solid #eee;
 				font-weight: bold;
+			}
+			td.right {
+			    text-align:right !important;
+			}
+			.arabic {
+			    font-family: 'amiri';
 			}
 
 			@media only screen and (max-width: 600px) {
 				.invoice-box table tr.top table td {
 					width: 100%;
 					display: block;
-					text-align: center;
+					text-align: left;
 				}
 
 				.invoice-box table tr.information table td {
 					width: 100%;
 					display: block;
-					text-align: center;
+					text-align: left;
 				}
 			}
 		</style>
@@ -118,17 +136,18 @@
 		<div class="invoice-box">
 			<table>
 				<tr class="top">
-					<td colspan="2">
+					<td colspan="7">
 						<table>
 							<tr>
 								<td class="title">
-									<img src="https://dev74.codegreen.technology/nawat/admin/img/logo.png" alt="Shagf" style="width: 100%; max-width: 300px" />
+									<img src="https://dev74.codegreen.technology/nawat/admin/img/logo.png" alt="Shagf" style="width: 100%; max-width: 200px" />
 								</td>
 
-								<td>
-									Invoice #: {{$order->order_id}}<br />
-									Created: {{$order->created_at}}<br />
-									Paid via : {{$order->payment_option}}<br />
+								<td class="right">
+								    <h2>VAT INVOICE</h2>
+									Invoice No : {{$order->order_id}}<br />
+									Date of Invoice : {{$order->date_of_purchase}}<br />
+									VAT Registration No : 302263385700003	
 								</td>
 							</tr>
 						</table>
@@ -136,18 +155,25 @@
 				</tr>
 
 				<tr class="information">
-					<td colspan="2">
+					<td colspan="7">
 						<table>
 							<tr>
 								<td>
-									Shagf<br />
-									Duabi<br />
-									UAE
+								    <h2>From</h2>
+									Name :  Shagf<br />
+									Address : Riyadh, KSA<br />
+									
+									
+									Mobile : +966551309323<br />
+									Email : info@shagfapp.com<br />
 								</td>
 
-								<td>
-									{{$order->user->userprofile->name}}<br />
-									{{$order->address_other_details}}
+								<td class="right">
+								    <h2>Bill the customer</h2>
+									Name : {{$order->user->userprofile->name}}<br />
+									Address : {{$order->address_other_details}}<br />
+									Mobile : +{{$order->user->countrycode->country_code}} {{$order->user->mobileno}}<br />
+									Email : {{$order->user->email}}<br />
 								</td>
 							</tr>
 						</table>
@@ -155,34 +181,59 @@
 				</tr>
 
 				<tr class="heading">
-					<td>Item</td>
-
-					<td>Price</td>
+				    <td>Sn</td>
+					<td>Description</td>
+					<td>Starting Date</td>
+					<td>Expiry Date</td>
+					<td>No. of sessions </td>
+					<td>Unit Price <br>(SAR)</td>
+					<td>Amount <br>Excl. VAT (SAR)</td>
 				</tr>
 
                 @foreach ($order->orderitems as $orderitem)
                 @foreach ($orderitem->order_item_addon_relation as $singleOption)
 				<tr class="item">
+				    <td>{{ $loop->index + 1 }}</td>
 					<td>{{$orderitem->item_name}}</td>
-
+                    <td>{{$order->date_of_purchase}}</td>
+                    <td>{{$order->expiry_date}}</td>
+                    <td>{{$orderitem->product->sessions}}</td>
+                    <td>{{$singleOption->price}}</td>
 					<td>{{round($singleOption->price * (100 / 115), 2)}}</td>
 				</tr>
 				@endforeach
                 @endforeach
 
-
-				<tr class="total">
-					<td></td>
-
-					<td>
-					    Total: {{$order->total_price}}<br>
-					    <small>(Inclusive of 15% Tax)</small></td>
+                <tr class="information right">
+				    <td colspan="2"><br><br><strong>Payment Details : </strong><br>{{isset($order->paymentDetails->tracking_id) ? $order->paymentDetails->tracking_id : 'Promo Package'}}</td>
+				    <td></td>
+					<td colspan="3"><br><br>Gross Total</td>
+					<td><br><br>{{$order->total_price}}</td>
 				</tr>
-				<tr>
-                    <td>
-                <img src="{!! $qr !!}">
-                    </td>
-                </tr>
+				<tr class="information right">
+				    <td colspan="2"><strong>Paid Amount : </strong><br>{{$order->total_price}}</td>
+				    <td></td>
+					<td colspan="3">Less: Discount</td>
+					<td>{{round($order->discount_price, 2)}}</td>
+				</tr>
+				<tr class="information right">
+				    <td colspan="2"><strong>Payment Method : </strong><br>Online Payment</td>
+				    <td></td>
+					<td colspan="3">Net Amount Due Exclusive VAT (SAR)</td>
+					<td>{{$order->actual_total - $order->discount_price}}</td>
+				</tr>
+				<tr class="information right">
+				    <td colspan="2"></td>
+				    <td></td>
+					<td colspan="3">VAT Amount (15%)</td>
+					<td>{{$order->tax}}</td>
+				</tr>
+				<tr class="information right">
+				    <td colspan="2"><img src="{!! $qr !!}" width="100"></td>
+				    <td></td>
+					<td colspan="3"><strong>Amount Due Inclusive VAT (SAR)</strong></td>
+					<td>{{$order->total_price}}</td>
+				</tr>
 			</table>
 		</div>
 	</body>

@@ -308,8 +308,10 @@ class CartController extends ApiBaseController
         $cartTotal = 0;
         $discount = 0;
         $total = 0;
+        $cart_product_ids = array();
 
         foreach($cart as $cartItem){
+            $cart_product_ids[] = $cartItem->cake_id;
             $cartIndividualTotal = 0;
             $cartIndividualTotal += $cartItem->cake->price;
             foreach($cartItem->cartAddons as $cartAddon){
@@ -382,16 +384,19 @@ class CartController extends ApiBaseController
         $cartGroup = CartGroup::where('user_id', $user->id)->whereNotNull('promo_code_id')->first();
         if($cartGroup) {
             
-            $discountValue = $this->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal);
-            $couponLabel = "Coupon (" . $discountValue['code'] . ")";
-            $discount = $discountValue['discount_value'];
+            $discountValue = $this->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal, $cart_product_ids);
+            if($discountValue['discount_value'] > 0) {
+                $couponLabel = "Coupon (" . $discountValue['code'] . ")";
+                $discount = $discountValue['discount_value'];
+                
+                $cart[] = array(
+                    "module" => "coupon",
+                    "label" => $couponLabel,
+                    "value" => $discount,
+                    "type" => "deduct"
+                );
+            }
             
-            $cart[] = array(
-                "module" => "coupon",
-                "label" => $couponLabel,
-                "value" => $discount,
-                "type" => "deduct"
-            );
         }
         
         $total = $total - $discount;
@@ -941,7 +946,8 @@ class CartController extends ApiBaseController
             }
     }
     
-    public function getPromocodeDiscount($code, $total) {
+    public function getPromocodeDiscount($code, $total, $cart_product_ids = null) {
+        Log::info('cart products ids', $cart_product_ids);
         $promocode = PromoCode::where('id',$code )
             ->where('status', 'active')
             ->first();
@@ -956,16 +962,28 @@ class CartController extends ApiBaseController
             
             $discount_value = 0;
             
-            if($valid_from_result && $valid_to_result){
-                if ($promocode->type == "flat") {
-                    $data['discount_value'] = $promocode->value;
-                }
-                if ($promocode->type == "percentage") {
-                    $intermediate = $total * $promocode->value;
-                    $data['discount_value'] = round($intermediate / 100, 2);
-                }
-            } else {
+            if($promocode->product_id && !in_array($promocode->product_id, $cart_product_ids)) {
                 $data['discount_value'] = 0;
+            } else {
+                if($valid_from_result && $valid_to_result){
+                    if ($promocode->type == "flat") {
+                        $data['discount_value'] = $promocode->value;
+                    }
+                    if ($promocode->type == "percentage") {
+                        $intermediate = $total * $promocode->value;
+                        $data['discount_value'] = round($intermediate / 100, 2);
+                    }
+                } else {
+                    $data['discount_value'] = 0;
+                }
+                
+                if($data['discount_value'] > $total) {
+                    $data['discount_value'] = $total;
+                }
+                
+                if($data['discount_value'] > $promocode->maximum_discount_amount) {
+                    $data['discount_value'] = $promocode->maximum_discount_amount;
+                }
             }
             
             $data['code'] = $promocode->code;

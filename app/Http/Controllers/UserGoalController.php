@@ -26,7 +26,7 @@ class UserGoalController extends ApiBaseController
         $data = array();
         if($goals->isNotEmpty()) {
             $data['goals'] = $goals;
-            $data['custom'] = "";
+            $data['custom'] = $user->userprofile->custom_goal;
             return $this->sendOk($data, 'Goals fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');

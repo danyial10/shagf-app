@@ -13,10 +13,11 @@ use App\Packages_image;
 use App\Sms_allocation;
 use App\Card;
 use App\RedeemLog;
-use Illuminate\Support\Facades\Log;
+
+use App\Mail\SendTransactionMail;
 
 use SoapBox\Formatter\Formatter;
-use Mail;
+use Illuminate\Support\Facades\Mail;
 use Validator;
 use DateTime;
 use DateInterval;
@@ -24,13 +25,11 @@ use DatePeriod;
 use Carbon\Carbon;
 use XmLWriter;
 use Storage;
-
-
-
+use Illuminate\Support\Facades\Log;
 // use PHPMailer\PHPMailer\PHPMailerAutoload; 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
-
+use Kreait\Firebase\Messaging\CloudMessage;
 
 class CommonController extends ApiBaseController
 {
@@ -2295,9 +2294,12 @@ class CommonController extends ApiBaseController
         Log::info('data', [$data]);
         $smsProvider = $data['customer']['countrycode']['sms_provider'];
         $params['country_code'] = $data['customer']['countrycode']['country_code'];
-        $params['mobile'] = $data['customer']['mobileno'];
-        $params['email'] = $data['customer']['email'];
+        $params['mobile'] = isset($data['customer']['mobileno']) ? $data['customer']['mobileno'] : '';
+        $params['email'] = isset($data['customer']['email']) ? $data['customer']['email'] : '';
         $params['message'] = $data['message'];
+        $params['customer_name'] = isset($data['customer']['userprofile']['name']) ? $data['customer']['userprofile']['name'] : "Customer";
+        $params['customer_care_email'] = 'customercare@shagfapp.com';
+        $params['subject'] = isset($data['subject']) ? $data['subject'] : '';
         
         if($data['sms']) {
             switch ($smsProvider) {
@@ -2333,11 +2335,29 @@ class CommonController extends ApiBaseController
         }
         
         if($data['email']) {
+            try {
+                $mail_sent = Mail::send(new SendTransactionMail($params));
+                Log::info("mail sent", [$mail_sent]);
+            } catch (\Exception $e) {
+                Log::info("mail sent error", [$e->getMessage()]);  
+            }    
             
         }
         
-        if($data['push']) {
-            
+        if($data['push'] && $data['customer_tokens']) {
+            try {
+                $messaging = app('firebase.messaging');
+                $fcmTokens = $data['customer_tokens'];
+                $message = CloudMessage::new(); // Any instance of Kreait\Messaging\Message
+                $report = $messaging->sendMulticast($message->withNotification([
+                    'title' => $data['subject'],
+                    'body' => $data['message']]
+                ), $fcmTokens);
+                Log::info("push sent", [$report]);
+            } catch (\Exception $e){
+                Log::info("push sent error", [$e->getMessage()]);  
+            }
+
         }
         
         return true;

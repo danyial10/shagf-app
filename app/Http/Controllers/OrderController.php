@@ -914,6 +914,7 @@ class OrderController extends ApiBaseController
             ->with(['branch.city.country'])
             ->with('payment_details')
             ->where('user_id', '=', $user->id)->whereIn('order_status_id', [1,3, 4,2])
+            ->where('expiry_date', '>=', Carbon::today())
             ->orderBy('id', 'DESC')
             ->get();
         if ($user_orders->isEmpty()) {
@@ -949,7 +950,8 @@ class OrderController extends ApiBaseController
             // ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to')
             ->with(['branch.city.country'])
             ->with('orderitems.product', 'orderitems.product.categories')
-            ->where('user_id', '=', $user->id)->whereIn('order_status_id', [5, 6])
+            ->where('user_id', '=', $user->id)->whereIn('order_status_id', [1,5, 6])
+            ->where('expiry_date', '<', Carbon::today())
             ->orderBy('id', 'DESC')
             ->get();
         if ($user_orders->isEmpty()) {
@@ -1377,7 +1379,8 @@ class OrderController extends ApiBaseController
                 $k=2;
                 if (!empty($data)) {
                     foreach ($data as $key => $value) {
-                        $i=$k++;
+                        //if(is_array($value)) {
+                            $i=$k++;
                         $sheet->cell('A' . $i, $value['order_id']);
                         $sheet->cell('B' . $i, $value['user']['userprofile']['name']);
                         $sheet->cell('C' . $i, '+' . $value['user']['countrycode']['country_code'] . $value['user']['mobileno']);
@@ -1388,10 +1391,10 @@ class OrderController extends ApiBaseController
                         $sheet->cell('H' . $i,  $value['orderitems'][0]['product']['categories'][0]['title']);
                         $sheet->cell('I' . $i, $value['user']['userprofile']['name']);
                         $sheet->cell('J' . $i, $value['expiry_date']);
-                        $sheet->cell('K' . $i, '');
-                        $sheet->cell('L' . $i, '');
-                        $sheet->cell('M' . $i, '');
-                        $sheet->cell('N' . $i, '');
+                        $sheet->cell('K' . $i, $value['serviceProvider']['serviceProviderProfile']['name']);
+                            $sheet->cell('L' . $i, '+' . $value['serviceProvider']['countrycode']['country_code'] . $value['serviceProvider']['mobileno']);
+                            $sheet->cell('M' . $i, $value['serviceProvider']['email']);
+                        $sheet->cell('N' . $i, $value['orderitems'][0]['product']['sessions']);
                         $sheet->cell('O' . $i, $value['created_at']);
                         $sheet->cell('P' . $i, $value['total_price']);
                         $sheet->cell('Q' . $i, $value['discount_price']);
@@ -1399,6 +1402,8 @@ class OrderController extends ApiBaseController
                         $sheet->cell('S' . $i, $value['tax']);
                         $sheet->cell('T' . $i, $value['actual_total']);
                         $sheet->cell('Q' . $i, $value['payment_option'] == 'online-payment' ? 'Online Payment' : 'Cash on delivery');
+                        //}
+                        
                     }
                 }
             });
@@ -2778,26 +2783,23 @@ class OrderController extends ApiBaseController
     public function downloadOrderPdf($id)
     {
         $order = Order::with('orderstatus', 'orderitems.order_item_addon_relation'
-        , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute')->find($id);
+        , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute', 'orderitems.product', 'paymentDetails')->find($id);
+        Log::info("pdf order", [$order]);
         $qr = $this->generateZATCAQRCode($order);
         
         // Generate PDF
         $pdf = PDF::loadView('pdf.order', compact('order', 'qr'));
     
         // Set the directory path
-        $directoryPath = 'app/public/customers/' . $order->user_id;
-    
-        // Ensure the directory exists
-        if (!Storage::exists($directoryPath)) {
-            Storage::makeDirectory($directoryPath);
-        }
+        $directoryPath = 'app/public/customers/';
+
     
         // Save PDF to storage folder
         $pdfFileName = $order->order_id . '.pdf';
         $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
     
         // Optionally, you can also save the file path in the database or return the path for further use.
-        $order->invoice = 'storage/customers/' . $order->user_id . '/' . $pdfFileName;
+        $order->invoice = 'storage/customers/' . $pdfFileName;
         $order->save();
         
         return $pdf->download('invoice.pdf');
@@ -3535,7 +3537,7 @@ class OrderController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
         
-        $order = Order::where('id', $request->order_id)->first();
+        $order = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
         
         $trainer_sessions = ServiceProviderSlot::
             whereIn('status', array('scheduled', 'enroute', 'completed', 'confirmed'))
@@ -3546,7 +3548,31 @@ class OrderController extends ApiBaseController
         
         $order->service_provider_id = $request->trainer_id;
         $order->save();
+        // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+            $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+            
+            $customer_name = $order->user->userprofile->name;
+            $trainer_name =$order->serviceProvider->serviceProviderProfile->name;
+            $customer_care_email = "customercare@shagfapp.com";
+            $package_name = "";
+            
+            $sendData['subject'] = "Shagf - Trainer Assisgned";
+                if($order->user->userprofile->language == 'ar') {
+                    $message = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                } else {
+                    $message = "Hello $customer_name, We have assigned $trainer_name as a trainer for your package. For any further assistance, please contact us at $customer_care_email";
+                }
         
+            if(isset($message)) {
+                $sendData['sms'] = true;
+                $sendData['email'] = true;
+                $sendData['push'] = true;
+                $sendData['customer'] = $order->user;
+                $sendData['message'] = $message;
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            }
+            
+            // send notification end
         return $this->sendOk($order, 'Trainer updated Successfully', '304');
     }
     
@@ -3560,12 +3586,36 @@ class OrderController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
         
-        $order = Order::where('id', $request->order_id)->first();
-        if($order->expiry_date > $request->expiry_date)
-            return  $this->sendNotOk('New expiry date should be greater than current expiry date','309');
+        $order = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile', 'orderitems')->where('id', $request->order_id)->first();
+        // if($order->expiry_date > $request->expiry_date)
+        //     return  $this->sendNotOk('New expiry date should be greater than current expiry date','309');
         $order->expiry_date = $request->expiry_date;
         $order->save();
+        // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+            $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+            
+            $customer_name = $order->user->userprofile->name;
+            $trainer_name =$order->serviceProvider->serviceProviderProfile->name;
+            $customer_care_email = "customercare@shagfapp.com";
+            $package_name = $order->orderitems[0]->item_name;
+            
+            $sendData['subject'] = "Shagf - Expiry Updated";
+                if($order->user->userprofile->language == 'ar') {
+                    $message = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                } else {
+                    $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
+                }
         
+            if(isset($message)) {
+                $sendData['sms'] = true;
+                $sendData['email'] = true;
+                $sendData['push'] = true;
+                $sendData['customer'] = $order->user;
+                $sendData['message'] = $message;
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            }
+            
+            // send notification end
         return $this->sendOk($order, 'Trainer updated Successfully', '304');
     }
     
@@ -3573,13 +3623,12 @@ class OrderController extends ApiBaseController
     {
         $predefinedDate = Carbon::create($order->created_date);
 
-        $formattedTimestamp = $predefinedDate->toIso8601String();
-        $formattedTimestampWithZ = $formattedTimestamp . 'Z';
+        $formattedTimestamp = $predefinedDate->format('Y-m-d\TH:i:s\Z');
         // Fields specified for the ZATCA QR Code
         $fields = [
             '1' => 'Shagf',
             '2' => '302263385700003',
-            '3' => $formattedTimestampWithZ,
+            '3' => $formattedTimestamp,
             '4' => $order->total_price,
             '5' => $order->tax
         ];

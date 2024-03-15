@@ -1,0 +1,39 @@
+BEGIN:VCALENDAR
+PRODID:-//Google Inc//Google Calendar 70.9054//EN
+VERSION:2.0
+CALSCALE:GREGORIAN
+METHOD:REPLY
+BEGIN:VEVENT
+DTSTART:20240227T133000Z
+DTEND:20240227T143000Z
+DTSTAMP:20240228T131904Z
+ORGANIZER;CN=ceo@codegreen.technology:mailto:ceo@codegreen.technology
+UID:25iq9uouhcfm96hd4hb92sl135@google.com
+ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=Raqib 
+ Islam;X-NUM-GUESTS=0:mailto:raqib@saudi-gym.com
+X-GOOGLE-CONFERENCE:https://meet.google.com/hsx-tjnh-azi
+CREATED:20240227T085730Z
+DESCRIPTION:-::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~
+ :~:~:~:~:~:~:~:~::~:~::-\nJoin with Google Meet: https://meet.google.com/hs
+ x-tjnh-azi\nOr dial: (US) +1 661-527-2359 PIN: 701608428#\nMore phone numbe
+ rs: https://tel.meet/hsx-tjnh-azi?pin=8323523121763&hs=7\n\nLearn more abou
+ t Meet at: https://support.google.com/a/users/answer/9282720\n\nPlease do n
+ ot edit this section.\n-::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:
+ ~:~:~:~:~:~:~:~:~:~:~:~:~:~::~:~::-
+LAST-MODIFIED:20240228T131903Z
+LOCATION:
+SEQUENCE:2
+STATUS:CONFIRMED
+SUMMARY:Shagf Hosting Discussions
+TRANSP:OPAQUE
+X-APPLE-TRAVEL-ADVISORY-BEHAVIOR:AUTOMATIC
+BEGIN:VALARM
+ACTION:NONE
+TRIGGER;VALUE=DATE-TIME:19760401T005545Z
+X-WR-ALARMUID:9E6E077F-1823-4F59-A7B9-AF99A158A807
+UID:9E6E077F-1823-4F59-A7B9-AF99A158A807
+ACKNOWLEDGED:20240227T132144Z
+X-APPLE-DEFAULT-ALARM:TRUE
+END:VALARM
+END:VEVENT
+END:VCALENDAR

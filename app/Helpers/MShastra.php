@@ -58,7 +58,7 @@ class MShastra
         $otplog->phone = $country_code.$mobileNumber;
         $otplog->save();
 
-        $message = "Shagf: Your One Time Password is:" . $six_digit_random_number;
+        $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
 
         return $this->sendSMS($country_code, $mobileNumber, $message, $six_digit_random_number);
     }
