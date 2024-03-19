@@ -145,8 +145,8 @@
 
 								<td class="right">
 								    <h2>VAT INVOICE</h2>
-									Invoice No : {{$order->order_id}}<br />
-									Date of Invoice : {{$order->date_of_purchase}}<br />
+									Invoice No : {{$orders[0]->order_id}}<br />
+									Date of Invoice : {{$orders[0]->date_of_purchase}}<br />
 									VAT Registration No : 302263385700003	
 								</td>
 							</tr>
@@ -170,10 +170,10 @@
 
 								<td class="right">
 								    <h2>Bill the customer</h2>
-									Name : {{$order->user->userprofile->name}}<br />
-									Address : {{$order->address_other_details}}<br />
-									Mobile : +{{$order->user->countrycode->country_code}} {{$order->user->mobileno}}<br />
-									Email : {{$order->user->email}}<br />
+									Name : {{$orders[0]->user->userprofile->name}}<br />
+									Address : {{$orders[0]->address_other_details}}<br />
+									Mobile : +{{$orders[0]->user->countrycode->country_code}} {{$orders[0]->user->mobileno}}<br />
+									Email : {{$orders[0]->user->email}}<br />
 								</td>
 							</tr>
 						</table>
@@ -189,7 +189,7 @@
 					<td>Unit Price <br>(SAR)</td>
 					<td>Amount <br>Excl. VAT (SAR)</td>
 				</tr>
-
+                @foreach ($orders as $order)
                 @foreach ($order->orderitems as $orderitem)
                 @foreach ($orderitem->order_item_addon_relation as $singleOption)
 				<tr class="item">
@@ -203,36 +203,37 @@
 				</tr>
 				@endforeach
                 @endforeach
+                @endforeach
 
                 <tr class="information right">
-				    <td colspan="2"><br><br><strong>Payment Details : </strong><br>{{isset($order->paymentDetails->tracking_id) ? $order->paymentDetails->tracking_id : 'Promo Package'}}</td>
+				    <td colspan="2"><br><br><strong>Payment Details : </strong><br>{{isset($orders[0]->paymentDetails->tracking_id) ? $orders[0]->paymentDetails->tracking_id : 'Promo Package'}}</td>
 				    <td></td>
 					<td colspan="3"><br><br>Gross Total</td>
-					<td><br><br>{{$order->total_price}}</td>
+					<td><br><br>{{$orders[0]->total_price}}</td>
 				</tr>
 				<tr class="information right">
-				    <td colspan="2"><strong>Paid Amount : </strong><br>{{$order->total_price}}</td>
+				    <td colspan="2"><strong>Paid Amount : </strong><br>{{$orders[0]->total_price}}</td>
 				    <td></td>
 					<td colspan="3">Less: Discount</td>
-					<td>{{round($order->discount_price, 2)}}</td>
+					<td>{{round($orders[0]->discount_price, 2)}}</td>
 				</tr>
 				<tr class="information right">
 				    <td colspan="2"><strong>Payment Method : </strong><br>Online Payment</td>
 				    <td></td>
 					<td colspan="3">Net Amount Due Exclusive VAT (SAR)</td>
-					<td>{{$order->actual_total - $order->discount_price}}</td>
+					<td>{{$orders[0]->actual_total - $orders[0]->discount_price}}</td>
 				</tr>
 				<tr class="information right">
 				    <td colspan="2"></td>
 				    <td></td>
 					<td colspan="3">VAT Amount (15%)</td>
-					<td>{{$order->tax}}</td>
+					<td>{{$orders[0]->tax}}</td>
 				</tr>
 				<tr class="information right">
 				    <td colspan="2"><img src="{!! $qr !!}" width="100"></td>
 				    <td></td>
 					<td colspan="3"><strong>Amount Due Inclusive VAT (SAR)</strong></td>
-					<td>{{$order->total_price}}</td>
+					<td>{{$orders[0]->total_price}}</td>
 				</tr>
 			</table>
 		</div>

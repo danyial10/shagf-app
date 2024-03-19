@@ -7,10 +7,6 @@ use App\Cake;
 use App\CartGroup;
 use App\CartNew;
 use App\Device_token;
-use App\Helpers\RazorpaySdk;
-use App\Helpers\StripePayment;
-use App\Helpers\NetworkPayment;
-use App\Helpers\FCM;
 use App\LoyaltyPointsLog;
 use App\Notification;
 use App\Order;
@@ -34,6 +30,12 @@ use App\User_address;
 use App\OrderBuddie;
 use App\OrderParq;
 
+use App\Helpers\RazorpaySdk;
+use App\Helpers\StripePayment;
+use App\Helpers\NetworkPayment;
+use App\Helpers\FCM;
+use App\Helpers\TinyUrlHelper;
+
 use App\Http\Controllers\CartController as CartController;
 
 use Carbon\Carbon;
@@ -43,6 +45,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Tymon\JWTAuth\Facades\JWTAuth;
+use PDF;
+use Illuminate\Support\Facades\Storage;
 
 class OrderStoreController extends ApiBaseController
 {
@@ -231,8 +235,6 @@ class OrderStoreController extends ApiBaseController
                 
             }
             
-            
-
             if ($request->wallet == 'yes') {
                 $wallet_balance = 0;
                 $wallet_amount = User_profile::where('user_id', Auth::user()->id)->first();
@@ -242,15 +244,16 @@ class OrderStoreController extends ApiBaseController
                     $calculated_amount = round(($wallet_amount->wallet > $calculated_amount) ? 0 : $calculated_amount - $wallet_amount->wallet, 2);
                 }
             }
+            
             ///VALUE CARD CHECK
             if($request->value_card=="YES"){
-             $card_data=Card::where('user_id',Auth::user()->id)->first();
-             
-             $amount = round(($card_data->balance > $calculated_amount )? $calculated_amount :$calculated_amount- $card_data->balance, 2);;
-             $card_balance = round(($card_data->balance < $calculated_amount )? 0 :$card_data->balance - $calculated_amount, 2);
-             Log::debug("amounts " . $amount . " + " . $card_balance);
-             $calculated_amount = round(($card_data->balance > $calculated_amount )? 0 :$calculated_amount- $card_data->balance, 2);
-             Log::debug("calc amount new " . $calculated_amount);
+                $card_data=Card::where('user_id',Auth::user()->id)->first();
+                
+                $amount = round(($card_data->balance > $calculated_amount )? $calculated_amount :$calculated_amount- $card_data->balance, 2);;
+                $card_balance = round(($card_data->balance < $calculated_amount )? 0 :$card_data->balance - $calculated_amount, 2);
+                Log::debug("amounts " . $amount . " + " . $card_balance);
+                $calculated_amount = round(($card_data->balance > $calculated_amount )? 0 :$calculated_amount- $card_data->balance, 2);
+                Log::debug("calc amount new " . $calculated_amount);
              
            
             }
@@ -334,146 +337,58 @@ class OrderStoreController extends ApiBaseController
                 $delivery_contact_name = $default_address->name;
                 $delivery_contact_phone = $default_address->country->country_code . $default_address->mobile;
             }
-
-            $order = new Order;
-            $order->remarks = $remarks;
-            $order->instant_delivery = $request->instant_delivery;
-            $order->instant_delivery_charge = $instant_delivery_charge;
-            $order->transaction_type = $request->transaction_type;
-
-            if ($request->transaction_type == "takeaway" || $request->transaction_type == "global_takeaway") {
-                $order->pick_up_time = $request->pick_up_time;
-            } elseif ($request->transaction_type == "scheduled") {
-                $order->schedule_date = $request->schedule_date;
-                $order->schedule_from = $request->schedule_from;
-                $order->schedule_to = $request->schedule_to;
-            }
-            if ($request->wallet == "yes") {
-                $order->wallet = "yes";
-            } else {
-                $order->wallet = "no";
-            }
-
-            if ($payment_option == "cod") {
-                $order->order_status_id = 1;
-                $order->payment_status_id = "7";
-            } elseif ($payment_option == "online-payment") {
-                $order->order_status_id = 0;
-                $order->payment_status_id = "1";
-            }
+            
             $current_timestamp = Carbon::now()->timestamp;
             $created_at = Carbon::now()->setTimezone($store->city->country->time_zone);
             $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
-            $order->order_id = $generated_order_id;
-            $order->total_price = $calculated_amount;
-            $order->actual_total = $original_amount;
-            $order->payment_option = $payment_option;
-            $order->address_type = $address_type;
-            $order->is_favorite = $is_favorite;
-            $order->date_of_purchase = $date_of_purchase;
-            $order->name = $user->userprofile->name;
-            $order->mobile = $user->countrycode->country_code . $user->mobileno;
-            $order->delivery_contact_name = $delivery_contact_name;
-            $order->delivery_contact_phone = $delivery_contact_phone;
-            $order->delivery_charge = $delivery_charge;
-            $order->landmark = $landmark;
-            $order->building = $building;
-            $order->street = $street;
-            $order->address_other_details = $other_details;
-            $order->flat_name = $address_flatname;
-            $order->latlng = $latlng;
-            $order->store_id = $store->id;
-            $order->store_name = $store->title;
-            $order->outlet_code = $store->outlet_code;
-            $order->discount_code = $discount_id;
-            $order->discount_price = $discount_value;
-            $order->tax = $tax;
-            $order->packing_charge = $packing_charge;
-            $order->source = $request->source;
-            $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
-            $order->created_at = $created_at;
-            $order->service_provider_id = $cartItem->cartGroup->service_provider_id;
-            $user->orders()->save($order);
 
-            $data_array['points'] = $addon_point_total;
-            $data_array['id'] =  $order->id;
-            $data_array['order_id'] = $order->order_id;
-            $data_array['amount'] = $calculated_amount;
-
-            if ($request->wallet == 'yes' && $payment_option == 'cod') {
-                $user_profile_wallet = User_profile::where('user_id', Auth::user()->id)->first();
-                $point_log_amount = ($user_profile_wallet->wallet > $wallet_balance) ? $user_profile_wallet->wallet - $wallet_balance : $wallet_balance - $user_profile_wallet->wallet;
-                LoyaltyPointsLog::create(
-                    [
-                        'user_id'           => Auth::user()->id,
-                        'type'            => 'redeem',
-                        'order_id'            => $order->id,
-                        'points'  => "-" . $point_log_amount,
-                        'created_on'  => date("Y-m-d H:i:s")
-                    ]
-                );
-
-                $user_profile_wallet->wallet = $wallet_balance;
-                $user_profile_wallet->save();
-            }
-
-            if ($payment_option == "cod") {
-                LoyaltyPointsLog::create([
-                    'user_id'           => Auth::user()->id,
-                    'type'            => 'purchase',
-                    'order_id'            => $order->id,
-                    'points'  => $addon_point_total,
-                    'created_on'  => date("Y-m-d H:i:s")
-                ]);
-                $user_profile = User_profile::where('user_id', Auth::user()->id)->first();
-                $user_profile->wallet = $user_profile->wallet + $addon_point_total;
-                $user_profile->save();
-            }
-                  /////////////---------value plus add card
-                  if($request->value_card =="YES"){
-                  
-                    
-                
-                        //   $otp=$request->otp;
-           
-                          $user= User::find(Auth::user()->id);
-                        
-                  
-                        
-                        //  $card_check=Card::where('card_no', $card_no)->where('card_uuid',$card_uuid)->first();
-                       
-                         
-                
-                              
-                           $card_data->balance= $card_balance;
-                           $card_data->save();
-                           $redeem_log=new RedeemLog();
-                           $redeem_log->card_id= $card_data->id;
-                           $redeem_log->amount=$amount;
-                           $redeem_log->user_id=Auth::user()->id;
-                           $redeem_log->outlet_code=($request->outlet_code)?$request->outlet_code:Null;
-                           $redeem_log->created_on=Carbon::now();
-                           $redeem_log->method='deduct';
-                           $redeem_log->type='value_plus_card';
-                           $redeem_log->mode=$request->source;
-                           $redeem_log->invoice_no=$generated_order_id;
-                           $redeem_log->save();
-                         
-                       
-                   }
-                   if($request->value_card=="YES"){
-                       $order->value_card_amount =$amount;
-           
-                   }
-           /////////////////////////////////////////// 
-            $st_track = new Order_status_track();
-            $st_track->order_status_id = $order->order_status_id;
-            $st_track->updated_user_id = $user->id;
-            $st_track->created_at = $created_at;
-            $order->orderStatusTrack()->save($st_track);
-            
             foreach ($cart as $order_item) {
-
+                $order = new Order;
+                $order->remarks = $remarks;
+                $order->instant_delivery = $request->instant_delivery;
+                $order->instant_delivery_charge = $instant_delivery_charge;
+                $order->transaction_type = $request->transaction_type;
+    
+                if ($payment_option == "cod") {
+                    $order->order_status_id = 1;
+                    $order->payment_status_id = "7";
+                } elseif ($payment_option == "online-payment") {
+                    $order->order_status_id = 0;
+                    $order->payment_status_id = "1";
+                }
+                
+                $order->order_id = $generated_order_id;
+                $order->total_price = $calculated_amount;
+                $order->actual_total = $original_amount;
+                $order->payment_option = $payment_option == 'cod' ? 'Free' : $payment_option;
+                $order->address_type = $address_type;
+                $order->is_favorite = $is_favorite;
+                $order->date_of_purchase = $date_of_purchase;
+                $order->name = $user->userprofile->name;
+                $order->mobile = $user->countrycode->country_code . $user->mobileno;
+                $order->delivery_contact_name = $delivery_contact_name;
+                $order->delivery_contact_phone = $delivery_contact_phone;
+                $order->delivery_charge = $delivery_charge;
+                $order->landmark = $landmark;
+                $order->building = $building;
+                $order->street = $street;
+                $order->address_other_details = $other_details;
+                $order->flat_name = $address_flatname;
+                $order->latlng = $latlng;
+                $order->store_id = $store->id;
+                $order->store_name = $store->title;
+                $order->outlet_code = $store->outlet_code;
+                $order->discount_code = $discount_id;
+                $order->discount_price = $discount_value;
+                $order->tax = $tax;
+                $order->packing_charge = $packing_charge;
+                $order->source = $request->source;
+                $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
+                $order->created_at = $created_at;
+                $order->service_provider_id = $cartItem->cartGroup->service_provider_id;
+                $user->orders()->save($order);
+                
+                
                 $product_item = Cake::find($order_item->cake_id);
                 if (!$product_item) {
                     continue;
@@ -572,7 +487,6 @@ class OrderStoreController extends ApiBaseController
                 
                 $cartBuddies = $order_item->cartBuddies;
                 if ($cartBuddies->isNotEmpty()) {
-              
                     foreach ($cartBuddies as $buddy) {
                         OrderBuddie::create([
                             'order_id' => $order->id,
@@ -603,17 +517,41 @@ class OrderStoreController extends ApiBaseController
             DB::commit();
             //Notification
             if ($order) {
-                
                 if ($payment_option == "cod") {
                     //$xmlgenerate = (new CommonController)->xmlGenerate($order->id);
                     $xmlgenerate = true;
                     if ($xmlgenerate) {
                         CartGroup::where('user_id', $user->id)->delete();
                         
-                        // $notificationTitle = "Order Placed";
-                        // $notificationMessage = "Thank you for choosing Chicking! Order placed successfully.";
-                        // $fcm = new FCM;
-                        // $fcm->sendFCM('order', $notificationTitle, $notificationMessage, $order);
+                        $customer = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
+                        
+                        $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
+                        $invoice_url = env('APP_URL') . $pdf;
+                        
+                        // send notification start.
+                        $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+                        $package_name = $order['orderitems'][0]['item_name'];
+                        $customer_name = $customer['userprofile']['name'];
+                        $invoice_no = $order->order_id;
+                        $invoice_url_short = TinyUrlHelper::shorten($invoice_url);;
+                        $customer_care_email = "customercare@shagfapp.com";
+                        
+                        if($customer['userprofile']['language'] == 'ar') {
+                            $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
+
+                        } else {
+                            $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no ($invoice_url_short). For any assistance please contact us at $customer_care_email";
+                        }
+                        
+                    
+                        $sendData['sms'] = true;
+                        $sendData['email'] = true;
+                        $sendData['push'] = true;
+                        $sendData['customer'] = $customer;
+                        $sendData['message'] = $message;
+                        $sendData['subject'] = "Shagf - Package purchased";
+                        (new CommonController())->SendNotification($sendData);
+
                         return $this->sendOk($data_array, 'Order Added Successfully', '301');
                     } else {
                         return $this->sendNotOk('Something went Wrong', '308');
@@ -634,8 +572,6 @@ class OrderStoreController extends ApiBaseController
                         return $this->sendStatus('pending', env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id, 'Order Added Successfully,Payment pending', '308');
                     } else if($store->payment_gateway_id == 6) {
                         return $this->sendStatus('pending', env("APP_URL", NULL) . 'ccavenue-uae/process/' . $order->id, 'Order Added Successfully,Payment pending', '308');
-                        // return $this->sendStatus('pending', 'https://uae.chickingdelivery.com/initiate-payment?order_id=' . $order->id . '&total_price=' . $calculated_amount  . '&source=' . $order->source , 'Order Added Successfully,Payment pending', '308');
-                        
                     }
                 }
             }

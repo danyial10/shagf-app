@@ -44,6 +44,7 @@ use App\Card;
 use App\OrderBuddie;
 use App\OrderParq;
 use App\ServiceProviderSlot;
+use App\Http\Controllers\MyFatoorahController;
 
 use Carbon\Carbon;
 use DB;
@@ -909,11 +910,11 @@ class OrderController extends ApiBaseController
         // ->get();
 
         $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
-            // ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to')
             ->with('orderitems.product', 'orderitems.product.categories')
             ->with(['branch.city.country'])
             ->with('payment_details')
             ->where('user_id', '=', $user->id)->whereIn('order_status_id', [1,3, 4,2])
+            ->whereNull('refund_status')
             ->where('expiry_date', '>=', Carbon::today())
             ->orderBy('id', 'DESC')
             ->get();
@@ -950,8 +951,7 @@ class OrderController extends ApiBaseController
             // ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to')
             ->with(['branch.city.country'])
             ->with('orderitems.product', 'orderitems.product.categories')
-            ->where('user_id', '=', $user->id)->whereIn('order_status_id', [1,5, 6])
-            ->where('expiry_date', '<', Carbon::today())
+            ->where('user_id', '=', $user->id)->whereIn('order_status_id', [3,5, 6])
             ->orderBy('id', 'DESC')
             ->get();
         if ($user_orders->isEmpty()) {
@@ -1271,7 +1271,7 @@ class OrderController extends ApiBaseController
     public function ongoingorderLists(Request $request)
     {
         $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails')
-            ->whereIn('order_status_id', [1, 2, 3, 4])
+            ->whereIn('order_status_id', [1, 2, 3, 4, 5])
             ->orderBy('id', 'DESC');
             
         if (isset($request->s_customer_name)) {
@@ -1334,6 +1334,10 @@ class OrderController extends ApiBaseController
             } elseif($request->s_coupon_applied == 'no') {
                 $query->where('discount_code', "0");
             }
+        }
+        
+        if (isset($request->s_refund_status)) {
+            $query->where('refund_status', $request->s_refund_status);
         }
         
         if($request->export == 'yes') {
@@ -2780,29 +2784,41 @@ class OrderController extends ApiBaseController
 
     }
 
-    public function downloadOrderPdf($id)
+    public function downloadOrderPdf($id, $return = false)
     {
-        $order = Order::with('orderstatus', 'orderitems.order_item_addon_relation'
-        , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute', 'orderitems.product', 'paymentDetails')->find($id);
-        Log::info("pdf order", [$order]);
-        $qr = $this->generateZATCAQRCode($order);
-        
+        $items = Order::with('orderstatus', 'orderitems.order_item_addon_relation'
+        , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute', 'orderitems.product', 'paymentDetails')
+        ->where('order_id', $id)
+        ->get();
+        foreach($items as $item) {
+            $orders[] = $item;
+        }
+        //Log::info("pdf order", [$order]);
+        $qr = $this->generateZATCAQRCode($orders);
+
         // Generate PDF
-        $pdf = PDF::loadView('pdf.order', compact('order', 'qr'));
+        $pdf = PDF::loadView('pdf.order', compact('orders', 'qr'));
     
         // Set the directory path
         $directoryPath = 'app/public/customers/';
 
     
         // Save PDF to storage folder
-        $pdfFileName = $order->order_id . '.pdf';
+        $pdfFileName = $orders[0]->order_id . '.pdf';
         $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
     
         // Optionally, you can also save the file path in the database or return the path for further use.
-        $order->invoice = 'storage/customers/' . $pdfFileName;
-        $order->save();
+        foreach($items as $item) {
+            $item->invoice = 'storage/customers/' . $pdfFileName;
+            $item->save();
+        }
         
-        return $pdf->download('invoice.pdf');
+        if($return) {
+            return $item->invoice;
+        } else {
+             return $pdf->download('invoice.pdf');
+        }
+       
     }
 
     public function store_listPendingOrders()
@@ -3510,7 +3526,7 @@ class OrderController extends ApiBaseController
     public function adminPackagesCustomer($user_id) {
         $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions', 'orderitems.product')
             ->where('user_id', $user_id)
-            ->whereIn('order_status_id', [1, 2, 3, 4])
+            ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
             ->orderBy('id', 'DESC');
             
         
@@ -3589,6 +3605,12 @@ class OrderController extends ApiBaseController
         $order = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile', 'orderitems')->where('id', $request->order_id)->first();
         // if($order->expiry_date > $request->expiry_date)
         //     return  $this->sendNotOk('New expiry date should be greater than current expiry date','309');
+        if($request->expiry_date < Carbon::today()) {
+            $order->order_status_id = 3;
+        } else {
+            $order->order_status_id = 1;
+        }
+            
         $order->expiry_date = $request->expiry_date;
         $order->save();
         // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
@@ -3598,6 +3620,8 @@ class OrderController extends ApiBaseController
             $trainer_name =$order->serviceProvider->serviceProviderProfile->name;
             $customer_care_email = "customercare@shagfapp.com";
             $package_name = $order->orderitems[0]->item_name;
+            $invoice_date = $order->date_of_purchase;
+            $new_end_date = $request->expiry_date;
             
             $sendData['subject'] = "Shagf - Expiry Updated";
                 if($order->user->userprofile->language == 'ar') {
@@ -3619,18 +3643,17 @@ class OrderController extends ApiBaseController
         return $this->sendOk($order, 'Trainer updated Successfully', '304');
     }
     
-    public function generateZATCAQRCode($order)
+    public function generateZATCAQRCode($orders)
     {
-        $predefinedDate = Carbon::create($order->created_date);
-
+        $predefinedDate = $orders[0]->created_at;
         $formattedTimestamp = $predefinedDate->format('Y-m-d\TH:i:s\Z');
         // Fields specified for the ZATCA QR Code
         $fields = [
             '1' => 'Shagf',
             '2' => '302263385700003',
             '3' => $formattedTimestamp,
-            '4' => $order->total_price,
-            '5' => $order->tax
+            '4' => $orders[0]->total_price,
+            '5' => $orders[0]->tax
         ];
 
         // Encode TLV for each field
@@ -3668,6 +3691,16 @@ class OrderController extends ApiBaseController
         return $this->sendOk($data, 'parq fetched Successfully', '304');
     }
     
-    
+    public function adminOrderRefund($order_id) {
+        $order = Order::with('paymentDetails')->where('id', $order_id)->first();
+        $myFatoorahController = new MyFatoorahController();
+        $init = $myFatoorahController->refund($order);
+        if($init) {
+            $order->refund_status = "pending";
+            $order->save();
+            
+            return $this->sendOk($init, 'refund initiated Successfully', '304');
+        }
+    }
 }
 

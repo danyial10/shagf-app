@@ -19,12 +19,13 @@ class CustomerController extends ApiBaseController
 {
     public function updateName(Request $request)
     {
+        $user = JWTAuth::parseToken()->toUser();
         if (filter_var($request->name, FILTER_VALIDATE_EMAIL)){ 
-            return $this->updateEmail($request);
+            $user->email = $request->name;
+            $user->save();
+            return  $this->sendResponse('email updated successfully', '200');
         }
         
-        /** @var User $user */
-        $user = JWTAuth::parseToken()->toUser();
         $user->userprofile()->update([
            "name" => $request->name
         ]);
@@ -33,7 +34,6 @@ class CustomerController extends ApiBaseController
     }
     public function updateEmail(Request $request)
     {
-        Log::info("update email request", [$request->all()]);
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
         $user->userprofile()->update([
@@ -213,6 +213,7 @@ class CustomerController extends ApiBaseController
     
     public function updateNationality(Request $request)
     {
+        Log::info("update nationality", [$request->all()]);
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
         $user->userprofile()->update([

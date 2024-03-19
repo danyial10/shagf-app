@@ -11,7 +11,7 @@ class User extends Authenticatable
     use Notifiable;
 
     use SoftDeletes,CascadeSoftDeletes;
-    protected $cascadeDeletes = ['userprofile','user_address','doctorProfile','userExternals'];
+    protected $cascadeDeletes = ['userprofile','user_address','userExternals'];
     protected $dates = ['deleted_at'];
 
     /**

@@ -25,7 +25,7 @@ class MyFatoorahController extends Controller {
      * create MyFatoorah object
      */
     public function __construct() {
-        Log::info('currency' .  config('myfatoorah.country_iso'));
+        //Log::info('currency' .  config('myfatoorah.country_iso'));
         $this->mfObj = new PaymentMyfatoorahApiV2(config('myfatoorah.api_key'), config('myfatoorah.country_iso'), config('myfatoorah.test_mode'));
     }
 
@@ -116,21 +116,9 @@ class MyFatoorahController extends Controller {
                     
                     if ($data->InvoiceStatus == 'Paid') {
                         Log::info('myfatoorah paid ');
-                        $qr = (new OrderController())->generateZATCAQRCode($order);
-        
-                        // Generate PDF
-                        $pdf = PDF::loadView('pdf.order', compact('order', 'qr'));
-                    
-                        // Set the directory path
-                        $directoryPath = 'app/public/customers/';
-                
-                    
-                        // Save PDF to storage folder
-                        $pdfFileName = $order->order_id . '.pdf';
-                        $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
-                    
-                        // Optionally, you can also save the file path in the database or return the path for further use.
-                        $order->invoice = 'storage/customers/' . $pdfFileName;
+                        $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
+                        $invoice_url = env('APP_URL') . $pdf;
+                        
                         $order->payment_status_id="2";
                         $order->order_status_id=1;
                         $order->save();
@@ -142,11 +130,10 @@ class MyFatoorahController extends Controller {
                         $package_name = $order['orderitems'][0]['item_name'];
                         $customer_name = $customer['userprofile']['name'];
                         $invoice_no = $data->CustomerReference;
-                        $invoice_url = env('APP_URL') . $order->invoice;
                         $invoice_url_short = TinyUrlHelper::shorten($invoice_url);;
                         $customer_care_email = "customercare@shagfapp.com";
                         
-                        if($customer['userprofile']['name'] == 'ar') {
+                        if($customer['userprofile']['language'] == 'ar') {
                             $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
 
                         } else {
@@ -186,6 +173,42 @@ class MyFatoorahController extends Controller {
             }
             Log::info('myfatoorah no response ');
             return redirect()->route('FatoorahCancel');
+    }
+    
+    public function refund($order) {
+        $url = "https://api-sa.myfatoorah.com/v2/MakeRefund";
+        $body = [
+            "Key" => $order['paymentDetails']['tracking_id'],
+            "KeyType" => "invoiceid",
+            "RefundChargeOnCustomer" => false,
+            "ServiceChargeOnCustomer" => false,
+            "Amount" => $order['paymentDetails']['amount'],
+            "Comment" => "full refund to customer",
+            "AmountDeductedFromSupplier" => 0,
+            "CurrencyIso" => "SAR"
+        ];
+
+        $ch = curl_init();
+        $authorization = "Authorization: Bearer " . config('myfatoorah.api_key');
+      curl_setopt($ch, CURLOPT_URL, $url);
+      curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+        'Accept: application/json',
+        'Content-Type: application/json',
+        $authorization
+      ));
+      curl_setopt($ch, CURLOPT_HEADER, 0);
+      $payLoad = json_encode($body);
+      curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "POST");
+      curl_setopt($ch, CURLOPT_POSTFIELDS, $payLoad);
+      curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+      // Timeout in seconds
+      curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+      $response =  curl_exec($ch);
+      Log::info("refund response", [$response]);
+      return $response;
     }
 
 }

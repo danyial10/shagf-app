@@ -320,6 +320,7 @@ class PromoCodeController extends ApiBaseController
     
     public function applyPromocode(Request $request)
     {
+        Log::info('promo code', $request->all());
         $validator = Validator::make($request->all(), [
             'promo_code' => 'required'
         ]);

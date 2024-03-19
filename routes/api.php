@@ -39,7 +39,7 @@ Route::prefix('customer')->group(function() {
     Route::get('countries-deliverable', 'CountryCodeController@deliverableCountries');
     
     Route::post('login', 'UserAccountController@userLogin');
-    Route::get('terms', 'SettingsController@showTerms');
+    Route::post('terms', 'SettingsController@showTerms');
     Route::post('register-user', 'UserAccountController@userRegister');
     Route::post('register-step-1', 'UserAccountController@registerStep1');
     Route::post('register-step-2', 'UserAccountController@registerStep2');
@@ -401,7 +401,10 @@ Route::prefix('admin')->group( function () {
     Route::post('update-trainer', 'OrderController@adminUpdateTrainer');
     Route::post('update-expiry', 'OrderController@adminUpdateExpiry');
     Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
+    Route::get('order-refund/{order_id}', 'OrderController@adminOrderRefund');
     
+    // help
+    Route::get('help-requests', 'HelpRequestController@adminHelpRequests');
     
     // slots
     Route::get('bookings', 'ServiceProviderSlotController@adminBookingsList');

@@ -385,6 +385,7 @@ class CartController extends ApiBaseController
         if($cartGroup) {
             
             $discountValue = $this->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal, $cart_product_ids);
+            Log::info('coupon applied', [$discountValue]);
             if($discountValue['discount_value'] > 0) {
                 $couponLabel = "Coupon (" . $discountValue['code'] . ")";
                 $discount = $discountValue['discount_value'];
@@ -947,7 +948,7 @@ class CartController extends ApiBaseController
     }
     
     public function getPromocodeDiscount($code, $total, $cart_product_ids = null) {
-        Log::info('cart products ids', $cart_product_ids);
+        //Log::info('cart products ids', $cart_product_ids);
         $promocode = PromoCode::where('id',$code )
             ->where('status', 'active')
             ->first();
@@ -972,19 +973,25 @@ class CartController extends ApiBaseController
                     if ($promocode->type == "percentage") {
                         $intermediate = $total * $promocode->value;
                         $data['discount_value'] = round($intermediate / 100, 2);
+            
                     }
                 } else {
                     $data['discount_value'] = 0;
                 }
                 
-                if($data['discount_value'] > $total) {
+                if($data['discount_value'] >= $total) {
                     $data['discount_value'] = $total;
+              
                 }
                 
-                if($data['discount_value'] > $promocode->maximum_discount_amount) {
+                if(isset($promocode->maximum_discount_amount) && ($data['discount_value'] >= $promocode->maximum_discount_amount)) {
                     $data['discount_value'] = $promocode->maximum_discount_amount;
+            
+                    
                 }
+
             }
+            
             
             $data['code'] = $promocode->code;
             

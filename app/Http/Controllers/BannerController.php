@@ -112,11 +112,19 @@ class BannerController extends ApiBaseController
      */
     public function BannersList(Request $request)
     {
-        $country_code_id = $request->country_code_id ? $request->country_code_id : 0;
-        $banners = Banner::orderBy('id', 'DESC')
+        $country_code_id = $request->country_code_id ? $request->country_code_id : 3;
+        $query = Banner::orderBy('id', 'DESC')
         ->with('country')
-        ->where('country_code_id', $country_code_id)
-        ->get();
+        ->where('country_code_id', $country_code_id);
+        
+        if($request->s_type)
+            $query->where('destination_type', $request->s_type);
+            
+        if($request->s_layout)
+            $query->where('layout', $request->s_layout);
+        
+        
+        $banners = $query->get();
         if($banners->isEmpty())
         {
             $this->sendNotOk('No Banners added','302');

@@ -44,7 +44,7 @@ class CountryCodeController extends ApiBaseController
         if(isset($position->countryCode)) {
             $country_codes['default_country_code'] = $position->countryCode;
             $country = Country_code::where('short_code', $position->countryCode)->first();
-            $country_codes['default_country_code_id'] = isset($country->id) ? $country->id : 1;
+            $country_codes['default_country_code_id'] = 3;
         }
         
 

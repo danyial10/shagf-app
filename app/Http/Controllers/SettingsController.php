@@ -6,6 +6,7 @@ use App\Settings;
 use App\User;
 use App\DeliverySchedule;
 use App\Country_code;
+use App\HelpRequest;
 
 use JWTAuth;
 use Validator;
@@ -20,7 +21,7 @@ class SettingsController extends ApiBaseController
      * Display Common delivery charge.
      * URL: http://localhost:8003/api/showDeliveryCharge
      * METHOD: GET
-     *
+     *t
      * @return \Illuminate\Http\Response
      */
     public function showDeliveryCharge()
@@ -142,10 +143,14 @@ class SettingsController extends ApiBaseController
      *
      * @return \Illuminate\Http\Response
      */
-    public function showTerms()
+    public function showTerms(Request $request)
     {
-        $details    =  Settings::where('attribute_name','Terms')
-       ->first();
+        if($request->language == 'ar') {
+            $details    =  Settings::where('attribute_name','Terms_ar')->first();
+        } else {
+            $details    =  Settings::where('attribute_name','Terms')->first();
+        }
+        
         if(!$details){
             return $this->sendNotOk('No Details added', '302');
         }
@@ -1145,6 +1150,12 @@ public function updateAndroidVersion(Request $request)
                 
                 $mobileno=$request->mobile;
             }
+            
+        $help = new HelpRequest();
+        $help->country_code_id = $request->country_code_id;
+        $help->mobile = (int)$mobileno;
+        $help->save();
+        
         $customer = User::with('userprofile', 'countrycode')
             ->where('mobileno', $mobileno)
             ->where('country_code_id', $request->country_code_id)

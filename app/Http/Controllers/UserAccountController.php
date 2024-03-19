@@ -89,7 +89,7 @@ class UserAccountController extends ApiBaseController
         
         if($request->mode == 'email') {
             $mobileno = $request->email;
-            $user = User::where('email', $mobileno)->where('type', 6)->where('status', '!=','deleted')->first();
+            $user = User::where('email', $mobileno)->where('type', 6)->where('status', '!=','deleted')->where('status', '<>','unverified')->first();
             $credentials = [
                 'email' => $mobileno,
                 'password' => $request->password,
@@ -105,7 +105,7 @@ class UserAccountController extends ApiBaseController
                 $mobileno=$request->mobileno;
             }
             
-            $user = User::where('mobileno', $mobileno)->where('type', 6)->where('status', '!=','deleted')->where('status', '!=','unverified')->first();
+            $user = User::where('mobileno', $mobileno)->where('type', 6)->where('status', '!=','deleted')->where('status', '<>','unverified')->first();
             
             $credentials = [
                 'mobileno' => $mobileno,
@@ -160,8 +160,11 @@ class UserAccountController extends ApiBaseController
             {
                 return  $this->sendOk($currentUser,'User is not verified','304');  
             }
-        $user = User::where('type', 6)->find($currentUser->id);
+        //$user = User::where('type', 6)->find($currentUser->id);
       
+        $user_profile = User_profile::where('user_id', $user->id)->first();
+        $user_profile->language = $request->language;
+        $user_profile->save();
       
 		return response()->json([
 		    
@@ -532,7 +535,6 @@ class UserAccountController extends ApiBaseController
 
     public function usersLists(Request $request)
     {
-        
         $query = User::with('userprofile', 'countrycode', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
             ->where('type', '6')
             ->where('status', '!=', 'registration-pending')
@@ -555,8 +557,8 @@ class UserAccountController extends ApiBaseController
             $query->where('id', $request->s_customer_id);
         }
         
-        if (isset($request->s_created_at)) {
-            $query->where('created_at', $request->s_created_at);
+        if (isset($request->s_created_date)) {
+            $query->whereDate('created_at', $request->s_created_date);
         }
         
         if (isset($request->s_status)) {
@@ -1624,7 +1626,7 @@ public function userArea($user_id){
      */
     public function userRegister(Request $request)
     {
-        
+        Log::info('register request', [$request->all()]);
        
          $validator = Validator::make($request->all(), [
                 'name'   => 'required|max:255|string',
@@ -1641,7 +1643,7 @@ public function userArea($user_id){
     
         }
         
-        try {
+        //try {
         
         $country_code=$request->country_code_id;
         $country_codes_details=Country_code::find($country_code);
@@ -1656,15 +1658,25 @@ public function userArea($user_id){
             
             $mobileno=$request->mobileno;
         }
-
+        
+        $unverified_users = User::where('status', 'unverified')
+             ->where(function ($query) use ($request, $mobileno) {
+                 $query->where('email', $request->email)
+                       ->orWhere('mobileno', $mobileno);
+             })
+             ->get();
+        
+        foreach ($unverified_users as $unverified_user) {
+            $unverified_user->delete();
+        }
 
         $userExist = User::where('email',$request->email)->orWhere('mobileno',$mobileno)->where('status', '<>', 'deleted')->first();
 
         if ($userExist) {
             
-            if ($userExist->mobileno == $mobileno && $userExist->status != 'unverified') {
+            if ($userExist->mobileno == $mobileno) {
                 return $this->sendNotOk('Mobile number already registered. Please Login.',108);
-            } else if ($userExist->email == $request->email && $userExist->status != 'unverified') {
+            } else if ($userExist->email == $request->email) {
                 return $this->sendNotOk('Email already registered. Please Login.',108);
             }
                 
@@ -1692,10 +1704,17 @@ public function userArea($user_id){
         $profile= new User_profile;
         $profile->name=$request->name;
         $profile->email=$request->email;
+        $profile->language=$request->language;
         $profile->referral_code= $this->generateRandomString(6);
         $saved = $user->userprofile()->save($profile);
         if($saved)
         {
+            if($request->get('token'))
+            {
+  
+              $result = (new DeviceTokenController)->getDeviceToken($request->get('token'),$user->id);
+            }
+            
             if($referral_code){
                 $referral_check=User_profile::where('referral_code',$referral_code)->first();
                 UserReferral::create([
@@ -1717,6 +1736,8 @@ public function userArea($user_id){
 
             $user_profile->wallet= $user_profile->wallet+1;
             $user_profile->save();
+            
+            
             }
             
             $smsProvider = $country_codes_details->smsProvider;
@@ -1823,10 +1844,10 @@ public function userArea($user_id){
         }
         return  $this->sendNotOk('Registration failed','302');   
 
-        } catch (\Exception $e) {
-                    Log::info("resgistration failed", [$e->getMessage()]);  
-                    return  $this->sendNotOk('Registration failed','302');   
-                }
+        // } catch (\Exception $e) {
+        //             Log::info("resgistration failed", [$e->getMessage()]);  
+        //             return  $this->sendNotOk('Registration failed','302');   
+        //         }
    
         
     }
@@ -1845,7 +1866,10 @@ public function userArea($user_id){
 
         
         
-        $user= User::where('email', $request->email)->latest()->first();
+        $user= User::
+            where('email', $request->email)
+            ->latest()
+            ->first();
         if(!$user){
             return $this->sendNotOk('Invalid User','303');
         }

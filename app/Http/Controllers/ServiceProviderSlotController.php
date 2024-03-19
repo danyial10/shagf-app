@@ -82,7 +82,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $user = JWTAuth::parseToken()->toUser();
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
-        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order.orderitems')->where('id', $request->slot_id)->first();
+        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->where('id', $request->slot_id)->first();
 
         $data->status = "scheduled";
         $data->order_id = $request->order_id;
@@ -138,9 +138,9 @@ class ServiceProviderSlotController extends ApiBaseController
             $filePath = storage_path("app/public/ics/$slot->id.ics");
             file_put_contents($filePath, $icsContent);
             
-            $data1['calendar'] = config('app.url') . "storage/ics/$slot->id.ics";
-            Log::info('ics file path', [$data1['calendar']]);
-            return $this->sendOk($data1, 'Sessions fetched Successfully', '302');
+            //$data1['calendar'] = config('app.url') . "storage/ics/$slot->id.ics";
+            //Log::info('ics file path', [$data1['calendar']]);
+            return $this->sendOk([], 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');
         }
@@ -196,27 +196,33 @@ class ServiceProviderSlotController extends ApiBaseController
         $user = JWTAuth::parseToken()->toUser();
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->slot_id)->first();
+        $old_date = $data->date;
+        $old_time = $data->time;
+        $trainer_id = $data->service_provider_id;
         if($data->status == "confirmed" || $data->status == "completed" || $data->status == "enroute")
             return $this->sendNotOk('You Cant cancel this session!', '302');
         // Convert $data->date to a Carbon instance
-        $dateFromDB = Carbon::parse($data->date);
+        $dateFromDB = Carbon::parse($data->date . ' ' . $data->time);
         
         // Subtract 24 hours from the date from the database
         $twentyFourHoursAgo = $dateFromDB->subHours(24);
-
-        // Check if the given date is before or equal to 24 hours ago
-        if (Carbon::now() <= $twentyFourHoursAgo) {
-            return $this->sendNotOk('You can cancel before 1 day only!', '302');
-        }
-        $data->status = "cancelled";
-        $data->save();
         
-        $new = new ServiceProviderSlot;
-        $new->service_provider_id = $data->service_provider_id;
-        $new->date = $data->date;
-        $new->time = $data->time;
-        $new->status = "free";
-        $new->save();
+        // Check if the given date is before or equal to 24 hours ago
+        if (Carbon::now() >= $twentyFourHoursAgo) {
+            return $this->sendNotOk('You can cancel before 24 hours only!', '302');
+        }
+
+        $data->status = "cancelled";
+        if($data->save()) {
+            $new = new ServiceProviderSlot;
+            $new->service_provider_id = $trainer_id;
+            $new->date = $old_date;
+            $new->time = $old_time;
+            $new->status = "free";
+            $new->save();
+        }
+        
+        
 
         if($data) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
@@ -228,7 +234,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $time = $data->time;
             $customer_care_email = "customercare@shagfapp.com";
             
-            if($customer['userprofile']['language'] == 'ar') {
+            if($data['customer']['userprofile']['language'] == 'ar') {
                 $message = "مرحبًا " . $customer_name . "، تم إلغاء جلسة التدريب الخاصة بك مع " . $trainer_name . " المحجوزة في " . $date . " و " . $time . ". للحصول على مزيد من المعلومات يرجى الاتصال بنا على " . $customer_care_email . ".";
             } else {
                 $message = "Hello $customer_name, Your training session with $trainer_name booked on $date at $time has been cancelled. For information please contact $customer_care_email";
@@ -277,6 +283,17 @@ class ServiceProviderSlotController extends ApiBaseController
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->slot_id)->first();
         $data->status = "confirmed";
         $data->save();
+        
+        $order_details = Order::with('orderitems.product')->where('id', $data->order_id)->first();
+        Log::info('order', [$order_details]);
+        Log::info('confirm', [$order_details->orderitems]);
+        $no_of_sessions = $order_details->orderitems[0]->product->sessions;
+        $no_of_sessions_availed = ServiceProviderSlot::where('order_id', $data->order_id)->whereIn('status',['confirmed', 'rejected'])->count();
+        
+        if($no_of_sessions == $no_of_sessions_availed) {
+            $order_details->order_status_id = 5;
+            $order_details->save();
+        }
 
         if($data) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
@@ -288,7 +305,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $time = $data->time;
             $customer_care_email = "customercare@shagfapp.com";
             
-            if($customer['userprofile']['language'] == 'ar') {
+            if($data['customer']['userprofile']['language'] == 'ar') {
                 $message = "مرحبًا " . $customer_name . "، شكرًا لتأكيدك الجلسة التي قدمها " . $trainer_name . " في " . $date . " و " . $time . ". لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email . ".";
 
             } else {
@@ -361,8 +378,7 @@ class ServiceProviderSlotController extends ApiBaseController
     
     public function adminBookingsList(Request $request) {
         $query = ServiceProviderSlot::with('order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'order.sessions')
-            ->where('status', '<>', 'free')
-            ->where('status', '<>', 'cancelled');
+            ->where('status', '<>', 'free');
             
         if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
@@ -419,7 +435,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
         if (isset($request->s_created_date)) {
-            $query->where('created_at', $request->s_created_date);
+            $query->whereDate('created_at', $request->s_created_date);
         }
         
         if (isset($request->s_scheduled_date)) {

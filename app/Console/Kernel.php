@@ -13,15 +13,15 @@ class Kernel extends ConsoleKernel
      * @var array
      */
     protected $commands = [
-        // 'App\Console\Commands\OrderStatusChange',
+        'App\Console\Commands\OrderStatusChange',
         // 'App\Console\Commands\PaymentStatusChange',
         // 'App\Console\Commands\CakeStatusChange',
         // 'App\Console\Commands\MigrateFromIndiaDatabase',
         // 'App\Console\Commands\MigrateFromUaeDatabase',
         // 'App\Console\Commands\MigrateBranchesFromIndia',
         // 'App\Console\Commands\MigrateBranchesFromUae',
-        'App\Console\Commands\UpdateStores',
-        'App\Console\Commands\UpdateAddressBulk'
+        // 'App\Console\Commands\UpdateStores',
+        // 'App\Console\Commands\UpdateAddressBulk'
     ];
 
     /**
@@ -35,16 +35,16 @@ class Kernel extends ConsoleKernel
         // $schedule->command('inspire')
         //          ->hourly();
 
-        //$schedule->command('orderstatus:change')
-        //           ->everyMinute();
+        $schedule->command('orderstatus:change')
+                  ->everyMinute();
 
     //     $schedule->command('paymentstatus:change')
     //                ->everyMinute();
 
     //    $schedule->command('cakestatus:change')
     //               ->everyFiveMinutes();       
-        $schedule->command('stores:update')->everyFifteenMinutes();
-        $schedule->command('address:update')->everyMinute();
+        // $schedule->command('stores:update')->everyFifteenMinutes();
+        // $schedule->command('address:update')->everyMinute();
     }
 
     /**
