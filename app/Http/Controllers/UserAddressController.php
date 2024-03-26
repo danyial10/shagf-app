@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\User_address;
+use App\Settings;
+use App\Branch;
 
+use DB;
 use JWTAuth;
 use Validator;
 use Illuminate\Http\Request;
@@ -169,12 +172,12 @@ class UserAddressController extends ApiBaseController
 
     public function addAddress(Request $request)
     {
-        //Log::info("add address input", [$request->all()]);
+        Log::info("add address input", [$request->all()]);
         $validator = Validator::make($request->all(), [
 
-            'name' => 'required',
-            'mobile' => 'required',
-            'country_code_id' => 'required',
+            // 'name' => 'required',
+            // 'mobile' => 'required',
+            // 'country_code_id' => 'required',
             //'flat_name'  => 'required',
            // 'address'  => 'required',
             'type'  => 'required',
@@ -194,6 +197,22 @@ class UserAddressController extends ApiBaseController
              return  $this->sendError('Validation Failed',$validator->messages());
 
          }
+         
+         $latitude=$request->latitude;
+        $longitude=$request->longitude;
+        
+        $delivery_km = Settings::where('attribute_name','delivery_km')->first();
+        
+        $branch = Branch::select(DB::raw('id,title,currency,address,payment_gateway_id, ( 6371  * acos( cos( radians('.$latitude.') ) * cos( radians( latitude ) ) * cos( radians( longitude ) - radians('.$longitude.') ) + sin( radians('.$latitude.') ) * sin( radians( latitude ) ) ) ) AS distance'))
+        ->having('distance', '<', $delivery_km->attribute_value)
+        ->orderBy('distance')
+        ->where('status', 'active')
+        ->where('delivery', 'yes')
+        ->first();
+
+        if (!$branch) {
+            return  $this->sendNotOk('Sorry you selected address outside our coverage Area, Please select the address from Riyadh','308');
+        }
         $address = new User_address;
         $address->name = $request->name;
         $address->country_code_id = $request->country_code_id;

@@ -13,6 +13,7 @@ use App\Settings;
 use DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use JWTAuth;
 
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 class BranchController extends ApiBaseController
@@ -369,6 +370,9 @@ class BranchController extends ApiBaseController
 
     public function getNearStore(Request $request)
     {
+        Log::info("lat long", [$request->all()]);
+        $user = JWTAuth::parseToken()->toUser();
+        //Log::info("user", [$user]);
         $latitude=$request->latitude;
         $longitude=$request->longitude;
         
@@ -382,10 +386,10 @@ class BranchController extends ApiBaseController
         ->first();
 
         if (!$branch) {
-            return  $this->sendOk([], 'Sorry you selected address outside our coverage Area, Please the address from Riyadh','308');
+            return  $this->sendOk([], 'Sorry you selected address outside our coverage Area, Please select the address from Riyadh','308');
         }
 
-        return  $this->sendOk($branch,'Sorry you selected address outside our coverage Area, Please use the address from Riyadh','309');
+        return  $this->sendOk($branch,'Address is deliverable','309');
     }
 
     public function changeBranchPaymentStaus($id)

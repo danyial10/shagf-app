@@ -1039,7 +1039,8 @@ public function updateAndroidVersion(Request $request)
             'store_id' => 15,
             'enable_customer_care_chat' => 'no',
             'currency' => 'SAR',
-            'currency_ar' => 'ريال'
+            'currency_ar' => 'ريال',
+            'footer' => 'no'
         ];
         
         if($up_status->attribute_value == 1) {

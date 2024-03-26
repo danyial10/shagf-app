@@ -1272,7 +1272,7 @@ class OrderController extends ApiBaseController
     {
         $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails')
             ->whereIn('order_status_id', [1, 2, 3, 4, 5])
-            ->orderBy('id', 'DESC');
+            ->orderBy('created_at', 'DESC');
             
         if (isset($request->s_customer_name)) {
             $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -3567,8 +3567,9 @@ class OrderController extends ApiBaseController
         // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
             $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
             
-            $customer_name = $order->user->userprofile->name;
-            $trainer_name =$order->serviceProvider->serviceProviderProfile->name;
+            $orderNew = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
+            $customer_name = $orderNew->user->userprofile->name;
+            $trainer_name =$orderNew->serviceProvider->serviceProviderProfile->name;
             $customer_care_email = "customercare@shagfapp.com";
             $package_name = "";
             

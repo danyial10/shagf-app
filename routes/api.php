@@ -42,6 +42,7 @@ Route::prefix('customer')->group(function() {
     Route::post('terms', 'SettingsController@showTerms');
     Route::post('register-user', 'UserAccountController@userRegister');
     Route::post('register-step-1', 'UserAccountController@registerStep1');
+    Route::post('resend-otp', 'UserAccountController@registerResendOtp');
     Route::post('register-step-2', 'UserAccountController@registerStep2');
     Route::post('register-step-3', 'UserAccountController@registerStep3');
     Route::post('forgot-password', 'UserAccountController@forgotPassword');

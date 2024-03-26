@@ -261,6 +261,7 @@ class CartController extends ApiBaseController
     public function cartSummary(Request $request) 
     {
         $user = JWTAuth::parseToken()->toUser();
+        $user_language = $user->userprofile->language;
         
         if($user->status != "active") {
             return $this->sendNotOk('Please logout and login again', '500');
@@ -335,7 +336,7 @@ class CartController extends ApiBaseController
 
         $cart = array();
         $cart[] = array(
-            "label" => "Sub Total",
+            "label" => $user_language == 'ar' ? "المجموع الجزئي" : "Sub Total",
             "value" => $cartTotal,
             "type" => "add"
         );
@@ -387,7 +388,12 @@ class CartController extends ApiBaseController
             $discountValue = $this->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal, $cart_product_ids);
             Log::info('coupon applied', [$discountValue]);
             if($discountValue['discount_value'] > 0) {
-                $couponLabel = "Coupon (" . $discountValue['code'] . ")";
+                if($user_language == 'ar') {
+                    $couponLabel = "الكوبون (" . $discountValue['code'] . ")";
+                } else {
+                    $couponLabel = "Coupon (" . $discountValue['code'] . ")";
+                }
+                
                 $discount = $discountValue['discount_value'];
                 
                 $cart[] = array(
@@ -433,15 +439,15 @@ class CartController extends ApiBaseController
         
         
         $cart[] = array(
-            "label" => $branch->city->country->tax_label ? $branch->city->country->tax_label : 'Tax',
-            "value" => $tax ? round($tax,2) : "Included",
+            "label" => $user_language == 'ar' ? "الضريبة" : "VAT",
+            "value" => $tax ? round($tax,2) : 0,
             "type" => "add"
         );
         
         
         
         $cart[] = array(
-            "label" => "Total",
+            "label" => $user_language == 'ar' ? "الاجمالي المستحق" : "Total",
             "value" => number_format($total, 2),
             "type" => ""
         );
