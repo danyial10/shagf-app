@@ -2,6 +2,8 @@
 
 namespace App\Mail;
 
+use App\User;
+
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
@@ -32,6 +34,13 @@ class SendTransactionMail extends Mailable
      */
     public function build()
     {
+        $user = User::with('userprofile')->where('email', $this->email)->first();
+        if($user) {
+            $lang = $user->userprofile->language;
+        } else {
+            $lang = 'en';
+        }
+            
         $subject = $this->subject;
         $data = $this->data;
         $to_mail = $this->email;
@@ -41,6 +50,6 @@ class SendTransactionMail extends Mailable
         return $this->from($from_address, $from_name)
         ->to($to_mail)
         ->subject($subject)
-        ->view('mail.user-transaction-mail', compact(['data']));
+        ->view('mail.user-transaction-mail', compact('data','lang'));
     }
 }

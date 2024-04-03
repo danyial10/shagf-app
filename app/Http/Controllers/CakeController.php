@@ -648,7 +648,7 @@ class CakeController extends ApiBaseController
     public function FullProductList(Request $request)
     {
         $country_code_id = $request->country_id ? $request->country_id : 3;
-        $query = Cake::with('categories')
+        $query = Cake::with('categories', 'addons')
             ->where('status', 'active')
             ->where('country_code_id', $country_code_id)
             ->with('country');
@@ -681,9 +681,13 @@ class CakeController extends ApiBaseController
                 $q->where('cake_category_id', $request->s_category_id);
             });
         }
+        
+        if (isset($request->s_status)) {
+            $query->where('status', $request->s_status);
+        }
             
         $data = $query
-            ->orderBy('title', 'ASC')
+            ->orderBy('weight', 'DESC')
             ->paginate(15);
         return $this->sendOk($data, 'Cake  fetched Successfully', '304');
     }
@@ -978,6 +982,8 @@ class CakeController extends ApiBaseController
         $package->sessions = $request->sessions;
         $package->validity_days = $request->validity_days;
         $package->buddies = $request->buddies;
+        $package->weight = $request->weight ? $request->weight : 0;
+        $package->gender = $request->gender ? $request->gender : 'male';
         
         $packageSaved = $package->save();
         if ($packageSaved) {
@@ -1172,6 +1178,8 @@ class CakeController extends ApiBaseController
         $package->sessions = $request->sessions;
         $package->validity_days = $request->validity_days;
         $package->buddies = $request->buddies;
+        $package->weight = $request->weight ? $request->weight : 0;
+        $package->gender = $request->gender ? $request->gender : 'male';
         //  $package->cake_category_id = $request->category_id;
         $packageSaved = $package->save();
         if ($packageSaved) {

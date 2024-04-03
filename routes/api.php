@@ -29,7 +29,8 @@ Route::prefix('customer')->group(function() {
     Route::get('settings', 'SettingsController@commonSettings');
     Route::get('languages', 'LanguagesTranslationController@downloadLanguages');
     Route::get('get-languages', 'LanguagesTranslationController@getLanguages');
-    Route::post('nearest-store', 'BranchController@getNearStore');
+    Route::post('nearest-store-old', 'BranchController@getNearStoreNew');
+    Route::post('nearest-store', 'ServiceableLocationController@getNearStore');
     
     // Auth
     Route::post('get-help', 'SettingsController@getHelp');
@@ -431,12 +432,25 @@ Route::prefix('admin')->group( function () {
     Route::post('update-goal-status/{goal_id}', 'GoalController@adminGoalStatusUpdate');
     Route::post('add-goal', 'GoalController@adminAddGoal');
     
+    // leads
+    Route::get('leads', 'LeadController@index');
+    Route::post('add-lead', 'LeadController@store');
+    Route::post('update-lead/{id}', 'LeadController@update');
+    Route::get('delete-lead/{id}', 'LeadController@destroy');
+    Route::post('import', 'LeadController@import');
+    
     // settings > cancel reasons
     Route::get('cancel-reasons', 'SettingReturnReasonController@adminCancelReasonsList');
     Route::get('cancel-reason/{goal_id}', 'SettingReturnReasonController@adminCancelReason');
     Route::post('update-cancel-reason/{goal_id}', 'SettingReturnReasonController@adminUpdateCancelReason');
     Route::post('update-cancel-reason-status/{goal_id}', 'SettingReturnReasonController@adminCancelReasonStatusUpdate');
     Route::post('add-cancel-reason', 'SettingReturnReasonController@adminAddCancelReason');
+    
+    // service locations
+    Route::get('/service-locations', 'ServiceableLocationController@index');
+    Route::post('/add-service-location', 'ServiceableLocationController@store');
+    Route::post('/update-service-location/{id}', 'ServiceableLocationController@update');
+    Route::get('/service-location/{id}', 'ServiceableLocationController@show');
     
     // Service Providers
     Route::get('service-providers', 'ServiceProviderController@adminServiceProviders');

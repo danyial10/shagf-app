@@ -54,12 +54,27 @@ class ServiceProviderSlotController extends ApiBaseController
             ->where('status', 'free');
         
         if($request->date) {
+            // $date = Carbon::parse($request->date);
+
+            // // Get tomorrow's date
+            // $tomorrow = Carbon::tomorrow();
+            // if ($date->diffInDays($tomorrow) === 1) {
+            //     $currentDateTime = Carbon::now();
+            //     $futureDateTime = $currentDateTime->copy()->addHours(24);
+                
+            //     $currentTime = $currentDateTime->format('H:i:s');
+            //     $futureTime = $futureDateTime->format('H:i:s');
+            //     Log::info('slot time', [$currentTime, $futureTime]);
+            //     $query->whereTime('time', '>', $futureTime);
+            // }
+            
             $query->where('date', $request->date);
+            
         } else {
             $query->groupBy('date');
         }
             
-        $data = $query->get();
+        $data = $query->take(15)->get();
 
         if($data->isNotEmpty()) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
@@ -377,10 +392,8 @@ class ServiceProviderSlotController extends ApiBaseController
     // Admin 
     
     public function adminBookingsList(Request $request) {
-        $query = ServiceProviderSlot::with('order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'order.sessions')
-            ->where('status', '<>', 'free')
-            ->orderBy('date', 'asc') 
-            ->orderBy('time', 'asc');
+        $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'order.sessions')
+            ->where('status', '<>', 'free');
             
         if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
@@ -430,18 +443,18 @@ class ServiceProviderSlotController extends ApiBaseController
             });
         }
         
-        if (isset($request->s_invoice_date)) {
+        if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
             $query->whereHas('order', function ($q) use ($request) {
-                $q->where('date_of_purchase', $request->s_invoice_date);
+                $q->whereBetween('date_of_purchase', [$request->s_invoice_date_from, $request->s_invoice_date_to]);
             });
         }
         
-        if (isset($request->s_created_date)) {
-            $query->whereDate('created_at', $request->s_created_date);
+        if (isset($request->s_created_date_from) && isset($request->s_created_date_to)) {
+            $query->whereBetween('created_at', [$request->s_created_date_from, $request->s_created_date_to]);
         }
         
-        if (isset($request->s_scheduled_date)) {
-            $query->where('date', $request->s_scheduled_date);
+        if (isset($request->s_scheduled_date_from) && isset($request->s_scheduled_date_to)) {
+            $query->whereBetween('date', [$request->s_scheduled_date_from, $request->s_scheduled_date_to]);
         }
         
         if (isset($request->s_slot_id)) {
@@ -450,6 +463,27 @@ class ServiceProviderSlotController extends ApiBaseController
         
         if (isset($request->s_status)) {
             $query->where('status', $request->s_status);
+        }
+        
+        if (isset($request->s_sort)) {
+            if($request->s_sort == 'sort_1') {
+                $query->orderBy('order.date_of_purchase', 'ASC');
+            } else if($request->s_sort == 'sort_2') {
+                $query->orderBy('order.date_of_purchase', 'DESC');
+            } else if($request->s_sort == 'sort_3') {
+                $query->orderBy('order.expiry_date', 'ASC');
+            } else if($request->s_sort == 'sort_4') {
+                $query->orderBy('order.expiry_date', 'DESC');
+            } else if($request->s_sort == 'sort_5') {
+                $query->orderBy('rating', 'ASC');
+            } else if($request->s_sort == 'sort_6') {
+                $query->orderBy('rating', 'DESC');
+            } else if($request->s_sort == 'sort_7') {
+                $query->orderBy('date', 'ASC')->orderBy('time', 'ASC');
+            } else if($request->s_sort == 'sort_8') {
+                $query->orderBy('date', 'DESC')->orderBy('time', 'DESC');
+            } 
+            
         }
         
         if($request->export == 'yes') {

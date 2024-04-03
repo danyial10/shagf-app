@@ -334,8 +334,8 @@ class OrderStoreController extends ApiBaseController
                 $other_details = $default_address->address;
                 $address_type = $default_address->type;
                 $latlng = $default_address->latitude . ',' . $default_address->longitude;
-                $delivery_contact_name = $default_address->name;
-                $delivery_contact_phone = $default_address->country->country_code . $default_address->mobile;
+                $delivery_contact_name = $user->userprofile->name;
+                $delivery_contact_phone = $user->countrycode->country_code . $user->mobileno;
             }
             
             $current_timestamp = Carbon::now()->timestamp;
@@ -551,6 +551,23 @@ class OrderStoreController extends ApiBaseController
                         $sendData['message'] = $message;
                         $sendData['subject'] = "Shagf - Package purchased";
                         (new CommonController())->SendNotification($sendData);
+                        
+                        try {
+                            $user_id = $order->user_id;
+                            $customer_email = $customer['email'];
+                            $customer_mobile = $customer['mobileno'];
+                            $messageAdmin = "New package ($package_name) purchased by user ($user_id, $customer_name, $customer_email, $customer_mobile) is purchased.";
+                            $sendDataAdmin['email'] = true;
+                            $sendDataAdmin['message'] = $messageAdmin;
+                            $sendDataAdmin['subject'] = "New Order";
+                            (new CommonController())->SendNotificationAdmin($sendDataAdmin);
+                        } catch (\Exception $e) {
+                            // Handle the exception
+                            // You can log the error or perform any other action needed
+                            // For example, logging the error:
+                            Log::error('Error sending notification to admin: ' . $e->getMessage());
+                        }
+                        // notification end
 
                         return $this->sendOk($data_array, 'Order Added Successfully', '301');
                     } else {

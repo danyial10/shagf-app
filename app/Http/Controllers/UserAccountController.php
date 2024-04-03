@@ -21,6 +21,7 @@ use App\DeliveryArea;
 use App\Goal;
 use App\UserGoal;
 use App\Mail\RegisterOtp;
+use App\Device_token;
 
 use DB;
 use Auth;
@@ -1662,6 +1663,12 @@ public function userArea($user_id){
     
         }
         
+        // $password = $request->password;
+
+        // if (!preg_match('/^[a-zA-Z0-9]{8,}$/', $password)) {
+        //     return  $this->sendNotOk('Password should be Alpha Numeric and  have Maximum 8 Characters','302');
+        // }
+        
         //try {
         
         $country_code=$request->country_code_id;
@@ -1814,17 +1821,17 @@ public function userArea($user_id){
 
             try {
                 
-                $six_digit_random_number = mt_rand(1000, 9999);
+                // $six_digit_random_number = mt_rand(1000, 9999);
 
-                $expiryTime = date("Y-m-d H:i:s", strtotime('+1 hour',strtotime(date("Y-m-d H:i:s"))));
+                // $expiryTime = date("Y-m-d H:i:s", strtotime('+1 hour',strtotime(date("Y-m-d H:i:s"))));
         
-                $otplog = new Otp_log;
-                $otplog->otp = $six_digit_random_number;
-                $otplog->expire_at = $expiryTime;
-                $otplog->phone = $user->email;
-                $otplog->save();
+                // $otplog = new Otp_log;
+                // $otplog->otp = $six_digit_random_number;
+                // $otplog->expire_at = $expiryTime;
+                // $otplog->phone = $user->email;
+                // $otplog->save();
 
-                $mail_sent = Mail::send(new RegisterOtp($user->email, $six_digit_random_number));
+                // $mail_sent = Mail::send(new RegisterOtp($user->email, $six_digit_random_number));
                     Log::info("mail sent", [$mail_sent]);
                 } catch (\Exception $e) {
                     Log::info("mail sent", [$e->getMessage()]);  
@@ -2194,6 +2201,41 @@ public function userArea($user_id){
         $user->status="active";
         $user->registration_step=4;
         $user->save();
+        
+        
+            
+                // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+                $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
+                
+                $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+                
+                $customer_name = $customer['userprofile']['name'];
+                $customer_email = $customer['email'];
+                $customer_mobile = $customer['mobileno'];
+                $customer_care_email = "customercare@shagfapp.com";
+                
+                if($customer['userprofile']['language'] == 'ar') {
+                    $message = "Hello $customer_name, Thank you for joining Shagf.  For any assistance, please contact $customer_care_email";
+                } else {
+                    $message = "Hello $customer_name, Thank you for joining Shagf.  For any assistance, please contact $customer_care_email";
+                }
+                $sendData['sms'] = true;
+                $sendData['email'] = true;
+                $sendData['push'] = false;
+                $sendData['customer'] = $customer;
+                $sendData['message'] = $message;
+                $sendData['subject'] = "Welcome to Shagf";
+                (new CommonController())->SendNotification($sendData);
+                
+                
+                $messageAdmin = "New customer ($user->id, $customer_name, $customer_email, $customer_mobile) is registered.";
+                $sendDataAdmin['email'] = true;
+                $sendDataAdmin['message'] = $messageAdmin;
+                $sendDataAdmin['subject'] = "New User Registration";
+                (new CommonController())->SendNotificationAdmin($sendDataAdmin);
+                // send notification end
+            
+            
         
         return response()->json([
                     'status' => 'ok',

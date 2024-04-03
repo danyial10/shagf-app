@@ -108,10 +108,14 @@ class CartController extends ApiBaseController
 
         $user = JWTAuth::parseToken()->toUser();
         $userId = $user->id;
-        
+        $user_gender = $user->userprofile->gender;
         DB::beginTransaction();
         try {
             foreach ($request->products as $product) {
+                $cake = Cake::where('id', $product['product_id'])->first();
+                if($cake->gender != $user_gender)
+                    return $this->sendNotOk('Package is for ' . $user_gender . ' only!', '500');
+                    
                 if(isset($product['cart_id'])) {
                     $cart = CartNew::where('id', $product['cart_id'])->first();
                 } else {

@@ -1271,8 +1271,7 @@ class OrderController extends ApiBaseController
     public function ongoingorderLists(Request $request)
     {
         $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails')
-            ->whereIn('order_status_id', [1, 2, 3, 4, 5])
-            ->orderBy('created_at', 'DESC');
+            ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
             
         if (isset($request->s_customer_name)) {
             $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -1316,8 +1315,11 @@ class OrderController extends ApiBaseController
             $query->where('order_id', $request->s_invoice_no);
         }
         
-        if (isset($request->s_invoice_date)) {
-            $query->where('date_of_purchase', $request->s_invoice_date);
+        if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
+            $startDate = $request->s_invoice_date_from;
+            $endDate = $request->s_invoice_date_to;
+    
+            $query->whereBetween('date_of_purchase', [$startDate, $endDate]);
         }
         
         if (isset($request->s_sales_type) && $request->s_sales_type == 'wallet') {
@@ -1338,6 +1340,19 @@ class OrderController extends ApiBaseController
         
         if (isset($request->s_refund_status)) {
             $query->where('refund_status', $request->s_refund_status);
+        }
+        
+        if (isset($request->s_sort)) {
+            if($request->s_sort == 'sort_1') {
+                $query->orderBy('date_of_purchase', 'ASC');
+            } else if($request->s_sort == 'sort_2') {
+                $query->orderBy('date_of_purchase', 'DESC');
+            } else if($request->s_sort == 'sort_3') {
+                $query->orderBy('expiry_date', 'ASC');
+            } else if($request->s_sort == 'sort_4') {
+                $query->orderBy('expiry_date', 'DESC');
+            }
+            
         }
         
         if($request->export == 'yes') {

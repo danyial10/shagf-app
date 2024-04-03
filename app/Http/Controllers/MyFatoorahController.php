@@ -129,6 +129,7 @@ class MyFatoorahController extends Controller {
                         $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
                         $package_name = $order['orderitems'][0]['item_name'];
                         $customer_name = $customer['userprofile']['name'];
+                        
                         $invoice_no = $data->CustomerReference;
                         $invoice_url_short = TinyUrlHelper::shorten($invoice_url);;
                         $customer_care_email = "customercare@shagfapp.com";
@@ -148,6 +149,22 @@ class MyFatoorahController extends Controller {
                         $sendData['message'] = $message;
                         $sendData['subject'] = "Shagf - Package purchased";
                         (new CommonController())->SendNotification($sendData);
+                        
+                        try {
+                            $user_id = $order->user_id;
+                            $customer_email = $customer['email'];
+                            $customer_mobile = $customer['mobileno'];
+                            $messageAdmin = "New package ($package_name) purchased by user ($user_id, $customer_name, $customer_email, $customer_mobile) is purchased.";
+                            $sendDataAdmin['email'] = true;
+                            $sendDataAdmin['message'] = $messageAdmin;
+                            $sendDataAdmin['subject'] = "New Order";
+                            (new CommonController())->SendNotificationAdmin($sendDataAdmin);
+                        } catch (\Exception $e) {
+                            // Handle the exception
+                            // You can log the error or perform any other action needed
+                            // For example, logging the error:
+                            Log::error('Error sending notification to admin: ' . $e->getMessage());
+                        }
                         // send notification end
                         
                         

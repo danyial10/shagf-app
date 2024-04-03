@@ -391,6 +391,30 @@ class BranchController extends ApiBaseController
 
         return  $this->sendOk($branch,'Address is deliverable','309');
     }
+    
+    public function getNearStoreNew(Request $request)
+    {
+        Log::info("lat long", [$request->all()]);
+        $user = JWTAuth::parseToken()->toUser();
+        //Log::info("user", [$user]);
+        $latitude=$request->latitude;
+        $longitude=$request->longitude;
+        
+        $delivery_km = Settings::where('attribute_name','delivery_km')->first();
+        
+        $branch = Branch::select(DB::raw('id,title,currency,address,payment_gateway_id, ( 6371  * acos( cos( radians('.$latitude.') ) * cos( radians( latitude ) ) * cos( radians( longitude ) - radians('.$longitude.') ) + sin( radians('.$latitude.') ) * sin( radians( latitude ) ) ) ) AS distance'))
+        ->having('distance', '<', $delivery_km->attribute_value)
+        ->orderBy('distance')
+        ->where('status', 'active')
+        ->where('delivery', 'yes')
+        ->first();
+
+        if (!$branch) {
+            return  $this->sendOk([], 'Sorry you selected address outside our coverage Area, Please select the address from Riyadh','308');
+        }
+
+        return  $this->sendOk($branch,'Address is deliverable','309');
+    }
 
     public function changeBranchPaymentStaus($id)
     {

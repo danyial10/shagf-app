@@ -1459,7 +1459,8 @@ class CakeCategoryController extends ApiBaseController
     
     public function listCakesByCategoryAndStore(Request $request, $id, $branchId)
     {
-        Log::info("menu page type ", [$request->all()]);
+        // $user = JWTAuth::parseToken()->toUser();
+        // $user_gender = $user->userprofile->gender;
         $store = Branch::with(['city', 'city.country'])->find($branchId);
         
         $to = Carbon::now()->setTimezone($store->city->country->time_zone);
@@ -1551,6 +1552,8 @@ class CakeCategoryController extends ApiBaseController
 
             $cakes = $mainquery->where('cakes.status', 'active')->where('free',  '<>', 'promo')
             
+            // ->where('gender', isset($user_gender) ?  $user_gender : 'male')
+            ->orderBy('weight', 'desc')
             ->paginate(10)
             ->toArray();
 

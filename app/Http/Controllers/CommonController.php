@@ -2362,4 +2362,25 @@ class CommonController extends ApiBaseController
         
         return true;
     }
+    
+    public function SendNotificationAdmin($data) {
+        Log::info('data', [$data]);
+        $params['email'] = 'customercare@shagfapp.com';
+        $params['customer_name'] = 'Admin';
+        $params['message'] = $data['message'];
+        $params['customer_care_email'] = 'customercare@shagfapp.com';
+        $params['subject'] = isset($data['subject']) ? $data['subject'] : '';
+        
+        if($data['email']) {
+            try {
+                $mail_sent = Mail::send(new SendTransactionMail($params));
+                Log::info("mail sent", [$mail_sent]);
+            } catch (\Exception $e) {
+                Log::info("mail sent error", [$e->getMessage()]);  
+            }    
+            
+        }
+        
+        return true;
+    }
 }

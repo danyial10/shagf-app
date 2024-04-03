@@ -213,11 +213,14 @@ class UserAddressController extends ApiBaseController
         if (!$branch) {
             return  $this->sendNotOk('Sorry you selected address outside our coverage Area, Please select the address from Riyadh','308');
         }
+        
+        $user = JWTAuth::parseToken()->toUser(); 
+        
         $address = new User_address;
-        $address->name = $request->name;
-        $address->country_code_id = $request->country_code_id;
+        $address->name = $user->userprofile->name;
+        $address->country_code_id = $user->country_code_id;
         $address->store_id = $request->store_id;
-        $address->mobile = $request->mobile;
+        $address->mobile = $user->mobileno;
         $address->flat_name='';
         $address->address=$request->address;
         $address->area_id=0;
@@ -233,7 +236,7 @@ class UserAddressController extends ApiBaseController
              $address->other_details = $request->other_details;
         }
 
-        $user = JWTAuth::parseToken()->toUser(); 
+        
 
         //$allAddress = User_address::all();
         $allAddress =User_address::where('user_id',$user->id)
@@ -482,9 +485,9 @@ class UserAddressController extends ApiBaseController
     public function updateAddress(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required',
-            'mobile' => 'required',
-            'country_code_id' => 'required',
+            // 'name' => 'required',
+            // 'mobile' => 'required',
+            // 'country_code_id' => 'required',
             // 'flat_name' => 'required',
             'address' => 'required',
             'type' => 'required',
@@ -503,10 +506,10 @@ class UserAddressController extends ApiBaseController
             return  $this->sendNotOk('There is no Address added','301');
         }
 
-        $address->name = $request->name;
-        $address->country_code_id = $request->country_code_id;
+        // $address->name = $request->name;
+        // $address->country_code_id = $request->country_code_id;
         $address->store_id = $request->store_id;
-        $address->mobile = $request->mobile;
+        // $address->mobile = $request->mobile;
         $address->flat_name = $request->flat_name;
         $address->area_id = $request->area_id;
         $address->latitude = $request->latitude;

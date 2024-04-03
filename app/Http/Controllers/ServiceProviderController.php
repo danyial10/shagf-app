@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\Log;
 use App\SettingsSmsProvider;
 use App\Otp_log;
 use Carbon\Carbon;
+use App\Order;
+use App\ServiceProviderSlot;
 
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 
@@ -333,13 +335,21 @@ class ServiceProviderController extends ApiBaseController
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
+        
+        if($request->status == 'inactive') {
+            $session_count = ServiceProviderSlot::where('service_provider_id', $id)->count();
+            $sales_count = Order::where('service_provider_id', $id)->count();
+            
+            if($session_count > 0 || $sales_count > 0)
+                return  $this->sendNotOk('Trainer have assigned slots','305');
+        }
 
         $service_provider = User::findOrFail($id);
         $service_provider->mobileno = $request->get('mobileno');
         $service_provider->email = $request->get('email');
         $service_provider->country_code_id = $request->get('country_code_id');
         $service_provider->type = 7;
-        $service_provider->status = 'active';
+        $service_provider->status = $request->status;
         $service_provider->save();
 
         $service_provider->serviceProviderProfile()->update([
