@@ -56,7 +56,7 @@ class QuickBlox
 
         $phone = optional($user->countrycode)->country_code . $user->mobileno;
         $name = ($user->type == 6) ? $user->userprofile->name : $user->doctorProfile->name;
-        $email = ($user->type == 6) ? $user->userprofile->email : $user->doctorProfile->email;
+        $email = $user->email;
         
         $tags = ($user->type == 6) ? 'customer' : 'doctor';
         $password = Str::random(8);
@@ -132,7 +132,7 @@ class QuickBlox
         $authSecret = config('services.quickblox.auth_secret');
         $timeStamp = now()->timestamp;
         $nonce = mt_rand(11111, 99999);
-        $email = $user->type == 7 ? $user->doctorProfile->email : $user->userprofile->email;
+        $email = $user->email;
         $password = $user->qb_password;
         $data = "application_id={$applicationId}&auth_key={$authKey}&nonce={$nonce}&timestamp={$timeStamp}&user[email]={$email}&user[password]=$password";
         $signature = hash_hmac('sha1', $data, $authSecret);

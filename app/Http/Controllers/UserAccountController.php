@@ -171,6 +171,37 @@ class UserAccountController extends ApiBaseController
         $user_profile = User_profile::where('user_id', $user->id)->first();
         $user_profile->language = $request->language;
         $user_profile->save();
+        
+        // qblox
+        if($request->mobileno == '8606478885') {
+            Log::info('qblox initi');
+            // Check qblox module is active
+            $quickBloxActive = SettingsModule::query()
+                ->where('name', 'quickblox')
+                ->where('status', 'inactive')->first();
+
+            if ($quickBloxActive) {
+                try {
+                    // check user already registered on qblox
+                    $qbID = UserExternal::where('user_id',$user->id)->first();
+                    if($qbID) {
+                        Log::info('qblox login');
+                        $data = (new QuickBlox())->userLogin($user);
+                    } else {
+                        Log::info('qblox create');
+                        $data = (new QuickBlox())->createUser($user);
+                    }
+                    
+                } catch (\Exception $e) {
+                    logger()->error($e->getMessage(), ["exception" => $e]);
+                }
+            }
+
+            $qbToken = isset($data['session_response']['session']['token']) ? $data['session_response']['session']['token'] : null;
+        
+            $qbID = isset($data['user_response']['user']['id']) ? $data['user_response']['user']['id'] : null;
+            
+        }
       
 		return response()->json([
 		    
@@ -577,8 +608,8 @@ class UserAccountController extends ApiBaseController
             $query->where('id', $request->s_customer_id);
         }
         
-        if (isset($request->s_created_date)) {
-            $query->whereDate('created_at', $request->s_created_date);
+        if (isset($request->s_created_date) && isset($request->s_created_date_to)) {
+            $query->whereBetween('created_at', [$request->s_created_date, $request->s_created_date_to]);
         }
         
         if (isset($request->s_status)) {
@@ -1832,7 +1863,7 @@ public function userArea($user_id){
                 // $otplog->save();
 
                 // $mail_sent = Mail::send(new RegisterOtp($user->email, $six_digit_random_number));
-                    Log::info("mail sent", [$mail_sent]);
+                    //Log::info("mail sent", [$mail_sent]);
                 } catch (\Exception $e) {
                     Log::info("mail sent", [$e->getMessage()]);  
                 }
