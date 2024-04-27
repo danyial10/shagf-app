@@ -99,14 +99,20 @@ class CartController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
         
+        $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
+        
         if($request->trainer_code) {
             $serviceProvider = User::where('id', $request->trainer_code)->where('type', 7)->first();
-            if(!$serviceProvider)
-                return $this->sendNotOk('Invalid Trainer code ', 1003);
+            if(!$serviceProvider) {
+                $berror1 = $this->getTranslations($page_id = 'page12', $label = 'berror1', $lang);
+                return $this->sendNotOk($berror1, 1003);
+            }
+                
         }
         
 
-        $user = JWTAuth::parseToken()->toUser();
+        
         $userId = $user->id;
         $user_gender = $user->userprofile->gender;
         DB::beginTransaction();
@@ -114,7 +120,7 @@ class CartController extends ApiBaseController
             foreach ($request->products as $product) {
                 $cake = Cake::where('id', $product['product_id'])->first();
                 if($cake->gender != $user_gender)
-                    return $this->sendNotOk('Package is for ' . $user_gender . ' only!', '500');
+                    return $this->sendNotOk('Package is for ' . $cake->gender . ' only!', '500');
                     
                 if(isset($product['cart_id'])) {
                     $cart = CartNew::where('id', $product['cart_id'])->first();
@@ -251,7 +257,8 @@ class CartController extends ApiBaseController
             
             
             DB::commit();
-            return $this->sendOk([], 'Added  to cart Successfully', '302');
+            $berror2 = $this->getTranslations($page_id = 'page12', $label = 'berror2', $lang);
+            return $this->sendOk([], $berror2, '302');
             
             
         } catch (\Exception $e) {

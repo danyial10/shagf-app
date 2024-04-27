@@ -649,7 +649,6 @@ class CakeController extends ApiBaseController
     {
         $country_code_id = $request->country_id ? $request->country_id : 3;
         $query = Cake::with('categories', 'addons')
-            ->where('status', 'active')
             ->where('country_code_id', $country_code_id)
             ->with('country');
         if (isset($request->s_package_name)) {
@@ -685,11 +684,81 @@ class CakeController extends ApiBaseController
         if (isset($request->s_status)) {
             $query->where('status', $request->s_status);
         }
+        
+        if($request->export == 'yes') {
+            $data = $query->get();
+            return $this->downloadPackagesList($data);
+        }
             
         $data = $query
             ->orderBy('weight', 'DESC')
+            ->where('status', 'active')
             ->paginate(15);
         return $this->sendOk($data, 'Cake  fetched Successfully', '304');
+    }
+    
+    public function downloadPackagesList($data)
+    {
+
+          return Excel::create('odds', function ($excel) use ($data) {
+            $excel->sheet('mySheet', function ($sheet) use ($data) {
+            // Define header rows
+            $headers = [
+                'A1' => 'Package ID',
+                'B1' => 'Package Name',
+                'C1' => 'Category',
+                'D1' => 'Buddies',
+                'E1' => 'Sessions',
+                'F1' => 'Price',
+                'G1' => 'Status',
+                'H1' => 'Weight',
+                'I1' => 'Created on',
+                'J1' => 'Gender',
+                'K1' => 'Expiry'
+            ];
+            
+            // Add headers to the sheet
+            foreach ($headers as $cell => $header) {
+                $sheet->cell($cell, $header);
+            }
+            
+            // Start adding data from row 2
+            $row = 2;
+            
+            // Iterate through each data item
+            foreach ($data as $value) {
+                // Retrieve values using null-safe methods
+                $packageID = $value->id ?? '';
+                $packageName = $value->title ?? '';
+                $category = $value->categories[0]->title ?? '';
+                $buddies = $value->buddies ?? '';
+                $sessions = $value->sessions ?? '';
+                $price = $value->addons[0]->price ?? '';
+                $status = $value->status ?? '';
+                $weight = $value->weight ?? '';
+                $gender = $value->gender ?? '';
+                $expiry = $value->validity_days ?? '';
+                $createdOn = $value->created_at ?? '';
+                
+                // Fill in the sheet cells
+                $sheet->cell('A' . $row, (string)$packageID);
+                $sheet->cell('B' . $row, (string)$packageName);
+                $sheet->cell('C' . $row, (string)$category);
+                $sheet->cell('D' . $row, (string)$buddies);
+                $sheet->cell('E' . $row, (string)$sessions);
+                $sheet->cell('F' . $row, (string)$price);
+                $sheet->cell('G' . $row, (string)$status);
+                $sheet->cell('H' . $row, (string)$weight);
+                $sheet->cell('I' . $row, (string)$createdOn);
+                $sheet->cell('J' . $row, (string)$gender);
+                $sheet->cell('K' . $row, (string)$expiry);
+                
+                // Increment the row counter
+                $row++;
+            }
+        });
+
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
 
     public function FullProductListFilter(Request $request)

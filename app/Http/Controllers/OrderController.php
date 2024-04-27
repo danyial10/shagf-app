@@ -908,6 +908,8 @@ class OrderController extends ApiBaseController
 
         // ->orderBy('id','DESC')
         // ->get();
+        
+        $lang = $user->userprofile->language;
 
         $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
             ->with('orderitems.product', 'orderitems.product.categories')
@@ -919,7 +921,8 @@ class OrderController extends ApiBaseController
             ->orderBy('id', 'DESC')
             ->get();
         if ($user_orders->isEmpty()) {
-            return $this->sendNotOk('There is no orders', '301');
+            $berror1 = $this->getTranslations($page_id = 'page16', $label = 'berror1', $lang);
+            return $this->sendNotOk($berror1, '301');
         }
         return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
 
@@ -946,6 +949,8 @@ class OrderController extends ApiBaseController
 
         // ->orderBy('id','DESC')
         // ->get();
+        
+        $lang = $user->userprofile->language;
 
         $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
             // ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to')
@@ -955,7 +960,8 @@ class OrderController extends ApiBaseController
             ->orderBy('id', 'DESC')
             ->get();
         if ($user_orders->isEmpty()) {
-            return $this->sendNotOk('There is no orders', '301');
+            $berror1 = $this->getTranslations($page_id = 'page16', $label = 'berror1', $lang);
+            return $this->sendNotOk($berror1, '301');
         }
         return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
 
@@ -1371,61 +1377,67 @@ class OrderController extends ApiBaseController
     public function downloadOrderList($data)
     {
         
-          //dd( $data);
-          return Excel::create('odds', function ($excel) use ($data) {
+        //dd( $data);
+        return Excel::create('odds', function ($excel) use ($data) {
             $excel->sheet('mySheet', function ($sheet) use ($data) {
-                $sheet->cell('A1', 'Invoice No');
-                $sheet->cell('B1', 'Customer Name');
-                $sheet->cell('C1', 'Customer Mobile');
-                $sheet->cell('D1', 'Customer Email');
-                $sheet->cell('E1', 'Address');
-                $sheet->cell('F1', 'Item Bought');
-                $sheet->cell('G1', 'Sales Type');
-                $sheet->cell('H1', 'Category');
-                $sheet->cell('I1', 'Trainee');
-                $sheet->cell('J1', 'Expiry Date');
-                $sheet->cell('K1', 'Trainer Name');
-                $sheet->cell('L1', 'Trainer Mobile');
-                $sheet->cell('M1', 'Trainer Email');
-                $sheet->cell('N1', 'Sessions');
-                $sheet->cell('O1', 'Purchase Date');
-                $sheet->cell('P1', 'Invoice Amount');
-                $sheet->cell('Q1', 'Discount Amount');
-                $sheet->cell('R1', 'Coupon Code');
-                $sheet->cell('S1', 'Tax');
-                $sheet->cell('T1', 'Paid Amount');
-                $sheet->cell('Q1', 'Payment Mode');
-                $k=2;
-                if (!empty($data)) {
-                    foreach ($data as $key => $value) {
-                        //if(is_array($value)) {
-                            $i=$k++;
-                        $sheet->cell('A' . $i, $value['order_id']);
-                        $sheet->cell('B' . $i, $value['user']['userprofile']['name']);
-                        $sheet->cell('C' . $i, '+' . $value['user']['countrycode']['country_code'] . $value['user']['mobileno']);
-                        $sheet->cell('D' . $i, $value['user']['email']);
-                        $sheet->cell('E' . $i, $value['address_other_details']);
-                        $sheet->cell('F' . $i, $value['orderitems'][0]['item_name']);
-                        $sheet->cell('G' . $i, "Package");
-                        $sheet->cell('H' . $i,  $value['orderitems'][0]['product']['categories'][0]['title']);
-                        $sheet->cell('I' . $i, $value['user']['userprofile']['name']);
-                        $sheet->cell('J' . $i, $value['expiry_date']);
-                        $sheet->cell('K' . $i, $value['serviceProvider']['serviceProviderProfile']['name']);
-                            $sheet->cell('L' . $i, '+' . $value['serviceProvider']['countrycode']['country_code'] . $value['serviceProvider']['mobileno']);
-                            $sheet->cell('M' . $i, $value['serviceProvider']['email']);
-                        $sheet->cell('N' . $i, $value['orderitems'][0]['product']['sessions']);
-                        $sheet->cell('O' . $i, $value['created_at']);
-                        $sheet->cell('P' . $i, $value['total_price']);
-                        $sheet->cell('Q' . $i, $value['discount_price']);
-                        $sheet->cell('R' . $i, $value['discount_code'] == '0' ? 'NA' : $value['discount_code']);
-                        $sheet->cell('S' . $i, $value['tax']);
-                        $sheet->cell('T' . $i, $value['actual_total']);
-                        $sheet->cell('Q' . $i, $value['payment_option'] == 'online-payment' ? 'Online Payment' : 'Cash on delivery');
-                        //}
-                        
-                    }
-                }
-            });
+            // Define the header row
+            $sheet->cell('A1', 'Invoice No');
+            $sheet->cell('B1', 'Customer Name');
+            $sheet->cell('C1', 'Customer Mobile');
+            $sheet->cell('D1', 'Customer Email');
+            $sheet->cell('E1', 'Address');
+            $sheet->cell('F1', 'Item Bought');
+            $sheet->cell('G1', 'Sales Type');
+            $sheet->cell('H1', 'Category');
+            $sheet->cell('I1', 'Trainee');
+            $sheet->cell('J1', 'Expiry Date');
+            $sheet->cell('K1', 'Trainer Name');
+            $sheet->cell('L1', 'Trainer Mobile');
+            $sheet->cell('M1', 'Trainer Email');
+            $sheet->cell('N1', 'Sessions');
+            $sheet->cell('O1', 'Purchase Date');
+            $sheet->cell('P1', 'Invoice Amount');
+            $sheet->cell('Q1', 'Discount Amount');
+            $sheet->cell('R1', 'Coupon Code');
+            $sheet->cell('S1', 'Tax');
+            $sheet->cell('T1', 'Paid Amount');
+            $sheet->cell('U1', 'Payment Mode');
+        
+            // Start from the second row for data
+            $rowIndex = 2;
+        
+            // Iterate through the data
+            foreach ($data as $value) {
+                // Populate the cells with data
+                $sheet->cell('A' . $rowIndex, $value->order_id ?? '');
+                $sheet->cell('B' . $rowIndex, $value->user->userprofile->name ?? '');
+                $sheet->cell('C' . $rowIndex, '+' . ($value->user->countrycode->country_code ?? '') . ($value->user->mobileno ?? ''));
+                $sheet->cell('D' . $rowIndex, $value->user->email ?? '');
+                $sheet->cell('E' . $rowIndex, $value->address_other_details ?? '');
+                $sheet->cell('F' . $rowIndex, $value->orderitems[0]->item_name ?? '');
+                $sheet->cell('G' . $rowIndex, 'Package');
+                $sheet->cell('H' . $rowIndex, $value->orderitems[0]->product->categories[0]->title ?? '');
+                $sheet->cell('I' . $rowIndex, $value->user->userprofile->name ?? '');
+                $sheet->cell('J' . $rowIndex, $value->expiry_date ?? '');
+                $sheet->cell('K' . $rowIndex, $value->serviceProvider->serviceProviderProfile->name ?? '');
+                $sheet->cell('L' . $rowIndex, '+' . ($value->serviceProvider->countrycode->country_code ?? '') . ($value->serviceProvider->mobileno ?? ''));
+                $sheet->cell('M' . $rowIndex, $value->serviceProvider->email ?? '');
+                $sheet->cell('N' . $rowIndex, (string)$value->orderitems[0]->product->sessions ?? '');
+                $sheet->cell('O' . $rowIndex, $value->created_at ?? '');
+                $sheet->cell('P' . $rowIndex, $value->total_price ?? '');
+                $sheet->cell('Q' . $rowIndex, $value->discount_price ?? '');
+                $sheet->cell('R' . $rowIndex, $value->discount_code == '0' ? 'NA' : $value->discount_code);
+                $sheet->cell('S' . $rowIndex, $value->tax ?? '');
+                $sheet->cell('T' . $rowIndex, $value->actual_total ?? '');
+                $sheet->cell('U' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
+        
+                // Increment the row index for the next iteration
+                $rowIndex++;
+            }
+        });
+
+       
+
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
 
@@ -2812,7 +2824,13 @@ class OrderController extends ApiBaseController
         $qr = $this->generateZATCAQRCode($orders);
 
         // Generate PDF
-        $pdf = PDF::loadView('pdf.order', compact('orders', 'qr'));
+        //$pdf = PDF::loadView('pdf.order', compact('orders', 'qr'));
+        
+        $data = [
+            'orders' => $orders,
+            'qr' => $qr
+        ];
+        $pdf = PDF::loadView('pdf.order', $data);
     
         // Set the directory path
         $directoryPath = 'app/public/customers/';
@@ -2831,7 +2849,7 @@ class OrderController extends ApiBaseController
         if($return) {
             return $item->invoice;
         } else {
-             return $pdf->download('invoice.pdf');
+             return $pdf->stream('invoice.pdf');
         }
        
     }

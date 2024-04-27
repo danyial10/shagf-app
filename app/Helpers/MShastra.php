@@ -41,7 +41,6 @@ class MShastra
         $json['sms']['smsid'] = $response;
         $json['sms']['err'] = $err;
         $json['sms']['mobile'] = $mobile;
-        $json['otp'] = $six_digit_random_number;
 
 
         return $json;

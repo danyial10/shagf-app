@@ -30,7 +30,6 @@ class Twilio
         $json['sms']['smsid'] = '';
         $json['sms']['err'] = '';
         $json['sms']['mobile'] = $mobileNumber;
-        $json['otp'] = $six_digit_random_number;
 
 
         return $json;

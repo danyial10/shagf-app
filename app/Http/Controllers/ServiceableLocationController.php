@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\ServiceableLocation;
 use App\Branch;
 use App\User_address;
+use App\Settings;
 
 use Illuminate\Http\Request;
 use Validator;
@@ -17,11 +18,12 @@ class ServiceableLocationController extends ApiBaseController
     public function getNearStore(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
         $address_count = User_address::where('user_id', $user->id)->count();
         Log::info("address count", [$address_count]);
-        
-        if ($address_count > 5) {
-            return  $this->sendNotOk('You can add 5 address only','308');
+        $address_limit = Settings::where('attribute_name','customer_address_limit')->first();
+        if ($address_count > $address_limit->attribute_value) {
+            return  $this->sendNotOk('You can add ' . $address_limit->attribute_value . ' address only','308');
         }
         
         $latitude=$request->latitude;
@@ -39,7 +41,8 @@ class ServiceableLocationController extends ApiBaseController
         ->first();
 
         if (!$service_location) {
-            return  $this->sendOk([], 'Sorry you selected address outside our coverage Area, Please select the address from Riyadh','308');
+            $berror1 = $this->getTranslations($page_id = 'page21', $label = 'berror1', $lang);
+            return  $this->sendOk([], $berror1,'308');
         }
         
         $branch = Branch::where('id', 15)->first();
