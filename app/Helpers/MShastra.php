@@ -25,6 +25,7 @@ class MShastra
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         $err = curl_error($ch);
         $response = curl_exec($ch);
+        Log::info('response mshastra', [$response]);
         curl_close($ch);
 
         // $ch = curl_init();
