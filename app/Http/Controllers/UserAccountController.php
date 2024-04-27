@@ -151,9 +151,19 @@ class UserAccountController extends ApiBaseController
       //return;
 		$token = null;
 		try {
-		    if (!$token = JWTAuth::attempt($credentials)) {
+		    $token = JWTAuth::attempt($credentials);
+		    if (!$token) {
+		        $credentials = [
+                    'mobileno' => $mobileno,
+                    'password' => $request->password,
+                ];
+                
+                $token = JWTAuth::attempt($credentials);
+		    }
+		    
+		    if(!$token) {
 		        $berror3 = $this->getTranslations($page_id = 'page2', $label = 'berror3', $lang);
-		        return  $this->sendNotOk($berror3,'302');  
+		        return  $this->sendNotOk($berror3,'302'); 
 		    }
 		} catch (JWTAuthException $e) {
 		    return  $this->sendNotOk('Failed to create a token','303');  
@@ -486,8 +496,7 @@ class UserAccountController extends ApiBaseController
             'mobileno' => 'required',
             'country_code_id' => 'required',
             'otp'  => 'required',
-            'password'  => 'required',
-            'language' => 'required'
+            'password'  => 'required'
          ]);
          
         $lang = $request->language ?? 'en';
@@ -562,19 +571,25 @@ class UserAccountController extends ApiBaseController
                     return $this->sendNotOk(Carbon::now() . $error5, '303');
                 }
             }
-        
-        if (!preg_match('/^.{8,}$/', $password)) {
-            $error3 = $this->getTranslations($page_id = 'page3', $label = 'error3', $lang);
-            return  $this->sendNotOk($error3,'302');
+            
+        if($request->language) {
+            if (!preg_match('/^.{8,}$/', $password)) {
+                $error3 = $this->getTranslations($page_id = 'page3', $label = 'error3', $lang);
+                return  $this->sendNotOk($error3,'302');
+            }
+            
+            $newPass = bcrypt(md5($request->password));
+        } else {
+            $newPass = bcrypt($request->password);
         }
+        
+        
         
                 
 		// if(($otp_exist->otp==$otp)&&($otp_exist->expire_at < $currentTime)){
         //     return $this->sendNotOk('OTP expired','1002');
         // }
         if($otpLog){
-
-            $newPass = bcrypt(md5($request->password));
             $user->password = $newPass;
             if($user->save())
             {
@@ -1754,6 +1769,7 @@ public function userArea($user_id){
                 'password' => 'required',
                 'email'  => 'required|email',
                 'country_code_id' 	=> 'required',
+                'language' => 'required'
              ]);
              
         $lang = $request->language ?? 'en';
@@ -1767,10 +1783,17 @@ public function userArea($user_id){
         
         $password = $request->password;
 
-        if (!preg_match('/^.{8,}$/', $password)) {
-            $error3 = $this->getTranslations($page_id = 'page3', $label = 'error3', $lang);
-            return  $this->sendNotOk($error3,'302');
+        if($request->version) {
+            if (!preg_match('/^.{8,}$/', $password)) {
+                $error3 = $this->getTranslations($page_id = 'page3', $label = 'error3', $lang);
+                return  $this->sendNotOk($error3,'302');
+            }
+            
+            $newPass = bcrypt(md5($request->password));
+        } else {
+            $newPass = bcrypt($request->password);
         }
+        
         
         //try {
         
@@ -1829,7 +1852,7 @@ public function userArea($user_id){
         $user= new User;
         $user->mobileno=$mobileno;
         $user->email=$request->email;
-        $user->password=bcrypt(md5($request->password));
+        $user->password=$newPass;
         $user->type=6;
         $user->status='unverified';
         $user->registration_step = 1;
