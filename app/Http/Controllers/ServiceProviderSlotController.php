@@ -30,7 +30,7 @@ class ServiceProviderSlotController extends ApiBaseController
         if($data->isNotEmpty()) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
-            return $this->sendNotOk('No Session available', '302');
+            return $this->sendNotOk('No Session available1', '302');
         }
     }
     
@@ -47,6 +47,7 @@ class ServiceProviderSlotController extends ApiBaseController
     }
     
     public function getSlots($order_id, Request $request) {
+        Log::info('sessions request', [$request->all(), $order_id]);
         $order = Order::find($order_id);
 
         $query = ServiceProviderSlot::where('service_provider_id', $order->service_provider_id)
@@ -69,6 +70,26 @@ class ServiceProviderSlotController extends ApiBaseController
             // }
             
             $query->where('date', $request->date);
+            $data = $query->take(15)->orderBy('time')->get();
+            
+            foreach($data as $item) {
+                $current = Carbon::now();
+                // Add 24 hours to the current time
+                $futureTime = $current->addHours(12);
+                $slot = $request->date . ' ' . $item->time;
+                
+                if($slot < $futureTime) {
+                    
+                } else {
+                    $data1[] = $item;
+                }
+            }
+
+            if($data1) {
+                return $this->sendOk($data1, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendNotOk('No Session available', '302');
+            }
             
         } else {
             $query->groupBy('date');
@@ -209,6 +230,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
         $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language ?? 'en';
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->slot_id)->first();
         $old_date = $data->date;
@@ -224,7 +246,8 @@ class ServiceProviderSlotController extends ApiBaseController
         
         // Check if the given date is before or equal to 24 hours ago
         if (Carbon::now() >= $twentyFourHoursAgo) {
-            return $this->sendNotOk('You can cancel before 24 hours only!', '302');
+            $berror1 = $this->getTranslations($page_id = 'page24', $label = 'berror1', $lang);
+            return $this->sendNotOk($berror1, '302');
         }
 
         $data->status = "cancelled";
@@ -450,7 +473,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
         if (isset($request->s_created_date_from) && isset($request->s_created_date_to)) {
-            $query->whereBetween('created_at', [$request->s_created_date_from, $request->s_created_date_to]);
+            $query->whereBetween('updated_at', [$request->s_created_date_from, $request->s_created_date_to]);
         }
         
         if (isset($request->s_scheduled_date_from) && isset($request->s_scheduled_date_to)) {
@@ -490,7 +513,9 @@ class ServiceProviderSlotController extends ApiBaseController
             $orders = $query->get();
             return $this->downloadSessionsList($orders);
         }
-        
+        // $sql = $query->toSql();
+        // $bindings = $query->getBindings();
+        // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
         $data = $query->paginate(100)->toArray();
 
         if($data) {
@@ -503,63 +528,98 @@ class ServiceProviderSlotController extends ApiBaseController
     public function downloadSessionsList($data)
     {
         
-          //dd( $data);
-          return Excel::create('odds', function ($excel) use ($data) {
+        //dd( $data);
+        return Excel::create('odds', function ($excel) use ($data) {
             $excel->sheet('mySheet', function ($sheet) use ($data) {
-                $sheet->cell('A1', 'Session ID');
-                $sheet->cell('B1', 'Customer Name');
-                $sheet->cell('C1', 'Customer Mobile');
-                $sheet->cell('D1', 'Customer Email');
-                $sheet->cell('E1', 'Address');
-                $sheet->cell('F1', 'Package');
-                $sheet->cell('G1', 'Invoice No');
-                $sheet->cell('H1', 'Category');
-                $sheet->cell('I1', 'Trainee');
-                $sheet->cell('J1', 'Expiry Date');
-                $sheet->cell('K1', 'Trainer Name');
-                $sheet->cell('L1', 'Trainer Mobile');
-                $sheet->cell('M1', 'Trainer Email');
-                $sheet->cell('N1', 'Invoice Date');
-                $sheet->cell('O1', 'Created Date');
-                $sheet->cell('P1', 'Scheduled Date');
-                $sheet->cell('Q1', 'Total Sessions');
-                $sheet->cell('R1', 'Remaining Sessions');
-                $sheet->cell('S1', 'Status');
-                $sheet->cell('T1', 'ETA');
-                $sheet->cell('U1', 'Rating');
-                $sheet->cell('V1', 'Comments');
-                $k=2;
-                if (!empty($data)) {
-                    foreach ($data as $key => $value) {
-                        //if(is_array($value)) {
-                            $i=$k++;
-                            $sheet->cell('A' . $i, $value->id);
-                            $sheet->cell('B' . $i, $value['order']['user']['userprofile']['name']);
-                            $sheet->cell('C' . $i, '+' . $value['order']['user']['countrycode']['country_code'] . $value['order']['user']['mobileno']);
-                            $sheet->cell('D' . $i, $value['order']['user']['email']);
-                            $sheet->cell('E' . $i, $value['order']['address_other_details']);
-                            $sheet->cell('F' . $i, $value['order']['orderitems'][0]['item_name']);
-                            $sheet->cell('G' . $i, $value['order']['order_id']);
-                            $sheet->cell('H' . $i,  $value['order']['orderitems'][0]['product']['categories'][0]['title']);
-                            $sheet->cell('I' . $i, $value['order']['user']['userprofile']['name']);
-                            $sheet->cell('J' . $i, $value['order']['expiry_date']);
-                            $sheet->cell('K' . $i, $value['order']['serviceProvider']['serviceProviderProfile']['name']);
-                            $sheet->cell('L' . $i, '+' . $value['order']['serviceProvider']['countrycode']['country_code'] . $value['order']['serviceProvider']['mobileno']);
-                            $sheet->cell('M' . $i, $value['order']['serviceProvider']['email']);
-                            $sheet->cell('N' . $i, $value['order']['date_of_purchase']);
-                            $sheet->cell('O' . $i, $value['created_at']);
-                            $sheet->cell('P' . $i, $value['date'] . ' at ' . $value['time']);
-                            $sheet->cell('Q' . $i, $value['order']['orderitems'][0]['product']['sessions']);
-                            $sheet->cell('R' . $i, $value['order']['orderitems'][0]['product']['sessions'] - count($value['order']['sessions']));
-                            $sheet->cell('S' . $i, $value['status']);
-                            $sheet->cell('T' . $i, 'NA');
-                            $sheet->cell('U' . $i, $value['rating']);
-                            $sheet->cell('V' . $i, $value['comments']);
-                        //}
-                        
-                    }
-                }
-            });
+            // Define header rows
+            $headers = [
+                'A1' => 'Session ID',
+                'B1' => 'Customer Name',
+                'C1' => 'Customer Mobile',
+                'D1' => 'Customer Email',
+                'E1' => 'Address',
+                'F1' => 'Package',
+                'G1' => 'Invoice No',
+                'H1' => 'Category',
+                'I1' => 'Trainee',
+                'J1' => 'Expiry Date',
+                'K1' => 'Trainer Name',
+                'L1' => 'Trainer Mobile',
+                'M1' => 'Trainer Email',
+                'N1' => 'Invoice Date',
+                'O1' => 'Created Date',
+                'P1' => 'Scheduled Date',
+                'Q1' => 'Total Sessions',
+                'R1' => 'Remaining Sessions',
+                'S1' => 'Status',
+                'T1' => 'ETA',
+                'U1' => 'Rating',
+                'V1' => 'Comments',
+            ];
+            
+            // Add headers to the sheet
+            foreach ($headers as $cell => $header) {
+                $sheet->cell($cell, $header);
+            }
+            
+            // Start adding data from row 2
+            $row = 2;
+            
+            // Iterate through each data item
+            foreach ($data as $value) {
+                // Retrieve values using null coalescing operators
+                $sessionId = $value->id ?? '';
+                $customerName = $value->order->user->userprofile->name ?? '';
+                $customerMobile = '+' . ($value->order->user->countrycode->country_code ?? '') . ($value->order->user->mobileno ?? '');
+                $customerEmail = $value->order->user->email ?? '';
+                $address = $value->order->address_other_details ?? '';
+                $package = $value->order->orderitems[0]->item_name ?? '';
+                $invoiceNo = $value->order->order_id ?? '';
+                $category = $value->order->orderitems[0]->product->categories[0]->title ?? '';
+                $traineeName = $value->order->user->userprofile->name ?? '';
+                $expiryDate = $value->order->expiry_date ?? '';
+                $trainerName = $value->order->serviceProvider->serviceProviderProfile->name ?? '';
+                $trainerMobile = '+' . ($value->order->serviceProvider->countrycode->country_code ?? '') . ($value->order->serviceProvider->mobileno ?? '');
+                $trainerEmail = $value->order->serviceProvider->email ?? '';
+                $invoiceDate = $value->order->date_of_purchase ?? '';
+                $createdDate = $value->created_at ?? '';
+                $scheduledDate = $value->date . ' at ' . $value->time ?? '';
+                $totalSessions = $value->order->orderitems[0]->product->sessions ?? '';
+                $remainingSessions = ($value->order->orderitems[0]->product->sessions ?? 0) - count($value->order->sessions ?? []);
+                $status = $value->status ?? '';
+                $eta = 'NA';
+                $rating = $value->rating ?? '';
+                $comments = $value->comments ?? '';
+                
+                // Fill in the sheet cells
+                $sheet->cell('A' . $row, (string)$sessionId);
+                $sheet->cell('B' . $row, (string)$customerName);
+                $sheet->cell('C' . $row, (string)$customerMobile);
+                $sheet->cell('D' . $row, (string)$customerEmail);
+                $sheet->cell('E' . $row, (string)$address);
+                $sheet->cell('F' . $row, (string)$package);
+                $sheet->cell('G' . $row, (string)$invoiceNo);
+                $sheet->cell('H' . $row, (string)$category);
+                $sheet->cell('I' . $row, (string)$traineeName);
+                $sheet->cell('J' . $row, (string)$expiryDate);
+                $sheet->cell('K' . $row, (string)$trainerName);
+                $sheet->cell('L' . $row, (string)$trainerMobile);
+                $sheet->cell('M' . $row, (string)$trainerEmail);
+                $sheet->cell('N' . $row, (string)$invoiceDate);
+                $sheet->cell('O' . $row, (string)$createdDate);
+                $sheet->cell('P' . $row, (string)$scheduledDate);
+                $sheet->cell('Q' . $row, (string)$totalSessions);
+                $sheet->cell('R' . $row, (string)$remainingSessions);
+                $sheet->cell('S' . $row, (string)$status);
+                $sheet->cell('T' . $row, (string)$eta);
+                $sheet->cell('U' . $row, (string)$rating);
+                $sheet->cell('V' . $row, (string)$comments);
+                
+                // Increment the row counter
+                $row++;
+            }
+        });
+
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
     

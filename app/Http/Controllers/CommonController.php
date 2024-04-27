@@ -2308,6 +2308,7 @@ class CommonController extends ApiBaseController
                     break;
                 case(\App\SettingsSmsProvider::XPRESS_SMS):
                     $response = (new \App\Helpers\XpressSms)->sendTxSMS($country_code.$mobileno);
+                    
                     break;
                 case(\App\SettingsSmsProvider::TWILIO):
                     $response = (new \App\Helpers\Twilio)->sendTxSMS($params);
@@ -2373,7 +2374,7 @@ class CommonController extends ApiBaseController
         
         if($data['email']) {
             try {
-                $mail_sent = Mail::send(new SendTransactionMail($params));
+                // $mail_sent = Mail::send(new SendTransactionMail($params));
                 Log::info("mail sent", [$mail_sent]);
             } catch (\Exception $e) {
                 Log::info("mail sent error", [$e->getMessage()]);  

@@ -20,16 +20,22 @@ class CustomerController extends ApiBaseController
     public function updateName(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
+        
         if (filter_var($request->name, FILTER_VALIDATE_EMAIL)){ 
             $user->email = $request->name;
             $user->save();
-            return  $this->sendResponse('email updated successfully', '200');
+            
+            $bsuccess1 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess1', $lang);
+            return  $this->sendResponse($bsuccess1, '200');
         }
         
         $user->userprofile()->update([
            "name" => $request->name
         ]);
-        return  $this->sendResponse('Name updated successfully', '200');
+        
+        $bsuccess2 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess2', $lang);
+        return  $this->sendResponse($bsuccess2, '200');
 
     }
     public function updateEmail(Request $request)

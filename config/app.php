@@ -178,7 +178,6 @@ return [
         App\Providers\RouteServiceProvider::class,
         Barryvdh\Cors\ServiceProvider::class,
         'Maatwebsite\Excel\ExcelServiceProvider',
-        Barryvdh\DomPDF\ServiceProvider::class,
         Rahulreghunath\Textlocal\ServiceProvider::class,
         SimpleSoftwareIO\QrCode\QrCodeServiceProvider::class
     ],
@@ -232,7 +231,6 @@ return [
         'JWTAuth' => 'Tymon\JWTAuth\Facades\JWTAuth',
         'JWTFactory' => 'Tymon\JWTAuth\Facades\JWTFactory',
         'Excel' => 'Maatwebsite\Excel\Facades\Excel',
-        'PDF' => Barryvdh\DomPDF\Facade::class,
         'QrCode' => SimpleSoftwareIO\QrCode\Facades\QrCode::class
     ],
 

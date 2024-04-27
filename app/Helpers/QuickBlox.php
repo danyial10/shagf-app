@@ -115,12 +115,9 @@ class QuickBlox
 
             //end of QB-token
 
-            $data = [
-                "session_response" => $sessionResponse,
-                "user_response" => $userResponse
-            ];
+            $sessionResponse['session']['user_id'] = $userResponse['user']['id'];
 
-            return $data;
+            return $sessionResponse;
         }
 
     }
