@@ -1459,7 +1459,8 @@ class CakeCategoryController extends ApiBaseController
     
     public function listCakesByCategoryAndStore(Request $request, $id, $branchId)
     {
-        // $user = JWTAuth::parseToken()->toUser();
+        $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language ?? 'en';
         // $user_gender = $user->userprofile->gender;
         $store = Branch::with(['city', 'city.country'])->find($branchId);
         
@@ -1559,8 +1560,9 @@ class CakeCategoryController extends ApiBaseController
 
 
         if (empty($cakes['data'])) {
-            return  $this->sendNotOk('No Products Under this category', '305');
+            $berror3 = $this->getTranslations($page_id = 'page12', $label = 'berror3', $lang) ?? 'No Products Under this category';
+            return  $this->sendNotOk($berror3, '305');
         }
-        return  $this->sendOk($cakes, 'Cakes fetched Successfully', '304');
+        return  $this->sendOk($cakes, 'packages fetched Successfully', '304');
     }
 }

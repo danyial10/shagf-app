@@ -8,27 +8,29 @@
 		<style>
             @font-face {
                 font-family: 'amiri';
-                src: url('Amiri-Regular.ttf') format('truetype');
+                src: url('NotoSansArabic-Regular.ttf') format('truetype');
                 font-weight: normal;
                 font-style: normal;
             }
+
+            .ar { 
+                font-family: amiri, sans-serif; 
+            }
 			body {
-			    font-family: 'amiri', sans-serif;
+			    font-weight: normal;
 				text-align: left;
 				color: #777;
 				font-size:15px;
 			}
 
-			body h1 {
-				font-weight: 300;
+			h1,h2, .heading {
 				margin-bottom: 0px;
 				padding-bottom: 0px;
 				color: #000;
 				text-align: left;
 			}
 
-			body h3 {
-				font-weight: 300;
+			h3 {
 				margin-top: 10px;
 				margin-bottom: 20px;
 				font-style: italic;
@@ -69,7 +71,6 @@
 			.invoice-box table tr.information td:nth-child(3),
 			.invoice-box table tr.information td:nth-child(4){
 				text-align: right;
-				font-weight: bold;
 			}
 
 			.invoice-box table tr.top table td {
@@ -89,7 +90,6 @@
 			.invoice-box table tr.heading td {
 				background: #eee;
 				border-bottom: 1px solid #ddd;
-				font-weight: bold;
 				text-align:left;
 			}
 
@@ -107,13 +107,9 @@
 
 			.invoice-box table tr.total td:nth-child(7) {
 				border-top: 2px solid #eee;
-				font-weight: bold;
 			}
 			td.right {
 			    text-align:right !important;
-			}
-			.arabic {
-			    font-family: 'amiri';
 			}
 
 			@media only screen and (max-width: 600px) {
@@ -144,10 +140,12 @@
 								</td>
 
 								<td class="right">
-								    <h2>VAT INVOICE</h2>
-									Invoice No : {{$orders[0]->order_id}}<br />
-									Date of Invoice : {{$orders[0]->date_of_purchase}}<br />
-									VAT Registration No : 302263385700003	
+								    <h2>VAT INVOICE <span class="ar">الفاتورة	</span></h2>
+									Invoice No / <span class="ar"> رقم الفاتورة</span> : {{$orders[0]->order_id}} : 
+									<br />
+									Date of Invoice / <span class="ar">تاريخ الفاتورة</span> : {{$orders[0]->date_of_purchase}}
+									<br>
+									VAT Registration No /  <span class="ar">رقم السجل الضريبي</span>	 : 302263385700003
 								</td>
 							</tr>
 						</table>
@@ -159,21 +157,35 @@
 						<table>
 							<tr>
 								<td>
-								    <h2>From</h2>
-									Name :  Shagf<br />
-									Address : Riyadh, KSA<br />
+								    <h2>From / <span class="ar">من</span></h2>
+									Name / <span class="ar">اسم الشركة</span> :  Shagf شغف
+								    <br>
+									Address / <span class="ar">العنوان</span> : Riyadh, KSA : 
+                                    <br>
+                                    
+									Mobile / <span class="ar"> رقم الجوال</span> : +966551309323 
 									
 									
-									Mobile : +966551309323<br />
-									Email : info@shagfapp.com<br />
+									<br />
+									
+									Email / <span class="ar"> البريد الالكتروني</span> : info@shagfapp.com
+									
 								</td>
 
 								<td class="right">
-								    <h2>Bill the customer</h2>
-									Name : {{$orders[0]->user->userprofile->name}}<br />
-									Address : {{$orders[0]->address_other_details}}<br />
-									Mobile : +{{$orders[0]->user->countrycode->country_code}} {{$orders[0]->user->mobileno}}<br />
-									Email : {{$orders[0]->user->email}}<br />
+								    <h2>Bill the customer / فاتورة العميل</h2>
+									Name / <span class="ar">اسم العميل</span> : {{$orders[0]->user->userprofile->name}} 
+									
+									<br />
+									Address / <span class="ar"> العنوان</span> : {{$orders[0]->address_other_details}} 
+									
+									<br />
+									Mobile / <span class="ar">رقم الجوال</span> : +{{$orders[0]->user->countrycode->country_code}} {{$orders[0]->user->mobileno}} 
+									
+									<br />
+									Email / <span class="ar">  البريد الالكتروني</span> : {{$orders[0]->user->email}} 
+									
+									<br />
 								</td>
 							</tr>
 						</table>
@@ -181,20 +193,20 @@
 				</tr>
 
 				<tr class="heading">
-				    <td>Sn</td>
-					<td>Description</td>
-					<td>Starting Date</td>
-					<td>Expiry Date</td>
-					<td>No. of sessions </td>
-					<td>Unit Price <br>(SAR)</td>
-					<td>Amount <br>Excl. VAT (SAR)</td>
+				    <td>Sn<br><span class="ar"></span></td>
+					<td>Description<br><span class="ar">الو صف</span></td>
+					<td>Starting Date<br><span class="ar">تاريخ البداية </span></td>
+					<td>Expiry Date<br><span class="ar">تاريخ النهاية </span></td>
+					<td>No. of sessions <br><span class="ar">عدد الجلسات</span></td>
+					<td>Unit Price (SAR)<br><span class="ar">المبلغ</span></td>
+					<td>Amount <br>Excl. VAT (SAR)<br><span class="ar">المبلغ بدون الضريبة</span></td>
 				</tr>
                 @foreach ($orders as $order)
                 @foreach ($order->orderitems as $orderitem)
                 @foreach ($orderitem->order_item_addon_relation as $singleOption)
 				<tr class="item">
 				    <td>{{ $loop->index + 1 }}</td>
-					<td>{{$orderitem->item_name}}</td>
+					<td>{{$orderitem->product->title}} / {{$orderitem->product->title_ar}}</td>
                     <td>{{$order->date_of_purchase}}</td>
                     <td>{{$order->expiry_date}}</td>
                     <td>{{$orderitem->product->sessions}}</td>
@@ -206,33 +218,43 @@
                 @endforeach
 
                 <tr class="information right">
-				    <td colspan="2"><br><br><strong>Payment Details : </strong><br>{{isset($orders[0]->paymentDetails->tracking_id) ? $orders[0]->paymentDetails->tracking_id : 'Promo Package'}}</td>
+				    <td colspan="2"><br><br><strong>Payment Details / <span class="ar">تفاصيل الدفع</span> : </strong><br>{{isset($orders[0]->paymentDetails->tracking_id) ? $orders[0]->paymentDetails->tracking_id : 'Promo Package'}}  
+				    
+				    </td>
 				    <td></td>
-					<td colspan="3"><br><br>Gross Total</td>
-					<td><br><br>{{$orders[0]->total_price}}</td>
+					<td colspan="3"><br><br>Gross Total / <span class="ar">الإجمالي</span></td>
+					<td><br><br>{{$orders[0]->total_price}} 
+					
+					</td>
 				</tr>
 				<tr class="information right">
-				    <td colspan="2"><strong>Paid Amount : </strong><br>{{$orders[0]->total_price}}</td>
+				    <td colspan="2"><strong>Paid Amount / <span class="ar"> المبلغ المدفوع</span> : </strong><br>{{$orders[0]->total_price}}
+				    
+				    </td>
 				    <td></td>
-					<td colspan="3">Less: Discount</td>
-					<td>{{round($orders[0]->discount_price, 2)}}</td>
+					<td colspan="3">Less: Discount / <span class="ar">مقدار الخصم</span></td>
+					<td>{{round($orders[0]->discount_price, 2)}} 
+					
+					</td>
 				</tr>
 				<tr class="information right">
-				    <td colspan="2"><strong>Payment Method : </strong><br>Online Payment</td>
+				    <td colspan="2"><strong>Payment Method / <span class="ar">طريقة الدفع</span> : </strong><br>Online Payment 
+				    
+				    </td>
 				    <td></td>
-					<td colspan="3">Net Amount Due Exclusive VAT (SAR)</td>
+					<td colspan="3">Net Amount Due Exclusive VAT (SAR) <br><span class="ar">المبلغ المستحق بدون ضريبة القيمة المضافة</span></td>
 					<td>{{$orders[0]->actual_total - $orders[0]->discount_price}}</td>
 				</tr>
 				<tr class="information right">
 				    <td colspan="2"></td>
 				    <td></td>
-					<td colspan="3">VAT Amount (15%)</td>
+					<td colspan="3">VAT Amount (15%) <br><span class="ar">ضريبة القيمة المضافة (٪15)</span></td>
 					<td>{{$orders[0]->tax}}</td>
 				</tr>
 				<tr class="information right">
 				    <td colspan="2"><img src="{!! $qr !!}" width="100"></td>
 				    <td></td>
-					<td colspan="3"><strong>Amount Due Inclusive VAT (SAR)</strong></td>
+					<td colspan="3"><strong>Amount Due Inclusive VAT (SAR)<br><span class="ar"> المبلغ المستحق مع ضريبة القيمة المضافة</span></strong></td>
 					<td>{{$orders[0]->total_price}}</td>
 				</tr>
 			</table>

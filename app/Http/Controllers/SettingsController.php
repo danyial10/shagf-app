@@ -1037,7 +1037,7 @@ public function updateAndroidVersion(Request $request)
             'mobile_screenshot' =>  'img/mobile-app.png',
             'language_changed' => 'yes',
             'store_id' => 15,
-            'enable_customer_care_chat' => 'no',
+            'enable_customer_care_chat' => 'yes',
             'currency' => 'SAR',
             'currency_ar' => 'ريال',
             'footer' => 'no'
@@ -1191,6 +1191,46 @@ public function updateAndroidVersion(Request $request)
 
         return  $this->sendOk([],$message,'302');
     }
+    
+    public function settings() {
+        $data    =  Settings::get();
+        if(!$data){
+            return $this->sendNotOk('No settings found', '302');
+        }
+        
+        foreach ($data as $item) {
+            if ($item['attribute_name'] === 'customer_address_limit') {
+                $settings['customer_address_limit'] = $item['attribute_value'];
+                break;
+            }
+        }
+        return $this->sendOk($settings, 'settings fetched successfully.','301');
+    }
+    
+    public function updateSettings(Request $request) {
+
+        $validator = Validator::make($request->all(), [
+            'customer_address_limit'  => 'required',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+        
+        if($request->customer_address_limit) {
+            $data = Settings::where('attribute_name','customer_address_limit')->first();
+            
+            $data->attribute_value = $request->customer_address_limit;
+            $saved = $data->save();
+            
+            if($saved){
+                return $this->sendOk($saved, 'Updated successfully.','301');
+            }
+        }
+        
+        
+
+     }
 
     
 

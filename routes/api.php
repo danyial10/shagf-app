@@ -117,6 +117,7 @@ Route::prefix('customer')->group(function() {
         Route::post('add-address', 'UserAddressController@addAddress');
         Route::get('my-address', 'UserAddressController@listAllAddress');
         Route::post('update-address/{id}', 'UserAddressController@updateAddress');
+        Route::get('delete-address/{id}', 'UserAddressController@deleteAddress');
         
         // My Bookings
         Route::get('ongoing-orders', 'OrderController@listOnGoingOrders');
@@ -451,6 +452,10 @@ Route::prefix('admin')->group( function () {
     Route::post('/add-service-location', 'ServiceableLocationController@store');
     Route::post('/update-service-location/{id}', 'ServiceableLocationController@update');
     Route::get('/service-location/{id}', 'ServiceableLocationController@show');
+    
+    // settings
+    Route::get('/settings', 'SettingsController@settings');
+    Route::post('/update-settings', 'SettingsController@updateSettings');
     
     // Service Providers
     Route::get('service-providers', 'ServiceProviderController@adminServiceProviders');

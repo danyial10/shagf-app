@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\User_address;
 use App\Settings;
 use App\Branch;
-
+use App\ServiceProviderSlot;
 use DB;
 use JWTAuth;
 use Validator;
@@ -356,40 +356,40 @@ class UserAddressController extends ApiBaseController
      * @param  \App\User_address  $user_address
      * @return \Illuminate\Http\Response
      */
-    public function deleteAddress($id)
-    {
-        $user = JWTAuth::parseToken()->toUser(); 
-        $user_address=$user->user_address;
-        $address = User_address::find($id);
+    // public function deleteAddress($id)
+    // {
+    //     $user = JWTAuth::parseToken()->toUser(); 
+    //     $user_address=$user->user_address;
+    //     $address = User_address::find($id);
        
-        if($user_address->contains($address))
-        {
-            if($address->is_default=="yes"){
-                if( $address->delete()){
-                    $default_address = User_address::where('user_id',$user->id)
-                    ->orderBy('id', 'DESC')->first();
+    //     if($user_address->contains($address))
+    //     {
+    //         if($address->is_default=="yes"){
+    //             if( $address->delete()){
+    //                 $default_address = User_address::where('user_id',$user->id)
+    //                 ->orderBy('id', 'DESC')->first();
                    
-                    if($default_address){
-                        $default_address->is_default="yes";
-                        $default_address->save();
-                    }
+    //                 if($default_address){
+    //                     $default_address->is_default="yes";
+    //                     $default_address->save();
+    //                 }
                  
-                    return  $this->sendResponse('Address Deleted Successfully','301'); 
-                } 
-            }else{
+    //                 return  $this->sendResponse('Address Deleted Successfully','301'); 
+    //             } 
+    //         }else{
 
-                if( $address->delete()){
+    //             if( $address->delete()){
                    
                  
-                    return  $this->sendResponse('Address Deleted Successfully','301');
-                }
+    //                 return  $this->sendResponse('Address Deleted Successfully','301');
+    //             }
 
-            }
+    //         }
            
-            return  $this->sendResponse('We cant Process Your request','301'); 
-        }
-        return  $this->sendNotOk('You are not autherised to delete the address','302');   
-        }
+    //         return  $this->sendResponse('We cant Process Your request','301'); 
+    //     }
+    //     return  $this->sendNotOk('You are not autherised to delete the address','302');   
+    //     }
         
 
        
@@ -480,6 +480,29 @@ class UserAddressController extends ApiBaseController
         }
         //$user_address['store_id'] = 1;
         return  $this->sendOk($user_address->toArray(),'Address fetched Successfully','302');
+    }
+    
+    public function deleteAddress($id)
+    {   
+        $user = JWTAuth::parseToken()->toUser(); 
+        $lang = $user->userprofile->language;
+
+        $user_address = User_address::where('id',$id)->where('user_id',$user->id)->first();
+        if(!$user_address)
+        {
+            return  $this->sendNotOk('No Access','301');
+        }
+        
+        $count_sessions = ServiceProviderSlot::where('address_id', $id)->count();
+        if($count_sessions > 0) {
+            $berror1 = $this->getTranslations($page_id = 'page22', $label = 'berror1', $lang);
+            return  $this->sendNotOk($berror1,'301');
+        }
+        
+        
+        $user_address->delete();  
+        $bsuccess1 = $this->getTranslations($page_id = 'page22', $label = 'bsuccess1', $lang);
+        return  $this->sendOk($user_address, $bsuccess1,'302');
     }
 
     public function updateAddress(Request $request, $id)

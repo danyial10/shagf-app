@@ -69,16 +69,18 @@ class UserAccountController extends ApiBaseController
 
 
     public function userLogin(Request $request){
-        
+        Log::info('request login', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'password'  => 'required',
             
          ]);
+         
+         $lang = $request->language ?? 'en';
  
          if($validator->fails())
          {
-             
-             return  $this->sendError('Validation Failed',$validator->messages());
+             $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);
+             return  $this->sendError($error1, $validator->messages());
 
          }
          
@@ -95,7 +97,7 @@ class UserAccountController extends ApiBaseController
                 'email' => $mobileno,
                 'password' => $request->password,
             ];
-            $credentials = $request->only('email', 'password');
+            //$credentials = $request->only('email', 'password');
         } else {
             
             $firstNumber = substr($request->mobileno, 0, 1);
@@ -109,20 +111,21 @@ class UserAccountController extends ApiBaseController
             $user = User::where('mobileno', $mobileno)
                 ->where('country_code_id', $request->country_code_id)
                 ->where('type', 6)
-                ->where('status', '!=','deleted')
+                ->where('status', '<>','deleted')
                 ->where('status', '<>','unverified')
                 ->first();
             
             $credentials = [
                 'mobileno' => $mobileno,
-                'password' => $request->password,
+                'password' => md5($request->password),
             ];
-           $credentials = $request->only('mobileno', 'password');
+           //$credentials = $request->only('mobileno', 'password');
             
         }
         
         if(!$user){
-              return  $this->sendNotOk('Account not found','309');
+            $berror2 = $this->getTranslations($page_id = 'page2', $label = 'berror2', $lang);
+            return  $this->sendNotOk($berror2,'309');
            }
         if($user->type != '6'){
             return  $this->sendNotOk('No permission','304');  
@@ -136,16 +139,31 @@ class UserAccountController extends ApiBaseController
     //    if($user->status == 'deleted'){
     //     return  $this->sendNotOk('No permission','304');  
     //    }
+    
        if($user->status == 'inactive'){
           return  $this->sendNotOk('You can login after approving the credintials','305');
        }
 
       
       $credentials['type']=6;
+      
+      Log::info('jwt cred array ', [$credentials]);
+      //return;
 		$token = null;
 		try {
-		    if (!$token = JWTAuth::attempt($credentials)) {
-		        return  $this->sendNotOk('Incorrect Mobile number or Password','302');  
+		    $token = JWTAuth::attempt($credentials);
+		    if (!$token) {
+		        $credentials = [
+                    'mobileno' => $mobileno,
+                    'password' => $request->password,
+                ];
+                
+                $token = JWTAuth::attempt($credentials);
+		    }
+		    
+		    if(!$token) {
+		        $berror3 = $this->getTranslations($page_id = 'page2', $label = 'berror3', $lang);
+		        return  $this->sendNotOk($berror3,'302'); 
 		    }
 		} catch (JWTAuthException $e) {
 		    return  $this->sendNotOk('Failed to create a token','303');  
@@ -164,13 +182,47 @@ class UserAccountController extends ApiBaseController
 
             if($currentUser->status=="unverified")
             {
-                return  $this->sendOk($currentUser,'User is not verified','304');  
+                $berror4 = $this->getTranslations($page_id = 'page2', $label = 'berror4', $lang) ?? 'User is inactive, please contact customer care';
+                return  $this->sendOk($currentUser,$berror4,'304');  
             }
         //$user = User::where('type', 6)->find($currentUser->id);
       
         $user_profile = User_profile::where('user_id', $user->id)->first();
         $user_profile->language = $request->language;
         $user_profile->save();
+        
+        // qblox
+            Log::info('qblox initi');
+            // Check qblox module is active
+            $quickBloxActive = SettingsModule::query()
+                ->where('name', 'quickblox')
+                ->where('status', 'inactive')->first();
+
+            if ($quickBloxActive) {
+                try {
+                    // check user already registered on qblox
+                    $qbID = UserExternal::where('user_id',$user->id)->first();
+                    if($qbID) {
+                        Log::info('qblox login');
+                        $data = (new QuickBlox())->userLogin($user);
+                        Log::info('qblox login data', [$data]);
+                        
+                        
+                    } else {
+                        Log::info('qblox create');
+                        $data = (new QuickBlox())->createUser($user);
+                        Log::info('qblox login data', [$data]);
+                    }
+                    
+                } catch (\Exception $e) {
+                    logger()->error($e->getMessage(), ["exception" => $e]);
+                }
+            }
+
+            $user['qbToken'] = isset($data['session']['token']) ? $data['session']['token'] : null;
+        
+            $user['qbID'] = isset($data['session']['user_id']) ? $data['session']['user_id'] : null;
+            Log::info('qblox login user', [$user]);
       
 		return response()->json([
 		    
@@ -178,7 +230,7 @@ class UserAccountController extends ApiBaseController
                 'statuscode'    => '402',
                 'message' => 'user logged in successfully',
                 'token' => $token,
-                'data'    => $user,
+                'data'    => $user
 		   
         ]);
         }
@@ -238,15 +290,25 @@ class UserAccountController extends ApiBaseController
     public function forgotPassword(Request $request)
     {
             $validator = Validator::make($request->all(), [
-            //'mobileno' => 'required|digits_between:9,10',
-            //'country_code_id'  => 'required',
-            
+            'mobileno' => 'required',
+            'country_code_id'  => 'required',
+            'mode' => 'required',
+            'language' => 'required'
          ]);
+         
+         $lang = $request->language ?? 'en';
+         
+        
+        //  Log::info('{{base_url}}customer/forgot-password translations', [$translations]);
+         
+         Log::info('{{base_url}}customer/forgot-password request', [$request->all()]);
  
          if($validator->fails())
          {
+            // Log::info("{{base_url}}customer/forgot-password validation errors", [$validator->messages()]);
+            $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);
              
-             return  $this->sendError('Validation Failed',$validator->messages());
+            return  $this->sendError($error1, $validator->messages());
 
          }
          
@@ -273,6 +335,11 @@ class UserAccountController extends ApiBaseController
              ->where('status', '!=','unverified')
             ->first();
             
+            if(!$user) {
+                $error2 = $this->getTranslations($page_id = 'page3', $label = 'error2', $lang);
+                return  $this->sendNotOk($error2,'302');
+            }
+            
             $mobile = $user->mobileno;
          } else if($request->mode == "email") {
              $user = User::where('email',$request->email)
@@ -291,10 +358,6 @@ class UserAccountController extends ApiBaseController
          
 
          
-         if(!$user)
-         {
-             return  $this->sendNotOk('Customer is not registered','308'); 
-         }
          if($user->status=="active")
          {
             $smsProvider = $country_codes_details->smsProvider;
@@ -341,16 +404,19 @@ class UserAccountController extends ApiBaseController
             {
                 try {
 
-                $mail_sent = Mail::send(new RegisterOtp( $user->email, $response['otp']));
-                    Log::info("mail sent", [$mail_sent]);
+                //$mail_sent = Mail::send(new RegisterOtp( $user->email, $response['otp']));
+                    Log::info("mail sent");
                 } catch (\Exception $e) {
                     Log::info( $e->getMessage());  
                 }
+                
+                $success1 = $this->getTranslations($page_id = 'page3', $label = 'success1', $lang);
+                
                 return response()->json([
                     'status' => 'ok',
                     'statuscode' => '305',
-                    'message' => 'OTP sent successfully',
-                    'data' => $response['sms']
+                    'message' => $success1,
+                    'data' => $response
                    
                 ]);
             }
@@ -427,23 +493,41 @@ class UserAccountController extends ApiBaseController
     {
         Log::info("password change request", [$request->all()]);
         $validator = Validator::make($request->all(), [
+            'mobileno' => 'required',
+            'country_code_id' => 'required',
             'otp'  => 'required',
-            'password'  => 'required',
+            'password'  => 'required'
          ]);
+         
+        $lang = $request->language ?? 'en';
  
          if($validator->fails())
          {
-             
-             return  $this->sendError('Validation Failed',$validator->messages());
+            $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);
+                
+             return  $this->sendError($error1,$validator->messages());
 
          }
+         
+          $password = $request->password;
+
+        
 
         $otp=$request->otp;
+        
+        $firstNumber = substr($request->mobileno, 0, 1);
+             if($firstNumber== "0"){
+                 $mobileno =  ltrim($request->mobileno, $request->mobileno[0]); 
+             }else{
+                 
+                 $mobileno=$request->mobileno;
+             }
 
         if(isset($request->mobileno)) {
-            $user = User::where('mobileno',$request->mobileno)
+            $user = User::where('mobileno',$mobileno)
             ->where('country_code_id', $request->country_code_id)
             ->where('status', '!=','deleted')
+            ->where('status', '!=','unverified')
             ->where('type', 6)
             ->first();
         } else {
@@ -454,8 +538,8 @@ class UserAccountController extends ApiBaseController
         }
         
         if(!$user){
-            
-            return $this->sendNotOk('Invalid User','303');
+            $error2 = $this->getTranslations($page_id = 'page3', $label = 'error2', $lang);
+            return $this->sendNotOk($error2,'303');
         }
         
         $country_code = $user->country_code_id;
@@ -466,9 +550,7 @@ class UserAccountController extends ApiBaseController
         $country_codes_details = Country_code::find($country_code);
         $smsProvider = $country_codes_details->smsProvider;
 
-        if($mobile == '8606478885' && $otp_sms == '1234') {
-            
-        } else {
+        
             if ($smsProvider == SettingsSmsProvider::MSG91) {
                 $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobile, $country_code ,$otp);
     
@@ -478,24 +560,36 @@ class UserAccountController extends ApiBaseController
             } else {
                 Log::info("otp", [$country_codes_details->country_code.$mobile]);
                 $otpLog = Otp_log::where('phone', $country_codes_details->country_code.$mobile)->latest()->first();
-    
+                
                 if ($otpLog->otp != $otp_sms || $otpLog->otp != $otp_email) {
-                    return $this->sendNotOk('Invalid OTP', '303');
+                    $error4 = $this->getTranslations($page_id = 'page3', $label = 'error4', $lang);
+                    return $this->sendNotOk($error4, '303');
                 }
     
                 if ($otpLog->expire_at < Carbon::now()) {
-                    return $this->sendNotOk('OTP Expired', '303');
+                    $error5 = $this->getTranslations($page_id = 'page3', $label = 'error5', $lang);
+                    return $this->sendNotOk(Carbon::now() . $error5, '303');
                 }
             }
+            
+        if($request->language) {
+            if (!preg_match('/^.{8,}$/', $password)) {
+                $error3 = $this->getTranslations($page_id = 'page3', $label = 'error3', $lang);
+                return  $this->sendNotOk($error3,'302');
+            }
+            
+            $newPass = bcrypt(md5($request->password));
+        } else {
+            $newPass = bcrypt($request->password);
         }
+        
+        
         
                 
 		// if(($otp_exist->otp==$otp)&&($otp_exist->expire_at < $currentTime)){
         //     return $this->sendNotOk('OTP expired','1002');
         // }
         if($otpLog){
-
-            $newPass = bcrypt($request->get('password'));
             $user->password = $newPass;
             if($user->save())
             {
@@ -512,7 +606,6 @@ class UserAccountController extends ApiBaseController
                 
              }
             if($token){
-
                 return response()->json([
                 'status' => 'ok',
                 'statuscode'    => '402',
@@ -577,8 +670,8 @@ class UserAccountController extends ApiBaseController
             $query->where('id', $request->s_customer_id);
         }
         
-        if (isset($request->s_created_date)) {
-            $query->whereDate('created_at', $request->s_created_date);
+        if (isset($request->s_created_date) && isset($request->s_created_date_to)) {
+            $query->whereBetween('created_at', [$request->s_created_date, $request->s_created_date_to]);
         }
         
         if (isset($request->s_status)) {
@@ -587,6 +680,9 @@ class UserAccountController extends ApiBaseController
         
         if($request->export == 'yes') {
             $data = $query->get();
+            $data->each(function ($data) {
+                $data->totalAmountSpent = $data->calculateTotalAmountSpent();
+            });
             return $this->downloadCustomersList($data);
         }
         
@@ -604,62 +700,81 @@ class UserAccountController extends ApiBaseController
     
     public function downloadCustomersList($data)
     {
-        
-          //dd( $data);
+
           return Excel::create('odds', function ($excel) use ($data) {
             $excel->sheet('mySheet', function ($sheet) use ($data) {
-                $sheet->cell('A1', 'Invoice No');
-                $sheet->cell('B1', 'Customer Name');
-                $sheet->cell('C1', 'Customer Mobile');
-                $sheet->cell('D1', 'Customer Email');
-                $sheet->cell('E1', 'Address');
-                $sheet->cell('F1', 'Item Bought');
-                $sheet->cell('G1', 'Sales Type');
-                $sheet->cell('H1', 'Category');
-                $sheet->cell('I1', 'Trainee');
-                $sheet->cell('J1', 'Expiry Date');
-                $sheet->cell('K1', 'Trainer Name');
-                $sheet->cell('L1', 'Trainer Mobile');
-                $sheet->cell('M1', 'Trainer Email');
-                $sheet->cell('N1', 'Sessions');
-                $sheet->cell('O1', 'Purchase Date');
-                $sheet->cell('P1', 'Invoice Amount');
-                $sheet->cell('Q1', 'Discount Amount');
-                $sheet->cell('R1', 'Coupon Code');
-                $sheet->cell('S1', 'Tax');
-                $sheet->cell('T1', 'Paid Amount');
-                $sheet->cell('Q1', 'Payment Mode');
-                $k=2;
-                if (!empty($data)) {
-                    foreach ($data as $key => $value) {
-                        //if(is_array($value)) {
-                            $i=$k++;
-                        $sheet->cell('A' . $i, $value['order_id']);
-                        $sheet->cell('B' . $i, $value['user']['userprofile']['name']);
-                        $sheet->cell('C' . $i, '+' . $value['user']['countrycode']['country_code'] . $value['user']['mobileno']);
-                        $sheet->cell('D' . $i, $value['user']['email']);
-                        $sheet->cell('E' . $i, $value['address_other_details']);
-                        $sheet->cell('F' . $i, $value['orderitems'][0]['item_name']);
-                        $sheet->cell('G' . $i, "Package");
-                        $sheet->cell('H' . $i,  $value['orderitems'][0]['product']['categories'][0]['title']);
-                        $sheet->cell('I' . $i, $value['user']['userprofile']['name']);
-                        $sheet->cell('J' . $i, $value['expiry_date']);
-                        $sheet->cell('K' . $i, $value['serviceProvider']['serviceProviderProfile']['name']);
-                            $sheet->cell('L' . $i, '+' . $value['serviceProvider']['countrycode']['country_code'] . $value['serviceProvider']['mobileno']);
-                            $sheet->cell('M' . $i, $value['serviceProvider']['email']);
-                        $sheet->cell('N' . $i, $value['orderitems'][0]['product']['sessions']);
-                        $sheet->cell('O' . $i, $value['created_at']);
-                        $sheet->cell('P' . $i, $value['total_price']);
-                        $sheet->cell('Q' . $i, $value['discount_price']);
-                        $sheet->cell('R' . $i, $value['discount_code'] == '0' ? 'NA' : $value['discount_code']);
-                        $sheet->cell('S' . $i, $value['tax']);
-                        $sheet->cell('T' . $i, $value['actual_total']);
-                        $sheet->cell('Q' . $i, $value['payment_option'] == 'online-payment' ? 'Online Payment' : 'Cash on delivery');
-                        //}
-                        
-                    }
-                }
-            });
+            // Define header rows
+            $headers = [
+                'A1' => 'Customer ID',
+                'B1' => 'Customer Name',
+                'C1' => 'Customer Mobile',
+                'D1' => 'Customer Email',
+                'E1' => 'Gender',
+                'F1' => 'City',
+                'G1' => 'Nationality',
+                'H1' => 'No of Free Sessions',
+                'I1' => 'Package Bought',
+                'J1' => 'Session Taken',
+                'K1' => 'Total Spent',
+                'L1' => 'Referred By',
+                'M1' => 'Loyalty Points',
+                'N1' => 'Referral Points',
+                'O1' => 'Wallet Amount',
+                'P1' => 'Created on',
+            ];
+            
+            // Add headers to the sheet
+            foreach ($headers as $cell => $header) {
+                $sheet->cell($cell, $header);
+            }
+            
+            // Start adding data from row 2
+            $row = 2;
+            
+            // Iterate through each data item
+            foreach ($data as $value) {
+                Log:info('count free sessions', [$value->count_purchased_product]);
+                // Retrieve values using null-safe methods
+                $customerId = $value->id ?? '';
+                $customerName = $value->userprofile->name ?? '';
+                $customerMobile = '+' . ($value->countrycode->country_code ?? '') . ($value->mobileno ?? '');
+                $customerEmail = $value->email ?? '';
+                $gender = $value->gender ?? '';
+                $city = $value->userprofile->city->title ?? '';
+                $nationality = $value->userprofile->nationality->country_name ?? '';
+                $freeSessions = count($value->countPurchasedProduct ?? []);
+                $packageBought = count($value->orders ?? []);
+                $sessionTaken = count($value->sessions ?? []);
+                $totalSpent = $value->totalAmountSpent ?? '';
+                $referredBy = 'NA';
+                $loyaltyPoints = 'NA';
+                $referralPoints = 'NA';
+                $walletAmount = 'NA';
+                $createdOn = $value->created_at ?? '';
+                
+                // Fill in the sheet cells
+                $sheet->cell('A' . $row, (string)$customerId);
+                $sheet->cell('B' . $row, (string)$customerName);
+                $sheet->cell('C' . $row, (string)$customerMobile);
+                $sheet->cell('D' . $row, (string)$customerEmail);
+                $sheet->cell('E' . $row, (string)$gender);
+                $sheet->cell('F' . $row, (string)$city);
+                $sheet->cell('G' . $row, (string)$nationality);
+                $sheet->cell('H' . $row, (string)$freeSessions);
+                $sheet->cell('I' . $row, (string)$packageBought);
+                $sheet->cell('J' . $row, (string)$sessionTaken);
+                $sheet->cell('K' . $row, (string)$totalSpent);
+                $sheet->cell('L' . $row, (string)$referredBy);
+                $sheet->cell('M' . $row, (string)$loyaltyPoints);
+                $sheet->cell('N' . $row, (string)$referralPoints);
+                $sheet->cell('O' . $row, (string)$walletAmount);
+                $sheet->cell('P' . $row, (string)$createdOn);
+                
+                // Increment the row counter
+                $row++;
+            }
+        });
+
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
 
@@ -1650,24 +1765,35 @@ public function userArea($user_id){
        
          $validator = Validator::make($request->all(), [
                 'name'   => 'required|max:255|string',
-                'mobileno' => 'required|digits_between:7,11',
-                'password'  => 'required',
+                'mobileno' => 'required',
+                'password' => 'required',
                 'email'  => 'required|email',
                 'country_code_id' 	=> 'required',
+                'language' => 'required'
              ]);
+             
+        $lang = $request->language ?? 'en';
      
         if($validator->fails())
         {
-                 
-            return  $this->sendError('Validation Failed',$validator->messages());
+            $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);     
+            return  $this->sendError($error1, $validator->messages());
     
         }
         
-        // $password = $request->password;
+        $password = $request->password;
 
-        // if (!preg_match('/^[a-zA-Z0-9]{8,}$/', $password)) {
-        //     return  $this->sendNotOk('Password should be Alpha Numeric and  have Maximum 8 Characters','302');
-        // }
+        if($request->version) {
+            if (!preg_match('/^.{8,}$/', $password)) {
+                $error3 = $this->getTranslations($page_id = 'page3', $label = 'error3', $lang);
+                return  $this->sendNotOk($error3,'302');
+            }
+            
+            $newPass = bcrypt(md5($request->password));
+        } else {
+            $newPass = bcrypt($request->password);
+        }
+        
         
         //try {
         
@@ -1696,7 +1822,12 @@ public function userArea($user_id){
             $unverified_user->delete();
         }
 
-        $userExist = User::where('email',$request->email)->orWhere('mobileno',$mobileno)->where('status', '<>', 'deleted')->first();
+        $userExist = User::where(function($query) use ($request, $mobileno) {
+            $query->where('email', $request->email)
+                  ->orWhere('mobileno', $mobileno);
+        })
+        ->where('status', '<>', 'deleted')
+        ->first();
 
         if ($userExist) {
             
@@ -1721,7 +1852,7 @@ public function userArea($user_id){
         $user= new User;
         $user->mobileno=$mobileno;
         $user->email=$request->email;
-        $user->password=bcrypt($request->password);
+        $user->password=$newPass;
         $user->type=6;
         $user->status='unverified';
         $user->registration_step = 1;
@@ -1832,7 +1963,7 @@ public function userArea($user_id){
                 // $otplog->save();
 
                 // $mail_sent = Mail::send(new RegisterOtp($user->email, $six_digit_random_number));
-                    Log::info("mail sent", [$mail_sent]);
+                    //Log::info("mail sent", [$mail_sent]);
                 } catch (\Exception $e) {
                     Log::info("mail sent", [$e->getMessage()]);  
                 }
@@ -1965,11 +2096,15 @@ public function userArea($user_id){
         $validator = Validator::make($request->all(), [
             'otp_sms' 	=> 'required'
         ]);
+        
+        $lang = $request->language ?? 'en';
+ 
+         if($validator->fails())
+         {
+             $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);
+             return  $this->sendError($error1, $validator->messages());
 
-        if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
-           
-        }
+         }
 
         
         if(isset($request->mobileno)) {
@@ -2022,10 +2157,12 @@ public function userArea($user_id){
                 
     
                 if ($otpLog_sms->otp != $otp_sms) {
-                    return $this->sendNotOk('Invalid SMS OTP', '303');
+                    $berror2 = $this->getTranslations($page_id = 'page6', $label = 'berror2', $lang);
+                    return $this->sendNotOk($berror2, '303');
                 }
     
                 if ($otpLog_sms->expire_at < Carbon::now()) {
+                    $berror3 = $this->getTranslations($page_id = 'page6', $label = 'berror3', $lang);
                     return $this->sendNotOk('SMS OTP Expired', '303');
                 }
                 
@@ -2081,6 +2218,37 @@ public function userArea($user_id){
                     $result = (new DeviceTokenController)->getDeviceToken($request->get('token'),$user->id);
                  }
                 if($token){
+                    
+                    
+                    // qblox
+                    Log::info('qblox initi');
+                    // Check qblox module is active
+                    $quickBloxActive = SettingsModule::query()
+                        ->where('name', 'quickblox')
+                        ->where('status', 'inactive')->first();
+        
+                    if ($quickBloxActive) {
+                        try {
+                            // check user already registered on qblox
+                            $qbID = UserExternal::where('user_id',$user->id)->first();
+                            if($qbID) {
+                                Log::info('qblox login');
+                                $data = (new QuickBlox())->userLogin($user);
+                                Log::info('qblox login data', [$data['session']]);
+                            } else {
+                                Log::info('qblox create');
+                                $data = (new QuickBlox())->createUser($user);
+                                Log::info('qblox create data', [$data['session']]);
+                            }
+                            
+                        } catch (\Exception $e) {
+                            logger()->error($e->getMessage(), ["exception" => $e]);
+                        }
+                    }
+        
+                    $user['qbToken'] = isset($data['session']['token']) ? $data['session']['token'] : null;
+                
+                    $user['qbID'] = isset($data['session']['user_id']) ? $data['session']['user_id'] : null;
 
                     return response()->json([
                     'status' => 'ok',
@@ -2148,19 +2316,25 @@ public function userArea($user_id){
     }
     
     public function registerStep3(Request $request){
+        Log::info("register goal request", [$request->all()]);
+        $user = JWTAuth::parseToken()->toUser(); 
+        
+        $lang = $user->userprofile->language ?? 'en';
+        Log::info("register goal userlang", [$lang]);
         $validator = Validator::make($request->all(), [
             'goals' => 'required_without:custom',
             'custom' => 'required_without:goals'
         ]);
 
         if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
+            $berror1 = $this->getTranslations($page_id = 'page8', $label = 'berror1', $lang);
+            return  $this->sendError($berror1,$validator->messages());
            
         }
         
         
         
-        $user = JWTAuth::parseToken()->toUser(); 
+        
         
         if(!$user) {
             return $this->sendNotOk('Invalid User','303');
@@ -2188,6 +2362,13 @@ public function userArea($user_id){
             $user->userprofile()->update([
               "custom_goal" => $request->custom
             ]);
+            
+            // $user_goal = new UserGoal;
+            
+            // $user_goal->goal_id = 25;
+            // $user_goal->user_id = $user->id;
+            
+            //$user_goal->save();
             // $custom_goals = explode(',', $request->custom);
             // foreach($custom_goals as $goal) {
             //     $user_goal = new Goal;

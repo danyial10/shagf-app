@@ -25,6 +25,7 @@ class MShastra
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         $err = curl_error($ch);
         $response = curl_exec($ch);
+        Log::info('response mshastra', [$response]);
         curl_close($ch);
 
         // $ch = curl_init();
@@ -40,7 +41,6 @@ class MShastra
         $json['sms']['smsid'] = $response;
         $json['sms']['err'] = $err;
         $json['sms']['mobile'] = $mobile;
-        $json['otp'] = $six_digit_random_number;
 
 
         return $json;

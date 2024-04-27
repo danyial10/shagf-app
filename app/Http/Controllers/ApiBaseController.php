@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\LanguagesTranslation;
+
 use Illuminate\Http\Request;
 
 class ApiBaseController extends Controller
@@ -109,6 +111,21 @@ class ApiBaseController extends Controller
 
 
         return response()->json($response, 200);
+    }
+    
+    public function getTranslations($page_id, $label, $lang) {
+        $translations = LanguagesTranslation::where('page_id', $page_id)->get();
+        $translation = $translations->first(function ($item) use($label) {
+            return $item['label'] === $label;
+        });
+            
+        if($lang == 'ar') {
+            $msg = $translation['translation_ar'] ?? '';
+        } else {
+            $msg = $translation['translation'] ?? '';
+        }
+        
+        return $msg;
     }
 
     /**
