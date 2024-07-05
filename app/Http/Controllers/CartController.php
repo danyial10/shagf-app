@@ -119,8 +119,8 @@ class CartController extends ApiBaseController
         try {
             foreach ($request->products as $product) {
                 $cake = Cake::where('id', $product['product_id'])->first();
-                if($cake->gender != $user_gender)
-                    return $this->sendNotOk('Package is for ' . $cake->gender . ' only!', '500');
+                // if($cake->gender != $user_gender)
+                //     return $this->sendNotOk('Package is for ' . $cake->gender . ' only!', '500');
                     
                 if(isset($product['cart_id'])) {
                     $cart = CartNew::where('id', $product['cart_id'])->first();

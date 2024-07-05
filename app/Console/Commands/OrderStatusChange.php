@@ -41,7 +41,7 @@ class OrderStatusChange extends Command
      */
     public function handle()
     {
-        Log::info('cron started');
+        //Log::info('cron started');
         $placedOrders = Order::
             where('expiry_date','<', Carbon::now())
             ->where('order_status_id', 1)

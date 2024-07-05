@@ -7,11 +7,14 @@ use App\User;
 use App\DeliverySchedule;
 use App\Country_code;
 use App\HelpRequest;
+use App\LoyaltyPointsLog;
+use App\User_profile;
 
 use JWTAuth;
 use Validator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Carbon\Carbon;
 
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 
@@ -1035,9 +1038,11 @@ public function updateAndroidVersion(Request $request)
             'maintenance_banner' => $up_banner->attribute_value,
             'maintenance_text' => $up_notes->attribute_value,
             'mobile_screenshot' =>  'img/mobile-app.png',
-            'language_changed' => 'yes',
+            'language_changed' => 'no',
             'store_id' => 15,
-            'enable_customer_care_chat' => 'yes',
+            'enable_customer_care_chat' => 'no',
+            'enable_customer_care_whatsapp' => 'yes',
+            'customerCareWhatsapp' => 'https://wa.me/message/IIONO2A52IABE1',
             'currency' => 'SAR',
             'currency_ar' => 'ريال',
             'footer' => 'no'
@@ -1201,6 +1206,9 @@ public function updateAndroidVersion(Request $request)
         foreach ($data as $item) {
             if ($item['attribute_name'] === 'customer_address_limit') {
                 $settings['customer_address_limit'] = $item['attribute_value'];
+            }
+            if ($item['attribute_name'] === 'contact_trainer_restriction') {
+                $settings['contact_trainer_restriction'] = $item['attribute_value'];
                 break;
             }
         }
@@ -1211,6 +1219,7 @@ public function updateAndroidVersion(Request $request)
 
         $validator = Validator::make($request->all(), [
             'customer_address_limit'  => 'required',
+            'contact_trainer_restriction' => 'required',
         ]);
 
         if($validator->fails()) {
@@ -1221,6 +1230,17 @@ public function updateAndroidVersion(Request $request)
             $data = Settings::where('attribute_name','customer_address_limit')->first();
             
             $data->attribute_value = $request->customer_address_limit;
+            $saved = $data->save();
+            
+            if($saved){
+                return $this->sendOk($saved, 'Updated successfully.','301');
+            }
+        }
+        
+        if($request->contact_trainer_restriction) {
+            $data = Settings::where('attribute_name','contact_trainer_restriction')->first();
+            
+            $data->attribute_value = $request->contact_trainer_restriction;
             $saved = $data->save();
             
             if($saved){

@@ -3586,7 +3586,7 @@ class OrderController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
         
-        $order = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
+        $order = Order::with('orderitems', 'user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
         
         $trainer_sessions = ServiceProviderSlot::
             whereIn('status', array('scheduled', 'enroute', 'completed', 'confirmed'))
@@ -3604,7 +3604,7 @@ class OrderController extends ApiBaseController
             $customer_name = $orderNew->user->userprofile->name;
             $trainer_name =$orderNew->serviceProvider->serviceProviderProfile->name;
             $customer_care_email = "customercare@shagfapp.com";
-            $package_name = "";
+            $package_name = $order->orderitems[0]->item_name;
             
             $sendData['subject'] = "Shagf - Trainer Assisgned";
                 if($order->user->userprofile->language == 'ar') {
@@ -3620,6 +3620,16 @@ class OrderController extends ApiBaseController
                 $sendData['customer'] = $order->user;
                 $sendData['message'] = $message;
                 $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                
+                $sendDataTrainer['mobile'] = $orderNew->serviceProvider->mobileno;
+                $sendDataTrainer['sms'] = true;
+                $sendDataTrainer['email'] = false;
+                $sendDataTrainer['push'] = true;
+                $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $request->trainer_id)->pluck('token')->toArray();
+                $messageTrainer = "Hello $trainer_name, Client $customer_name has been assigned to you for the Package $package_name. Please contact Customer Care for any Further Assistance. ";
+                $sendDataTrainer['message'] = $messageTrainer;
+                $sendDataTrainer['subject'] = "Shagf - Package Assigned";
+                (new CommonController())->SendTrainerNotification($sendDataTrainer);
             }
             
             // send notification end

@@ -9,7 +9,7 @@ class Device_token extends Model
 {
     use SoftDeletes;
     protected $dates = ['deleted_at'];  
-    protected $fillable = ['device','token','user_id'];
+    protected $fillable = ['device','token','user_id', 'user_type'];
 
     public function user()
     {

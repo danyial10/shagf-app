@@ -173,14 +173,26 @@ Route::prefix('customer')->group(function() {
 Route::prefix('service-provider')->group(function() {
     Route::post('get-started', 'ServiceProviderController@getStarted');
     Route::post('verify-otp', 'ServiceProviderController@verifyOtp');
+    Route::post('login', 'ServiceProviderController@login');
+    Route::get('languages', 'LanguagesTranslationController@spDownloadLanguages');
+    Route::post('forgot-password', 'ServiceProviderController@forgotPassword');
+    Route::post('update-password', 'ServiceProviderController@updatePassword');
 
     Route::group(['middleware' => ['jwt.auth']], function() {
+        Route::post('update-expo-token', 'ServiceProviderController@updateExpoToken');
+        Route::get('/next-session', 'ServiceProviderSlotController@spNextSession');
+        Route::get('/sessions', 'ServiceProviderSlotController@spSessions');
+        Route::get('/slots', 'ServiceProviderSlotController@spGetSlots');
+        Route::post('/update-session-status', 'ServiceProviderSlotController@spUpdateSessionStatus');
+        Route::get('/summary', 'ServiceProviderSlotController@spSummary');
         Route::get('/refresh-qblox', 'RefreshQbloxController@refresh');
         Route::get('booking', 'ServiceBookingController@index');
         Route::get('booking-details/{id}', 'ServiceBookingController@show');
         Route::post('confirm-booking', 'ServiceBookingController@confirmBooking');
         Route::post('cancel-booking/{booking_id}', 'ServiceBookingController@cancelBooking');
         Route::post('search-doctors', 'DoctorController@search');
+        Route::get('profile', 'ServiceProviderController@spProfile');
+        Route::post('update-language', 'ServiceProviderController@updateLanguage');
     });
 
 });

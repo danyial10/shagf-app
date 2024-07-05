@@ -41,6 +41,7 @@ class ServiceableLocationController extends ApiBaseController
         ->first();
 
         if (!$service_location) {
+            Log::info("No service area " . $latitude . "," . $longitude);
             $berror1 = $this->getTranslations($page_id = 'page21', $label = 'berror1', $lang);
             return  $this->sendOk([], $berror1,'308');
         }
@@ -58,7 +59,7 @@ class ServiceableLocationController extends ApiBaseController
      */
     public function index()
     {
-        $serviceableLocations = ServiceableLocation::get();
+        $serviceableLocations = ServiceableLocation::orderBy('status')->get();
         return  $this->sendOk($serviceableLocations,'data fetched Successfully','302');
     }
 

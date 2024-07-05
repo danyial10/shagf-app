@@ -76,4 +76,9 @@ class Order extends Model
     {
         return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
+    
+    public function parq()
+    {
+        return $this->hasOne('App\OrderParq','order_id');
+    }
 }

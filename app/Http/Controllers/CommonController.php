@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Log;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 use Kreait\Firebase\Messaging\CloudMessage;
+use GuzzleHttp\Client;
 
 class CommonController extends ApiBaseController
 {
@@ -2359,6 +2360,76 @@ class CommonController extends ApiBaseController
                 Log::info("push sent error", [$e->getMessage()]);  
             }
 
+        }
+        
+        return true;
+    }
+    
+    public function SendTrainerNotification($data) {
+        Log::info("push sent trainer init"); 
+        $params['country_code'] = 966;
+         $params['mobile'] = $data['mobile'];
+         $smsProvider = 'mshatra';
+         $params['message'] = $data['message'];
+        if($data['sms']) {
+            switch ($smsProvider) {
+                case(\App\SettingsSmsProvider::MSG91):
+                    $response = (new \App\Helpers\Msg91)->sendTxSMS($mobileno, $country_codes_details->country_code, $message);
+                    break;
+                case(\App\SettingsSmsProvider::XPRESS_SMS):
+                    $response = (new \App\Helpers\XpressSms)->sendTxSMS($country_code.$mobileno);
+                    
+                    break;
+                case(\App\SettingsSmsProvider::TWILIO):
+                    $response = (new \App\Helpers\Twilio)->sendTxSMS($params);
+                    break;
+                case(\App\SettingsSmsProvider::TEXT_LOCAL):
+                    $response = (new \App\Helpers\TextLocalMessaging)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+
+                case(\App\SettingsSmsProvider::CONNECT_BIND):
+                    $response = (new \App\Helpers\ConnectBind)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+
+                case(\App\SettingsSmsProvider::I_SMART):
+                    $response = (new \App\Helpers\ISmart)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::BROADNET):
+                    $response = (new \App\Helpers\Broadnet)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::MSHASTRA):
+                    $response = (new \App\Helpers\MShastra)->sendTxSMS($params);
+                    break;
+            }
+        }
+        if($data['push']) {
+        try {
+            foreach($data['trainer_tokens'] as $token) {
+                $notificationData = [
+                    'to' => $token,
+                    'title' => $data['subject'],
+                    'body' => $data['message'],
+                ];
+                
+                // Instantiate Guzzle HTTP client
+                $client = new Client();
+        
+                // Send notification to Expo using Guzzle HTTP client
+                $response = $client->post('https://exp.host/--/api/v2/push/send', [
+                    'headers' => [
+                        'Accept' => 'application/json',
+                        'Content-Type' => 'application/json',
+                    ],
+                    'json' => $notificationData,
+                ]);
+            }
+            
+            
+        } catch (\Exception $e){
+            Log::info("push sent error", [$e->getMessage()]);  
+        }
         }
         
         return true;

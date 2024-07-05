@@ -6,6 +6,8 @@ use App\User_address;
 use App\Settings;
 use App\Branch;
 use App\ServiceProviderSlot;
+use App\ServiceableLocation;
+
 use DB;
 use JWTAuth;
 use Validator;
@@ -203,15 +205,21 @@ class UserAddressController extends ApiBaseController
         
         $delivery_km = Settings::where('attribute_name','delivery_km')->first();
         
-        $branch = Branch::select(DB::raw('id,title,currency,address,payment_gateway_id, ( 6371  * acos( cos( radians('.$latitude.') ) * cos( radians( latitude ) ) * cos( radians( longitude ) - radians('.$longitude.') ) + sin( radians('.$latitude.') ) * sin( radians( latitude ) ) ) ) AS distance'))
-        ->having('distance', '<', $delivery_km->attribute_value)
-        ->orderBy('distance')
+        $service_location = ServiceableLocation::select(
+            'id',
+            'lat',
+            'long',
+            'distance',
+            DB::raw('( 6371 * acos( cos( radians('.$latitude.') ) * cos( radians( lat ) ) * cos( radians( `long` ) - radians('.$longitude.') ) + sin( radians('.$latitude.') ) * sin( radians( lat ) ) ) ) AS distance_in_km')
+        )
+        ->having('distance', '>=', DB::raw('distance_in_km'))
         ->where('status', 'active')
-        ->where('delivery', 'yes')
         ->first();
 
-        if (!$branch) {
-            return  $this->sendNotOk('Sorry you selected address outside our coverage Area, Please select the address from Riyadh','308');
+        if (!$service_location) {
+            Log::info("No service area " . $latitude . "," . $longitude);
+            $berror1 = $this->getTranslations($page_id = 'page21', $label = 'berror1', $lang);
+            return  $this->sendOk([], $berror1,'308');
         }
         
         $user = JWTAuth::parseToken()->toUser(); 
