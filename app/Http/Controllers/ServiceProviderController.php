@@ -345,7 +345,9 @@ class ServiceProviderController extends ApiBaseController
                 where('service_provider_id', $id)
                 ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
                 ->count();
-            $sales_count = Order::where('service_provider_id', $id)->count();
+            $sales_count = Order::where('service_provider_id', $id)
+                ->where('order_status_id', 1)
+                ->count();
             
             if($session_count > 0) {
                 return  $this->sendNotOk('Trainer have assigned slots','305');

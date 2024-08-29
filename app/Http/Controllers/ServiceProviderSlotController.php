@@ -51,8 +51,11 @@ class ServiceProviderSlotController extends ApiBaseController
             ->first();
 
         if($data) {
-            if($data->status == 'enroute')
+            if($data->status == 'enroute') {
                 $data->serviceProvider->serviceProviderProfile->name = $data->serviceProvider->serviceProviderProfile->name . ' (ETA : ' . $data->eta . ')';
+                $data->serviceProvider->serviceProviderProfile->name_ar = $data->serviceProvider->serviceProviderProfile->name_ar . ' (' . $data->eta . ' : إيتا)';
+            }
+                
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');
@@ -180,7 +183,7 @@ class ServiceProviderSlotController extends ApiBaseController
             
             if($slot['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
                 $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
-                $messageTrainer = "مرحبًا $trainer_name،
+                $messageTrainer = "مرحبًا $trainer_name 
 تم حجز جلسة لك مع العميل: {اسم العميل} في $date / $time لباقة $package_name.
 
 يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
@@ -188,7 +191,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 
             } else {
                 $package_name = $slot['order']['orderitems'][0]['product']['title'];
-                $messageTrainer = "Hello $trainer_name, A session is booked for you with the Client: $customer_name on $date at $time for $package_name. Please contact Customer Care for any Further Assistance.";
+                $messageTrainer = "Hello $trainer_name , A session is booked for you with the Client: $customer_name on $date at $time for $package_name. Please contact Customer Care for any Further Assistance.";
                 
             }
             
@@ -239,8 +242,11 @@ class ServiceProviderSlotController extends ApiBaseController
             ->first();
 
         if($data) {
-            if($data->status == 'enroute')
+            if($data->status == 'enroute') {
                 $data->serviceProvider->serviceProviderProfile->name = $data->serviceProvider->serviceProviderProfile->name . ' (ETA : ' . $data->eta . ')';
+                $data->serviceProvider->serviceProviderProfile->name_ar = $data->serviceProvider->serviceProviderProfile->name_ar . ' (' . $data->eta . ' : إيتا)';
+            }
+                
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         }
     }
@@ -642,7 +648,7 @@ class ServiceProviderSlotController extends ApiBaseController
         // $sql = $query->toSql();
         // $bindings = $query->getBindings();
         // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
-        $data = $query->paginate(100)->toArray();
+        $data = $query->paginate(50)->toArray();
 
         if($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
@@ -704,9 +710,9 @@ class ServiceProviderSlotController extends ApiBaseController
                 $category = $value->order->orderitems[0]->product->categories[0]->title ?? '';
                 $traineeName = $value->order->user->userprofile->name ?? '';
                 $expiryDate = $value->order->expiry_date ?? '';
-                $trainerName = $value->order->serviceProvider->serviceProviderProfile->name ?? '';
-                $trainerMobile = '+' . ($value->order->serviceProvider->countrycode->country_code ?? '') . ($value->order->serviceProvider->mobileno ?? '');
-                $trainerEmail = $value->order->serviceProvider->email ?? '';
+                $trainerName = $value->serviceProvider->serviceProviderProfile->name ?? '';
+                $trainerMobile = '+' . ($value->serviceProvider->countrycode->country_code ?? '') . ($value->serviceProvider->mobileno ?? '');
+                $trainerEmail = $value->serviceProvider->email ?? '';
                 $invoiceDate = $value->order->date_of_purchase ?? '';
                 $createdDate = $value->created_at ?? '';
                 $scheduledDate = $value->date . ' at ' . $value->time ?? '';
@@ -1262,10 +1268,9 @@ class ServiceProviderSlotController extends ApiBaseController
             }
             
         }
-            
-        $data = $query->take(15)->orderBy('date')->orderBy('time')->get()->map(function ($item) {
-            $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
-            $data['limit'] = $contact_trainer_restriction->attribute_value;
+        $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
+        $data = $query->take(15)->orderBy('date')->orderBy('time')->get()->map(function ($item) use($contact_trainer_restriction) {
+            $item['limit'] = $contact_trainer_restriction->attribute_value;
             return $item;
         });
 

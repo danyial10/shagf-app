@@ -112,6 +112,10 @@ Route::prefix('customer')->group(function() {
         Route::post('rate-session', 'ServiceProviderSlotController@rateSession');
         Route::post('reject-session', 'ServiceProviderSlotController@rejectSession');
         
+        // products
+        Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@listCakesByCategoryAndStore');
+        Route::get('product-details/{id}/{cart_id}', 'ProductItemController@productDetails');
+        
         
         // Checkout
         Route::post('add-address', 'UserAddressController@addAddress');
@@ -163,8 +167,7 @@ Route::prefix('customer')->group(function() {
     Route::get('stores/{id}', 'CityController@ShowBranches');
     Route::get('store/{id}', 'BranchController@branchesShow');
     // Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@products');
-    Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@listCakesByCategoryAndStore');
-    Route::get('product-details/{id}/{cart_id}', 'ProductItemController@productDetails');
+    
     Route::get('featured-products/{id}', 'CakeController@featuredProducts');
     Route::get('featured-categories/{id}/{store_id}', 'CakeCategoryController@listAllProductCategoryNew');
     Route::get('categories/{store_id}', 'CakeCategoryController@listAllCakeCategoryNew');

@@ -1038,7 +1038,7 @@ public function updateAndroidVersion(Request $request)
             'maintenance_banner' => $up_banner->attribute_value,
             'maintenance_text' => $up_notes->attribute_value,
             'mobile_screenshot' =>  'img/mobile-app.png',
-            'language_changed' => 'no',
+            'language_changed' => 'yes',
             'store_id' => 15,
             'enable_customer_care_chat' => 'no',
             'enable_customer_care_whatsapp' => 'yes',

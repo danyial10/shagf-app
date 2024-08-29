@@ -740,7 +740,7 @@ class UserAccountController extends ApiBaseController
                 $customerName = $value->userprofile->name ?? '';
                 $customerMobile = '+' . ($value->countrycode->country_code ?? '') . ($value->mobileno ?? '');
                 $customerEmail = $value->email ?? '';
-                $gender = $value->gender ?? '';
+                $gender = $value->userprofile->gender ?? '';
                 $city = $value->userprofile->city->title ?? '';
                 $nationality = $value->userprofile->nationality->country_name ?? '';
                 $freeSessions = count($value->countPurchasedProduct ?? []);
@@ -2226,7 +2226,7 @@ public function userArea($user_id){
                     // Check qblox module is active
                     $quickBloxActive = SettingsModule::query()
                         ->where('name', 'quickblox')
-                        ->where('status', 'inactive')->first();
+                        ->where('status', 'active')->first();
         
                     if ($quickBloxActive) {
                         try {

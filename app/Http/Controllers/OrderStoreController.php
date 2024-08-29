@@ -498,7 +498,7 @@ class OrderStoreController extends ApiBaseController
                 }
                 
                 $cartParqs = $order_item->cartParqs;
-                Log::error('OrderStoreController - order_id', [$order->id]);
+                //Log::error('OrderStoreController - order_id', [$order->id]);
                 if ($cartAddons->isNotEmpty()) {
                     foreach ($cartParqs as $cartParq) {
                         OrderParq::updateOrCreate([

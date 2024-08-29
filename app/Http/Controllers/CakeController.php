@@ -692,7 +692,6 @@ class CakeController extends ApiBaseController
             
         $data = $query
             ->orderBy('weight', 'DESC')
-            ->where('status', 'active')
             ->paginate(15);
         return $this->sendOk($data, 'Cake  fetched Successfully', '304');
     }

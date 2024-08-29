@@ -123,6 +123,18 @@ class MyFatoorahController extends Controller {
                         $order->order_status_id=1;
                         $order->save();
                         
+                        try {
+                            $orderOthers = Order::where('order_id', $data->CustomerReference)->where('order_status_id', 0)->get();
+                            foreach($orderOthers as $orderOther) {
+                                $orderOther->payment_status_id="2";
+                                $orderOther->order_status_id=1;
+                                $orderOther->save();
+                            }
+                        } catch (\Exception $e) {
+                            // Handle the exception
+                            Log::error('Error updating order status : ' . $data->CustomerReference . ' -- ' . $e->getMessage());
+                        }
+                        
                         CartGroup::where('user_id', $order->user_id)->delete();
                         
                         // send notification start.
