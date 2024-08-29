@@ -1,0 +1,1 @@
+<div style="max-width: 300px;">please use this OTP: <b>{{$otp}}</b> to complete   registration</div>

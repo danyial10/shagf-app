@@ -1,0 +1,243 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Order;
+use App\CartGroup;
+use App\PaymentsDetail;
+use App\User;
+use App\Device_token;
+
+use App\Helpers\TinyUrlHelper;
+
+use MyFatoorah\Library\PaymentMyfatoorahApiV2;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use PDF;
+use Illuminate\Support\Facades\Storage;
+
+class MyFatoorahController extends Controller {
+
+    public $mfObj;
+
+    /**
+     * create MyFatoorah object
+     */
+    public function __construct() {
+        //Log::info('currency' .  config('myfatoorah.country_iso'));
+        $this->mfObj = new PaymentMyfatoorahApiV2(config('myfatoorah.api_key'), config('myfatoorah.country_iso'), config('myfatoorah.test_mode'));
+    }
+
+
+    /**
+     * Create MyFatoorah invoice
+     *
+     * @return \Illuminate\Http\Response
+     */
+    public function index(Request $request) {
+        $order = Order::with('user', 'user.countrycode')->where('id', $request->order_id)->first();
+        if($order) {
+            try {
+                $paymentMethodId = 0; // 0 for MyFatoorah invoice or 1 for Knet in test mode
+    
+                $curlData = $this->getPayLoadData($order);
+                $data     = $this->mfObj->getInvoiceURL($curlData, $paymentMethodId);
+            } catch (\Exception $e) {
+                Log::error('myfatoorah rerror ' . $e->getMessage());
+            }
+            // return $response;
+            return redirect()->away($data['invoiceURL']);
+        } else {
+            return 'invalid order_id';
+        }
+        
+    }
+
+
+    /**
+     * 
+     * @param int|string $orderId
+     * @return array
+     */
+    private function getPayLoadData($order = null) {
+        $callbackURL = route('myfatoorah.callback');
+        
+        return [
+            'CustomerName'       => $order->name,
+            'InvoiceValue'       => $order->total_price,
+            'DisplayCurrencyIso' => 'SAR',
+            'CustomerEmail'      => $order->user->email,
+            'CallBackUrl'        => $callbackURL,
+            'ErrorUrl'           => $callbackURL,
+            'MobileCountryCode'  => $order->user->countrycode->country_code,
+            'CustomerMobile'     => $order->user->mobileno,
+            'Language'           => 'en',
+            'CustomerReference'  => $order->order_id,
+            'SourceInfo'         => 'Laravel ' . app()::VERSION . ' - MyFatoorah Package ' . MYFATOORAH_LARAVEL_PACKAGE_VERSION
+        ];
+    }
+
+
+    /**
+     * Get MyFatoorah payment information
+     * 
+     * @return \Illuminate\Http\Response
+     */
+    public function callback() {
+        //try {
+            $paymentId = request('paymentId');
+            $data      = $this->mfObj->getPaymentStatus($paymentId, 'PaymentId');
+            return $this->handle($data);
+        //} catch (\Exception $e) {
+            Log::error('myfatoorah rerror ' . $e->getMessage());
+            //$response = ['IsSuccess' => 'false', 'Message' => $e->getMessage()];
+        //}
+    }
+    
+    public function handle($data) {
+        
+            if($data){
+                
+                Log::info('myfatoorah reponse for order_id ' . $data->CustomerReference, [$data]);
+                $order = Order::with('orderitems')->where('order_id', $data->CustomerReference)->first();
+                
+                $customer = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
+                
+                if($order && $order->payment_status_id != 2){
+                    PaymentsDetail::create([
+                        'order_id' => $order->id,
+                        'tracking_id' => $data->InvoiceId,
+                        'bank_ref_no' => $data->InvoiceReference,
+                        'amount' => $data->InvoiceValue,
+                        'order_status' => $data->InvoiceStatus == "Paid" ? "success" : $data->InvoiceStatus,
+                        'status_message' => json_encode($data)
+                    ]);
+                    
+                    if ($data->InvoiceStatus == 'Paid') {
+                        Log::info('myfatoorah paid ');
+                        $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
+                        $invoice_url = env('APP_URL') . $pdf;
+                        
+                        $order->payment_status_id="2";
+                        $order->order_status_id=1;
+                        $order->save();
+                        
+                        try {
+                            $orderOthers = Order::where('order_id', $data->CustomerReference)->where('order_status_id', 0)->get();
+                            foreach($orderOthers as $orderOther) {
+                                $orderOther->payment_status_id="2";
+                                $orderOther->order_status_id=1;
+                                $orderOther->save();
+                            }
+                        } catch (\Exception $e) {
+                            // Handle the exception
+                            Log::error('Error updating order status : ' . $data->CustomerReference . ' -- ' . $e->getMessage());
+                        }
+                        
+                        CartGroup::where('user_id', $order->user_id)->delete();
+                        
+                        // send notification start.
+                        $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+                        $package_name = $order['orderitems'][0]['item_name'];
+                        $customer_name = $customer['userprofile']['name'];
+                        
+                        $invoice_no = $data->CustomerReference;
+                        $invoice_url_short = TinyUrlHelper::shorten($invoice_url);;
+                        $customer_care_email = "customercare@shagfapp.com";
+                        
+                        if($customer['userprofile']['language'] == 'ar') {
+                            $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
+
+                        } else {
+                            $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no ($invoice_url_short). For any assistance please contact us at $customer_care_email";
+                        }
+                        
+                    
+                        $sendData['sms'] = true;
+                        $sendData['email'] = true;
+                        $sendData['push'] = true;
+                        $sendData['customer'] = $customer;
+                        $sendData['message'] = $message;
+                        $sendData['subject'] = "Shagf - Package purchased";
+                        (new CommonController())->SendNotification($sendData);
+                        
+                        try {
+                            $user_id = $order->user_id;
+                            $customer_email = $customer['email'];
+                            $customer_mobile = $customer['mobileno'];
+                            $messageAdmin = "New package ($package_name) purchased by user ($user_id, $customer_name, $customer_email, $customer_mobile) is purchased.";
+                            $sendDataAdmin['email'] = true;
+                            $sendDataAdmin['message'] = $messageAdmin;
+                            $sendDataAdmin['subject'] = "New Order";
+                            (new CommonController())->SendNotificationAdmin($sendDataAdmin);
+                        } catch (\Exception $e) {
+                            // Handle the exception
+                            // You can log the error or perform any other action needed
+                            // For example, logging the error:
+                            Log::error('Error sending notification to admin: ' . $e->getMessage());
+                        }
+                        // send notification end
+                        
+                        
+                        return redirect()->route('FatoorahSuccess');
+                    } else if ($data->InvoiceStatus == 'Failed') {
+                        $order->payment_status_id="3";
+                        $order->save();
+                        return redirect()->route('FatoorahCancel');
+                    } else if ($data->InvoiceStatus == 'Expired') {
+                        $order->payment_status_id="5";
+                        $order->save();
+                        return redirect()->route('FatoorahCancel');
+                    } else {
+                        $order->payment_status_id="6";
+                        $order->save();
+                        return redirect()->route('FatoorahCancel');
+                    }
+                } else {
+                    Log::info('myfatoorah no order ' . $data->CustomerReference);
+                    return redirect()->route('FatoorahCancel');
+                }
+
+            }
+            Log::info('myfatoorah no response ');
+            return redirect()->route('FatoorahCancel');
+    }
+    
+    public function refund($order) {
+        $url = "https://api-sa.myfatoorah.com/v2/MakeRefund";
+        $body = [
+            "Key" => $order['paymentDetails']['tracking_id'],
+            "KeyType" => "invoiceid",
+            "RefundChargeOnCustomer" => false,
+            "ServiceChargeOnCustomer" => false,
+            "Amount" => $order['paymentDetails']['amount'],
+            "Comment" => "full refund to customer",
+            "AmountDeductedFromSupplier" => 0,
+            "CurrencyIso" => "SAR"
+        ];
+
+        $ch = curl_init();
+        $authorization = "Authorization: Bearer " . config('myfatoorah.api_key');
+      curl_setopt($ch, CURLOPT_URL, $url);
+      curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+        'Accept: application/json',
+        'Content-Type: application/json',
+        $authorization
+      ));
+      curl_setopt($ch, CURLOPT_HEADER, 0);
+      $payLoad = json_encode($body);
+      curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "POST");
+      curl_setopt($ch, CURLOPT_POSTFIELDS, $payLoad);
+      curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+      // Timeout in seconds
+      curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+      $response =  curl_exec($ch);
+      Log::info("refund response", [$response]);
+      return $response;
+    }
+
+}
