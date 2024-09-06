@@ -790,12 +790,19 @@ class ServiceProviderSlotController extends ApiBaseController
         // Iterate over the period
         foreach ($period as $date) {
             foreach($request->time as $time) {
-                $data = new ServiceProviderSlot;
-                $data->service_provider_id = $request->trainer_id;
-                $data->date = $date;
-                $data->time = $time['from_time'];
-                $data->status = "free";
-                $data->save();
+                $slot_exist = ServiceProviderSlot::where('service_provider_id', $request->trainer_id)
+                    ->where('date', $date)
+                    ->where('time', $time)
+                    ->first();
+                if(!$slot_exist)  {
+                    $data = new ServiceProviderSlot;
+                    $data->service_provider_id = $request->trainer_id;
+                    $data->date = $date;
+                    $data->time = $time['from_time'];
+                    $data->status = "free";
+                    $data->save();
+                }  
+                
             }
         }
         

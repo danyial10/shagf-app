@@ -79,6 +79,10 @@ class CustomerController extends ApiBaseController
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
+        
+        $mobile_exist = User::where('mobileno', $request->mobileno)->where('country_code_id', $request->country_code_id)->first();
+        if($mobile_exist)
+            return $this->sendNotOk('Mobile number is already in use', '302');
 
         $country_codes_details = Country_code::find($request->country_code_id);
         // Log::info('country_codes_details', [$country_codes_details]);
@@ -88,36 +92,40 @@ class CustomerController extends ApiBaseController
         }
 
         $country_code = $country_codes_details->country_code;
-        $mobile = $request->mobileno;
+        $mobileno = $request->mobileno;
 
-        // $smsProvider = $country_codes_details->smsProvider;
+        $smsProvider = $country_codes_details->smsProvider;
 
-        // switch ($smsProvider) {
-        //     case(\App\SettingsSmsProvider::MSG91):
-        //         $response = (new \App\Helpers\Msg91)->sendOtp($mobile, $country_code);
-        //         break;
-        //     case(\App\SettingsSmsProvider::XPRESS_SMS):
-        //         $response = (new \App\Helpers\XpressSms)->sendOtp($country_code.$mobile);
-        //         break;
-        //     case(\App\SettingsSmsProvider::TWILIO):
-        //         $response = (new \App\Helpers\Twilio)->sendOtp($country_code.$mobile);
-        //         break;
-        //     case(\App\SettingsSmsProvider::TEXT_LOCAL):
-        //         $response = (new \App\Helpers\TextLocalMessaging)->sendOtp($country_code.$mobile);
-        //         break;
+        switch ($smsProvider) {
+                case(\App\SettingsSmsProvider::MSG91):
+                    $response = (new \App\Helpers\Msg91)->sendOtp($mobileno, $country_codes_details->country_code);
+                    break;
+                case(\App\SettingsSmsProvider::XPRESS_SMS):
+                    $response = (new \App\Helpers\XpressSms)->sendOtp($country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TWILIO):
+                    $response = (new \App\Helpers\Twilio)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TEXT_LOCAL):
+                    $response = (new \App\Helpers\TextLocalMessaging)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
 
-        //     case(\App\SettingsSmsProvider::CONNECT_BIND):
-        //         $response = (new \App\Helpers\ConnectBind)->sendOtp($country_code.$mobile);
-        //         break;
+                case(\App\SettingsSmsProvider::CONNECT_BIND):
+                    $response = (new \App\Helpers\ConnectBind)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
 
-        //     case(\App\SettingsSmsProvider::I_SMART):
-        //         $response = (new \App\Helpers\ISmart)->sendOtp($country_code.$mobile);
-        //         break;
-
-        //     case(\App\SettingsSmsProvider::BROADNET):
-        //         $response = (new \App\Helpers\Broadnet)->sendOtp($country_code.$mobile);
-        //         break;
-        // }
+                case(\App\SettingsSmsProvider::I_SMART):
+                    $response = (new \App\Helpers\ISmart)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::BROADNET):
+                    $response = (new \App\Helpers\Broadnet)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::MSHASTRA):
+                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno);
+                    break;
+            }
 
         return $this->sendOk([], "Otp Sent", 200);
 
@@ -145,26 +153,26 @@ class CustomerController extends ApiBaseController
             return $this->sendNotOk('Invalid Country code', '302');
         }
 
-        // $smsProvider = $country_codes_details->smsProvider;
+        $smsProvider = $country_codes_details->smsProvider;
 
-        // if ($smsProvider == SettingsSmsProvider::MSG91) {
-        //     $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobile, $country_code ,$otp);
+        if ($smsProvider == SettingsSmsProvider::MSG91) {
+            $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobile, $country_code ,$otp);
 
-        //     if ($otp_exist['status'] == "smserror") {
-        //         return $this->sendNotOk('Invalid OTP', '303');
-        //     }
-        // }
-        // else {
-        //     $otpLog = Otp_log::where('phone', $country_codes_details->country_code.$mobile)->latest()->first();
+            if ($otp_exist['status'] == "smserror") {
+                return $this->sendNotOk('Invalid OTP', '303');
+            }
+        }
+        else {
+            $otpLog = Otp_log::where('phone', $country_codes_details->country_code.$mobile)->latest()->first();
 
-        //     if ($otpLog->otp != $otp) {
-        //         return $this->sendNotOk('Invalid OTP', '303');
-        //     }
+            if ($otpLog->otp != $otp) {
+                return $this->sendNotOk('Invalid OTP', '303');
+            }
 
-        //     if ($otpLog->expire_at < Carbon::now()) {
-        //         return $this->sendNotOk('OTP Expired', '303');
-        //     }
-        // }
+            if ($otpLog->expire_at < Carbon::now()) {
+                return $this->sendNotOk('OTP Expired', '303');
+            }
+        }
 
         $user = JWTAuth::parseToken()->toUser();
 
