@@ -801,8 +801,7 @@ class ServiceProviderSlotController extends ApiBaseController
                     $data->time = $time['from_time'];
                     $data->status = "free";
                     $data->save();
-                }  
-                
+                }
             }
         }
         

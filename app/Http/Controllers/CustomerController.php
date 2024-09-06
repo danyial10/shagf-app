@@ -127,6 +127,7 @@ class CustomerController extends ApiBaseController
                     break;
             }
 
+
         return $this->sendOk([], "Otp Sent", 200);
 
     }
