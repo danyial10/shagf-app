@@ -26,3 +26,4 @@ error_log
 /public/uploads/
 /public/web-app/
 /public/xml/
+public/zatca_qr_code.png
