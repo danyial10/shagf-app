@@ -1015,6 +1015,7 @@ class ServiceProviderSlotController extends ApiBaseController
     }
     
     public function adminRescheduleSession(Request $request) {
+        Log::info('reschedule request', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'session_id' => 'required|integer',
             'trainer_id' => 'required|integer',
@@ -1026,15 +1027,34 @@ class ServiceProviderSlotController extends ApiBaseController
             return  $this->sendError('Validation Failed',$validator->messages());
         }
         
-        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
-        $current_trainer_id = $data->service_provider_id;
-        $old_date = $data->date;
-        $old_time = $data->time;
-        $data->service_provider_id = $request->trainer_id;
-        $data->date = $request->date;
-        $data->time = $request->time;
+        $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
         
-        if($data->save()) {
+        
+        
+        $data_new = ServiceProviderSlot::where('id', $request->time)->first();
+        Log::info('reschedule data old', [$data_old]);
+        Log::info('reschedule data new', [$data_new]);
+        $current_trainer_id = $data_old->service_provider_id;
+        $old_date = $data_old->date;
+        $old_time = $data_old->time;
+        //$data->service_provider_id = $request->trainer_id;
+        $data_new->status = $data_old->status;
+        $data_new->order_id = $data_old->order_id;
+        $data_new->address_id = $data_old->address_id;
+        $data_new->user_id = $data_old->user_id;
+        
+        if($data_new->save()) {
+            //Log::info('reschedule data saved', [$data]);
+            $data_old->status = 'free';
+            $data_old->order_id = null;
+            $data_old->address_id = null;
+            $data_old->user_id = null;
+            $data_old->save();
+            
+            $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
+            
+            Log::info('reschedule data new updated', [$data]);
+            
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
             
@@ -1166,7 +1186,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
         $data = ServiceProviderSlot::where('id', $request->slot_id)->first();
-        $data->service_provider_id = $request->service_provider_id;
+        //$data->service_provider_id = $request->service_provider_id;
         $data->order_id = $request->order_id;
         $data->user_id = $request->customer_id;
         $data->address_id = $request->address_id;
