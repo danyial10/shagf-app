@@ -73,9 +73,6 @@ class AdminController extends ApiBaseController
 
          ]);
 			$mobileno= $request->mobileno;
-			$password = $request->password;
-
-
          if($validator->fails())
          {
 
@@ -83,10 +80,6 @@ class AdminController extends ApiBaseController
 
 		 }
 		 $user = User::where('mobileno', $mobileno)->first();
-
-		
-
-
 		 if(!$user){
 			return  $this->sendNotOk('Invalid Credintials','309');
 		 }
@@ -97,20 +90,23 @@ class AdminController extends ApiBaseController
 			return  $this->sendNotOk('You can login after approving the credintials','305');
 		 }
 
-
+		$credentials = $request->only('mobileno', 'password');
+		$token = null;
 		try {
-		    $token = JWTAuth::fromUser($user);
+		    if (!$token = JWTAuth::attempt($credentials)) {
+				return  $this->sendNotOk('Incorrect Username or Password','302');
+		    }
 		} catch (JWTAuthException $e) {
-		    return $this->sendNotOk('Failed to create a token', '303');
+		    return  $this->sendNotOk('Failed to create a token','303');
 		}
-		
+		$currentUser = Auth::user();
 		return response()->json([
 
 			'status' => 'ok',
 			'statuscode'    => '402',
 			'message' => 'user logged in successfully',
 			'token' => $token,
-			'data'    => $user,
+			'data'    => $currentUser,
 
 	]);
 	}
