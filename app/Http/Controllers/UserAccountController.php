@@ -9,6 +9,7 @@ use App\Otp_log;
 use App\SettingsModule;
 use App\SettingsSmsProvider;
 use App\User_profile;
+use App\Admin;
 use App\Http\Requests;
 use App\User;
 use App\UserExternal;
@@ -2297,15 +2298,9 @@ public function userArea($user_id){
 
         $profile->dob=$request->dob;
         $profile->gender=$request->gender;
-        $profile->longitude = $request->longitude;
-        $profile->latitude = $request->latitude;
-        // $profile->location_str = $request->location_str;
-        $profile->address=$request->address;
-        $profile->map_link=$request->map_link;
-        $profile->city_id = $request->city_id;
+        $profile->city_id=$request->city_id;
         $profile->country_code_id= $request->country_code_id;
         $profile->govt_id= $request->govt_id;
-        
         $profile->save();
         //$user->userprofile()->save($profile);
         
