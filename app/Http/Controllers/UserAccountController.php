@@ -2299,7 +2299,7 @@ public function userArea($user_id){
         $profile->gender=$request->gender;
         $profile->longitude = $request->longitude;
         $profile->latitude = $request->latitude;
-        $profile->location_str = $request->location_str;
+        // $profile->location_str = $request->location_str;
         $profile->address=$request->address;
         $profile->map_link=$request->map_link;
         $profile->city_id = $request->city_id;
