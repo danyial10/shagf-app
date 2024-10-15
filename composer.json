@@ -10,6 +10,7 @@
         "barryvdh/laravel-cors": "^0.11.0",
         "carlos-meneses/laravel-mpdf": "^2.1",
         "doctrine/dbal": "^2.5",
+        "fruitcake/laravel-cors": "*",
         "fzaninotto/faker": "^1.9",
         "guzzlehttp/guzzle": "^6.0",
         "guzzlehttp/psr7": "^1.4",

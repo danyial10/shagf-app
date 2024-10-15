@@ -1863,6 +1863,10 @@ public function userArea($user_id){
         $profile->name=$request->name;
         $profile->email=$request->email;
         $profile->language=$request->language;
+        $profile->longitude = $request->longitude;
+        $profile->latitude = $request->latitude;
+        $profile->address=$request->address;
+        $profile->map_link=$request->map_link;
         $profile->referral_code= $this->generateRandomString(6);
         $saved = $user->userprofile()->save($profile);
         if($saved)
@@ -2298,6 +2302,10 @@ public function userArea($user_id){
 
         $profile->dob=$request->dob;
         $profile->gender=$request->gender;
+        $profile->longitude = $request->longitude;
+        $profile->latitude = $request->latitude;
+        $profile->address=$request->address;
+        $profile->map_link=$request->map_link;
         $profile->city_id=$request->city_id;
         $profile->country_code_id= $request->country_code_id;
         $profile->govt_id= $request->govt_id;
