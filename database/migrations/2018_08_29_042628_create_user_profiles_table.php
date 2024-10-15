@@ -22,6 +22,7 @@ class CreateUserProfilesTable extends Migration
             $table->string('longitude');
             $table->string('latitude');
             $table->string('address');
+            $table->string('map_link');
             $table->bigInteger('loyality_card')->nullable();
             $table->bigInteger('user_id')->unsigned();
             $table->foreign('user_id')
