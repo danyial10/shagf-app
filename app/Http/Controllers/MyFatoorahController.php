@@ -42,7 +42,9 @@ class MyFatoorahController extends Controller {
                 $paymentMethodId = 0; // 0 for MyFatoorah invoice or 1 for Knet in test mode
     
                 $curlData = $this->getPayLoadData($order);
+                Log::info('myfatoorah getPayLoadData', [$curlData]);
                 $data     = $this->mfObj->getInvoiceURL($curlData, $paymentMethodId);
+                Log::info('myfatoorah getInvoiceURL', [$data]);
             } catch (\Exception $e) {
                 Log::error('myfatoorah rerror ' . $e->getMessage());
             }
@@ -61,7 +63,7 @@ class MyFatoorahController extends Controller {
      * @return array
      */
     private function getPayLoadData($order = null) {
-        $callbackURL = route('myfatoorah.callback');
+        $callbackURL = secure_url('myfatoorah.callback');
         
         return [
             'CustomerName'       => $order->name,
@@ -88,6 +90,7 @@ class MyFatoorahController extends Controller {
         //try {
             $paymentId = request('paymentId');
             $data      = $this->mfObj->getPaymentStatus($paymentId, 'PaymentId');
+            Log::info('myfatoorah getPaymentStatus ', [$data]);
             return $this->handle($data);
         //} catch (\Exception $e) {
             Log::error('myfatoorah rerror ' . $e->getMessage());
