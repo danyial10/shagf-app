@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use PDF;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 class MyFatoorahController extends Controller {
 
@@ -63,7 +64,7 @@ class MyFatoorahController extends Controller {
      * @return array
      */
     private function getPayLoadData($order = null) {
-        $callbackURL = secure_url('myfatoorah.callback');
+        $callbackURL = URL::secure('myfatoorah/callback');
         
         return [
             'CustomerName'       => $order->name,
@@ -183,28 +184,29 @@ class MyFatoorahController extends Controller {
                         // send notification end
                         
                         
-                        return redirect()->route('FatoorahSuccess');
+                        // return redirect()->route('FatoorahSuccess');
+                        return redirect(URL::secure('fatoorah/success'));
                     } else if ($data->InvoiceStatus == 'Failed') {
                         $order->payment_status_id="3";
                         $order->save();
-                        return redirect()->route('FatoorahCancel');
+                        return redirect(URL::secure('fatoorah/cancelled'));
                     } else if ($data->InvoiceStatus == 'Expired') {
                         $order->payment_status_id="5";
                         $order->save();
-                        return redirect()->route('FatoorahCancel');
+                        return redirect(URL::secure('fatoorah/cancelled'));
                     } else {
                         $order->payment_status_id="6";
                         $order->save();
-                        return redirect()->route('FatoorahCancel');
+                        return redirect(URL::secure('fatoorah/cancelled'));
                     }
                 } else {
                     Log::info('myfatoorah no order ' . $data->CustomerReference);
-                    return redirect()->route('FatoorahCancel');
+                    return redirect(URL::secure('fatoorah/cancelled'));
                 }
 
             }
             Log::info('myfatoorah no response ');
-            return redirect()->route('FatoorahCancel');
+            return redirect(URL::secure('fatoorah/cancelled'));
     }
     
     public function refund($order) {
