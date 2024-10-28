@@ -776,7 +776,12 @@ class ServiceProviderSlotController extends ApiBaseController
     public function adminServiceProviderAddSlot(Request $request) {
         $validator = Validator::make($request->all(), [
             'trainer_id' => 'required|integer',
-            'date_from' => 'required|date|after:' . Carbon::now(),
+             'date_from' => [
+                    'required',
+                    'date',
+                    'after_or_equal:' . Carbon::today()->format('Y-m-d'),  // Ensure date_from is today or later
+                    'before_or_equal:' . Carbon::tomorrow()->format('Y-m-d'), // Ensure date_from is today or tomorrow
+                ],
             'date_to' => 'required|date|after:' . Carbon::now(),
             'time' => 'required'
         ]);
@@ -995,17 +1000,25 @@ class ServiceProviderSlotController extends ApiBaseController
     }
     
     public function adminTrainerSlots(Request $request, $trainer_id) {
+
+        // $currentTimePlusTwoHours = Carbon::now()->addHours(2);
         $query = ServiceProviderSlot::where('service_provider_id', $trainer_id)
-            ->where('date', '>', Carbon::today())
-            ->where('status', 'free');
+            ->where('date', '>=', Carbon::today())
+            ->where('time','>',Carbon::now()->toTimeString())
+            ->where('status', 'free')
+            ->orderBy('date', 'asc')
+            ->orderBy('time', 'asc');
         
         if($request->date) {
             $query->where('date', $request->date);
+
         } else {
+            // dd("hy");
             $query->groupBy('date');
         }
             
         $data = $query->get();
+        // dd($data);
 
         if($data->isNotEmpty()) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
@@ -1019,7 +1032,14 @@ class ServiceProviderSlotController extends ApiBaseController
         $validator = Validator::make($request->all(), [
             'session_id' => 'required|integer',
             'trainer_id' => 'required|integer',
-            'date' => 'required|date|after:' . Carbon::now(),
+            // 'date' => 'required|date|after:' . Carbon::now(),
+
+             'date' => [
+                    'required',
+                    'date',
+                    'date:' . Carbon::today()->format('Y-m-d'),  // Ensure date_from is today or later
+                    'before_or_equal:' . Carbon::tomorrow()->format('Y-m-d'), // Ensure date_from is today or tomorrow
+                ],
             'time' => 'required'
         ]);
  
@@ -1178,7 +1198,7 @@ class ServiceProviderSlotController extends ApiBaseController
             'address_id' =>'required|integer',
             'slot_id' => 'required|integer',
             'order_id' => 'required|integer',
-            'service_provider_id' => 'required|integer'
+            // 'service_provider_id' => 'required|integer'
         ]);
  
         if($validator->fails()) {
