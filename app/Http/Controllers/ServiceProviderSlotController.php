@@ -67,7 +67,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $order = Order::find($order_id);
 
         $query = ServiceProviderSlot::where('service_provider_id', $order->service_provider_id)
-            ->where('date', '>', Carbon::today())
+            ->where('date', '>=', Carbon::today())
             ->where('status', 'free');
         
         if($request->date) {
@@ -772,11 +772,15 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Slots available', '302');
         }
     }
-    
     public function adminServiceProviderAddSlot(Request $request) {
         $validator = Validator::make($request->all(), [
             'trainer_id' => 'required|integer',
-            'date_from' => 'required|date|after:' . Carbon::now(),
+             'date_from' => [
+                    'required',
+                    'date',
+                    'after_or_equal:' . Carbon::today()->format('Y-m-d'),  // Ensure date_from is today or later
+                    'before_or_equal:' . Carbon::tomorrow()->format('Y-m-d'), // Ensure date_from is today or tomorrow
+                ],
             'date_to' => 'required|date|after:' . Carbon::now(),
             'time' => 'required'
         ]);
@@ -995,9 +999,19 @@ class ServiceProviderSlotController extends ApiBaseController
     }
     
     public function adminTrainerSlots(Request $request, $trainer_id) {
-        $query = ServiceProviderSlot::where('service_provider_id', $trainer_id)
-            ->where('date', '>', Carbon::today())
-            ->where('status', 'free');
+
+
+        $query  = ServiceProviderSlot::where('service_provider_id', $trainer_id)
+    ->where('date', '>=', Carbon::today())
+    ->where(function ($query) {
+        $query->where('date', '>', Carbon::today())
+              ->orWhere(function ($query) {
+                  $query->where('date', '=', Carbon::today())
+                        ->where('time', '>', Carbon::now()->toTimeString());
+              });
+    })
+    ->where('status', 'free');;
+
         
         if($request->date) {
             $query->where('date', $request->date);
@@ -1006,6 +1020,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
             
         $data = $query->get();
+
 
         if($data->isNotEmpty()) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
