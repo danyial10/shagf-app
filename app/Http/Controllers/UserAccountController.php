@@ -722,6 +722,9 @@ class UserAccountController extends ApiBaseController
                 'N1' => 'Referral Points',
                 'O1' => 'Wallet Amount',
                 'P1' => 'Created on',
+                'Q1' => 'Date Of Birth',
+                'R1' => 'Goal',
+                'S1' => 'Location'
             ];
             
             // Add headers to the sheet
@@ -752,6 +755,9 @@ class UserAccountController extends ApiBaseController
                 $referralPoints = 'NA';
                 $walletAmount = 'NA';
                 $createdOn = $value->created_at ?? '';
+                $dob = $value->userprofile->dob ?? '';
+                $goal = $value->userprofile->custom_goal ?? '';
+                $location = $value->userprofile->map_link ?? '';
                 
                 // Fill in the sheet cells
                 $sheet->cell('A' . $row, (string)$customerId);
@@ -770,6 +776,9 @@ class UserAccountController extends ApiBaseController
                 $sheet->cell('N' . $row, (string)$referralPoints);
                 $sheet->cell('O' . $row, (string)$walletAmount);
                 $sheet->cell('P' . $row, (string)$createdOn);
+                $sheet->cell('Q' . $row, (string)$dob);
+                $sheet->cell('R' . $row, (string)$goal);
+                $sheet->cell('S' . $row, (string)$location);
                 
                 // Increment the row counter
                 $row++;
