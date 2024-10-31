@@ -653,23 +653,78 @@ class CakeController extends ApiBaseController
             ->with('country');
         if (isset($request->s_package_name)) {
             $query->where('title', 'LIKE', "%{$request->s_package_name}%");
+
+            if ($request->sort_order == 'asc') {
+                $query->orderBy('title', 'asc'); // Order ascending by title
+            } elseif ($request->sort_order == 'desc') {
+                $query->orderBy('title', 'desc'); // Order descending by title
+            }
         }
-        
+
         if (isset($request->s_sessions)) {
-            $query->where('title', $request->s_sessions);
+            $query->where('sessions', $request->s_sessions);
         }
+        if (isset($request->s_sessions)) {
+            if($request->s_sessions == 'sort_asc') {
+                $query->orderBy('sessions', 'ASC');
+            }
+            else if($request->s_sessions == 'sort_dsc') {
+                $query->orderBy('sessions', 'DESC');
+            }
+        }
+
+        
         if (isset($request->s_package_id)) {
-            $query->where('id', $request->s_package_id);
+            if($request->s_package_id == 'sort_asc') {
+                $query->orderBy('id', 'ASC');
+            }
+            else if($request->s_package_id == 'sort_dsc') {
+                $query->orderBy('id', 'DESC');
+            }
+        }
+
+        if (isset($request->validity_days)) {
+            if($request->validity_days == 'sort_asc') {
+                $query->orderBy('validity_days', 'ASC');
+            }
+            else if($request->validity_days == 'sort_dsc') {
+                $query->orderBy('validity_days', 'DESC');
+            }
+        }
+        if (isset($request->weight)) {
+            if($request->weight == 'sort_asc') {
+                $query->orderBy('weight', 'ASC');
+            }
+            else if($request->weight == 'sort_dsc') {
+                $query->orderBy('weight', 'DESC');
+            }
+        }
+        if (isset($request->sessions)) {
+            if($request->sessions == 'sort_asc') {
+                $query->orderBy('sessions', 'ASC');
+            }
+            else if($request->sessions == 'sort_dsc') {
+                $query->orderBy('sessions', 'DESC');
+            }
         }
         
         if (isset($request->s_type)) {
             if($request->s_type == 'single') {
-                $query->where('buddies', 0);
+                $query->where('buddies', 0)->orderBy('buddies', 'ASC');
             } elseif ($request->s_type == 'buddies') {
-                $query->where('buddies', '>', 0);
+                $query->where('buddies', '>', 0)->orderBy('buddies', 'DESC');
             }
             
         }
+
+        // if (isset($request->price_sort)) {
+
+        //     if ($request->price_sort == 'asc') {
+        //        $query->orderBy('price', 'ASC');
+        //     } elseif ($request->price_sort == 'dsc') {
+        //         $query->orderBy('price', 'DESC');
+        //     }
+        // }
         
         if (isset($request->s_created_date)) {
             $query->where('created_at', $request->s_created_date);
@@ -693,6 +748,9 @@ class CakeController extends ApiBaseController
         $data = $query
             ->orderBy('weight', 'DESC')
             ->paginate(15);
+
+            // dd($data);
+
         return $this->sendOk($data, 'Cake  fetched Successfully', '304');
     }
     
