@@ -191,7 +191,7 @@ class ServiceProviderController extends ApiBaseController
     public function adminServiceProviders(Request $request)
     {
         $query = User::with('serviceProviderProfile')
-            ->where('type', 7);
+                ->where('type', 7);
             
         if (isset($request->s_trainer_name)) {
             $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
@@ -390,6 +390,29 @@ class ServiceProviderController extends ApiBaseController
 
     }
 
+    public function trainerStatusUpdate(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'status' => 'in:active,inactive',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Find the user
+        $user = User::findOrFail($id);
+
+        // Ensure the service provider profile exists
+        $user->status = $user->status === 'active' ? 'inactive' : 'active';
+
+        // Save the updated user status
+        if ($user->save()) {
+            return $this->sendOk($user, 'Status Updated Successfully', '309');
+        }
+
+        return $this->sendNotOk('We Cannot Process Your Request', '308');
+    }
     public function adminDeleteServiceProvider($id)
     {
         $doctor = User::findOrFail($id);

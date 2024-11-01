@@ -1012,8 +1012,15 @@ class UserAccountController extends ApiBaseController
         if(isset($request->loyality_card)){
             $userprofile->loyality_card = $request->loyality_card;
         }
+        if(isset($request->map_link)){
+            $userprofile->map_link = $request->map_link;
+        }
+        if(isset($request->address)){
+            $userprofile->address = $request->address;
+        }
        
          $saved = $userprofile->save();
+
        
             $useraddress = $user->user_address;
             // if(isset($request->user_address)){

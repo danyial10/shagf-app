@@ -781,8 +781,12 @@ class ServiceProviderSlotController extends ApiBaseController
                     'after_or_equal:' . Carbon::today()->format('Y-m-d'),  // Ensure date_from is today or later
                     'before_or_equal:' . Carbon::tomorrow()->format('Y-m-d'), // Ensure date_from is today or tomorrow
                 ],
-            'date_to' => 'required|date|after:' . Carbon::now(),
-            'time' => 'required'
+            'date_to' => [
+                'required',
+                'date',
+                'after_or_equal:' . Carbon::today()->format('Y-m-d'), // Ensure date_to is today or later
+            ],
+                    'time' => 'required'
         ]);
  
         if($validator->fails()) {
