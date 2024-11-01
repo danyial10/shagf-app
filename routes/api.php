@@ -477,6 +477,7 @@ Route::prefix('admin')->group( function () {
     Route::post('add-service-provider', 'ServiceProviderController@adminAddServiceProvider');
     Route::get('service-provider/{id}', 'ServiceProviderController@adminViewServiceProvider');
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
+    Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
     Route::post('delete-service-provider/{id}', 'ServiceProviderController@adminDeleteServiceProvider');
     Route::get('service-provider/slots/{id}', 'ServiceProviderSlotController@adminServiceProviderSlots');
     Route::post('service-provider/add-slot', 'ServiceProviderSlotController@adminServiceProviderAddSlot');
@@ -580,6 +581,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('cakeList', 'CakeController@cakeList');
     Route::get('FullProductList', 'CakeController@FullProductList');
     Route::post('FullProductListFilter', 'CakeController@FullProductListFilter');
+    Route::post('uploadAndUpdatePackagesList', 'CakeController@uploadAndUpdatePackagesList');
 
 
     Route::get('inactiveFullProductList', 'CakeController@inactiveFullProductList');
