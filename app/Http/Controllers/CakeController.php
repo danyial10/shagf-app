@@ -673,10 +673,7 @@ class CakeController extends ApiBaseController
             }
         }
 
-        if(isset($request->s_package_id)) 
-        {
-            $query->where('id', $request->s_package_id);
-        }
+        
         if (isset($request->s_package_id)) {
             
             if($request->s_package_id == 'sort_asc') {
@@ -684,6 +681,10 @@ class CakeController extends ApiBaseController
             }
             else if($request->s_package_id == 'sort_dsc') {
                 $query->orderBy('id', 'DESC');
+            }
+            else
+            {
+                $query->where('id', $request->s_package_id);
             }
         }
 
