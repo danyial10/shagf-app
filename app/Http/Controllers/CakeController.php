@@ -568,7 +568,7 @@ class CakeController extends ApiBaseController
             return $this->sendNotOk('Invalid ID', '304');
         }
 
-        $cake->status = $request->status;
+        $cake->status = $cake->status === 'active' ? 'inactive' : 'active';
         $saved = $cake->save();
 
         if ($saved) {
@@ -675,6 +675,7 @@ class CakeController extends ApiBaseController
 
         
         if (isset($request->s_package_id)) {
+            $query->where('id', $request->s_package_id);
             if($request->s_package_id == 'sort_asc') {
                 $query->orderBy('id', 'ASC');
             }
