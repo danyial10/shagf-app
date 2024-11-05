@@ -823,6 +823,94 @@ class CakeController extends ApiBaseController
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
 
+    public function uploadAndUpdatePackagesList(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|mimes:csv,txt'
+        ]);
+
+        $path = $request->file('file')->getRealPath();
+        $data = Excel::load($path)->get();
+
+        if ($data->isEmpty()) {
+            return response()->json(['message' => 'No data found in the file'], 400);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            foreach ($data as $row) {
+                // Check if 'package_id' exists, skip if missing
+                if (!isset($row->package_id)) continue;
+
+                // Find or create package by ID
+                $cake = Cake::with('categories', 'addons', 'country')
+                    ->where('id', $row->package_id)
+                    ->first();
+
+                if (!$cake) {
+                    // If package doesn't exist, create a new instance
+                    $cake = new Cake();
+                    $cake->id = $row->package_id;
+                }
+
+                // Update fields
+                if (!empty($row->created_on)) {
+                    try {
+                        $cake->created_at = Carbon::parse($row->created_on)->format('Y-m-d');
+                    } catch (\Exception $e) {
+                        Log::warning("Invalid date format for 'created_on': {$row->created_on}");
+                    }
+                }
+
+                if (!empty($row->expiry) && is_numeric($row->expiry)) {
+                    $cake->validity_days = (int)$row->expiry;
+                }
+
+                $cake->title = $row->package_name ?? $cake->title;
+                $cake->sessions = $row->sessions ?? $cake->sessions;
+                $cake->status = $row->status ?? $cake->status;
+                $cake->weight = $row->weight ?? $cake->weight;
+                $cake->gender = $row->gender ?? $cake->gender;
+                $cake->buddies = $row->buddies ?? $cake->buddies;
+
+                // Handle category update or creation
+                if (!empty($row->category)) {
+                    $category = Cake_category::firstOrCreate(['title' => $row->category]);
+                    if (!$cake->categories->contains($category->id)) {
+                        $cake->categories()->attach($category->id);
+                    }
+                }
+
+                // Handle addon price update or creation
+                if (!empty($row->price)) {
+                    $addon = $cake->addons()->first();
+                    if ($addon) {
+                        $addon->price = $row->price;
+                        $addon->save();
+                    } else {
+                        // Create and attach a new addon if none exists
+                        $newAddon = $cake->addons()->create(['price' => $row->price]);
+                        $cake->addons()->attach($newAddon->id);
+                    }
+                }
+
+                $cake->save();
+            }
+
+            DB::commit();
+
+            return response()->json(['message' => 'Packages updated successfully'], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error updating packages: ' . $e->getMessage()], 500);
+        }
+    }
+
+
+
+
+
     public function FullProductListFilter(Request $request)
     {
         $search = $request->search;
