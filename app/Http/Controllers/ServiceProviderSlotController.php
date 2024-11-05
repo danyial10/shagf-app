@@ -779,7 +779,6 @@ class ServiceProviderSlotController extends ApiBaseController
                     'required',
                     'date',
                     'after_or_equal:' . Carbon::today()->format('Y-m-d'),  // Ensure date_from is today or later
-                    'before_or_equal:' . Carbon::tomorrow()->format('Y-m-d'), // Ensure date_from is today or tomorrow
                 ],
             'date_to' => [
                 'required',
@@ -1205,11 +1204,11 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
         $data = ServiceProviderSlot::where('id', $request->slot_id)->first();
-        //$data->service_provider_id = $request->service_provider_id;
+//        $data->service_provider_id = $request->service_provider_id;
         $data->order_id = $request->order_id;
         $data->user_id = $request->customer_id;
         $data->address_id = $request->address_id;
-        $data->status = "scheduled";
+                $data->status = "scheduled";
         
         if($data->save()) {
             return $this->sendOk($data, 'Sessions added Successfully', '302');
