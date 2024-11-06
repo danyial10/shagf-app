@@ -1347,7 +1347,20 @@ class OrderController extends ApiBaseController
         if (isset($request->s_refund_status)) {
             $query->where('refund_status', $request->s_refund_status);
         }
-        
+
+        if (!empty($request->s_expiry_date)) {
+            if ($request->s_sort === 'sort_3') {
+                // Apply ascending order if s_sort is 'sort_3'
+                $query->whereDate('expiry_date', '<=', $request->s_expiry_date)
+                      ->orderBy('expiry_date', 'asc');
+            } else {
+                // Default to descending order
+                $query->whereDate('expiry_date', '<=', $request->s_expiry_date)
+                      ->orderBy('expiry_date', 'desc');
+            }
+        }
+
+
         if (isset($request->s_sort)) {
             if($request->s_sort == 'sort_1') {
                 $query->orderBy('date_of_purchase', 'ASC');
