@@ -25,6 +25,7 @@ use App\Otp_log;
 use Carbon\Carbon;
 use App\Order;
 use App\ServiceProviderSlot;
+use App\Subscription;
 use App\Device_token;
 
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
@@ -312,8 +313,37 @@ class ServiceProviderController extends ApiBaseController
 
     public function adminViewServiceProvider($id)
     {
-        $service_provider = User::with('serviceProviderProfile', 'serviceProviderProfile.nationality', 'countrycode')->findOrFail($id);
-        return  $this->sendOk($service_provider,'service provider fetched successfully', 200);
+        $service_provider = User::with('serviceProviderProfile', 'serviceProviderProfile.nationality','subscription', 'countrycode')->findOrFail($id);
+
+        if ($service_provider->serviceProviderProfile) {
+            // Get the subscriptions (this returns a collection or an empty collection)
+            $subscriptions = $service_provider->subscriptions;
+
+            // Check if subscriptions are found (check if it's not null and not empty)
+            if ($subscriptions && $subscriptions->isNotEmpty()) {
+                // Format each subscription (decode JSON, if necessary)
+                $formattedSubscriptions = [];
+                foreach ($subscriptions as $subscription) {
+                    $subscriptionData = json_decode($subscription->data, true); // Assuming 'data' is the JSON column
+
+                    // Format and add to the array
+                    $formattedSubscriptions[] = [
+                        'id' => $subscriptionData['id'] ?? null,
+                        'name' => $subscriptionData['name'] ?? null,
+                        'email' => $subscriptionData['email'] ?? null,
+                        'package_name' => $subscriptionData['package_name'] ?? null,
+                    ];
+                }
+
+                // Assign the formatted subscriptions to the service provider's profile
+                $service_provider->serviceProviderProfile->subscription = $formattedSubscriptions;
+            } else {
+                // If no subscriptions are found, set it to null or an empty array
+                $service_provider->serviceProviderProfile->subscription = [];
+            }
+        }
+
+        return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
     }
 
     public function adminUpdateServiceProvider($id, Request $request)
