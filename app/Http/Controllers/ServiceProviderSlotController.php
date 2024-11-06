@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Order;
 use App\ServiceProviderSlot;
+use App\ServiceProviderProfile;
+use App\Subscription;
 use App\Settings;
 use App\Http\Controllers\CommonController;
 use App\User;
+use App\User_profile;
 use App\Device_token;
 
 use App\Services\DistanceMatrixService;
@@ -756,20 +759,51 @@ class ServiceProviderSlotController extends ApiBaseController
     }
     
     public function adminServiceProviderSlots(Request $request, $service_provider_id) {
+
         $query = ServiceProviderSlot::
-            where('service_provider_id', $service_provider_id)
-            ->orderBy('date')
-            ->orderBy('time');
-        if($request->date) {
-            $query->where('date', $request->date);
+                where('service_provider_id', $service_provider_id)
+                ->orderBy('date')
+                ->orderBy('time');
+
+        if ($request->date_from && $request->date_to) {
+            $query->whereBetween('date', [$request->date_from, $request->date_to]);
         }
         
         $data = $query->get();
+
 
         if($data) {
             return $this->sendOk($data, 'Slots fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No Slots available', '302');
+        }
+    }
+    public function adminServiceProvidersubscription(Request $request, $service_provider_id) {
+
+        $query = Subscription::
+                where('service_provider_id', $service_provider_id)
+                ->orderBy('created_at');
+
+        if ($request->name) {
+            $query->where('name', 'like', '%' . $request->name . '%');
+        }  
+        if ($request->user_id) {
+            $query->where('user_id',$request->user_id);
+        } 
+        if ($request->email) {
+            $query->where('email',$request->email);
+        }      
+        if ($request->date_from && $request->date_to) {
+            $query->whereBetween('created_at', [$request->date_from, $request->date_to]);
+        }
+
+        $data = $query->get();
+
+
+        if($data) {
+            return $this->sendOk($data, 'Subscription fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No Subscription available', '302');
         }
     }
     public function adminServiceProviderAddSlot(Request $request) {
@@ -1003,7 +1037,7 @@ class ServiceProviderSlotController extends ApiBaseController
     
     public function adminTrainerSlots(Request $request, $trainer_id) {
 
-
+       
         $query  = ServiceProviderSlot::where('service_provider_id', $trainer_id)
     ->where('date', '>=', Carbon::today())
     ->where(function ($query) {
@@ -1023,6 +1057,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
             
         $data = $query->get();
+       
 
 
         if($data->isNotEmpty()) {
@@ -1196,24 +1231,53 @@ class ServiceProviderSlotController extends ApiBaseController
             'address_id' =>'required|integer',
             'slot_id' => 'required|integer',
             'order_id' => 'required|integer',
-            'service_provider_id' => 'required|integer'
+            // 'service_provider_id' => 'required|integer'
         ]);
  
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
-        
+        $user = User_profile::where('user_id', $request->customer_id)->first();
+
+        $order = Order::with('orderitems')
+            ->where('user_id', $request->customer_id)->first();
+
+        $itemNames = []; 
+        foreach ($order->orderitems as $item) {
+            $itemNames[] = $item->item_name;
+        }
         $data = ServiceProviderSlot::where('id', $request->slot_id)->first();
-//        $data->service_provider_id = $request->service_provider_id;
+       
+        $data->service_provider_id = $data->service_provider_id;
         $data->order_id = $request->order_id;
         $data->user_id = $request->customer_id;
         $data->address_id = $request->address_id;
-                $data->status = "scheduled";
-        
-        if($data->save()) {
-            return $this->sendOk($data, 'Sessions added Successfully', '302');
+        // $data->subscription = $user->id;
+
+        $subscriptionData = [
+            'user_id' => $user->id,
+            'name' => $user->name,  
+            'email' => $user->email, 
+            'package_name' => implode(', ', $itemNames) 
+        ];
+
+       
+        $subscription = new Subscription();
+        $subscription->user_id = $user->id;
+        $subscription->service_provider_id = $data->service_provider_id;
+        $subscription->name = $subscriptionData['name'];
+        $subscription->email = $subscriptionData['email'];
+        $subscription->package_name = $subscriptionData['package_name'];
+
+        // Save subscription and check for errors
+        if ($subscription->save()) {
+            // If saved successfully
+            $data->status = "scheduled";
+            if ($data->save()) {
+                return $this->sendOk($data, 'Sessions added successfully', '302');
+            }
         } else {
-            return $this->sendNotOk('Failed', '302');
+            return $this->sendNotOk('Failed to save subscription', '302');
         }
     }
     
