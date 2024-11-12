@@ -898,7 +898,7 @@ class ServiceProviderSlotController extends ApiBaseController
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
                    $message = "مرحبًا " . $customer_name . "، شكرًا لحجزك جلسة " . $package_name . " مع " . $trainer_name . " في " . $date . " و " . $time . ".";
 
-                    $message.= "لأي مساعدة، يرجى الاتصال بنا على " . $customer_care;
+                    $message.= "لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email .".";
                     
 
                 } else {
