@@ -22,6 +22,8 @@ class CreatePromoCodesTable extends Migration
             $table->date('valid_to');
             $table->string('status');
             $table->bigInteger('no_of_times');
+            $table->string('notes');
+            $table->string('image');
             $table->timestamps();
             $table->softDeletes();
         });
