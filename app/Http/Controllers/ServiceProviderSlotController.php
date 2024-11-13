@@ -164,7 +164,7 @@ class ServiceProviderSlotController extends ApiBaseController
             if($customer['userprofile']['language'] == 'ar') {
                 $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
                 //$message = "مرحبًا " . $customer_name . "، شكرًا لحجزك جلسة " . $package_name . " مع " . $trainer_name . " في " . $date . " في " . $time . ". لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email . "\n\nنود التنوية بعدم امكانية إلغاء الجلسة قبل أقل من 24 ساعة من موعدها";
-                $message = "مرحبًا " . $customer_name . "شكرًا لحجزك مع المدرب/ةع " . $trainer_name . " في " . $date . " الساعة " . $time  . "\n\nنود التنوية بعدم امكانية إلغاء الجلسة قبل أقل من 24 ساعة من موعدها";
+                $message = "مرحبًا " . $customer_name . "شكرًا لحجزك مع المدرب/ة " . $trainer_name . " في " . $date . " الساعة " . $time  . "\n\nنود التنوية بعدم امكانية إلغاء الجلسة قبل أقل من 24 ساعة من موعدها";
             } else {
                 $package_name = $slot['order']['orderitems'][0]['product']['title'];
                 // $message = "Hello $customer_name, Thank you for booking $package_name session with $trainer_name on $date at $time.  For any assistance, please contact $customer_care_email.\n\nKindly note: Sessions cannot be canceled within 24 hours of the scheduled time.";
