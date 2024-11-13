@@ -903,7 +903,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 } else {
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
-                    $message = "Hello $customer_name, Thank you for booking session with $trainer_name on $date at $time.  For any assistance, please contact $customer_care_email";
+                    $message = "Hello $customer_name, Thank you for booking a session with $trainer_name on $date at $time. For any assistance, please contact $customer_care_email.\n\nKindly note: Sessions cannot be canceled within 24 hours of the scheduled time.\n\nنود التنوية بعدم امكانية إلغاء الجلسة قبل أقل من 24 ساعة من موعدها.";
                     
                 }
                 
