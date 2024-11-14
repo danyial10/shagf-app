@@ -71,7 +71,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $query = ServiceProviderSlot::where('service_provider_id', $order->service_provider_id)
             ->where('date', '>=', Carbon::today())
-            ->where('status', 'free');
+            ->whereIn('status', ['free', 'scheduled']);
         
         if($request->date) {
             // $date = Carbon::parse($request->date);
@@ -228,6 +228,128 @@ class ServiceProviderSlotController extends ApiBaseController
         } else {
             return $this->sendNotOk('No Session available', '302');
         }
+    }
+
+    public function rescheduleSession(Request $request) {
+        Log::info('reschedule request', [$request->all()]);
+        $validator = Validator::make($request->all(), [
+            'session_id' => 'required|integer',
+            'trainer_id' => 'required|integer',
+            'date' => 'required|date|after:' . Carbon::now(),
+            'time' => 'required'
+        ]);
+ 
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+        
+        $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
+        
+        
+        
+        $data_new = ServiceProviderSlot::where('id', $request->time)->first();
+        Log::info('reschedule data old', [$data_old]);
+        Log::info('reschedule data new', [$data_new]);
+        $current_trainer_id = $data_old->service_provider_id;
+        $old_date = $data_old->date;
+        $old_time = $data_old->time;
+        //$data->service_provider_id = $request->trainer_id;
+        $data_new->status = $data_old->status;
+        $data_new->order_id = $data_old->order_id;
+        $data_new->address_id = $data_old->address_id;
+        $data_new->user_id = $data_old->user_id;
+        
+        if($data_new->save()) {
+            //Log::info('reschedule data saved', [$data]);
+            $data_old->status = 'free';
+            $data_old->order_id = null;
+            $data_old->address_id = null;
+            $data_old->user_id = null;
+            $data_old->save();
+            
+            $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
+            
+            Log::info('reschedule data new updated', [$data]);
+            
+            // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+            
+            $customer_name = $data['customer']['userprofile']['name'];
+            $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
+            $date = $data->date;
+            $time = $data->time;
+            $old_date_time = $old_date . '/' . $old_time;
+            $new_date_time = $date . '/' . $time;
+            
+            $customer_care_email = "customercare@shagfapp.com";
+
+            
+            if($current_trainer_id == $request->trainer_id) {
+                $sendData['subject'] = "Shagf - Resheduled";
+                if($data['customer']['userprofile']['language'] == 'ar') {
+                    $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                    $message = "أهلاً " . $customer_name . "\n" .
+           "تمت اعادة جدولة جلستك للباقة " . $package_name . " المحددة مع المدرب " . $trainer_name . " في " . $old_date_time . " إلى " . $new_date_time . "\n\n" .
+           "لأي مساعدة يرجى التواصل معنا على " . $customer_care_email;
+
+                    
+                } else {
+                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                    $message = "Hello $customer_name, We have rescheduled your session for $package_name booked with $trainer_name on $old_date/$old_time to $date/$time. For any further assistance, please contact us at $customer_care_email";
+                   
+                }
+            } else {
+                $sendData['subject'] = "Shagf - Trainer and schedule updated";
+                if($data['customer']['userprofile']['language'] == 'ar') {
+                    $package_name = $new_date_time;
+                    $message = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                    
+                } else {
+                    $message = "Hello $customer_name, We have assigned $trainer_name as a trainer for your session $date at $time. For any further assistance, please contact us at $customer_care_email";
+                    
+                }
+                
+            }
+        
+            if(isset($message)) {
+                $sendData['sms'] = true;
+                $sendData['email'] = true;
+                $sendData['push'] = true;
+                $sendData['customer'] = $data['customer'];
+                $sendData['message'] = $message;
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                
+                $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
+                $sendDataTrainer['sms'] = true;
+                $sendDataTrainer['email'] = false;
+                $sendDataTrainer['push'] = true;
+                $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
+                
+                if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
+                    $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                    $messageTrainer = "مرحبًا $trainer_name
+تم إعادة جدولة الجلسة المحجوزة مع $customer_name في $old_date/$old_time لباقة $package_name إلى $date/$time.
+
+يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
+";
+                    
+                } else {
+                    $package_name = $data['order']['orderitems'][0]['product']['title'];
+                    $messageTrainer = "Hello $trainer_name, A session booked with $customer_name on $old_date/$old_time for $package_name has been Rescheduled to $date/$time. Please contact Customer Care for futher assistance. ";
+                    
+                }
+                
+                $sendDataTrainer['message'] = $messageTrainer;
+                $sendDataTrainer['subject'] = "Shagf - Session rescheduled";
+                (new CommonController())->SendTrainerNotification($sendDataTrainer);
+            }
+            
+            // send notification end
+            return $this->sendOk($data, 'Sessions updated Successfully', '302');
+        } else {
+            return $this->sendNotOk('Failed', '302');
+        }
+        
     }
     
     public function nextSession() {
