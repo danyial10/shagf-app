@@ -1017,6 +1017,7 @@ class OrderController extends ApiBaseController
         $user_orders = Order::with('orderstatus:id,title', 'branch:id,title,currency',
             'serviceProvider.serviceProviderProfile',
             'orderitems',
+            'singleSession',
             'orderitems.product',
             'orderitems.product.categories',
             'orderitems.order_item_addon_relation:id,order_item_id,title,qty,price,code',
