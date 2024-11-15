@@ -13,6 +13,7 @@ class Cake extends Model
 
     protected $dates = ['deleted_at'];
     protected $hidden = array('created_at', 'updated_at');
+    
 
     public function cake_attributes()
     {
@@ -82,5 +83,9 @@ class Cake extends Model
     
     public function country() {
         return $this->belongsTo(Country_code::class, 'country_code_id');
+    }
+    public function promoCodes()
+    {
+        return $this->belongsToMany(PromoCode::class, 'cakepromocodeproduct', 'cake_id', 'promo_code_id');
     }
 }
