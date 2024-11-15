@@ -133,6 +133,7 @@ Route::prefix('customer')->group(function() {
         Route::get('session/{session_id}', 'ServiceProviderSlotController@getSessionDetails');
         Route::get('slots/{order_id}', 'ServiceProviderSlotController@getSlots');
         Route::post('schedule-session', 'ServiceProviderSlotController@scheduleSession');
+        Route::post('reschedule-session', 'ServiceProviderSlotController@rescheduleSession');
         Route::get('return-reasons', 'OrderReturnController@getAllReturnReason');
         Route::post('cancel-session', 'ServiceProviderSlotController@cancelSession');
         

@@ -81,4 +81,8 @@ class Order extends Model
     {
         return $this->hasOne('App\OrderParq','order_id');
     }
+    public function singleSession()
+    {
+        return $this->hasOne(\App\ServiceProviderSlot::class, 'order_id', 'id')->latest(); // Adjust as needed
+    }
 }
