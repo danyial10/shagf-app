@@ -245,14 +245,23 @@ class ServiceProviderSlotController extends ApiBaseController
         
         $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
         
-        
-        
         $data_new = ServiceProviderSlot::where('id', $request->time)->first();
         Log::info('reschedule data old', [$data_old]);
         Log::info('reschedule data new', [$data_new]);
+
         $current_trainer_id = $data_old->service_provider_id;
         $old_date = $data_old->date;
         $old_time = $data_old->time;
+
+        $currentTime = Carbon::now();
+        $sessionTime = Carbon::parse($old_date . ' ' . $old_time);
+        $timeDifference = $currentTime->diffInHours($sessionTime);
+
+        // Check if reschedule is within 24 hours
+        if ($timeDifference < 24) {
+            return $this->sendError('Reschedule not allowed within 24 hours of the session.');
+        }
+
         //$data->service_provider_id = $request->trainer_id;
         $data_new->status = $data_old->status;
         $data_new->order_id = $data_old->order_id;
