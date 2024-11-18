@@ -242,18 +242,29 @@ class ServiceProviderSlotController extends ApiBaseController
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
-        
+        $logged_in_user_id = auth()->id();
         $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
         
         $data_new = ServiceProviderSlot::where('id', $request->time)->first();
         Log::info('reschedule data old', [$data_old]);
         Log::info('reschedule data new', [$data_new]);
 
+        
 
         // Calculate the combined reschedule count
-        $total_reschedule_count = $data_old->reschedule_count + $data_new->reschedule_count;
+        // $total_reschedule_count = $data_olds->reschedule_count + $data_new->reschedule_count;
 
-        // Check if the combined count exceeds the limit
+        // // Check if the combined count exceeds the limit
+        // if ($total_reschedule_count >= 5) {
+        //     return $this->sendError('Rescheduling limit reached. You can reschedule up to only 5 times.');
+        // }
+
+        $reschedule_count_logged_in_user = ServiceProviderSlot::where('user_id', $logged_in_user_id)
+                 ->sum('reschedule_count');
+
+        // Calculate the combined reschedule count for this user only
+        $total_reschedule_count = $reschedule_count_logged_in_user;
+
         if ($total_reschedule_count >= 5) {
             return $this->sendError('Rescheduling limit reached. You can reschedule up to only 5 times.');
         }
