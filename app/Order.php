@@ -83,6 +83,9 @@ class Order extends Model
     }
     public function singleSession()
     {
-        return $this->hasOne(\App\ServiceProviderSlot::class, 'order_id', 'id')->latest(); // Adjust as needed
+         return $this->hasMany('App\ServiceProviderSlot', 'order_id')
+                ->where('status', '!=', 'cancelled') // Excluding 'free' sessions
+                ->orderBy('updated_at', 'desc') // Ordering by most recent updates
+                ->latest(); 
     }
 }
