@@ -250,14 +250,12 @@ class ServiceProviderSlotController extends ApiBaseController
         Log::info('reschedule data new', [$data_new]);
 
 
-       
-
         // Calculate the combined reschedule count
         $total_reschedule_count = $data_old->reschedule_count + $data_new->reschedule_count;
 
         // Check if the combined count exceeds the limit
-        if ($total_reschedule_count >= 3) {
-            return $this->sendError('Reschedule limit exceeded. Maximum reschedule count is 3 across both sessions.');
+        if ($total_reschedule_count >= 5) {
+            return $this->sendError('Rescheduling limit reached. You can reschedule up to only 5 times.');
         }
 
 
