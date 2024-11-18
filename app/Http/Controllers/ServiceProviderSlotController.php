@@ -259,15 +259,15 @@ class ServiceProviderSlotController extends ApiBaseController
         //     return $this->sendError('Rescheduling limit reached. You can reschedule up to only 5 times.');
         // }
 
-        $reschedule_count_logged_in_user = ServiceProviderSlot::where('user_id', $logged_in_user_id)
-                 ->sum('reschedule_count');
+        // $reschedule_count_logged_in_user = ServiceProviderSlot::where('user_id', $logged_in_user_id)
+        //          ->sum('reschedule_count');
 
         // Calculate the combined reschedule count for this user only
-        $total_reschedule_count = $reschedule_count_logged_in_user;
+        // $total_reschedule_count = $reschedule_count_logged_in_user;
 
-        if ($total_reschedule_count >= 5) {
-            return $this->sendError('Rescheduling limit reached. You can reschedule up to only 5 times.');
-        }
+        // if ($total_reschedule_count >= 5) {
+        //     return $this->sendError('Rescheduling limit reached. You can reschedule up to only 5 times.');
+        // }
 
 
         $current_trainer_id = $data_old->service_provider_id;
@@ -288,7 +288,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $data_new->order_id = $data_old->order_id;
         $data_new->address_id = $data_old->address_id;
         $data_new->user_id = $data_old->user_id;
-        $data_new->reschedule_count = $data_old->reschedule_count + 1;
+        // $data_new->reschedule_count = $data_old->reschedule_count + 1;
         
         if($data_new->save()) {
             //Log::info('reschedule data saved', [$data]);
@@ -296,7 +296,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->order_id = null;
             $data_old->address_id = null;
             $data_old->user_id = null;
-            $data_new->old = $data_old->reschedule_count + 1;
+            // $data_new->old = $data_old->reschedule_count + 1;
             $data_old->save();
             
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
