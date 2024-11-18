@@ -17,7 +17,7 @@ class CreateServiceProviderSlotsTable extends Migration
             $table->increments('id');
             $table->date('date');
             $table->time('time');
-            $table->enum('status', ['free', 'scheduled', 'enroute', 'completed', 'cancelled'])->default('free');
+            $table->enum('status', ['free', 'scheduled','rescheduled', 'enroute', 'completed', 'cancelled'])->default('free');
             
             $table->bigInteger('service_provider_id')->unsigned();
             $table->foreign('service_provider_id')
@@ -28,7 +28,7 @@ class CreateServiceProviderSlotsTable extends Migration
             $table->foreign('order_id')
                 ->references('id')->on('orders')
                 ->onDelete('cascade');
-
+            $table->integer('reschedule_count');
             $table->timestamps();
             $table->softDeletes();
         });
