@@ -1026,9 +1026,11 @@ class OrderController extends ApiBaseController
             'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_WithSelected:id,order_item_list_attribute_id,title,qty,price,code',
             'user:id,mobileno', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute','orderitems.order_return_item','orderReturn')
             ->with(['branch.city.country'])
+            // ->where('user_id', $user->id)
+
             // ->select('id', 'user_id', 'order_status_id','orders.assigned_to', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'building', 'street', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to', 'transaction_type')
             ->find($id);
-
+            // dd($user_orders);
            
             $new_date =  Carbon::parse($user_orders->created_at);
     

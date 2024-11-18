@@ -249,6 +249,18 @@ class ServiceProviderSlotController extends ApiBaseController
         Log::info('reschedule data old', [$data_old]);
         Log::info('reschedule data new', [$data_new]);
 
+
+       
+
+        // Calculate the combined reschedule count
+        $total_reschedule_count = $data_old->reschedule_count + $data_new->reschedule_count;
+
+        // Check if the combined count exceeds the limit
+        if ($total_reschedule_count >= 3) {
+            return $this->sendError('Reschedule limit exceeded. Maximum reschedule count is 3 across both sessions.');
+        }
+
+
         $current_trainer_id = $data_old->service_provider_id;
         $old_date = $data_old->date;
         $old_time = $data_old->time;
@@ -267,6 +279,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $data_new->order_id = $data_old->order_id;
         $data_new->address_id = $data_old->address_id;
         $data_new->user_id = $data_old->user_id;
+        $data_new->reschedule_count = $data_old->reschedule_count + 1;
         
         if($data_new->save()) {
             //Log::info('reschedule data saved', [$data]);
@@ -274,6 +287,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->order_id = null;
             $data_old->address_id = null;
             $data_old->user_id = null;
+            $data_new->old = $data_old->reschedule_count + 1;
             $data_old->save();
             
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
