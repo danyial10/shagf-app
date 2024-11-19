@@ -708,6 +708,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('activeCakeSelectList', 'NotificationController@activeCakeSelectList');
     Route::post('PromoCodeStore', 'PromoCodeController@PromoCodeStore');
     Route::post('uploadPdf', 'PromoCodeController@uploadPdf');
+    Route::get('getPromoCodePdf/{id}', 'PromoCodeController@getPromoCodePdf');
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::post('PromoCodeStatusUpdate/{id}', 'PromoCodeController@PromoCodeStatusUpdate');
