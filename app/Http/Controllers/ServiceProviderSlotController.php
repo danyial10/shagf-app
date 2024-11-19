@@ -260,9 +260,8 @@ class ServiceProviderSlotController extends ApiBaseController
         // }
 
         // $reschedule_count_logged_in_user = ServiceProviderSlot::where('user_id', $logged_in_user_id)
-        //          ->sum('reschedule_count');
+        //          ->sum('resche
 
-        // Calculate the combined reschedule count for this user only
         // $total_reschedule_count = $reschedule_count_logged_in_user;
 
         // if ($total_reschedule_count >= 5) {
