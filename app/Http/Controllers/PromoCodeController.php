@@ -130,11 +130,11 @@ class PromoCodeController extends ApiBaseController
         $promocode->valid_to = date('y-m-d', strtotime($request->valid_to));
         $promocode->no_of_times = $request->no_of_times;
         $promocode->minimum_order_amount = $request->minimum_order_amount;
-        $promocode->note = $request->note;
+        $promocode->note1 = $request->note1;
         $promocode->maximum_discount_amount = $request->maximum_discount_amount;
         $promocode->first_time_user = $request->first_time_user ? $request->first_time_user : "NO";
         $promocode->featured = $request->featured ? $request->featured : 'no';
-        $promocode->pdf_file = "promocodepdf/" . $request->pdf_file;
+        $promocode->pdf_file1 = "promocodepdf/" . $request->pdf_file1;
         
         if ($promocode->save()) {
             $promoCodeId = $newId;
@@ -321,12 +321,12 @@ class PromoCodeController extends ApiBaseController
         $promocode->no_of_times = $request->no_of_times ?? $promocode->no_of_times;
         $promocode->minimum_order_amount = $request->minimum_order_amount ?? $promocode->minimum_order_amount;
         $promocode->maximum_discount_amount = $request->maximum_discount_amount ?? $promocode->maximum_discount_amount;
-        $promocode->note = $request->note;
+        $promocode->note1 = $request->note1;
 
         // Set default value for 'featured' if not provided
         $promocode->featured = $request->featured ?? 'no';
 
-        $promocode->pdf_file = "promocodepdf/" . $request->pdf_file;
+        $promocode->pdf_file1 = "promocodepdf/" . $request->pdf_file1;
 
 
         // Save the PromoCode and handle associated products
@@ -534,11 +534,11 @@ class PromoCodeController extends ApiBaseController
         ];
 
        
-        if ($request->hasFile('pdf_file')) {
+        if ($request->hasFile('pdf_file1')) {
 
             
             $validator = Validator::make($request->all(), [
-                'pdf_file' => 'required|mimes:pdf|max:5120', // Max size 5MB
+                'pdf_file1' => 'required|mimes:pdf|max:5120', // Max size 5MB
             ], $messages);
 
            
@@ -552,7 +552,7 @@ class PromoCodeController extends ApiBaseController
             }
 
            
-            $pdfFile = $request->file('pdf_file');
+            $pdfFile = $request->file('pdf_file1');
             $imageName = date("Ymdhis") . '_' . time() . '.' . $pdfFile->getClientOriginalExtension();
 
             // Check if the file already exists
