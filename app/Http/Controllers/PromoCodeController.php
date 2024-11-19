@@ -533,15 +533,15 @@ class PromoCodeController extends ApiBaseController
             'pdf_file.max' => 'The <b>File</b> size must not exceed 5MB.',
         ];
 
-        // Check if the file exists in the request
+       
         if ($request->hasFile('pdf_file')) {
 
-            // Validate the file
+            
             $validator = Validator::make($request->all(), [
                 'pdf_file' => 'required|mimes:pdf|max:5120', // Max size 5MB
             ], $messages);
 
-            // If validation fails
+           
             if ($validator->fails()) {
                 return response()->json([
                     'status' => 'notok',
@@ -551,7 +551,7 @@ class PromoCodeController extends ApiBaseController
                 ]);
             }
 
-            // Get the file from the request
+           
             $pdfFile = $request->file('pdf_file');
             $imageName = date("Ymdhis") . '_' . time() . '.' . $pdfFile->getClientOriginalExtension();
 
