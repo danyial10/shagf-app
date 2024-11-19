@@ -134,7 +134,7 @@ class PromoCodeController extends ApiBaseController
         $promocode->maximum_discount_amount = $request->maximum_discount_amount;
         $promocode->first_time_user = $request->first_time_user ? $request->first_time_user : "NO";
         $promocode->featured = $request->featured ? $request->featured : 'no';
-        // $promocode->pdf_file = "promocode/file/" . $request->pdf_file;
+        $promocode->pdf_file = "promocodepdf/" . $request->pdf_file;
         
         if ($promocode->save()) {
             $promoCodeId = $newId;
@@ -326,7 +326,7 @@ class PromoCodeController extends ApiBaseController
         // Set default value for 'featured' if not provided
         $promocode->featured = $request->featured ?? 'no';
 
-        // $promocode->pdf_file = $request->pdf_file;
+        $promocode->pdf_file = "promocodepdf/" . $request->pdf_file;
 
 
         // Save the PromoCode and handle associated products
@@ -526,64 +526,55 @@ class PromoCodeController extends ApiBaseController
 
     public function uploadPdf(Request $request)
     {
-        if ($request->hasFile('pdf_file')) {
-            // Custom messages for validation
-            $messages = [
-                'required' => 'The <b>File</b> is required.',
-                'mimes' => 'The <b>File</b> must be a PDF.',
-                'max' => 'The <b>File</b> size must not exceed 5MB.',
-            ];
+        // Define the custom validation messages
+        $messages = [
+            'pdf_file.required' => 'The <b>File</b> is required.',
+            'pdf_file.mimes' => 'The <b>File</b> must be a PDF.',
+            'pdf_file.max' => 'The <b>File</b> size must not exceed 5MB.',
+        ];
 
-            // Validation rules for PDF files
+        // Check if the file exists in the request
+        if ($request->hasFile('pdf_file')) {
+
+            // Validate the file
             $validator = Validator::make($request->all(), [
                 'pdf_file' => 'required|mimes:pdf|max:5120', // Max size 5MB
             ], $messages);
 
-            // Return validation errors if validation fails
+            // If validation fails
             if ($validator->fails()) {
                 return response()->json([
                     'status' => 'notok',
                     'statuscode' => '2001',
                     'message' => 'Validation Failed',
-                    'data' => $validator->messages(),
+                    'data' => $validator->messages()
                 ]);
             }
 
-            // Generate a unique name for the PDF file
-            $pdfFileName = date("Ymdhis") . '_' . time() . '.' . $request->pdf_file->getClientOriginalExtension();
-
-            // Define folder to store the PDF file (fixed as promocodepdf)
-            $folderName = 'promocodepdf';
-            $filePath = public_path("files/$folderName/$pdfFileName");
+            // Get the file from the request
+            $pdfFile = $request->file('pdf_file');
+            $imageName = date("Ymdhis") . '_' . time() . '.' . $pdfFile->getClientOriginalExtension();
 
             // Check if the file already exists
-            if (File::exists($filePath)) {
+            $folderPath = public_path('promocodepdf/' . $request->get('folder_name'));
+            if (File::exists($folderPath . '/' . $imageName)) {
                 return response()->json([
                     'status' => 'notok',
                     'statuscode' => '4000',
-                    'message' => 'error',
-                    'data' => 'File Name Already Exists.',
+                    'message' => 'Error',
+                    'data' => 'File Name Already Exists.'
                 ]);
             }
 
-            // Move the file to the public folder
-            $stored = $request->pdf_file->move(public_path("files/$folderName/"), $pdfFileName);
+            // Move the uploaded file to the desired location
+            $pdfFile->move($folderPath, $imageName);
 
-            if ($stored) {
-                return response()->json([
-                    'status' => 'ok',
-                    'statuscode' => '4001',
-                    'message' => 'File Uploaded Successfully',
-                    'data' => ['file_name' => $pdfFileName, 'file_path' => "files/$folderName/$pdfFileName"],
-                ]);
-            }
-
-            // Error in storing the file
+            // Return success response
             return response()->json([
-                'status' => 'notok',
-                'statuscode' => '4003',
-                'message' => 'File Upload Failed',
-                'data' => [],
+                'status' => 'ok',
+                'statuscode' => '4001',
+                'message' => 'Success',
+                'data' => ['file_name' => $imageName]
             ]);
         }
 
@@ -593,6 +584,37 @@ class PromoCodeController extends ApiBaseController
             'statuscode' => '4002',
             'message' => 'No File Provided',
             'data' => [],
+        ]);
+    }
+
+
+   public function getPromoCodePdf($promoCodeId)
+    {
+        // Fetch promo code record from the database
+        $promoCode = PromoCode::find($promoCodeId);
+
+        if ($promoCode && $promoCode->pdf_file) {
+            $folderName = 'promocodepdf';
+            $filePath = public_path("files" . DIRECTORY_SEPARATOR . $folderName . DIRECTORY_SEPARATOR . $promoCode->pdf_file);
+
+
+            if (File::exists($filePath)) {
+                dd("hello");
+                // Return the file directly for download
+                return response()->file($filePath);
+            }
+           
+            return response()->json([
+                'status' => 'notok',
+                'statuscode' => '404',
+                'message' => 'PDF File Not Found',
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'notok',
+            'statuscode' => '404',
+            'message' => 'Promo Code or File Not Found',
         ]);
     }
 
