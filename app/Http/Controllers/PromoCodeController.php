@@ -9,6 +9,7 @@ use App\Order;
 use App\CartGroup;
 use App\CartNew;
 use DB;
+use File;
 use Validator;
 use Illuminate\Http\Request;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
@@ -122,7 +123,6 @@ class PromoCodeController extends ApiBaseController
         $promocode = new PromoCode;
         $promocode->id = $newId;  // Manually assign the new ID
         $promocode->code = $request->code;
-       
         $promocode->status = $request->status;
         $promocode->type = $request->type;
         $promocode->value = $request->value;
@@ -130,10 +130,12 @@ class PromoCodeController extends ApiBaseController
         $promocode->valid_to = date('y-m-d', strtotime($request->valid_to));
         $promocode->no_of_times = $request->no_of_times;
         $promocode->minimum_order_amount = $request->minimum_order_amount;
+        $promocode->note = $request->note;
         $promocode->maximum_discount_amount = $request->maximum_discount_amount;
         $promocode->first_time_user = $request->first_time_user ? $request->first_time_user : "NO";
         $promocode->featured = $request->featured ? $request->featured : 'no';
-
+        // $promocode->pdf_file = "promocode/file/" . $request->pdf_file;
+        
         if ($promocode->save()) {
             $promoCodeId = $newId;
 
@@ -286,6 +288,7 @@ class PromoCodeController extends ApiBaseController
             'valid_to' => 'date',
             'no_of_times' => 'integer',
             'product_id' => 'array|min:1',// Ensure product_id is an array if provided
+            
         ]);
 
         if ($validator->fails()) {
@@ -318,10 +321,13 @@ class PromoCodeController extends ApiBaseController
         $promocode->no_of_times = $request->no_of_times ?? $promocode->no_of_times;
         $promocode->minimum_order_amount = $request->minimum_order_amount ?? $promocode->minimum_order_amount;
         $promocode->maximum_discount_amount = $request->maximum_discount_amount ?? $promocode->maximum_discount_amount;
-        
+        $promocode->note = $request->note;
 
         // Set default value for 'featured' if not provided
         $promocode->featured = $request->featured ?? 'no';
+
+        // $promocode->pdf_file = $request->pdf_file;
+
 
         // Save the PromoCode and handle associated products
         if ($promocode->save()) {
@@ -517,4 +523,78 @@ class PromoCodeController extends ApiBaseController
         
         return  $this->sendNotOk('No cart found','306');
     }
+
+    public function uploadPdf(Request $request)
+    {
+        if ($request->hasFile('pdf_file')) {
+            // Custom messages for validation
+            $messages = [
+                'required' => 'The <b>File</b> is required.',
+                'mimes' => 'The <b>File</b> must be a PDF.',
+                'max' => 'The <b>File</b> size must not exceed 5MB.',
+            ];
+
+            // Validation rules for PDF files
+            $validator = Validator::make($request->all(), [
+                'pdf_file' => 'required|mimes:pdf|max:5120', // Max size 5MB
+            ], $messages);
+
+            // Return validation errors if validation fails
+            if ($validator->fails()) {
+                return response()->json([
+                    'status' => 'notok',
+                    'statuscode' => '2001',
+                    'message' => 'Validation Failed',
+                    'data' => $validator->messages(),
+                ]);
+            }
+
+            // Generate a unique name for the PDF file
+            $pdfFileName = date("Ymdhis") . '_' . time() . '.' . $request->pdf_file->getClientOriginalExtension();
+
+            // Define folder to store the PDF file (fixed as promocodepdf)
+            $folderName = 'promocodepdf';
+            $filePath = public_path("files/$folderName/$pdfFileName");
+
+            // Check if the file already exists
+            if (File::exists($filePath)) {
+                return response()->json([
+                    'status' => 'notok',
+                    'statuscode' => '4000',
+                    'message' => 'error',
+                    'data' => 'File Name Already Exists.',
+                ]);
+            }
+
+            // Move the file to the public folder
+            $stored = $request->pdf_file->move(public_path("files/$folderName/"), $pdfFileName);
+
+            if ($stored) {
+                return response()->json([
+                    'status' => 'ok',
+                    'statuscode' => '4001',
+                    'message' => 'File Uploaded Successfully',
+                    'data' => ['file_name' => $pdfFileName, 'file_path' => "files/$folderName/$pdfFileName"],
+                ]);
+            }
+
+            // Error in storing the file
+            return response()->json([
+                'status' => 'notok',
+                'statuscode' => '4003',
+                'message' => 'File Upload Failed',
+                'data' => [],
+            ]);
+        }
+
+        // If no file is provided
+        return response()->json([
+            'status' => 'notok',
+            'statuscode' => '4002',
+            'message' => 'No File Provided',
+            'data' => [],
+        ]);
+    }
+
+
 }
