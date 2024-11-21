@@ -1279,7 +1279,7 @@ class OrderController extends ApiBaseController
 
     public function ongoingorderLists(Request $request)
     {
-        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails')
+        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails','sessions')
             ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
             
         if (isset($request->s_customer_name)) {
@@ -1426,9 +1426,8 @@ class OrderController extends ApiBaseController
             // Iterate through the data
             foreach ($data as $value) {
 
-                $sessions = $value->order->sessions ?? [];
-                $totalSessions = $value->orderitems[0]->product->sessions ?? 0;
-                $remainingSessions = $totalSessions - count($sessions);
+                 $remainingSessions = ($value->orderitems[0]->product->sessions ?? 0) - count($value->sessions ?? []);
+                
                 // Populate the cells with data
                 $sheet->cell('A' . $rowIndex, $value->order_id ?? '');
                 $sheet->cell('B' . $rowIndex, $value->user->userprofile->name ?? '');
