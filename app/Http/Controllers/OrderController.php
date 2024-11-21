@@ -1418,12 +1418,17 @@ class OrderController extends ApiBaseController
             $sheet->cell('S1', 'Tax');
             $sheet->cell('T1', 'Paid Amount');
             $sheet->cell('U1', 'Payment Mode');
+            $sheet->cell('V1', 'Remaining Sessions');
         
             // Start from the second row for data
             $rowIndex = 2;
         
             // Iterate through the data
             foreach ($data as $value) {
+
+                $sessions = $value->order->sessions ?? [];
+                $totalSessions = $value->orderitems[0]->product->sessions ?? 0;
+                $remainingSessions = $totalSessions - count($sessions);
                 // Populate the cells with data
                 $sheet->cell('A' . $rowIndex, $value->order_id ?? '');
                 $sheet->cell('B' . $rowIndex, $value->user->userprofile->name ?? '');
@@ -1446,6 +1451,7 @@ class OrderController extends ApiBaseController
                 $sheet->cell('S' . $rowIndex, $value->tax ?? '');
                 $sheet->cell('T' . $rowIndex, $value->actual_total ?? '');
                 $sheet->cell('U' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
+                $sheet->cell('V' . $rowIndex, (string)$remainingSessions);
         
                 // Increment the row index for the next iteration
                 $rowIndex++;
