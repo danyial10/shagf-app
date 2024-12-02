@@ -71,7 +71,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $query = ServiceProviderSlot::where('service_provider_id', $order->service_provider_id)
             ->where('date', '>=', Carbon::today())
-            ->where('status','free');
+            ->whereIn('status', ['free', 'scheduled']);
         
         if($request->date) {
             // $date = Carbon::parse($request->date);
