@@ -287,8 +287,7 @@ class PromoCodeController extends ApiBaseController
             'valid_from' => 'date',
             'valid_to' => 'date',
             'no_of_times' => 'integer',
-            'product_id' => 'array|min:1',// Ensure product_id is an array if provided
-            
+            'product_id' => 'nullable|array', // Allow nullable product_id
         ]);
 
         if ($validator->fails()) {
@@ -306,6 +305,7 @@ class PromoCodeController extends ApiBaseController
             $code_exist = PromoCode::where('code', $request->code)
                 ->where('id', '!=', $id)
                 ->first();
+
             if ($code_exist) {
                 return $this->sendNotOk('This Promocode Already exists, Please try another one', '301');
             }
@@ -316,77 +316,55 @@ class PromoCodeController extends ApiBaseController
         $promocode->status = $request->status ?? $promocode->status;
         $promocode->type = $request->type ?? $promocode->type;
         $promocode->value = $request->value ?? $promocode->value;
-        $promocode->valid_from = isset($request->valid_from) ? date('Y-m-d', strtotime($request->valid_from)) : $promocode->valid_from;
-        $promocode->valid_to = isset($request->valid_to) ? date('Y-m-d', strtotime($request->valid_to)) : $promocode->valid_to;
+        $promocode->valid_from = $request->valid_from ? date('Y-m-d', strtotime($request->valid_from)) : $promocode->valid_from;
+        $promocode->valid_to = $request->valid_to ? date('Y-m-d', strtotime($request->valid_to)) : $promocode->valid_to;
         $promocode->no_of_times = $request->no_of_times ?? $promocode->no_of_times;
         $promocode->minimum_order_amount = $request->minimum_order_amount ?? $promocode->minimum_order_amount;
         $promocode->maximum_discount_amount = $request->maximum_discount_amount ?? $promocode->maximum_discount_amount;
         $promocode->note1 = $request->note1;
-
-        // Set default value for 'featured' if not provided
         $promocode->featured = $request->featured ?? 'no';
-
-        $promocode->pdf_file1 = "promocodepdf/" . $request->pdf_file1;
-
+        $promocode->pdf_file1 = $request->pdf_file1 ? "promocodepdf/" . $request->pdf_file1 : $promocode->pdf_file1;
 
         // Save the PromoCode and handle associated products
         if ($promocode->save()) {
-            // Sync product associations in 'cakepromocodeproduct' table
-            if (isset($request->product_id) && is_array($request->product_id) && count($request->product_id) > 0) {
-                $promoCodeId = $promocode->id;
+            $promoCodeId = $promocode->id;
+
+            // Handle product associations only if product_id is provided
+            if ($request->has('product_id')) {
                 $cakeIds = $request->product_id;
 
-                // Initialize an empty array for new associations
-                $data = [];
+                if (!empty($cakeIds)) {
+                    // Get existing product associations
+                    $existingCakeIds = DB::table('cakepromocodeproduct')
+                        ->where('promo_code_id', $promoCodeId)
+                        ->pluck('cake_id')
+                        ->toArray();
 
-                // Get existing products associated with this promo code
-                $existingCakeIds = DB::table('cakepromocodeproduct')
-                    ->where('promo_code_id', $promoCodeId)
-                    ->pluck('cake_id')->toArray();
+                    // Identify and remove products no longer associated
+                    $productsToRemove = array_diff($existingCakeIds, $cakeIds);
+                    if (!empty($productsToRemove)) {
+                        DB::table('cakepromocodeproduct')
+                            ->where('promo_code_id', $promoCodeId)
+                            ->whereIn('cake_id', $productsToRemove)
+                            ->delete();
+                    }
 
-                $oldproduct = DB::table('promo_codes')->where('product_id',$cakeIds)->first();
-
-                // Identify products to remove (those not in the new list)
-                $productsToRemove = array_diff($existingCakeIds, $cakeIds);
-
-                // Remove the products from the database
-                if (!empty($productsToRemove)) {
+                    // Add new product associations
+                    foreach ($cakeIds as $cake_id) {
+                        DB::table('cakepromocodeproduct')->updateOrInsert(
+                            ['promo_code_id' => $promoCodeId, 'cake_id' => $cake_id],
+                            ['created_at' => now(), 'updated_at' => now()]
+                        );
+                    }
+                } else {
+                    // Remove all associated products if product_id is empty
                     DB::table('cakepromocodeproduct')
                         ->where('promo_code_id', $promoCodeId)
-                        ->whereIn('cake_id', $productsToRemove)
                         ->delete();
-                }
-
-                if (!empty($oldproduct)) {
-                    DB::table('promo_codes')
-                        ->where('product_id', $cakeIds)
-                        ->delete();
-                }
-
-                // Add new products (those not already associated)
-                foreach ($cakeIds as $cake_id) {
-                    // Check if the product is already associated with the promo code
-                    $exists = DB::table('cakepromocodeproduct')
-                        ->where('promo_code_id', $promoCodeId)
-                        ->where('cake_id', $cake_id)
-                        ->exists();
-
-                    // If not, add to the data array for insertion
-                    if (!$exists) {
-                        $data[] = [
-                            'promo_code_id' => $promoCodeId,
-                            'cake_id' => $cake_id
-                        ];
-                    }
-                }
-
-                // Insert the new associations, if any
-                if (!empty($data)) {
-                    DB::table('cakepromocodeproduct')->insert($data);
                 }
             }
 
-            // Load related products and return success response
+            // Return success response with updated promocode
             return $this->sendOk($promocode->load('products'), 'Promocode Updated Successfully', '304');
         }
 
