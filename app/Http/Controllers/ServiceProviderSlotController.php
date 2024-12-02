@@ -71,7 +71,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $query = ServiceProviderSlot::where('service_provider_id', $order->service_provider_id)
             ->where('date', '>=', Carbon::today())
-            ->whereIn('status', ['free', 'scheduled']);
+            ->where('status','free');
         
         if($request->date) {
             // $date = Carbon::parse($request->date);
@@ -276,12 +276,21 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $currentTime = Carbon::now();
         $sessionTime = Carbon::parse($old_date . ' ' . $old_time);
+
+        // Check if the session has already expired
+    if ($currentTime > $sessionTime) {
+        return $this->sendError('The session has already expired and cannot be rescheduled.');
+    }
+
         $timeDifference = $currentTime->diffInHours($sessionTime);
+
 
         // Check if reschedule is within 24 hours
         if ($timeDifference < 24) {
             return $this->sendError('Reschedule not allowed within 24 hours of the session.');
         }
+
+
 
         //$data->service_provider_id = $request->trainer_id;
         $data_new->status = $data_old->status;
