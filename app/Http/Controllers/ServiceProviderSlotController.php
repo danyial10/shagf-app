@@ -187,10 +187,10 @@ class ServiceProviderSlotController extends ApiBaseController
             if($slot['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
                 $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
                 $messageTrainer = "مرحبًا $trainer_name 
-تم حجز جلسة لك مع العميل: {اسم العميل} في $date / $time لباقة $package_name.
+                تم حجز جلسة لك مع العميل في $date / $time لباقة $package_name.
 
-يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
-";
+                يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
+                ";
                 
             } else {
                 $package_name = $slot['order']['orderitems'][0]['product']['title'];
