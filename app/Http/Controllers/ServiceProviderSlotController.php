@@ -244,6 +244,11 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         $logged_in_user_id = auth()->id();
         $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
+
+        // Check if the session status is "complete" or "confirm"
+        if (in_array($data_old->status, ['completed', 'confirmed'])) {
+            return $this->sendError('This session cannot be rescheduled as it is already confirmed or completed.');
+        }
         
         $data_new = ServiceProviderSlot::where('id', $request->time)->first();
         Log::info('reschedule data old', [$data_old]);
@@ -277,9 +282,9 @@ class ServiceProviderSlotController extends ApiBaseController
         $sessionTime = Carbon::parse($old_date . ' ' . $old_time);
 
         // Check if the session has already expired
-    if ($currentTime > $sessionTime) {
-        return $this->sendError('The session has already expired and cannot be rescheduled.');
-    }
+        if ($currentTime > $sessionTime) {
+            return $this->sendError('The session has already expired and cannot be rescheduled.');
+        }
 
         $timeDifference = $currentTime->diffInHours($sessionTime);
 
