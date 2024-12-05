@@ -356,15 +356,14 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $currentTime = Carbon::now();
         $sessionTime = Carbon::parse($old_date . ' ' . $old_time);
-<<<<<<< HEAD
+
 
         // Check if the session has already expired
         if ($currentTime > $sessionTime) {
             return $this->sendError('The session has already expired and cannot be rescheduled.');
         }
 
-=======
->>>>>>> 9f91752834b2ac514b79ddbab30c7080007726e3
+
         $timeDifference = $currentTime->diffInHours($sessionTime);
 
         // Check if reschedule is within 24 hours
