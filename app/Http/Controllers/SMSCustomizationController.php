@@ -36,7 +36,7 @@ class SMSCustomizationController extends ApiBaseController
     public function adminUpdatesmsPage(Request $request) {
         $validator = Validator::make($request->all(), [
             'id'  => 'required',
-            'translation_en' => 'required',
+            'translation' => 'required',
             'translation_ar' => 'required'
          ]);
          
@@ -46,7 +46,7 @@ class SMSCustomizationController extends ApiBaseController
          }
         $data = SMStext::find($request->id);
 
-        $data->translation_en = $request->translation_en;
+        $data->translation = $request->translation;
         $data->translation_ar = $request->translation_ar;
         $data->key = $request->key;
         $data->save();
