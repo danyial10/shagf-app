@@ -123,7 +123,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
     
-     public function scheduleSession(Request $request) {
+    public function scheduleSession(Request $request) {
         Log::info('schedule session request', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'order_id' => 'required|integer',
@@ -170,8 +170,6 @@ class ServiceProviderSlotController extends ApiBaseController
             //     // $message = "Hello $customer_name, Thank you for booking $package_name session with $trainer_name on $date at $time.  For any assistance, please contact $customer_care_email.\n\nKindly note: Sessions cannot be canceled within 24 hours of the scheduled time.";
             //     $message = "Hello $customer_name, Thank you for booking session with $trainer_name on $date at $time.\n\nKindly note: Sessions cannot be canceled within 24 hours of the scheduled time.";
             // }
-
-            // Check the language of the customer’s profile
             if ($customer['userprofile']['language'] == 'ar') {
                 // Set Arabic package name
                 $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
@@ -205,9 +203,6 @@ class ServiceProviderSlotController extends ApiBaseController
                     ]
                 );
             }
-
-            // Now you can use the $message variable to send or store the message
-
             $sendData['sms'] = true;
             $sendData['email'] = true;
             $sendData['push'] = true;
@@ -225,18 +220,17 @@ class ServiceProviderSlotController extends ApiBaseController
             // if($slot['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
             //     $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
             //     $messageTrainer = "مرحبًا $trainer_name 
-            //                 تم حجز جلسة لك مع العميل في $date / $time لباقة $package_name.
+            //     تم حجز جلسة لك مع العميل في $date / $time لباقة $package_name.
 
-            //                 يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
-            //                 ";
+            //     يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
+            //     ";
                 
             // } else {
             //     $package_name = $slot['order']['orderitems'][0]['product']['title'];
             //     $messageTrainer = "Hello $trainer_name , A session is booked for you with the Client: $customer_name on $date at $time for $package_name. Please contact Customer Care for any Further Assistance.";
                 
             // }
-
-
+            
             if ($slot['serviceProvider']['serviceProviderProfile']['language'] == 'ar') 
             {
                 $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
@@ -272,8 +266,6 @@ class ServiceProviderSlotController extends ApiBaseController
                     );
             }
 
-
-            
             $sendDataTrainer['message'] = $messageTrainer;
             $sendDataTrainer['subject'] = "Shagf - New session scheduled";
             (new CommonController())->SendTrainerNotification($sendDataTrainer);
@@ -322,8 +314,8 @@ class ServiceProviderSlotController extends ApiBaseController
         $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
 
         // Check if the session status is "complete" or "confirm"
-        if (in_array($data_old->status, ['completed', 'confirmed','rejected'])) {
-            return $this->sendError('This session cannot be rescheduled.');
+        if (in_array($data_old->status, ['completed', 'confirmed'])) {
+            return $this->sendError('This session cannot be rescheduled as it is already confirmed or completed.');
         }
         
         $data_new = ServiceProviderSlot::where('id', $request->time)->first();
@@ -357,19 +349,20 @@ class ServiceProviderSlotController extends ApiBaseController
         $currentTime = Carbon::now();
         $sessionTime = Carbon::parse($old_date . ' ' . $old_time);
 
-
         // Check if the session has already expired
         if ($currentTime > $sessionTime) {
             return $this->sendError('The session has already expired and cannot be rescheduled.');
         }
 
-
         $timeDifference = $currentTime->diffInHours($sessionTime);
+
 
         // Check if reschedule is within 24 hours
         if ($timeDifference < 24) {
             return $this->sendError('Reschedule not allowed within 24 hours of the session.');
         }
+
+
 
         //$data->service_provider_id = $request->trainer_id;
         $data_new->status = $data_old->status;
@@ -505,9 +498,6 @@ class ServiceProviderSlotController extends ApiBaseController
                     );
                 }
             }
-
-            // Now you can use the $message variable to send or store the message
-
         
             if(isset($message)) {
                 $sendData['sms'] = true;
@@ -526,16 +516,16 @@ class ServiceProviderSlotController extends ApiBaseController
                 // if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
                 //     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
                 //     $messageTrainer = "مرحبًا $trainer_name
-                //         تم إعادة جدولة الجلسة المحجوزة مع $customer_name في $old_date/$old_time لباقة $package_name إلى $date/$time.
+                // تم إعادة جدولة الجلسة المحجوزة مع $customer_name في $old_date/$old_time لباقة $package_name إلى $date/$time.
 
-                //         يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
-                //         ";
-                                            
-                //     } else {
-                //                 $package_name = $data['order']['orderitems'][0]['product']['title'];
-                //                 $messageTrainer = "Hello $trainer_name, A session booked with $customer_name on $old_date/$old_time for $package_name has been Rescheduled to $date/$time. Please contact Customer Care for futher assistance. ";
+                // يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
+                // ";
                     
-                //      }
+                // } else {
+                //     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                //     $messageTrainer = "Hello $trainer_name, A session booked with $customer_name on $old_date/$old_time for $package_name has been Rescheduled to $date/$time. Please contact Customer Care for futher assistance. ";
+                    
+                // }
 
                 if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
@@ -568,7 +558,6 @@ class ServiceProviderSlotController extends ApiBaseController
                         ]
                     );
                 }
-
                 
                 $sendDataTrainer['message'] = $messageTrainer;
                 $sendDataTrainer['subject'] = "Shagf - Session rescheduled";
@@ -721,7 +710,6 @@ class ServiceProviderSlotController extends ApiBaseController
                     ]
                 );
             }
-
             
         
             $sendData['sms'] = true;
@@ -779,7 +767,6 @@ class ServiceProviderSlotController extends ApiBaseController
                     ]
                 );
             }
-
             
             $sendDataTrainer['message'] = $messageTrainer;
             $sendDataTrainer['subject'] = "Shagf - Session cancelled";
@@ -789,271 +776,6 @@ class ServiceProviderSlotController extends ApiBaseController
         } else {
             return $this->sendNotOk('No Session available', '302');
         }
-    }
-
-    public function rescheduleSession(Request $request) {
-        Log::info('reschedule request', [$request->all()]);
-        $validator = Validator::make($request->all(), [
-            'session_id' => 'required|integer',
-            'trainer_id' => 'required|integer',
-            'date' => 'required|date|after:' . Carbon::now(),
-            'time' => 'required'
-        ]);
- 
-        if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
-        }
-        $logged_in_user_id = auth()->id();
-        $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
-        
-        $data_new = ServiceProviderSlot::where('id', $request->time)->first();
-        Log::info('reschedule data old', [$data_old]);
-        Log::info('reschedule data new', [$data_new]);
-
-        
-
-        // Calculate the combined reschedule count
-        // $total_reschedule_count = $data_olds->reschedule_count + $data_new->reschedule_count;
-
-        // // Check if the combined count exceeds the limit
-        // if ($total_reschedule_count >= 5) {
-        //     return $this->sendError('Rescheduling limit reached. You can reschedule up to only 5 times.');
-        // }
-
-        // $reschedule_count_logged_in_user = ServiceProviderSlot::where('user_id', $logged_in_user_id)
-        //          ->sum('reschedule_count');
-
-        // // Calculate the combined reschedule count for this user only
-        // $total_reschedule_count = $reschedule_count_logged_in_user;
-
-        // if ($total_reschedule_count >= 5) {
-        //     return $this->sendError('Rescheduling limit reached. You can reschedule up to only 5 times.');
-        // }
-
-
-        $current_trainer_id = $data_old->service_provider_id;
-        $old_date = $data_old->date;
-        $old_time = $data_old->time;
-
-        $currentTime = Carbon::now();
-        $sessionTime = Carbon::parse($old_date . ' ' . $old_time);
-        $timeDifference = $currentTime->diffInHours($sessionTime);
-
-        // Check if reschedule is within 24 hours
-        if ($timeDifference < 24) {
-            return $this->sendError('Reschedule not allowed within 24 hours of the session.');
-        }
-
-        //$data->service_provider_id = $request->trainer_id;
-        $data_new->status = $data_old->status;
-        $data_new->order_id = $data_old->order_id;
-        $data_new->address_id = $data_old->address_id;
-        $data_new->user_id = $data_old->user_id;
-        // $data_new->reschedule_count = $data_old->reschedule_count + 1;
-        
-        if($data_new->save()) {
-            //Log::info('reschedule data saved', [$data]);
-            $data_old->status = 'free';
-            $data_old->order_id = null;
-            $data_old->address_id = null;
-            $data_old->user_id = null;
-            // $data_new->old = $data_old->reschedule_count + 1;
-            $data_old->save();
-            
-            $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
-            
-            Log::info('reschedule data new updated', [$data]);
-            
-            // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
-            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
-            
-            $customer_name = $data['customer']['userprofile']['name'];
-            $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
-            $date = $data->date;
-            $time = $data->time;
-            $old_date_time = $old_date . '/' . $old_time;
-            $new_date_time = $date . '/' . $time;
-            
-            $customer_care_email = "customercare@shagfapp.com";
-
-            
-           //  if($current_trainer_id == $request->trainer_id) {
-           //      $sendData['subject'] = "Shagf - Resheduled";
-           //      if($data['customer']['userprofile']['language'] == 'ar') {
-           //          $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-           //          $message = "أهلاً " . $customer_name . "\n" .
-           // "تمت اعادة جدولة جلستك للباقة " . $package_name . " المحددة مع المدرب " . $trainer_name . " في " . $old_date_time . " إلى " . $new_date_time . "\n\n" .
-           // "لأي مساعدة يرجى التواصل معنا على " . $customer_care_email;
-
-                    
-           //      } else {
-           //           $package_name = $data['order']['orderitems'][0]['product']['title'];
-           //          $message = "Hello $customer_name, We have rescheduled your session for $package_name booked with $trainer_name on $old_date/$old_time to $date/$time. For any further assistance, please contact us at $customer_care_email";
-                   
-           //      }
-           //  } else {
-           //      $sendData['subject'] = "Shagf - Trainer and schedule updated";
-           //      if($data['customer']['userprofile']['language'] == 'ar') {
-           //          $package_name = $new_date_time;
-           //          $message = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
-                    
-           //      } else {
-           //          $message = "Hello $customer_name, We have assigned $trainer_name as a trainer for your session $date at $time. For any further assistance, please contact us at $customer_care_email";
-                    
-           //      }
-                
-           //  }
-
-            if ($current_trainer_id == $request->trainer_id) {
-                // Set subject for the email
-                $sendData['subject'] = "Shagf - Rescheduled";
-
-                // Check if customer language is Arabic or English
-                if ($data['customer']['userprofile']['language'] == 'ar') {
-                    // Set Arabic package name
-                    $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-
-                    // Fetch the Arabic message dynamically
-                    $message = getTranslation(
-                        'rescheduled_session',  // Translation key for Arabic message
-                        'ar',  // Arabic language
-                        [
-                            'customer_name' => $customer_name,
-                            'trainer_name'  => $trainer_name,
-                            'old_date_time' => $old_date_time,
-                            'new_date_time' => $new_date_time,
-                            'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
-                        ]
-                    );
-                } else {
-                    // Set English package name
-                    $package_name = $data['order']['orderitems'][0]['product']['title'];
-
-                    // Fetch the English message dynamically
-                    $message = getTranslation(
-                        'rescheduled_session',  // Translation key for English message
-                        'en',  // English language
-                        [
-                            'customer_name' => $customer_name,
-                            'trainer_name'  => $trainer_name,
-                            'old_date_time' => $old_date_time,
-                            'new_date_time' => $new_date_time,
-                            'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
-                        ]
-                    );
-                }
-            } else {
-                // Set subject for the email
-                $sendData['subject'] = "Shagf - Trainer and schedule updated";
-
-                // Check if customer language is Arabic or English
-                if ($data['customer']['userprofile']['language'] == 'ar') {
-                    // Set Arabic package name (new date-time)
-                    $package_name = $new_date_time;
-
-                    // Fetch the Arabic message dynamically
-                    $message = getTranslation(
-                        'trainer_assigned',  // Translation key for Arabic message
-                        'ar',  // Arabic language
-                        [
-                            'customer_name' => $customer_name,
-                            'trainer_name'  => $trainer_name,
-                            'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
-                        ]
-                    );
-                } else {
-                    // Fetch the English message dynamically
-                    $message = getTranslation(
-                        'trainer_assigned',  // Translation key for English message
-                        'en',  // English language
-                        [
-                            'customer_name' => $customer_name,
-                            'trainer_name'  => $trainer_name,
-                            'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
-                        ]
-                    );
-                }
-            }
-
-            // Now you can use the $message variable to send or store the message
-
-        
-            if(isset($message)) {
-                $sendData['sms'] = true;
-                $sendData['email'] = true;
-                $sendData['push'] = true;
-                $sendData['customer'] = $data['customer'];
-                $sendData['message'] = $message;
-                $data['notifications'] = (new CommonController())->SendNotification($sendData);
-                
-                $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
-                $sendDataTrainer['sms'] = true;
-                $sendDataTrainer['email'] = false;
-                $sendDataTrainer['push'] = true;
-                $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
-                
-                // if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
-                //     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-                //     $messageTrainer = "مرحبًا $trainer_name
-                //         تم إعادة جدولة الجلسة المحجوزة مع $customer_name في $old_date/$old_time لباقة $package_name إلى $date/$time.
-
-                //         يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
-                //         ";
-                                            
-                //     } else {
-                //                 $package_name = $data['order']['orderitems'][0]['product']['title'];
-                //                 $messageTrainer = "Hello $trainer_name, A session booked with $customer_name on $old_date/$old_time for $package_name has been Rescheduled to $date/$time. Please contact Customer Care for futher assistance. ";
-                    
-                //      }
-
-                if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
-                    $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-                    $messageTrainer = getTranslation(
-                        'trainer_rescheduled_message', // Translation key for Arabic message
-                        'ar', // Arabic language
-                        [
-                            'trainer_name' => $trainer_name,
-                            'customer_name' => $customer_name,
-                            'old_date' => $old_date,
-                            'old_time' => $old_time,
-                            'package_name' => $package_name,
-                            'date' => $date,
-                            'time' => $time
-                        ]
-                    );
-                } else {
-                    $package_name = $data['order']['orderitems'][0]['product']['title'];
-                    $messageTrainer = getTranslation(
-                        'trainer_rescheduled_message', // Translation key for English message
-                        'en', // English language
-                        [
-                            'trainer_name' => $trainer_name,
-                            'customer_name' => $customer_name,
-                            'old_date' => $old_date,
-                            'old_time' => $old_time,
-                            'package_name' => $package_name,
-                            'date' => $date,
-                            'time' => $time
-                        ]
-                    );
-                }
-
-                
-                $sendDataTrainer['message'] = $messageTrainer;
-                $sendDataTrainer['subject'] = "Shagf - Session rescheduled";
-                (new CommonController())->SendTrainerNotification($sendDataTrainer);
-            }
-            
-            // send notification end
-            return $this->sendOk($data, 'Sessions updated Successfully', '302');
-        } else {
-            return $this->sendNotOk('Failed', '302');
-        }
-        
     }
     
     public function pendingSessions(Request $request) {
@@ -1158,10 +880,10 @@ class ServiceProviderSlotController extends ApiBaseController
             
             // if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
             //     $messageTrainer = "مرحبًا $trainer_name
-            //         أكد العميل: $customer_name الجلسة التي قمت بتقديمها في $date / $time.
+            //     أكد العميل: $customer_name الجلسة التي قمت بتقديمها في $date / $time.
 
-            //         يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
-            //         ";
+            //     يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
+            //     ";
             // } else {
             //     $messageTrainer = "Hello $trainer_name, Client: $customer_name has confirm the session delivered by you on on $date at $time. Please contact Customer Care for futher assistance.";
             // }
@@ -1237,10 +959,10 @@ class ServiceProviderSlotController extends ApiBaseController
             
             // if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
             //     $messageTrainer = "مرحبًا $trainer_name
-            //     رفض العميل: $customer_name الجلسة التي قمت بتقديمها في $date / $time.
+            // رفض العميل: $customer_name الجلسة التي قمت بتقديمها في $date / $time.
 
-            //     يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
-            //     ";
+            // يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
+            // ";
             // } else {
             //     $messageTrainer = "Hello $trainer_name, Client: $customer_name has Rejected the  session delivered by you on $date at $time. Please contact Customer Care for futher assistance.";
             // }
@@ -1270,7 +992,6 @@ class ServiceProviderSlotController extends ApiBaseController
                     ]
                 );
             }
-
             
             
             $sendDataTrainer['message'] = $messageTrainer;
