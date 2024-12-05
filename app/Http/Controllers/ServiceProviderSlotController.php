@@ -178,7 +178,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 // Fetch the Arabic message dynamically using the getTranslation function
                 $message = getTranslation(
-                    'customer_message',  // Translation key
+                    'scheduled_message',  // Translation key
                     'ar',  // Arabic language
                     [
                         'customer_name' => $customer_name,
@@ -194,7 +194,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 // Fetch the English message dynamically using the getTranslation function
                 $message = getTranslation(
-                    'customer_message',  // Translation key
+                    'scheduled_message',  // Translation key
                     'en',  // English language
                     [
                         'customer_name' => $customer_name,

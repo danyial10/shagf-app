@@ -9,7 +9,6 @@ use Validator;
 class SMSCustomizationController extends ApiBaseController
 {
 
-    
     public function adminsmsList(Request $request) {
         $validator = Validator::make($request->all(), [
             'page_id'  => 'required',
@@ -22,14 +21,14 @@ class SMSCustomizationController extends ApiBaseController
          }
 
          $data = SMStext::
-             where('key', $request->page_id)
+             where('page_name', $request->page_id)
              ->get();
              
         return $this->sendOk($data, 'SMS fetched','301');
     }
     
     public function adminsms() {
-        $data = SMStext::get();
+        $data = SMStext::select('page_name')->distinct()->get();
              
         return $this->sendOk($data, 'SMS fetched','301');
     }
@@ -37,7 +36,7 @@ class SMSCustomizationController extends ApiBaseController
     public function adminUpdatesmsPage(Request $request) {
         $validator = Validator::make($request->all(), [
             'id'  => 'required',
-            'translation' => 'required',
+            'translation_en' => 'required',
             'translation_ar' => 'required'
          ]);
          
@@ -47,7 +46,7 @@ class SMSCustomizationController extends ApiBaseController
          }
         $data = SMStext::find($request->id);
 
-        $data->translation = $request->translation;
+        $data->translation_en = $request->translation_en;
         $data->translation_ar = $request->translation_ar;
         $data->key = $request->key;
         $data->save();
