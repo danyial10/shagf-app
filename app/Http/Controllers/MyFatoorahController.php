@@ -161,7 +161,7 @@ class MyFatoorahController extends Controller {
                         if ($customer['userprofile']['language'] == 'ar') {
                             // Arabic message
                             $message = getTranslation(
-                                'messages.purchase_thank_you', // Translation key
+                                'messages.purchase_message', // Translation key
                                 'ar',                          // Arabic language
                                 [
                                     'customer_name'     => $customer_name,
@@ -174,7 +174,7 @@ class MyFatoorahController extends Controller {
                         } else {
                             // English message
                             $message = getTranslation(
-                                'messages.purchase_thank_you', // Translation key
+                                'messages.purchase_message', // Translation key
                                 'en',                          // English language
                                 [
                                     'customer_name'     => $customer_name,
