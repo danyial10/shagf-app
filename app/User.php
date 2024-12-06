@@ -72,9 +72,9 @@ class User extends Authenticatable
     {
         return $this->hasMany('App\Message');
     }
-    public function subscription()
+    public function subscriptions()
     {
-        return $this->hasMany(Subscription::class, 'service_provider_id');
+        return $this->hasMany(Subscription::class, 'service_provider_id','id');
     }
 
     public function resetmobile()
