@@ -313,32 +313,23 @@ class ServiceProviderController extends ApiBaseController
 
     public function adminViewServiceProvider($id)
     {
-        $service_provider = User::with('serviceProviderProfile', 'serviceProviderProfile.nationality','subscription', 'countrycode')->findOrFail($id);
+        // Fetch the service provider with necessary relationships
+        $service_provider = User::with(
+            'serviceProviderProfile',
+            'serviceProviderProfile.nationality', // Ensure the relationship is plural and matches the model
+            'countrycode',
+        )->findOrFail($id);
 
         if ($service_provider->serviceProviderProfile) {
-            // Get the subscriptions (this returns a collection or an empty collection)
-            $subscriptions = $service_provider->subscriptions;
+            // Get subscriptions where expiry_date is greater than or equal to today's date
+            $subscriptions = $service_provider->subscriptions()
+            ->where('expiry_date', '>=', Carbon::today())
+            ->where('package_name', '!=', 'Free trial (one session)')
+            ->get();
 
-            // Check if subscriptions are found (check if it's not null and not empty)
-            if ($subscriptions && $subscriptions->isNotEmpty()) {
-                // Format each subscription (decode JSON, if necessary)
-                $formattedSubscriptions = [];
-                foreach ($subscriptions as $subscription) {
-                    $subscriptionData = json_decode($subscription->data, true); // Assuming 'data' is the JSON column
-
-                    // Format and add to the array
-                    $formattedSubscriptions[] = [
-                        'id' => $subscriptionData['id'] ?? null,
-                        'name' => $subscriptionData['name'] ?? null,
-                        'email' => $subscriptionData['email'] ?? null,
-                        'package_name' => $subscriptionData['package_name'] ?? null,
-                    ];
-                }
-
-                // Assign the formatted subscriptions to the service provider's profile
-                $service_provider->serviceProviderProfile->subscription = $formattedSubscriptions;
+            if ($subscriptions->isNotEmpty()) {
+                $service_provider->subscription = $subscriptions;
             } else {
-                // If no subscriptions are found, set it to null or an empty array
                 $service_provider->serviceProviderProfile->subscription = [];
             }
         }
