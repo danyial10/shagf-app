@@ -150,13 +150,42 @@ class MyFatoorahController extends Controller {
                         $invoice_url_short = TinyUrlHelper::shorten($invoice_url);;
                         $customer_care_email = "customercare@shagfapp.com";
                         
-                        if($customer['userprofile']['language'] == 'ar') {
-                            $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
+                        // if($customer['userprofile']['language'] == 'ar') {
+                        //     $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
 
-                        } else {
-                            $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no ($invoice_url_short). For any assistance please contact us at $customer_care_email";
-                        }
+                        // } else {
+                        //     $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no ($invoice_url_short). For any assistance please contact us at $customer_care_email";
+                        // }
                         
+
+                        if ($customer['userprofile']['language'] == 'ar') {
+                            // Arabic message
+                            $message = getTranslation(
+                                'messages.purchase_thank_you', // Translation key
+                                'ar',                          // Arabic language
+                                [
+                                    'customer_name'     => $customer_name,
+                                    'package_name'      => $package_name,
+                                    'invoice_no'        => $invoice_no,
+                                    'invoice_url_short' => $invoice_url_short,
+                                    'customer_care_email' => $customer_care_email,
+                                ]
+                            );
+                        } else {
+                            // English message
+                            $message = getTranslation(
+                                'messages.purchase_thank_you', // Translation key
+                                'en',                          // English language
+                                [
+                                    'customer_name'     => $customer_name,
+                                    'package_name'      => $package_name,
+                                    'invoice_no'        => $invoice_no,
+                                    'invoice_url_short' => $invoice_url_short,
+                                    'customer_care_email' => $customer_care_email,
+                                ]
+                            );
+                        }
+
                     
                         $sendData['sms'] = true;
                         $sendData['email'] = true;
