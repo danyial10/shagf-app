@@ -58,7 +58,16 @@ class MShastra
         $otplog->phone = $country_code.$mobileNumber;
         $otplog->save();
 
-        $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
+        // $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
+
+        $message = getTranslation(
+        'messages.Register/Forgot', // Translation key
+            $language,              // Dynamic language
+            [
+                'app_name' => env('APP_NAME'),
+                'otp'      => $six_digit_random_number
+            ]
+        );
 
         return $this->sendSMS($country_code, $mobileNumber, $message, $six_digit_random_number);
     }
