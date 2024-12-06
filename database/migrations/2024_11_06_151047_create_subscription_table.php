@@ -15,11 +15,12 @@ class CreateSubscriptionTable extends Migration
     {
         Schema::create('subscription', function (Blueprint $table) {
             $table->increments('id');
-            $table->bigInteger('id');
             $table->Integer('service_provider_id');
             $table->string('name');
             $table->string('email');
             $table->string('package_name');
+            $table->string('date_of_purchase');
+            $table->string('expiry_date');
             $table->timestamps();
         });
     }

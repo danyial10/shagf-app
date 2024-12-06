@@ -1723,13 +1723,6 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         $user = User_profile::where('user_id', $request->customer_id)->first();
 
-        $order = Order::with('orderitems')
-            ->where('user_id', $request->customer_id)->first();
-
-        $itemNames = []; 
-        foreach ($order->orderitems as $item) {
-            $itemNames[] = $item->item_name;
-        }
         $data = ServiceProviderSlot::where('id', $request->slot_id)->first();
        
         $data->service_provider_id = $data->service_provider_id;
@@ -1738,31 +1731,14 @@ class ServiceProviderSlotController extends ApiBaseController
         $data->address_id = $request->address_id;
         // $data->subscription = $user->id;
 
-        $subscriptionData = [
-            'user_id' => $user->id,
-            'name' => $user->name,  
-            'email' => $user->email, 
-            'package_name' => implode(', ', $itemNames) 
-        ];
-
-       
-        $subscription = new Subscription();
-        $subscription->user_id = $user->id;
-        $subscription->service_provider_id = $data->service_provider_id;
-        $subscription->name = $subscriptionData['name'];
-        $subscription->email = $subscriptionData['email'];
-        $subscription->package_name = $subscriptionData['package_name'];
-
-        // Save subscription and check for errors
-        if ($subscription->save()) {
-            // If saved successfully
-            $data->status = "scheduled";
-            if ($data->save()) {
-                return $this->sendOk($data, 'Sessions added successfully', '302');
-            }
-        } else {
-            return $this->sendNotOk('Failed to save subscription', '302');
+        $data->status = "scheduled";
+        if ($data->save()) {
+            return $this->sendOk($data, 'Sessions added successfully', '302');
         }
+        else {
+            return $this->sendNotOk('Failed to save', '302');
+        }
+
     }
     
     public function spNextSession() {
