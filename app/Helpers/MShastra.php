@@ -58,16 +58,40 @@ class MShastra
         $otplog->phone = $country_code.$mobileNumber;
         $otplog->save();
 
-        $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
+        // $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
 
-        // $message = getTranslation(
-        // 'messages.Register/Forgot', // Translation key
-        //     $language,              // Dynamic language
-        //     [
-        //         'app_name' => env('APP_NAME'),
-        //         'otp'      => $six_digit_random_number
-        //     ]
-        // );
+       $message = '';
+
+    // Check for language
+    if ($language == 'en') {
+        $message = getTranslation(
+            'messages.Register/Forgot', // Translation key
+            'en',                       // English language
+            [
+                'app_name' => env('APP_NAME'),
+                'otp'      => $six_digit_random_number
+            ]
+        );
+    } elseif ($language == 'ar') {
+        $message = getTranslation(
+            'messages.Register/Forgot', // Translation key
+            'ar',                       // Arabic language
+            [
+                'app_name' => env('APP_NAME'),
+                'otp'      => $six_digit_random_number
+            ]
+        );
+    } else {
+        // Fallback language or logic for other languages
+        $message = getTranslation(
+            'messages.Register/Forgot', // Translation key
+            'en',                       // Default to English
+            [
+                'app_name' => env('APP_NAME'),
+                'otp'      => $six_digit_random_number
+            ]
+        );
+    }
 
         return $this->sendSMS($country_code, $mobileNumber, $message, $six_digit_random_number);
     }
