@@ -61,11 +61,11 @@ class MShastra
         $otplog->phone = $country_code.$mobileNumber;
         $otplog->save();
 
-        // $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
+        $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
 
-        $translation = DB::table('sms_customize') // Assuming you have a 'translations' table
-                    ->where('key', 'messages.Register/Forgot')
-                    ->first();
+        // $translation = DB::table('sms_customize') // Assuming you have a 'translations' table
+        //             ->where('key', 'messages.Register/Forgot')
+        //             ->first();
 
     // Define default message
     // $message = '';
@@ -92,13 +92,14 @@ class MShastra
     //     );
     // }
 
-        $message = getTranslation(
-        'messages.Register/Forgot', // Translation key
-            [
-                'app_name' => env('APP_NAME'),
-                'otp'      => $six_digit_random_number
-            ]
-        );
+        // $message = getTranslation(
+        // 'messages.Register/Forgot', // Translation key
+        //     $translation,
+        //     [
+        //         'app_name' => env('APP_NAME'),
+        //         'otp'      => $six_digit_random_number
+        //     ]
+        // );
 
         return $this->sendSMS($country_code, $mobileNumber, $message, $six_digit_random_number);
     }
