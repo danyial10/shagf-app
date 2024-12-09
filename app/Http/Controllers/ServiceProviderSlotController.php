@@ -314,7 +314,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
 
         // Check if the session status is "complete" or "confirm"
-        if (in_array($data_old->status, ['completed', 'confirmed','enroute','arrived','cancelled'])) {
+        if (in_array($data_old->status, ['completed', 'confirmed','enroute','arrived','cancelled','rejected'])) {
             return $this->sendError('This session cannot be rescheduled.');
         }
         
