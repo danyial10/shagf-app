@@ -60,38 +60,43 @@ class MShastra
 
         // $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
 
-       $message = '';
+        $translation = DB::table('sms_customize') // Assuming you have a 'translations' table
+                    ->where('key', 'messages.Register/Forgot')
+                    ->first();
 
-    // Check for language
-    if ($language == 'en') {
-        $message = getTranslation(
-            'messages.Register/Forgot', // Translation key
-            'en',                       // English language
-            [
-                'app_name' => env('APP_NAME'),
-                'otp'      => $six_digit_random_number
-            ]
+    // Define default message
+    $message = '';
+
+    // Check for language and use the appropriate translation
+    if ($language == 'en' && $translation && isset($translation->translation_en)) {
+        $message = str_replace(
+            ['{app_name}', '{otp}'],
+            [env('APP_NAME'), $six_digit_random_number],
+            $translation->translation_en
         );
-    } elseif ($language == 'ar') {
-        $message = getTranslation(
-            'messages.Register/Forgot', // Translation key
-            'ar',                       // Arabic language
-            [
-                'app_name' => env('APP_NAME'),
-                'otp'      => $six_digit_random_number
-            ]
+    } elseif ($language == 'ar' && $translation && isset($translation->translation_ar)) {
+        $message = str_replace(
+            ['{app_name}', '{otp}'],
+            [env('APP_NAME'), $six_digit_random_number],
+            $translation->translation_ar
         );
     } else {
-        // Fallback language or logic for other languages
-        $message = getTranslation(
-            'messages.Register/Forgot', // Translation key
-            'en',                       // Default to English
-            [
-                'app_name' => env('APP_NAME'),
-                'otp'      => $six_digit_random_number
-            ]
+        // Fallback language to English
+        $message = str_replace(
+            ['{app_name}', '{otp}'],
+            [env('APP_NAME'), $six_digit_random_number],
+            $translation->translation_en
         );
     }
+
+        // $message = getTranslation(
+        // 'messages.Register/Forgot', // Translation key
+        //     $language,              // Dynamic language
+        //     [
+        //         'app_name' => env('APP_NAME'),
+        //         'otp'      => $six_digit_random_number
+        //     ]
+        // );
 
         return $this->sendSMS($country_code, $mobileNumber, $message, $six_digit_random_number);
     }
