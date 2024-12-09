@@ -535,11 +535,10 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             'trainer_name' => $trainer_name,
                             'customer_name' => $customer_name,
-                            'old_date' => $old_date,
-                            'old_time' => $old_time,
+                            'old_date_time' => $old_date_time,
+                            'new_date_time' => $new_date_time,
                             'package_name' => $package_name,
                             'date' => $date,
-                            'time' => $time
                         ]
                     );
                 } else {
@@ -550,11 +549,9 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             'trainer_name' => $trainer_name,
                             'customer_name' => $customer_name,
-                            'old_date' => $old_date,
-                            'old_time' => $old_time,
+                            'old_date_time' => $old_date_time,
+                            'new_date_time' => $new_date_time,
                             'package_name' => $package_name,
-                            'date' => $date,
-                            'time' => $time
                         ]
                     );
                 }
