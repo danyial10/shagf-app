@@ -977,7 +977,6 @@ class ServiceProviderSlotController extends ApiBaseController
                         'customer_name' => $customer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'customer_care_email' => $customer_care_email
                     ]
                 );
             } else {
@@ -989,7 +988,6 @@ class ServiceProviderSlotController extends ApiBaseController
                         'customer_name' => $customer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'customer_care_email' => $customer_care_email
                     ]
                 );
             }
