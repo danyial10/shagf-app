@@ -61,45 +61,39 @@ class MShastra
         $otplog->phone = $country_code.$mobileNumber;
         $otplog->save();
 
-        $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
+        $language = "en";
+        //  $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
+        //  dd($message);
 
-        // $translation = DB::table('sms_customize') // Assuming you have a 'translations' table
-        //             ->where('key', 'messages.Register/Forgot')
-        //             ->first();
+        $translation = DB::table('sms_customize') // Assuming you have a 'translations' table
+                    ->where('key', 'Register/Forgot')
+                    ->first();
+                   
 
     // Define default message
     // $message = '';
 
-    // // Check for language and use the appropriate translation
-    // if ($language == 'en' && $translation && isset($translation->translation_en)) {
-    //     $message = str_replace(
-    //         ['{app_name}', '{otp}'],
-    //         [env('APP_NAME'), $six_digit_random_number],
-    //         $translation->translation_en
-    //     );
-    // } elseif ($language == 'ar' && $translation && isset($translation->translation_ar)) {
-    //     $message = str_replace(
-    //         ['{app_name}', '{otp}'],
-    //         [env('APP_NAME'), $six_digit_random_number],
-    //         $translation->translation_ar
-    //     );
-    // } else {
-    //     // Fallback language to English
-    //     $message = str_replace(
-    //         ['{app_name}', '{otp}'],
-    //         [env('APP_NAME'), $six_digit_random_number],
-    //         $translation->translation_en
-    //     );
-    // }
-
-        // $message = getTranslation(
-        // 'messages.Register/Forgot', // Translation key
-        //     $translation,
-        //     [
-        //         'app_name' => env('APP_NAME'),
-        //         'otp'      => $six_digit_random_number
-        //     ]
-        // );
+    // Check for language and use the appropriate translation
+    if ($language == '' && $translation && isset($translation->translation)) {
+        $message = str_replace(
+            ['{app_name}', '{otp}'],
+            [env('APP_NAME'), $six_digit_random_number],
+            $translation->translation
+        );
+    } elseif ($language == 'ar' && $translation && isset($translation->translation_ar)) {
+        $message = str_replace(
+            ['{app_name}', '{otp}'],
+            [env('APP_NAME'), $six_digit_random_number],
+            $translation->translation_ar
+        );
+    } else {
+        // Fallback language to English
+        $message = str_replace(
+            ['{app_name}', '{otp}'],
+            [env('APP_NAME'), $six_digit_random_number],
+            $translation->translation
+        );
+    }
 
         return $this->sendSMS($country_code, $mobileNumber, $message, $six_digit_random_number);
     }
