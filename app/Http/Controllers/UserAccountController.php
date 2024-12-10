@@ -188,6 +188,7 @@ class UserAccountController extends ApiBaseController
         //$user = User::where('type', 6)->find($currentUser->id);
       
         $user_profile = User_profile::where('user_id', $user->id)->first();
+        
         $user_profile->language = $request->language;
         $user_profile->save();
         
@@ -917,6 +918,24 @@ class UserAccountController extends ApiBaseController
         $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal')
         ->find($id);
 
+    //    if ($user) {
+    //     // Transform `userGoals` into a simplified structure
+    //     $user->user_goals = $user->userGoals->map(function ($userGoal) {
+    //         return [
+    //             'id' => $userGoal->id,
+    //             'user_id' => $userGoal->user_id,
+    //             'goal_id' => $userGoal->goal_id,
+    //             'title' => $userGoal->goal->title ?? null,
+    //             'title_ar' => $userGoal->goal->title_ar ?? null,
+    //             'image' => $userGoal->goal->image ?? null,
+    //             'status' => $userGoal->goal->status ?? null,
+    //         ];
+    //     });
+
+    //     // Remove the original `userGoals` relationship to avoid redundancy
+    //     unset($user->userGoals);
+    // }
+
         if(!$user){
            return  $this->sendNotOk('Invalid ID','304');
        }
@@ -953,6 +972,78 @@ class UserAccountController extends ApiBaseController
             
          
  
+    }
+
+
+    public function customeradd(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+           
+            'name'                      => 'max:255|string',
+            'email'=> 'email',
+            'status'        => 'in:active,inactive',
+            'dob' =>'date',
+           
+        ]);
+
+        if($validator->fails())
+        {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        } 
+
+        $lang = $request->language ?? 'en';
+        $user = new User();
+        $user->email = $request->email;
+        $user->status = $request->status;
+        $user->mobileno = $request->mobileno;
+        $user->registration_step = 4;
+        $user->type = 6;
+        $user->password = bcrypt(md5($request->password));
+
+        $country_code=$request->country_code_id;
+        $country_codes_details=Country_code::find($country_code);
+        $user->countrycode()->associate($country_codes_details);
+
+        $user->save();
+
+        // Create User Profile
+        $userProfile = new User_profile();
+        $userProfile->user_id = $user->id;
+        $userProfile->name = $request->name;
+        $userProfile->email = $user->email;
+        $userProfile->language =$request->language;
+        $userProfile->dob = $request->dob;
+        $userProfile->loyality_card = $request->loyality_card;
+        $userProfile->map_link = $request->map_link;
+        $userProfile->address = $request->address;
+        $userProfile->gender = $request->gender;
+        $userProfile->referral_code= $this->generateRandomString(6);
+        $userProfile->save();
+
+        // if ($request->has('goal_id') && is_array($request->goal_id)) {
+        //     foreach ($request->goal_id as $goal) {
+        //         $userGoal = new UserGoal();
+        //         $userGoal->goal_id = $goal;
+        //         $userGoal->user_id = $user->id;
+        //         dd($userGoal);
+        //         $userGoal->save();
+        //     }
+        // }
+
+        $goals = json_decode($request->goals);
+
+        if (is_array($goals)) {
+            foreach($goals  as $goal) {
+                $user_goal = new UserGoal;
+                $user_goal->goal_id = $goal;
+                $user_goal->user_id = $user->id;
+                $user_goal->save();
+            }
+        }
+       
+
+        return $this->sendResponse('Customer Add successfully', 201);
+
     }
 
     /**
