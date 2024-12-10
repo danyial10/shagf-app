@@ -983,6 +983,7 @@ class UserAccountController extends ApiBaseController
             'email'=> 'email',
             'status'        => 'in:active,inactive',
             'dob' =>'date',
+            'goals' => 'required|array|min:1',
            
         ]);
 
@@ -1019,16 +1020,6 @@ class UserAccountController extends ApiBaseController
         $userProfile->gender = $request->gender;
         $userProfile->referral_code= $this->generateRandomString(6);
         $userProfile->save();
-
-        // if ($request->has('goal_id') && is_array($request->goal_id)) {
-        //     foreach ($request->goal_id as $goal) {
-        //         $userGoal = new UserGoal();
-        //         $userGoal->goal_id = $goal;
-        //         $userGoal->user_id = $user->id;
-        //         dd($userGoal);
-        //         $userGoal->save();
-        //     }
-        // }
 
         $goals = json_decode($request->goals);
 
