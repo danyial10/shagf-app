@@ -1785,9 +1785,10 @@ class ServiceProviderSlotController extends ApiBaseController
         
         $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
         
-        
+       
         
         $data_new = ServiceProviderSlot::where('id', $request->time)->first();
+
         Log::info('reschedule data old', [$data_old]);
         Log::info('reschedule data new', [$data_new]);
         $current_trainer_id = $data_old->service_provider_id;
@@ -1804,11 +1805,12 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->status = 'free';
             $data_old->order_id = null;
             $data_old->address_id = null;
-            $data_old->user_id = null;
+            $data_old->user_id = $data_new->user_id;
+
             $data_old->save();
            
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
-            
+           
             Log::info('reschedule data new updated', [$data]);
             
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
@@ -1822,6 +1824,8 @@ class ServiceProviderSlotController extends ApiBaseController
             $time = $data->time;
             $old_date_time = $old_date . '/' . $old_time;
             $new_date_time = $date . '/' . $time;
+             
+
             
             $customer_care_email = "customercare@shagfapp.com";
 
@@ -1901,7 +1905,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     // Set Arabic package name (new date-time)
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-
+                   
                     // Fetch the Arabic message dynamically
                     $message = getTranslation(
                         'trainer_assigned',  // Translation key for Arabic message
@@ -1914,6 +1918,8 @@ class ServiceProviderSlotController extends ApiBaseController
                         ]
                     );
                 } else {
+                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                      
                     // Fetch the English message dynamically
                     $message = getTranslation(
                         'trainer_assigned',  // Translation key for English message
