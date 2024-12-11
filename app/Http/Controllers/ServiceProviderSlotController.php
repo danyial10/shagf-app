@@ -1862,6 +1862,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 // Check if customer language is Arabic or English
                 if ($data['customer']['userprofile']['language'] == 'ar') {
+                   
                     // Set Arabic package name
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
                     
@@ -1880,6 +1881,7 @@ class ServiceProviderSlotController extends ApiBaseController
                     );
 
                 } else {
+                   
                     // Set English package name
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
 
@@ -1904,6 +1906,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 // Check if customer language is Arabic or English
                 if ($data['customer']['userprofile']['language'] == 'ar') {
+
+                    
                     // Set Arabic package name (new date-time)
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
                    
@@ -1914,10 +1918,13 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             'customer_name' => $customer_name,
                             'trainer_name'  => $trainer_name,
+                            'date' => $date,
+                            'time' => $time,
                             'package_name'  => $package_name,
                             'customer_care_email' => $customer_care_email
                         ]
                     );
+                    
                 } else {
                      $package_name = $data['order']['orderitems'][0]['product']['title'];
                       
@@ -1928,13 +1935,16 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             'customer_name' => $customer_name,
                             'trainer_name'  => $trainer_name,
+                            'date' => $date,
+                            'time' => $time,
                             'package_name'  => $package_name,
                             'customer_care_email' => $customer_care_email
                         ]
                     );
+                    
                 }
             }
-         
+           
             if(isset($message)) {
                 $sendData['sms'] = true;
                 $sendData['email'] = true;
