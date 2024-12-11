@@ -1750,9 +1750,9 @@ class ServiceProviderSlotController extends ApiBaseController
                         ->where('time', '>', Carbon::now()->toTimeString());
               });
     })
-    ->where('status', 'free');;
+    ->where('status', 'free');
 
-        
+       
         if($request->date) {
             $query->where('date', $request->date);
         } else {
@@ -1798,7 +1798,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $data_new->order_id = $data_old->order_id;
         $data_new->address_id = $data_old->address_id;
         $data_new->user_id = $data_old->user_id;
-        
+         
         if($data_new->save()) {
             //Log::info('reschedule data saved', [$data]);
             $data_old->status = 'free';
@@ -1806,13 +1806,15 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->address_id = null;
             $data_old->user_id = null;
             $data_old->save();
-            
+           
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
             
             Log::info('reschedule data new updated', [$data]);
             
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+
             
             $customer_name = $data['customer']['userprofile']['name'];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
@@ -1859,7 +1861,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     // Set Arabic package name
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-
+                    
                     // Fetch the Arabic message dynamically
                     $message = getTranslation(
                         'admin_rescheduled_session',  // Translation key for Arabic message
@@ -1898,7 +1900,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 // Check if customer language is Arabic or English
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     // Set Arabic package name (new date-time)
-                    $package_name = $new_date_time;
+                    $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
 
                     // Fetch the Arabic message dynamically
                     $message = getTranslation(
