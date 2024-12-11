@@ -1972,8 +1972,8 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             'trainer_name' => $trainer_name,
                             'customer_name' => $customer_name,
-                            'date' => $old_date,
-                            'time' => $old_time,
+                            'old_date_time' => $old_date_time,
+                            'new_date_time' => $new_date_time,
                             'package_name' => $package_name,
                         ]
                     );
@@ -1985,8 +1985,8 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             'trainer_name' => $trainer_name,
                             'customer_name' => $customer_name,
-                            'date' => $date,
-                            'time' => $time,
+                            'old_date_time' => $old_date_time,
+                            'new_date_time' => $new_date_time,
                             'package_name' => $package_name,
                         ]
                     );
