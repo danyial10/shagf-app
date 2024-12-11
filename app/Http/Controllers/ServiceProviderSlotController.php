@@ -1825,7 +1825,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $old_date_time = $old_date . '/' . $old_time;
             $new_date_time = $date . '/' . $time;
              
-
+           
             
             $customer_care_email = "customercare@shagfapp.com";
 
@@ -1873,12 +1873,13 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             'customer_name' => $customer_name,
                             'trainer_name'  => $trainer_name,
-                           'old_date_time' => $old_date_time,
-                            'new_date_time' => $new_date_time,
+                            'date' => $date,
+                            'time' => $time,
                             'package_name'  => $package_name,
                             'customer_care_email' => $customer_care_email
                         ]
                     );
+
                 } else {
                     // Set English package name
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
@@ -1890,13 +1891,14 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             'customer_name' => $customer_name,
                             'trainer_name'  => $trainer_name,
-                            'old_date_time' => $old_date_time,
-                            'new_date_time' => $new_date_time,
+                            'date' => $date,
+                            'time' => $time,
                             'package_name'  => $package_name,
                             'customer_care_email' => $customer_care_email
                         ]
                     );
                 }
+
             } else {
                 // Set subject for the email
                 $sendData['subject'] = "Shagf - Trainer and schedule updated";
@@ -1933,7 +1935,7 @@ class ServiceProviderSlotController extends ApiBaseController
                     );
                 }
             }
-        
+         
             if(isset($message)) {
                 $sendData['sms'] = true;
                 $sendData['email'] = true;
@@ -1970,8 +1972,8 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             'trainer_name' => $trainer_name,
                             'customer_name' => $customer_name,
-                            'date' => $date,
-                            'time' => $time,
+                            'date' => $old_date,
+                            'time' => $old_time,
                             'package_name' => $package_name,
                         ]
                     );
@@ -1989,7 +1991,7 @@ class ServiceProviderSlotController extends ApiBaseController
                         ]
                     );
                 }
-                
+                 
                 $sendDataTrainer['message'] = $messageTrainer;
                 $sendDataTrainer['subject'] = "Shagf - Session rescheduled";
                 (new CommonController())->SendTrainerNotification($sendDataTrainer);
