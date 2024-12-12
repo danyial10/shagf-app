@@ -48,7 +48,10 @@ class User extends Authenticatable
     {
         return $this->hasMany('App\User_address', 'user_id');
     }
-
+    public function addresses()
+    {
+        return $this->hasMany('App\User_address'::class);
+    }
     public function otpLog()
     {
         return $this->hasMany('App\Otp_log');
