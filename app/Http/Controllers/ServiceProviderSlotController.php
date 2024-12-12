@@ -1029,28 +1029,10 @@ class ServiceProviderSlotController extends ApiBaseController
     // Admin 
     
     public function adminBookingsList(Request $request) {
-        // $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions.userAddress')
-        //     ->where('status', '<>', 'free');
-
-        $query = ServiceProviderSlot::with([
-                'order', 
-                'order.orderitems', 
-                'order.orderstatus', 
-                'order.user.userprofile', 
-                'order.user.countrycode', 
-                'order.paymentStatus', 
-                'order.orderitems.product', 
-                'order.orderitems.product.categories', 
-                'serviceProvider', 
-                'serviceProvider.serviceProviderProfile',
-                'order.sessions',
-                'order.this_session.user_Address'
-                 // Exclude this line to remove userAddress from  // Add this line to include userAddress directly by user_id
-            ])
+        $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions','userAddress')
             ->where('status', '<>', 'free');
 
-
-            
+        
         if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
