@@ -188,6 +188,7 @@ class UserAccountController extends ApiBaseController
         //$user = User::where('type', 6)->find($currentUser->id);
       
         $user_profile = User_profile::where('user_id', $user->id)->first();
+        
         $user_profile->language = $request->language;
         $user_profile->save();
         
@@ -917,6 +918,24 @@ class UserAccountController extends ApiBaseController
         $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal')
         ->find($id);
 
+    //    if ($user) {
+    //     // Transform `userGoals` into a simplified structure
+    //     $user->user_goals = $user->userGoals->map(function ($userGoal) {
+    //         return [
+    //             'id' => $userGoal->id,
+    //             'user_id' => $userGoal->user_id,
+    //             'goal_id' => $userGoal->goal_id,
+    //             'title' => $userGoal->goal->title ?? null,
+    //             'title_ar' => $userGoal->goal->title_ar ?? null,
+    //             'image' => $userGoal->goal->image ?? null,
+    //             'status' => $userGoal->goal->status ?? null,
+    //         ];
+    //     });
+
+    //     // Remove the original `userGoals` relationship to avoid redundancy
+    //     unset($user->userGoals);
+    // }
+
         if(!$user){
            return  $this->sendNotOk('Invalid ID','304');
        }
@@ -953,6 +972,67 @@ class UserAccountController extends ApiBaseController
             
          
  
+    }
+
+
+    public function customeradd(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+                    'name'  => 'max:255|string', // Name is required
+                    'email' => 'email',          // Email is required and must be a valid email format
+                    'dob'   => 'date',           // DOB is required and must be a valid date
+                    'status' => 'in:active,inactive',
+                    'goals' => 'array|min:1',    // Goals are required, must be an array, and have at least one element
+                ]);
+
+        if($validator->fails())
+        {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        } 
+
+        $lang = $request->language ?? 'en';
+        $user = new User();
+        $user->email = $request->email;
+        $user->status = $request->status;
+        $user->mobileno = $request->mobileno;
+        $user->registration_step = 4;
+        $user->type = 6;
+        $user->password = bcrypt(md5($request->password));
+
+        $country_code=$request->country_code_id;
+        $country_codes_details=Country_code::find($country_code);
+        $user->countrycode()->associate($country_codes_details);
+
+        $user->save();
+
+        // Create User Profile
+        $userProfile = new User_profile();
+        $userProfile->user_id = $user->id;
+        $userProfile->name = $request->name;
+        $userProfile->email = $user->email;
+        $userProfile->language =$request->language;
+        $userProfile->dob = $request->dob;
+        $userProfile->loyality_card = $request->loyality_card;
+        $userProfile->map_link = $request->map_link;
+        $userProfile->address = $request->address;
+        $userProfile->gender = $request->gender;
+        $userProfile->referral_code= $this->generateRandomString(6);
+        $userProfile->save();
+
+        $goals = $request->goals;
+
+if (is_array($goals)) {
+    foreach ($goals as $goal) {
+        $user_goal = new UserGoal;
+        $user_goal->goal_id = $goal;
+        $user_goal->user_id = $user->id;
+        $user_goal->save();
+    }
+}
+       
+
+        return $this->sendResponse('Customer Add successfully', 201);
+
     }
 
     /**
@@ -1022,37 +1102,44 @@ class UserAccountController extends ApiBaseController
          $saved = $userprofile->save();
 
        
-            $useraddress = $user->user_address;
-            // if(isset($request->user_address)){
-            //     foreach($user_address as $Key=>$value){
-            //         $address_id = $value['id'];
-            //         $useraddress = User_address::find($address_id);
-            //         if(isset($value['name'])){
-            //             $useraddress->name = $value['name'];
-            //         }
-            //         if(isset($value['flat_name'])){
-            //             $useraddress->flat_name = $value['flat_name'];
-            //         }
-            //         if(isset($value['address_line_1'])){
-            //             $useraddress->address_line_1 = $value['address_line_1'];
-            //         }
-            //         if(isset($value['address_line_2'])){
-            //             $useraddress->address_line_2 = $value['address_line_2'];
-            //         }
+            $useraddress = $request->user_address;
 
-            //         if(isset($value['city'])){
-            //             $useraddress->city = $value['city'];
-            //         }
-            //         if(isset($value['pin'])){
-            //             $useraddress->pin = $value['pin'];
-            //         }
-            //         if(isset($value['mobile'])){
-            //             $useraddress->mobile = $value['mobile'];
-            //         }
+            if(isset($request->user_address)){
+                foreach($useraddress as $Key=>$value){
+                    $address_id = $value['id'];
+                    $useraddress = User_address::find($address_id);
+
+                    if(isset($value['name'])){
+                        $useraddress->name = $value['name'];
+                    }
+                    if(isset($value['flat_name'])){
+                        $useraddress->flat_name = $value['flat_name'];
+
+                    }
+                    if(isset($value['address'])){
+                        $useraddress->address = $value['address'];
+
+                    }
+
+                    if(isset($value['address_line_2'])){
+                        $useraddress->address_line_2 = $value['address_line_2'];
+                    }
+
+                    if(isset($value['city'])){
+                        $useraddress->city = $value['city'];
+                    }
+                    if(isset($value['pin'])){
+                        $useraddress->pin = $value['pin'];
+                    }
+                    if(isset($value['mobile'])){
+                        $useraddress->mobile = $value['mobile'];
+                    }
                     
-            //         $useraddress->save();
-            //     }
-           // }
+                     
+                    $useraddress->save();
+                }
+                
+           }
         if(!$saved){
             return  $this->sendNotOk('Something went Wrong','301');
         }
