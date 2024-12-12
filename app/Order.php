@@ -89,9 +89,12 @@ class Order extends Model
                 ->latest(); 
     }
 
-    public function sessionss()
+
+    public function this_session()
     {
-        return $this->hasMany('App\ServiceProviderSlot'::class);  // Adjust to match your actual relationship
+        // Adjust the relationship type as per your requirements
+        // For example, if an order can have one session, use hasOne
+        return $this->hasOne('App\ServiceProviderSlot'::class); // or another appropriate relationship
     }
 
     

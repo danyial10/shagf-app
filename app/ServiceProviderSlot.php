@@ -25,4 +25,9 @@ class ServiceProviderSlot extends Model
     {
         return $this->belongsTo('App\User','user_id');
     }
+
+    public function user_Address()
+    {
+        return $this->belongsTo(User_address::class, 'user_id'); // Adjust 'user_id' to the correct foreign key
+    }
 }
