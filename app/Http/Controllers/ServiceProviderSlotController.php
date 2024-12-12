@@ -1028,7 +1028,24 @@ class ServiceProviderSlotController extends ApiBaseController
     // Admin 
     
     public function adminBookingsList(Request $request) {
-        $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions.userAddress')
+        // $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions.userAddress')
+        //     ->where('status', '<>', 'free');
+
+        $query = ServiceProviderSlot::with([
+                'order', 
+                'order.orderitems', 
+                'order.orderstatus', 
+                'order.user.userprofile', 
+                'order.user.countrycode', 
+                'order.paymentStatus', 
+                'order.orderitems.product', 
+                'order.orderitems.product.categories', 
+                'serviceProvider', 
+                'serviceProvider.serviceProviderProfile',
+                'order.sessions',
+                'order.this_session.user_Address'
+                 // Exclude this line to remove userAddress from  // Add this line to include userAddress directly by user_id
+            ])
             ->where('status', '<>', 'free');
 
 
