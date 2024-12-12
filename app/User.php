@@ -128,5 +128,9 @@ class User extends Authenticatable
                 $query->where('product_id', $productId);
             });
     }
+    public function user_Addresss()
+    {
+        return $this->hasOne(User_address::class); // Adjust to your actual relationship (hasOne, hasMany, etc.)
+    }
 
 }
