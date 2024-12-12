@@ -88,4 +88,11 @@ class Order extends Model
                 ->orderBy('updated_at', 'desc') // Ordering by most recent updates
                 ->latest(); 
     }
+
+    public function sessionss()
+    {
+        return $this->hasMany('App\ServiceProviderSlot'::class);  // Adjust to match your actual relationship
+    }
+
+    
 }
