@@ -1240,6 +1240,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $query = ServiceProviderSlot::
                 where('service_provider_id', $service_provider_id)
+               ->whereIn('status', ['free', 'scheduled'])
                 ->orderBy('date')
                 ->orderBy('time');
 
