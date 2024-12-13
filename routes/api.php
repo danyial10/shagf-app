@@ -188,6 +188,7 @@ Route::prefix('service-provider')->group(function() {
         Route::get('/sessions', 'ServiceProviderSlotController@spSessions');
         Route::get('/slots', 'ServiceProviderSlotController@spGetSlots');
         Route::post('/update-session-status', 'ServiceProviderSlotController@spUpdateSessionStatus');
+        Route::post('/spUpdateSessionnotes', 'ServiceProviderSlotController@spUpdateSessionnotes');
         Route::get('/summary', 'ServiceProviderSlotController@spSummary');
         Route::get('/refresh-qblox', 'RefreshQbloxController@refresh');
         Route::get('booking', 'ServiceBookingController@index');
