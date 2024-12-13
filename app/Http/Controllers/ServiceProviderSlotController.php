@@ -2322,34 +2322,122 @@ class ServiceProviderSlotController extends ApiBaseController
             $package_name = "";
             
             if($request->status == 'enroute') {
-                if($data['customer']['userprofile']['language'] == 'ar') {
-                    $message = "أهلاً " . $customer_name . "، نبي نبلغك أن المدرب: " . $trainer_name . " جايك في الطريق على الموقع المحدد لاعطائك الجلسة المحجوزة في " . $date . " في " . $time . ". لطلب أي مساعدة، فضلاً تواصل معنا على $customer_care_email";
+                // if($data['customer']['userprofile']['language'] == 'ar') {
+                //     $message = "أهلاً " . $customer_name . "، نبي نبلغك أن المدرب: " . $trainer_name . " جايك في الطريق على الموقع المحدد لاعطائك الجلسة المحجوزة في " . $date . " في " . $time . ". لطلب أي مساعدة، فضلاً تواصل معنا على $customer_care_email";
+                // } else {
+                //     $message = "Hello $customer_name, This to inform you that our  Trainer: $trainer_name is on the way to your choosen place to deliver the session booked on $date at $time. For any further assistance, please contact us at $customer_care_email";
+                // }
+
+                if ($data['customer']['userprofile']['language'] == 'ar') {
+                    // Get Arabic message content using translation function
+                    $message = getTranslation(
+                        'trainer_enroute_message', // Translation key for Arabic message
+                        'ar', // Arabic language
+                        [
+                            'trainer_name' => $trainer_name,
+                            'customer_name' => $customer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                        ]
+                    );
                 } else {
-                    $message = "Hello $customer_name, This to inform you that our  Trainer: $trainer_name is on the way to your choosen place to deliver the session booked on $date at $time. For any further assistance, please contact us at $customer_care_email";
+                    // Get English message content using translation function
+                    $message = getTranslation(
+                        'trainer_enroute_message', // Translation key for English message
+                        'en', // English language
+                        [
+                            'trainer_name' => $trainer_name,
+                            'customer_name' => $customer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                        ]
+                    );
                 }
                 
                 $sendData['subject'] = "Shagf - Trainer Enroute";
                 
-            } elseif($request->status == 'arrived') {
-                if($data['customer']['userprofile']['language'] == 'ar') {
-                    $message = "مرحبا $customer_name,
+            } 
+            elseif($request->status == 'arrived') {
+                // if($data['customer']['userprofile']['language'] == 'ar') {
+                //     $message = "مرحبا $customer_name,
 
-لقد وصل مدرب شغف $trainer_name/ $trainer_phone.
-للحصول على أي مساعدة إضافية، يرجى الاتصال بنا على $customer_care_email.";
+                //     لقد وصل مدرب شغف $trainer_name/ $trainer_phone.
+                //     للحصول على أي مساعدة إضافية، يرجى الاتصال بنا على $customer_care_email.";
 
+                // } else {
+                //     $message = "Hello $customer_name, Our Trainer $trainer_name / $trainer_phone has arrived at your address to deliver your session booked for session on $date at $time. For any further assistance, please contact us at $customer_care_email";
+                // }
+
+                if ($data['customer']['userprofile']['language'] == 'ar') {
+                    // Get Arabic message content using translation function
+                    $message = getTranslation(
+                        'trainer_arrived_message', // Translation key for Arabic message
+                        'ar', // Arabic language
+                        [
+                            'trainer_name' => $trainer_name,
+                            'trainer_phone' => $trainer_phone,
+                            'customer_name' => $customer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                        ]
+                    );
                 } else {
-                    $message = "Hello $customer_name, Our Trainer $trainer_name / $trainer_phone has arrived at your address to deliver your session booked for session on $date at $time. For any further assistance, please contact us at $customer_care_email";
+                    // Get English message content using translation function
+                    $message = getTranslation(
+                        'trainer_arrived_message', // Translation key for English message
+                        'en', // English language
+                        [
+                            'trainer_name' => $trainer_name,
+                            'trainer_phone' => $trainer_phone,
+                            'customer_name' => $customer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                        ]
+                    );
                 }
                 
                 $sendData['subject'] = "Shagf - Trainer Arrived";
                 
-            } elseif($request->status == 'completed') {
-                if($data['customer']['userprofile']['language'] == 'ar') {
-                    $message = "مرحبًا " . $customer_name . "، تم إجراء الجلسة بنجاح من قبل مدربنا " . $trainer_name . " في " . $date . " و " . $time . ".";
+            } 
+            elseif($request->status == 'completed') {
+                // if($data['customer']['userprofile']['language'] == 'ar') {
+                //     $message = "مرحبًا " . $customer_name . "، تم إجراء الجلسة بنجاح من قبل مدربنا " . $trainer_name . " في " . $date . " و " . $time . ".";
 
-                    $message .= "لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email . ".";
+                //     $message .= "لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email . ".";
+                // } else {
+                //     $message = "Hello $customer_name, Your session was successfully conducted by our trainer $trainer_name on $date at $time. For any assistance, please contact $customer_care_email";
+                // }
+
+                if ($data['customer']['userprofile']['language'] == 'ar') {
+                    // Get Arabic message content using translation function
+                    $message = getTranslation(
+                        'trainer_completed_session_message', // Translation key for Arabic message
+                        'ar', // Arabic language
+                        [
+                            'trainer_name' => $trainer_name,
+                            'customer_name' => $customer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                        ]
+                    );
                 } else {
-                    $message = "Hello $customer_name, Your session was successfully conducted by our trainer $trainer_name on $date at $time. For any assistance, please contact $customer_care_email";
+                    // Get English message content using translation function
+                    $message = getTranslation(
+                        'trainer_completed_session_message', // Translation key for English message
+                        'en', // English language
+                        [
+                            'trainer_name' => $trainer_name,
+                            'customer_name' => $customer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                        ]
+                    );
                 }
                 
                 $sendData['subject'] = "Shagf - Trainer completed session";
@@ -2373,6 +2461,44 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
     }
+
+    public function spUpdateSessionnotes(Request $request)
+    {
+        Log::info('update status', [$request->all()]);
+        
+        // Validate the incoming request
+        $validator = Validator::make($request->all(), [
+            'session_id' => 'required|integer',
+            'note' => 'nullable|string', // Ensure the note is a string, and optional
+        ]);
+        
+        $lang = $request->language ?? 'en';
+        if ($validator->fails()) {
+            $error1 = $this->getTranslations($page_id = 'page32', $label = 'error1', $lang);
+            return $this->sendNotOk($error1 ?? 'Session ID & Note are required', '302');
+        }
+        
+        // Retrieve session data
+        $data = ServiceProviderSlot::where('id', $request->session_id)->first();
+        
+        if (!$data) {
+            $error2 = $this->getTranslations($page_id = 'page32', $label = 'error2', $lang);
+            return $this->sendNotOk($error2 ?? 'Session not found', '302');
+        }
+
+        // Only update the note if session exists
+        $note = $request->note ?? '';  // Get note text from the request
+        $data->note = $note;  // Update the note field
+
+        if ($data->save()) {
+            // Return success response
+            return $this->sendOk($data, 'Note updated successfully', '302');
+        } else {
+            return $this->sendNotOk('Failed to update note', '302');
+        }
+    }
+
+
     
     public function spSummary(Request $request) {
         Log::info('summary trainer', [$request->all()]);
