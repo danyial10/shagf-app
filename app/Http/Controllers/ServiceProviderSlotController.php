@@ -504,9 +504,20 @@ class ServiceProviderSlotController extends ApiBaseController
                 $sendData['sms'] = true;
                 $sendData['email'] = true;
                 $sendData['push'] = true;
+
+                // $customerProfile = $data['customer']['userprofile'];
+
+                // $sendData['sms'] = $customerProfile['sms_notify'] ?? false; 
+                // $sendData['email'] = $customerProfile['email_notify'] ?? false; 
+                // $sendData['push'] = $customerProfile['push_notify'] ?? false; 
+
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
                 $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+                // if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                //     $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                // }
                 
                 $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
                 $sendDataTrainer['sms'] = true;
@@ -1876,8 +1887,8 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             'customer_name' => $customer_name,
                             'trainer_name'  => $trainer_name,
-                            'date' => $date,
-                            'time' => $time,
+                            'old_date_time' => $old_date_time,
+                            'new_date_time' => $new_date_time,
                             'package_name'  => $package_name,
                             'customer_care_email' => $customer_care_email
                         ]
@@ -1895,8 +1906,8 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             'customer_name' => $customer_name,
                             'trainer_name'  => $trainer_name,
-                            'date' => $date,
-                            'time' => $time,
+                             'old_date_time' => $old_date_time,
+                            'new_date_time' => $new_date_time,
                             'package_name'  => $package_name,
                             'customer_care_email' => $customer_care_email
                         ]
@@ -1949,12 +1960,28 @@ class ServiceProviderSlotController extends ApiBaseController
             }
            
             if(isset($message)) {
-                $sendData['sms'] = true;
-                $sendData['email'] = true;
-                $sendData['push'] = true;
+                // $sendData['sms'] = true;
+                // $sendData['email'] = true;
+                // $sendData['push'] = true;
+
+                $customerProfile = $data['customer']['userprofile'];
+
+               $sendData['sms'] = ($customerProfile['phone_notify'] === 'active' || is_null($customerProfile['phone_notify'])) 
+                   ? 'active' : 'inactive';
+
+                $sendData['email'] = ($customerProfile['email_notify'] === 'active' || is_null($customerProfile['email_notify'])) 
+                                     ? 'active' : 'inactive';
+
+                $sendData['push'] = ($customerProfile['push_notify'] === 'active' || is_null($customerProfile['push_notify'])) 
+                                    ? 'active' : 'inactive';
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
-                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                // dd($sendData);
+                // $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+                if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                    $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                }
                 
                 $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
                 $sendDataTrainer['sms'] = true;
