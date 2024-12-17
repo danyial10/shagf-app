@@ -1966,14 +1966,9 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 $customerProfile = $data['customer']['userprofile'];
 
-               $sendData['sms'] = ($customerProfile['phone_notify'] === 'active' || is_null($customerProfile['phone_notify'])) 
-                   ? 'active' : 'inactive';
-
-                $sendData['email'] = ($customerProfile['email_notify'] === 'active' || is_null($customerProfile['email_notify'])) 
-                                     ? 'active' : 'inactive';
-
-                $sendData['push'] = ($customerProfile['push_notify'] === 'active' || is_null($customerProfile['push_notify'])) 
-                                    ? 'active' : 'inactive';
+                $sendData['sms'] = $customerProfile['sms_notify']; 
+                $sendData['email'] = $customerProfile['email_notify']; 
+                $sendData['push'] = $customerProfile['push_notify']; 
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
                 // dd($sendData);
