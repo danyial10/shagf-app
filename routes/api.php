@@ -676,7 +676,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('customeradd', 'UserAccountController@customeradd');
     Route::post('addressUpdate/{id}', 'UserAccountController@addressUpdate');
     Route::get('userAddressView/{id}', 'UserAccountController@userAddressView');
-
+    Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
     Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
     Route::get('orderList', 'OrderController@orderList');
     Route::get('orderLists', 'OrderController@orderLists');
