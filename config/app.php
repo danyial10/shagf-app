@@ -179,7 +179,8 @@ return [
         Barryvdh\Cors\ServiceProvider::class,
         'Maatwebsite\Excel\ExcelServiceProvider',
         Rahulreghunath\Textlocal\ServiceProvider::class,
-        SimpleSoftwareIO\QrCode\QrCodeServiceProvider::class
+        SimpleSoftwareIO\QrCode\QrCodeServiceProvider::class,
+         Kreait\Laravel\Firebase\ServiceProvider::class,
     ],
 
     /*
