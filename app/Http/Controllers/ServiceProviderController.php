@@ -313,7 +313,7 @@ class ServiceProviderController extends ApiBaseController
 
     }
 
-    public function adminViewServiceProvider($id)
+    public function adminViewServiceProvider1($id)
     {
         // Fetch the service provider with necessary relationships
         $service_provider = User::with(
@@ -339,57 +339,118 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
     }
 
-    public function adminViewServiceProvider1($id)
-    {
-        // Fetch the service provider with necessary relationships
-        $service_provider = User::with(
-            'serviceProviderProfile',
-            'serviceProviderProfile.nationality', // Ensure the relationship is plural and matches the model
-            'countrycode',
-        )->findOrFail($id);
+   public function adminViewServiceProvider($id)
+{
+    // Fetch the service provider with necessary relationships
+    $service_provider = User::with(
+        'serviceProviderProfile',
+        'serviceProviderProfile.nationality', 
+        'countrycode',
+    )->findOrFail($id);
 
-        if ($service_provider->serviceProviderProfile) {
-            // Get subscriptions where expiry_date is greater than or equal to today's date
-            $subscriptions = $service_provider->subscriptions()
-                ->where('expiry_date', '>=', Carbon::today())
-                ->where('package_name', '!=', 'Free trial (one session)')
-                ->get();
+    if ($service_provider->serviceProviderProfile) {
+        // Get subscriptions where expiry_date is greater than or equal to today's date
+        $subscriptions = $service_provider->subscriptions()
+            ->where('expiry_date', '>=', Carbon::today())
+            ->where('package_name', '!=', 'Free trial (one session)')
+            ->get();
 
-            if ($subscriptions->isNotEmpty()) {
-                // Loop through the subscriptions to fetch sessions related to the package_name
-                $subscriptions->map(function ($subscription) use ($service_provider) {
-                    // Fetch sessions based on the package_name
-                    // Assuming the `sessions` field is related to a package name
-                    $package_name = $subscription->package_name;
-                    $sessions = $this->getSessionsForPackage($package_name); // Custom method to fetch sessions
-                    
-                    // Attach the sessions to the subscription
-                    $subscription->sessions = $sessions;
+        if ($subscriptions->isNotEmpty()) {
+            // Loop through the subscriptions to fetch sessions related to the package_name
+            $subscriptions->map(function ($subscription) {
 
-                    return $subscription;
-                });
+                // Fetch sessions based on the package_name
+                   // Assuming user_id is in the subscription table
+                $order_id = $subscription->order_id;
+                $package_name = $subscription->package_name;
+                $sessions = $this->getSessionsForPackage($package_name); // Custom method to fetch sessions
 
-                // Attach the modified subscriptions to the service provider
-                $service_provider->subscription = $subscriptions;
-            } else {
-                // No subscriptions found, set empty array
-                $service_provider->serviceProviderProfile->subscription = [];
-            }
+                // Get used sessions for the user from the serviceproviderslot table by user_id and order_id
+                $used_sessions_data = $this->getUsedSessionsForUser($subscription->user_id, $subscription->order_id); // Get used sessions by user_id and order_id
+
+                // Calculate remaining sessions (Total sessions for the package - used sessions)
+                $remaining_sessions = $sessions - ($used_sessions_data['total_sessions'] ?? 0); // Sum of all sessions used
+
+                // Attach the sessions, remaining sessions, order summary, and total orders to the subscription
+                $subscription->sessions = $sessions;
+                $subscription->remaining_sessions = $remaining_sessions;
+                 // Attach order summary
+                 // Attach total orders
+
+                return $subscription;
+            });
+
+            // Attach the modified subscriptions to the service provider
+            $service_provider->subscriptions = $subscriptions;  // Changed from subscription to subscriptions (correct plural)
+        } else {
+            // No subscriptions found, set empty array
+            $service_provider->serviceProviderProfile->subscriptions = [];
+        }
+    }
+
+    // Return service provider data with subscriptions, sessions, and order summary
+    return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
+}
+
+protected function getSessionsForPackage($package_name)
+{
+    // Logic to fetch sessions based on the package name
+    // For example, let's assume you have a model called Package that stores package_name and associated sessions.
+    $package = Cake::where('title', $package_name)->first();
+
+    // Return the number of sessions or any other session-related data for that package
+    return $package ? $package->sessions : 0; // Assuming 'sessions' is a field in the Package model
+}
+
+protected function getUsedSessionsForUser($user_id, $order_id)
+{
+
+    // Get the total number of sessions booked for the same user_id and order_id
+    $total_sessions = ServiceProviderSlot::where('user_id', $user_id)
+        ->where('order_id', $order_id)->count();
+      
+        // Optionally, filter based on status (e.g., only completed sessions)
+     // Sum the 'sessions' field
+
+    // Get all orders associated with the same user_id and order_id
+    $orders = ServiceProviderSlot::where('user_id', $user_id)
+        ->where('order_id', $order_id)
+        ->get();
+
+    // Initialize an array to hold the order summary
+    $order_summary = [];
+
+    // Loop through the orders and group them by order_id
+    foreach ($orders as $order) {
+        $order_id = $order->order_id;
+
+        // If the order_id doesn't exist in the array, initialize it
+        if (!isset($order_summary[$order_id])) {
+            $order_summary[$order_id] = [
+                'total_sessions' => 0,  // Initialize total_sessions
+                'order_count' => 0      // Initialize order_count
+            ];
         }
 
-        // Return service provider data with subscriptions and sessions
-        return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
+        // Add the sessions for the current order
+        $order_summary[$order_id]['total_sessions'] += $order->sessions;
+        // Increment the order count
+        $order_summary[$order_id]['order_count']++;
     }
 
-    protected function getSessionsForPackage1($package_name)
-    {
-        // Logic to fetch sessions based on the package name
-        // For example, let's assume you have a model called Package that stores package_name and associated sessions.
-        $package = Cake::where('title', $package_name)->first();
+    // Count the total number of unique orders
+    $total_orders = count($order_summary); // This gives the number of unique orders
 
-        // Return the number of sessions or any other session-related data for that package
-        return $package ? $package->sessions : 0; // Assuming 'sessions' is a field in the Package model
-    }
+    // Return both the total_sessions and the order_summary
+    return [
+        'total_sessions' => $total_sessions,  // The total number of sessions for the given user_id and order_id
+        'order_summary' => $order_summary,    // Contains the order_id as the key
+        'total_orders' => $total_orders       // Return the total count of unique orders
+    ];
+}
+
+
+
 
 
     public function adminUpdateServiceProvider($id, Request $request)
