@@ -501,19 +501,23 @@ class ServiceProviderSlotController extends ApiBaseController
             }
         
             if(isset($message)) {
-                $sendData['sms'] = true;
-                $sendData['email'] = true;
-                $sendData['push'] = true;
+                $customerProfile = $data['customer']['userprofile'];
 
-                // $customerProfile = $data['customer']['userprofile'];
-
-                // $sendData['sms'] = $customerProfile['sms_notify'] ?? false; 
-                // $sendData['email'] = $customerProfile['email_notify'] ?? false; 
-                // $sendData['push'] = $customerProfile['push_notify'] ?? false; 
-
+                $sendData['sms'] = $customerProfile['sms_notify']; 
+                $sendData['email'] = $customerProfile['email_notify']; 
+                $sendData['push'] = $customerProfile['push_notify']; 
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
-                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                // dd($sendData);
+                // $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+                if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                    $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                }
+
+                // $sendData['customer'] = $data['customer'];
+                // $sendData['message'] = $message;
+                // $data['notifications'] = (new CommonController())->SendNotification($sendData);
 
                 // if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
                 //     $data['notifications'] = (new CommonController())->SendNotification($sendData);
