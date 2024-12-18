@@ -313,31 +313,7 @@ class ServiceProviderController extends ApiBaseController
 
     }
 
-    public function adminViewServiceProvider1($id)
-    {
-        // Fetch the service provider with necessary relationships
-        $service_provider = User::with(
-            'serviceProviderProfile',
-            'serviceProviderProfile.nationality', // Ensure the relationship is plural and matches the model
-            'countrycode',
-        )->findOrFail($id);
-
-        if ($service_provider->serviceProviderProfile) {
-            // Get subscriptions where expiry_date is greater than or equal to today's date
-            $subscriptions = $service_provider->subscriptions()
-            ->where('expiry_date', '>=', Carbon::today())
-            ->where('package_name', '!=', 'Free trial (one session)')
-            ->get();
-
-            if ($subscriptions->isNotEmpty()) {
-                $service_provider->subscription = $subscriptions;
-            } else {
-                $service_provider->serviceProviderProfile->subscription = [];
-            }
-        }
-
-        return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
-    }
+ 
 
    public function adminViewServiceProvider($id)
 {
