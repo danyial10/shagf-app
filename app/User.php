@@ -133,4 +133,9 @@ class User extends Authenticatable
         return $this->hasOne(User_address::class); // Adjust to your actual relationship (hasOne, hasMany, etc.)
     }
 
+    public function orderitems()
+    {
+        return $this->hasManyThrough(Order_item::class, Order::class, 'user_id', 'order_id');
+    }
+
 }
