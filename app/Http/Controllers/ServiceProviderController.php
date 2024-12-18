@@ -24,6 +24,8 @@ use App\SettingsSmsProvider;
 use App\Otp_log;
 use Carbon\Carbon;
 use App\Order;
+use App\Order_item;
+use App\Cake;
 use App\ServiceProviderSlot;
 use App\Subscription;
 use App\Device_token;
@@ -336,6 +338,59 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
     }
+
+    public function adminViewServiceProvider1($id)
+    {
+        // Fetch the service provider with necessary relationships
+        $service_provider = User::with(
+            'serviceProviderProfile',
+            'serviceProviderProfile.nationality', // Ensure the relationship is plural and matches the model
+            'countrycode',
+        )->findOrFail($id);
+
+        if ($service_provider->serviceProviderProfile) {
+            // Get subscriptions where expiry_date is greater than or equal to today's date
+            $subscriptions = $service_provider->subscriptions()
+                ->where('expiry_date', '>=', Carbon::today())
+                ->where('package_name', '!=', 'Free trial (one session)')
+                ->get();
+
+            if ($subscriptions->isNotEmpty()) {
+                // Loop through the subscriptions to fetch sessions related to the package_name
+                $subscriptions->map(function ($subscription) use ($service_provider) {
+                    // Fetch sessions based on the package_name
+                    // Assuming the `sessions` field is related to a package name
+                    $package_name = $subscription->package_name;
+                    $sessions = $this->getSessionsForPackage($package_name); // Custom method to fetch sessions
+                    
+                    // Attach the sessions to the subscription
+                    $subscription->sessions = $sessions;
+
+                    return $subscription;
+                });
+
+                // Attach the modified subscriptions to the service provider
+                $service_provider->subscription = $subscriptions;
+            } else {
+                // No subscriptions found, set empty array
+                $service_provider->serviceProviderProfile->subscription = [];
+            }
+        }
+
+        // Return service provider data with subscriptions and sessions
+        return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
+    }
+
+    protected function getSessionsForPackage1($package_name)
+    {
+        // Logic to fetch sessions based on the package name
+        // For example, let's assume you have a model called Package that stores package_name and associated sessions.
+        $package = Cake::where('title', $package_name)->first();
+
+        // Return the number of sessions or any other session-related data for that package
+        return $package ? $package->sessions : 0; // Assuming 'sessions' is a field in the Package model
+    }
+
 
     public function adminUpdateServiceProvider($id, Request $request)
     {

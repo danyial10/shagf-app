@@ -1829,6 +1829,7 @@ class ServiceProviderSlotController extends ApiBaseController
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
 
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+            
 
             
             $customer_name = $data['customer']['userprofile']['name'];
@@ -2074,6 +2075,52 @@ class ServiceProviderSlotController extends ApiBaseController
         
         return $this->sendOk([], 'Session deleted Successfully', '302');
     }
+
+    public function adminServiceProviderDeleteprofile($service_provider_id)
+    {
+        // Find the ServiceProviderProfile
+        $serviceProviderProfile = ServiceProviderProfile::where('service_provider_id', $service_provider_id)->first();
+
+        if ($serviceProviderProfile) {
+            // Find the related User (assuming service_provider_id links to user_id)
+            $user = User::find($service_provider_id); // Update if user_id is a different field
+
+            try {
+                // Start Transaction
+                DB::beginTransaction();
+
+                // Delete ServiceProviderProfile
+                $serviceProviderProfile->delete();
+
+                // Delete related User
+                if ($user) {
+                    $user->delete();
+                }
+
+                // Commit Transaction
+                DB::commit();
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Trainer deleted successfully.'
+                ]);
+            } catch (\Exception $e) {
+                // Rollback Transaction
+                DB::rollBack();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to delete service provider. Error: ' . $e->getMessage(),
+                ], 500);
+            }
+        } else {
+            return response()->json([
+                'success' => false,
+                'message' => 'Service provider profile not found.',
+            ], 404);
+        }
+    }
+
     
     public function adminAddSession(Request $request) {
         $validator = Validator::make($request->all(), [
