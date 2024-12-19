@@ -3735,7 +3735,6 @@ class OrderController extends ApiBaseController
         'package_name' => implode(', ', $itemNames),
         'expiry_date' => $order->expiry_date, // Use expiry date from the Order table
         'date_of_purchase' => $order->date_of_purchase,
-        'order_id' => $order->id
     ];
 
    
@@ -3745,7 +3744,6 @@ class OrderController extends ApiBaseController
     if ($subscription) {
         // If subscription exists, update it
         $subscription->service_provider_id = $order->service_provider_id;
-        $subscription->order_id = $subscriptionData['order_id'];
         $subscription->name = $subscriptionData['name'];
         $subscription->email = $subscriptionData['email'];
         $subscription->package_name = $subscriptionData['package_name'];
@@ -3763,7 +3761,6 @@ class OrderController extends ApiBaseController
         $subscription->package_name = $subscriptionData['package_name']; 
         $subscription->expiry_date = $subscriptionData['expiry_date'];
         $subscription->date_of_purchase = $subscriptionData['date_of_purchase'];
-        $subscription->order_id =$subscriptionData['order_id'];
 
         $subscription->save();
     }
