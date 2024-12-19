@@ -349,7 +349,7 @@ class ServiceProviderController extends ApiBaseController
 
                 // Attach the sessions, remaining sessions, order summary, and total orders to the subscription
                 $subscription->sessions = $sessions;
-                $subscription->remaining_sessions = $remaining_sessions;
+                $subscription->remaining_sessions = abs($remaining_sessions);
                  // Attach order summary
                  // Attach total orders
 
