@@ -326,14 +326,14 @@ class ServiceProviderController extends ApiBaseController
 
     if ($service_provider->serviceProviderProfile) {
         // Get subscriptions where expiry_date is greater than or equal to today's date
-        $subscriptions = $service_provider->subscriptions()
+        $subscription = $service_provider->subscriptions()
             ->where('expiry_date', '>=', Carbon::today())
             ->where('package_name', '!=', 'Free trial (one session)')
             ->get();
 
-        if ($subscriptions->isNotEmpty()) {
+        if ($subscription->isNotEmpty()) {
             // Loop through the subscriptions to fetch sessions related to the package_name
-            $subscriptions->map(function ($subscription) {
+            $subscription->map(function ($subscription) {
 
                 // Fetch sessions based on the package_name
                    // Assuming user_id is in the subscription table
@@ -357,10 +357,10 @@ class ServiceProviderController extends ApiBaseController
             });
 
             // Attach the modified subscriptions to the service provider
-            $service_provider->subscriptions = $subscriptions;  // Changed from subscription to subscriptions (correct plural)
+            $service_provider->subscription = $subscription;  // Changed from subscription to subscriptions (correct plural)
         } else {
             // No subscriptions found, set empty array
-            $service_provider->serviceProviderProfile->subscriptions = [];
+            $service_provider->serviceProviderProfile->subscription = [];
         }
     }
 
