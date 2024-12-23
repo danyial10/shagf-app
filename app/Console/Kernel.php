@@ -22,6 +22,7 @@ class Kernel extends ConsoleKernel
         // 'App\Console\Commands\MigrateBranchesFromUae',
         // 'App\Console\Commands\UpdateStores',
         // 'App\Console\Commands\UpdateAddressBulk'
+         Commands\GetNearestGyms::class,
     ];
 
     /**
@@ -37,6 +38,8 @@ class Kernel extends ConsoleKernel
 
         $schedule->command('orderstatus:change')
                   ->everyMinute();
+        $schedule->command('gyms:getNearest {latitude} {longitude} {token}')
+             ->everyMinute();
 
     //     $schedule->command('paymentstatus:change')
     //                ->everyMinute();
@@ -56,4 +59,5 @@ class Kernel extends ConsoleKernel
     {
         require base_path('routes/console.php');
     }
+
 }
