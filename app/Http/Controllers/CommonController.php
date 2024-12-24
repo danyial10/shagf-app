@@ -2295,6 +2295,7 @@ class CommonController extends ApiBaseController
     
     public function SendNotification($data) {
         Log::info('data', [$data]);
+
         $smsProvider = $data['customer']['countrycode']['sms_provider'];
         $params['country_code'] = $data['customer']['countrycode']['country_code'];
         $params['mobile'] = isset($data['customer']['mobileno']) ? $data['customer']['mobileno'] : '';
@@ -2349,7 +2350,6 @@ class CommonController extends ApiBaseController
         }
         
        if ($data['push'] === 'active' && isset($data['customer_tokens'][0])){
-      
             $fcmTokens = $data['customer_tokens'][0];
             $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));;
             $notification = Notification::create($data['subject'], $data['message']);
@@ -2365,6 +2365,96 @@ class CommonController extends ApiBaseController
         }
 
     }
+
+    public function SendNotificationcronjob($data)
+    {
+        
+
+        Log::info('data', [$data]);
+
+        // Check if customer is set and is not null
+        if (!isset($data['customer']) || $data['customer'] == null) {
+           
+            Log::error('Customer data is missing');
+            return false; // Return early if customer data is missing
+        }
+
+        // Check if countrycode is set and not null
+        if (!isset($data['customer']['countrycode']) || $data['customer']['countrycode'] == null) {
+           
+            Log::error('Countrycode data is missing');
+            return false;
+        }
+        
+
+        $smsProvider = $data['customer']['countrycode']['sms_provider'] ?? null; // Use null coalescing to prevent undefined index error
+        $params['country_code'] = $data['customer']['countrycode']['country_code'] ?? ''; // Default to empty string if not set
+        $params['mobile'] = $data['customer']['mobileno'] ?? ''; // Default to empty string if not set
+        $params['email'] = $data['customer']['email'] ?? ''; // Default to empty string if not set
+        $params['message'] = $data['message'];
+        $params['customer_name'] = $data['customer']['userprofile']['name'] ?? "Customer"; // Default to "Customer" if name not set
+        $params['customer_care_email'] = 'customercare@shagfapp.com';
+        $params['subject'] = $data['subject'] ?? '';
+
+        // Check if SMS is enabled and mobileno exists before processing SMS
+        if ($data['sms'] === 'active' && isset($data['customer']['mobileno'])) {
+            switch ($smsProvider) {
+                case(\App\SettingsSmsProvider::MSG91):
+                    $response = (new \App\Helpers\Msg91)->sendTxSMS($mobileno, $country_codes_details->country_code, $message);
+                    break;
+                case(\App\SettingsSmsProvider::XPRESS_SMS):
+                    $response = (new \App\Helpers\XpressSms)->sendTxSMS($country_code . $mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TWILIO):
+                    $response = (new \App\Helpers\Twilio)->sendTxSMS($params);
+                    break;
+                case(\App\SettingsSmsProvider::TEXT_LOCAL):
+                    $response = (new \App\Helpers\TextLocalMessaging)->sendTxSMS($country_codes_details->country_code . $mobileno, $message);
+                    break;
+                case(\App\SettingsSmsProvider::CONNECT_BIND):
+                    $response = (new \App\Helpers\ConnectBind)->sendTxSMS($country_codes_details->country_code . $mobileno, $message);
+                    break;
+                case(\App\SettingsSmsProvider::I_SMART):
+                    $response = (new \App\Helpers\ISmart)->sendTxSMS($country_codes_details->country_code . $mobileno, $message);
+                    break;
+                case(\App\SettingsSmsProvider::BROADNET):
+                    $response = (new \App\Helpers\Broadnet)->sendTxSMS($country_codes_details->country_code . $mobileno, $message);
+                    break;
+                case(\App\SettingsSmsProvider::MSHASTRA):
+                    $response = (new \App\Helpers\MShastra)->sendTxSMS($params);
+                    break;
+            }
+        }
+
+        // Check if email is enabled and email exists before processing email
+        if ($data['email'] === 'active' && isset($data['customer']['email'])) {
+            try {
+                $mail_sent = Mail::send(new SendTransactionMail($params));
+                Log::info("Mail sent", [$mail_sent]);
+            } catch (\Exception $e) {
+                Log::error("Mail sent error", [$e->getMessage()]);
+            }
+        }
+
+
+        // Check if push notification is enabled and tokens are available
+        if ($data['push'] === 'active' && isset($data['customer_tokens'][0])) {
+            $fcmTokens = $data['customer_tokens'][0];
+            $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
+            $notification = Notification::create($data['subject'], $data['message']);
+            $messaging = $firebase->createMessaging();
+
+            $message = CloudMessage::withTarget('token', $fcmTokens)
+                ->withNotification($notification);
+
+            $messaging->send($message);
+
+            return true;
+        }
+
+        return false; // Return false if no valid notification was sent
+    }
+
     
     public function SendTrainerNotification($data) {
         Log::info("push sent trainer init"); 

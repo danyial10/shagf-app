@@ -10,6 +10,7 @@ use App\Settings;
 use App\Http\Controllers\CommonController;
 use App\User;
 use App\User_profile;
+use App\UserLocation;
 use App\Device_token;
 use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
@@ -2615,107 +2616,143 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function getNearestGyms(Request $request)
+    // public function getNearestGyms(Request $request)
+    // {
+    //     // Validate the request to ensure latitude and longitude are present
+    //     $request->validate([
+    //         'latitude' => 'required|numeric',
+    //         'longitude' => 'required|numeric',
+    //     ]);
+
+    //     // Get the latitude and longitude from the request
+    //     $requestedLatitude = $request->latitude;
+    //     $requestedLongitude = $request->longitude;
+
+    //     // Get the logged-in user (customer) using JWT Auth
+    //     $data['user'] = JWTAuth::parseToken()->authenticate();
+           
+
+    //     // If no user is found, return an unauthorized response
+    //     if (!$data['user']) {
+    //         return response()->json([
+    //             'status' => false,
+    //             'message' => 'User not authenticated',
+    //         ], 401);
+    //     }
+
+    //     // Get the logged-in user's latitude and longitude from their profile
+    //     $data['customer'] = User_profile::where('user_id', $data['user']->id)->first();
+
+       
+    //     $customerLatitude = $data['customer']->latitude ?? 0; // Default to 0 if not set
+    //     $customerLongitude = $data['customer']->longitude ?? 0; // Default to 0 if not set
+
+    //     // If the user's location is not set, return a response
+    //     if (!$customerLatitude || !$customerLongitude) {
+    //         return response()->json([
+    //             'status' => false,
+    //             'message' => 'User location is not set.',
+    //         ], 400);
+    //     }
+
+    //     // Radius in meters (500 meters)
+    //     $radius = 6000;
+
+    //     // Haversine formula to calculate the distance between the user's location and gyms
+    //     $gyms = Gymdetail::selectRaw("id, name, latitude, longitude,
+    //             ( 6371000 * acos( cos( radians(?) ) *
+    //               cos( radians(latitude) ) *
+    //               cos( radians(longitude) - radians(?) ) +
+    //               sin( radians(?) ) *
+    //               sin( radians(latitude) ) ) ) AS distance", 
+    //               [$customerLatitude, $customerLongitude, $customerLatitude])
+    //         ->having("distance", "<", $radius) // Only gyms within the radius
+    //         ->orderBy("distance") // Order by the closest gym first
+    //         ->get();
+  
+    //     // If no gyms are found, return a response
+    //     if ($gyms->isEmpty()) {
+    //         return response()->json([
+    //             'status' => false,
+    //             'message' => 'No gyms found nearby within the radius.',
+    //         ]);
+    //     }
+
+    //     // Get the closest gym (first gym in the ordered list)
+    //     $closestGym = $gyms->first();
+
+    //     // Retrieve the device tokens associated with the customer
+    //     $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']->id)->pluck('token')->toArray();
+ 
+    //     // If no device tokens are found, return a response
+    //     if (empty($sendData['customer_tokens'])) {
+    //         return response()->json([
+    //             'status' => false,
+    //             'message' => 'No device tokens found for the user.',
+    //         ]);
+    //     }
+
+    //     // Prepare the notification message
+    //     $data['message'] = "The closest gym to your location is " . $closestGym->name . ". Check it out!";
+
+    //     // Get the logged-in user profile to check their notification preferences
+    //     $sendData['sms'] =  $data['customer'] ?  $data['customer']->sms_notify : false;
+    //     $sendData['email'] =  $data['customer'] ?  $data['customer']->email_notify : false;
+    //     $sendData['push'] =  $data['customer'] ?  $data['customer']->push_notify : false;
+    //     $sendData['customer'] =  $data['customer'];
+    //     $sendData['message'] = $data['message'];
+    //     $sendData['subject'] = "The Gym is here to you";
+
+    //     // Send the notification using the CommonController
+    //     if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+    //         $data['notifications'] = (new CommonController())->SendNotification($sendData);
+           
+    //     }
+      
+    //     // Return the closest gym and the status of the notification
+    //     return response()->json([
+    //         'status' => true,
+    //         'message' => 'Nearest gym retrieved successfully.',
+    //         'data' => $closestGym,
+    //      // Send notification status
+    //     ]);
+    // }
+
+
+    public function saveUserLocation(Request $request)
     {
-        // Validate the request to ensure latitude and longitude are present
         $request->validate([
             'latitude' => 'required|numeric',
             'longitude' => 'required|numeric',
         ]);
 
-        // Get the latitude and longitude from the request
-        $requestedLatitude = $request->latitude;
-        $requestedLongitude = $request->longitude;
+        $user = JWTAuth::parseToken()->authenticate();
 
-        // Get the logged-in user (customer) using JWT Auth
-        $data['user'] = JWTAuth::parseToken()->authenticate();
-           
-
-        // If no user is found, return an unauthorized response
-        if (!$data['user']) {
+        if (!$user) {
             return response()->json([
                 'status' => false,
                 'message' => 'User not authenticated',
             ], 401);
         }
 
-        // Get the logged-in user's latitude and longitude from their profile
-        $data['customer'] = User_profile::where('user_id', $data['user']->id)->first();
+        // Save user location and timestamp
+        $location = UserLocation::updateOrCreate(
+            ['user_id' => $user->id, // Match based on user_id
+            
+                'latitude' => $request->latitude,
+                'longitude' => $request->longitude,
+                'distance' => $request->distance,
+                'updated_at' => now(), // Current timestamp
+            ]
+        );
 
-       
-        $customerLatitude = $data['customer']->latitude ?? 0; // Default to 0 if not set
-        $customerLongitude = $data['customer']->longitude ?? 0; // Default to 0 if not set
-
-        // If the user's location is not set, return a response
-        if (!$customerLatitude || !$customerLongitude) {
-            return response()->json([
-                'status' => false,
-                'message' => 'User location is not set.',
-            ], 400);
-        }
-
-        // Radius in meters (500 meters)
-        $radius = 6000;
-
-        // Haversine formula to calculate the distance between the user's location and gyms
-        $gyms = Gymdetail::selectRaw("id, name, latitude, longitude,
-                ( 6371000 * acos( cos( radians(?) ) *
-                  cos( radians(latitude) ) *
-                  cos( radians(longitude) - radians(?) ) +
-                  sin( radians(?) ) *
-                  sin( radians(latitude) ) ) ) AS distance", 
-                  [$customerLatitude, $customerLongitude, $customerLatitude])
-            ->having("distance", "<", $radius) // Only gyms within the radius
-            ->orderBy("distance") // Order by the closest gym first
-            ->get();
-  
-        // If no gyms are found, return a response
-        if ($gyms->isEmpty()) {
-            return response()->json([
-                'status' => false,
-                'message' => 'No gyms found nearby within the radius.',
-            ]);
-        }
-
-        // Get the closest gym (first gym in the ordered list)
-        $closestGym = $gyms->first();
-
-        // Retrieve the device tokens associated with the customer
-        $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']->id)->pluck('token')->toArray();
- 
-        // If no device tokens are found, return a response
-        if (empty($sendData['customer_tokens'])) {
-            return response()->json([
-                'status' => false,
-                'message' => 'No device tokens found for the user.',
-            ]);
-        }
-
-        // Prepare the notification message
-        $data['message'] = "The closest gym to your location is " . $closestGym->name . ". Check it out!";
-
-        // Get the logged-in user profile to check their notification preferences
-        $sendData['sms'] =  $data['customer'] ?  $data['customer']->sms_notify : false;
-        $sendData['email'] =  $data['customer'] ?  $data['customer']->email_notify : false;
-        $sendData['push'] =  $data['customer'] ?  $data['customer']->push_notify : false;
-        $sendData['customer'] =  $data['customer'];
-        $sendData['message'] = $data['message'];
-        $sendData['subject'] = "The Gym is here to you";
-
-        // Send the notification using the CommonController
-        if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
-            $data['notifications'] = (new CommonController())->SendNotification($sendData);
-           
-        }
-      
-        // Return the closest gym and the status of the notification
         return response()->json([
             'status' => true,
-            'message' => 'Nearest gym retrieved successfully.',
-            'data' => $closestGym,
-         // Send notification status
+            'message' => 'User location saved successfully.',
+            'data' => $location,
         ]);
     }
+
 
 
 }

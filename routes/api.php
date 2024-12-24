@@ -139,6 +139,7 @@ Route::prefix('customer')->group(function() {
 
           // Gyms
         Route::get('getNearestGyms', 'ServiceProviderSlotController@getNearestGyms');
+        Route::post('saveUserLocation', 'ServiceProviderSlotController@saveUserLocation');
 
         
         // my profile
