@@ -945,6 +945,50 @@ class UserAccountController extends ApiBaseController
 
    }
 
+   public function notificationUpdatecustomer(Request $request, $id)
+   {   
+       
+        // $user = User::find($id);
+       
+        $userProfile = User_profile::where('user_id',$id)->first();
+
+        if(!$userProfile){
+           return  $this->sendNotOk('Invalid ID','304');
+       }
+
+        if(isset($request->phone_notify)){
+          $userProfile->phone_notify = $request->phone_notify;
+        }
+        else
+        {
+           $userProfile->phone_notify = $userProfile->phone_notify; 
+        }
+        if(isset($request->email_notify)){
+          $userProfile->email_notify = $request->email_notify;
+        }
+        else
+        {
+            $userProfile->email_notify = $userProfile->email_notify;
+        }
+        if(isset($request->push_notify)){
+          $userProfile->push_notify = $request->push_notify;
+        }
+        else
+        {
+            $userProfile->push_notify = $userProfile->push_notify;
+        }
+       
+       
+       $userProfile = $userProfile->save();
+
+       if ($userProfile) {
+           return  $this->sendOk($userProfile,'Notification Updated Successfully','309');  
+       }
+
+      return  $this->sendNotOk('We Cannot Process Your Request','308');  
+
+   }
+
     /*
     *display user
     *
