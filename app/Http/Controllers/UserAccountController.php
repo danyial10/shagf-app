@@ -945,12 +945,12 @@ class UserAccountController extends ApiBaseController
 
    }
 
-   public function notificationUpdatecustomer(Request $request, $id)
+   public function notificationUpdatecustomer(Request $request)
    {   
        
         // $user = User::find($id);
-       
-        $userProfile = User_profile::where('user_id',$id)->first();
+        $user= JWTAuth::parseToken()->authenticate();
+        $userProfile = User_profile::where('user_id',$user->id)->first();
 
         if(!$userProfile){
            return  $this->sendNotOk('Invalid ID','304');
