@@ -8,6 +8,7 @@ use App\ServiceProviderProfile;
 use App\Subscription;
 use App\Settings;
 use App\Http\Controllers\CommonController;
+use App\Jobs\CheckUserLocation;
 use App\User;
 use App\User_profile;
 use App\UserLocation;
@@ -2724,6 +2725,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $request->validate([
             'latitude' => 'required|numeric',
             'longitude' => 'required|numeric',
+            'distance' => 'required|numeric', // Validate the distance field
         ]);
 
         $user = JWTAuth::parseToken()->authenticate();
@@ -2735,24 +2737,35 @@ class ServiceProviderSlotController extends ApiBaseController
             ], 401);
         }
 
-        // Save user location and timestamp
-        $location = UserLocation::updateOrCreate(
-            ['user_id' => $user->id, // Match based on user_id
-            
+        // Check if a record with the given user_id exists
+        $existingLocation = UserLocation::where('user_id', $user->id)->first();
+
+        if ($existingLocation) {
+            // Update the existing record
+            $existingLocation->latitude = $request->latitude;
+            $existingLocation->longitude = $request->longitude;
+            $existingLocation->distance = $request->distance;
+            $existingLocation->updated_at = now();
+            $existingLocation->save();
+        } else {
+            // Create a new record
+            $existingLocation = UserLocation::create([
+                'user_id' => $user->id,
                 'latitude' => $request->latitude,
                 'longitude' => $request->longitude,
                 'distance' => $request->distance,
-                'updated_at' => now(), // Current timestamp
-            ]
-        );
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        CheckUserLocation::dispatch($existingLocation);
 
         return response()->json([
             'status' => true,
-            'message' => 'User location saved successfully.',
-            'data' => $location,
+            'message' => 'User location saved successfully, and notification job dispatched.',
+            'data' => $existingLocation,
         ]);
     }
-
-
 
 }

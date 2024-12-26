@@ -38,9 +38,9 @@ class Kernel extends ConsoleKernel
     //     // $schedule->command('inspire')
     //     //          ->hourly();
 
-    //     $schedule->command('orderstatus:change')
-    //               ->everyMinute();
-    //     $schedule->job(new CheckUserLocation)->everyMinute();
+        $schedule->command('orderstatus:change')
+                  ->everyMinute();
+        $schedule->job(new CheckUserLocation)->everyFifteenMinutes();
 
     // //     $schedule->command('paymentstatus:change')
     // //                ->everyMinute();
@@ -51,10 +51,6 @@ class Kernel extends ConsoleKernel
     //     // $schedule->command('address:update')->everyMinute();
     // }
 
-    protected function schedule(Schedule $schedule)
-    {
-        $schedule->job(new CheckUserLocation)->everyFifteenMinutes();
-    }
 
     /**
      * Register the Closure based commands for the application.

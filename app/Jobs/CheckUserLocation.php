@@ -35,6 +35,7 @@ class CheckUserLocation implements ShouldQueue
      */
     public function handle()
     {
+        
 
         // Get users whose location was updated 15 minutes ago
         $users = UserLocation::whereNotNull('latitude')->whereNotNull('longitude') ->where('updated_at', '>=', now()->subMinutes(15))->get();
