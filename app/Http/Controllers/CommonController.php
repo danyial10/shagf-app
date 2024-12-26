@@ -2364,6 +2364,43 @@ class CommonController extends ApiBaseController
             return true;
         }
 
+        // if ($data['push'] === 'active' && isset($data['customer_tokens'][0])) {
+        //     $fcmTokens = $data['customer_tokens'][0];
+        //     dd($fcmTokens);
+        //     $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
+
+        //     // Create notification with title, body, and sound
+        //     $notification = Notification::create($data['subject'], $data['message']);
+
+        //     $messaging = $firebase->createMessaging();
+
+        //     $message = CloudMessage::withTarget('token', $fcmTokens)
+        //         ->withNotification($notification)
+        //         ->withData([
+        //             'sound' => 'default', // Add sound here
+        //             'customKey1' => 'customValue1' // Add custom data if needed
+        //         ])
+        //         ->withApnsConfig([
+        //             'payload' => [
+        //                 'aps' => [
+        //                     'sound' => 'default', // Ensure sound is specified for iOS
+        //                     'content-available' => 1 // Required for background notifications
+        //                 ]
+        //             ]
+        //         ]);
+
+        //     try {
+                
+        //         $messaging->send($message);
+        //         return true;
+        //     } catch (\Kreait\Firebase\Exception\MessagingException $e) {
+        //         \Log::error("FCM Error: " . $e->getMessage());
+        //         return false;
+        //     }
+        // }
+
+
+
     }
     
     public function SendTrainerNotification($data) {
