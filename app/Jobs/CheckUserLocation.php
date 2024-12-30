@@ -36,9 +36,11 @@ class CheckUserLocation implements ShouldQueue
     public function handle()
     {
         
+       
 
         // Get users whose location was updated 15 minutes ago
         $users = UserLocation::whereNotNull('latitude')->whereNotNull('longitude') ->where('updated_at', '>=', now()->subMinutes(15))->get();
+       
 
         foreach ($users as $userLocation) {
             $nearestGyms = Gymdetail::selectRaw("id, name, latitude, longitude,
@@ -48,23 +50,25 @@ class CheckUserLocation implements ShouldQueue
                       sin( radians(?) ) *
                       sin( radians(latitude) ) ) ) AS distance",
                       [$userLocation->latitude, $userLocation->longitude, $userLocation->latitude])
-                ->having("distance", "<", $userLocation->distance) // 6 km radius
+                ->having("distance", "<", $userLocation->distance)
                 ->orderBy("distance")
                 ->get();
-
+                
             if ($nearestGyms->isNotEmpty()) {
                 $closestGym = $nearestGyms->first();
+                
 
                 // Prepare and send a notification
-                $data['customer'] = User_profile::where('user_id',$userLocation->user_id)->first();
-             
+                $data['customerprofile'] = User_profile::where('user_id',$userLocation->user_id)->first();
+                $data['customer'] = User::where('id',$userLocation->user_id)->first();
                 
+
                 if ($data['customer']) {
                     $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']->id)->pluck('token')->toArray();
-                    $sendData['sms'] = $data['customer']->sms_notify ?? false;
-                    $sendData['email'] = $data['customer']->email_notify ?? false;
-                    $sendData['push'] = $data['customer']->push_notify ?? false;
-                    $sendData['message'] = "The closest gym to your location is " . $closestGym->name . ". Check it out!";
+                    $sendData['sms'] = $data['customerprofile']->sms_notify ?? false;
+                    $sendData['email'] = $data['customerprofile']->email_notify ?? false;
+                    $sendData['push'] = $data['customerprofile']->push_notify ?? false;
+                    $sendData['message'] = "The nearest gym to your location is " . $closestGym->name . ". Check it out!";
                     $sendData['subject'] = "Nearest Gym Notification";
                     $sendData['customer'] = $data['customer']; // Ensure this is set
 
@@ -72,6 +76,7 @@ class CheckUserLocation implements ShouldQueue
                     if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
 
                      $data['notifications'] = (new CommonController())->SendNotificationcronjob($sendData);
+
                    
                     } else {
                         ;

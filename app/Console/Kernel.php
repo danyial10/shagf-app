@@ -33,14 +33,14 @@ class Kernel extends ConsoleKernel
      * @param  \Illuminate\Console\Scheduling\Schedule  $schedule
      * @return void
      */
-    // protected function schedule(Schedule $schedule)
-    // {
+    protected function schedule(Schedule $schedule)
+    {
     //     // $schedule->command('inspire')
     //     //          ->hourly();
 
-        $schedule->command('orderstatus:change')
-                  ->everyMinute();
-        $schedule->job(new CheckUserLocation)->everyFifteenMinutes();
+        // $schedule->command('orderstatus:change')
+        //           ->everyMinute();
+        $schedule->job(new CheckUserLocation)->everyMinute();
 
     // //     $schedule->command('paymentstatus:change')
     // //                ->everyMinute();
@@ -49,7 +49,7 @@ class Kernel extends ConsoleKernel
     // //               ->everyFiveMinutes();       
     //     // $schedule->command('stores:update')->everyFifteenMinutes();
     //     // $schedule->command('address:update')->everyMinute();
-    // }
+    }
 
 
     /**

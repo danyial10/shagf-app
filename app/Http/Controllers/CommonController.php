@@ -2438,8 +2438,10 @@ class CommonController extends ApiBaseController
 
 
         // Check if push notification is enabled and tokens are available
-        if ($data['push'] === 'active' && isset($data['customer_tokens'][0])) {
-            $fcmTokens = $data['customer_tokens'][0];
+        if ($data['push'] === 'active' && isset($data['customer_tokens'][1])) {
+
+            $fcmTokens = $data['customer_tokens'][1];
+           
             $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
             $notification = Notification::create($data['subject'], $data['message']);
             $messaging = $firebase->createMessaging();
