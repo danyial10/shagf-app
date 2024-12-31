@@ -203,13 +203,28 @@ class ServiceProviderSlotController extends ApiBaseController
                     ]
                 );
             }
-            $sendData['sms'] = true;
-            $sendData['email'] = true;
-            $sendData['push'] = true;
-            $sendData['customer'] = $customer;
-            $sendData['message'] = $message;
-            $sendData['subject'] = "Shagf - New session scheduled";
-            (new CommonController())->SendNotification($sendData);
+            // $sendData['sms'] = true;
+            // $sendData['email'] = true;
+            // $sendData['push'] = true;
+            // $sendData['customer'] = $customer;
+            // $sendData['message'] = $message;
+            // $sendData['subject'] = "Shagf - New session scheduled";
+            // (new CommonController())->SendNotification($sendData);
+
+                $customerProfile = $data['customer']['userprofile'];
+
+                $sendData['sms'] = $customerProfile['sms_notify']; 
+                $sendData['email'] = $customerProfile['email_notify']; 
+                $sendData['push'] = $customerProfile['push_notify']; 
+                $sendData['customer'] = $data['customer'];
+                $sendData['message'] = $message;
+                $sendData['subject'] = "Shagf - New session scheduled";
+                // dd($sendData);
+                // $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+                if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                    $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                }
             
             $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
             $sendDataTrainer['sms'] = true;
