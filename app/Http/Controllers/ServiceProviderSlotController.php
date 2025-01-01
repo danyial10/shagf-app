@@ -2525,12 +2525,20 @@ class ServiceProviderSlotController extends ApiBaseController
             }
         
             if(isset($message)) {
+
+                $sendData['mobile'] = $data['serviceProvider']['mobileno'];
                 $sendData['sms'] = true;
-                $sendData['email'] = true;
+                $sendData['email'] = false;
                 $sendData['push'] = true;
-                $sendData['customer'] = $data['customer'];
-                $sendData['message'] = $message;
-                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                $sendData['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
+                 $sendData['message'] = $message;
+                (new CommonController())->SendTrainerNotification($sendData);
+                // $sendData['sms'] = true;
+                // $sendData['email'] = true;
+                // $sendData['push'] = true;
+                // $sendData['customer'] = $data['customer'];
+                // $sendData['message'] = $message;
+                // $data['notifications'] = (new CommonController())->SendNotification($sendData);
             }
             
             // send notification end
@@ -2617,7 +2625,6 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    
 
     public function saveUserLocation(Request $request)
     {
@@ -2658,13 +2665,73 @@ class ServiceProviderSlotController extends ApiBaseController
             ]);
         }
 
-        CheckUserLocation::dispatch($existingLocation);
+        // Find the nearest gyms within the specified distance
+        $nearestGyms = Gymdetail::selectRaw("id, name, latitude, longitude,
+                (6371000 * acos(cos(radians(?)) *
+                cos(radians(latitude)) *
+                cos(radians(longitude) - radians(?)) +
+                sin(radians(?)) *
+                sin(radians(latitude)))) AS distance",
+                [$request->latitude, $request->longitude, $request->latitude])
+            ->having("distance", "<", $request->distance)
+            ->orderBy("distance")
+            ->get();
+
+        $gymDetails = [];
+        if ($nearestGyms->isNotEmpty()) {
+            // Prepare gym details for the nearest gym
+            foreach ($nearestGyms as $gym) {
+                $gymDetails[] = [
+                    'id' => $gym->id,
+                    'name' => $gym->name,
+                    'latitude' => $gym->latitude,
+                    'longitude' => $gym->longitude,
+                    'distance' => $gym->distance,
+                ];
+            }
+        }
+
+        // Send notifications for the nearest gym
+        if (!empty($gymDetails)) {
+            $closestGym = $gymDetails[0];
+
+              $data['customerprofile'] = User_profile::where('user_id',$existingLocation->user_id)->first();
+                $data['customer'] = User::where('id',$existingLocation->user_id)->first();
+            if ($data['customer']) {
+                    $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']->id)->pluck('token')->toArray();
+                    $sendData['sms'] = $data['customerprofile']->sms_notify ?? false;
+                    $sendData['email'] = $data['customerprofile']->email_notify ?? false;
+                    $sendData['push'] = $data['customerprofile']->push_notify ?? false;
+                    if (isset($closestGym['name'])) {
+                        $sendData['message'] = "The nearest gym to your location is " . $closestGym['name'] . ". Check it out!";
+                    } else {
+                        $sendData['message'] = "No gym name available.";
+                    }
+                    $sendData['subject'] = "Nearest Gym Notification";
+                    $sendData['customer'] = $data['customer']; // Ensure this is set
+
+                    // Ensure that 'customer' exists in sendData before calling SendNotification
+                    if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+
+                     $data['notifications'] = (new CommonController())->SendNotificationcronjob($sendData);
+                     dd($sendData);
+                   
+                    } else {
+                        ;
+                        Log::error('Customer data missing in sendData');
+                    }
+                }
+        }
 
         return response()->json([
             'status' => true,
-            'message' => 'User location saved successfully, and notification job dispatched.',
-            'data' => $existingLocation,
+            'message' => 'User location saved successfully, and nearest gym details are provided.',
+            'data' => [
+                'user_location' => $existingLocation,
+                'nearest_gyms' => $gymDetails,
+            ],
         ]);
     }
+
 
 }
