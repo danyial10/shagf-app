@@ -287,7 +287,7 @@ class PromoCodeController extends ApiBaseController
             'valid_from' => 'date',
             'valid_to' => 'date',
             'no_of_times' => 'integer',
-            'product_id' => 'nullable|array', // Allow nullable product_id
+            'product_id' => 'required|array|min:1', // Allow nullable product_id
         ]);
 
         if ($validator->fails()) {

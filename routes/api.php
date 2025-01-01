@@ -144,6 +144,7 @@ Route::prefix('customer')->group(function() {
         
         // my profile
         Route::get('profile', 'UserProfileController@getProfileDetails');
+        Route::post('notificationUpdatecustomer', 'UserAccountController@notificationUpdatecustomer');
         Route::post('update-name', 'CustomerController@updateName');
         Route::post('update-email', 'CustomerController@updateEmail');
         Route::post('update-gender', 'CustomerController@updateGender');
@@ -683,6 +684,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('addressUpdate/{id}', 'UserAccountController@addressUpdate');
     Route::get('userAddressView/{id}', 'UserAccountController@userAddressView');
     Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
+    
     Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
     Route::get('orderList', 'OrderController@orderList');
     Route::get('orderLists', 'OrderController@orderLists');

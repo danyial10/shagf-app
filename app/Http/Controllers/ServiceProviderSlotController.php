@@ -205,13 +205,28 @@ class ServiceProviderSlotController extends ApiBaseController
                     ]
                 );
             }
-            $sendData['sms'] = true;
-            $sendData['email'] = true;
-            $sendData['push'] = true;
-            $sendData['customer'] = $customer;
-            $sendData['message'] = $message;
-            $sendData['subject'] = "Shagf - New session scheduled";
-            (new CommonController())->SendNotification($sendData);
+            // $sendData['sms'] = true;
+            // $sendData['email'] = true;
+            // $sendData['push'] = true;
+            // $sendData['customer'] = $customer;
+            // $sendData['message'] = $message;
+            // $sendData['subject'] = "Shagf - New session scheduled";
+            // (new CommonController())->SendNotification($sendData);
+
+                $customerProfile = $data['customer']['userprofile'];
+
+                $sendData['sms'] = $customerProfile['sms_notify']; 
+                $sendData['email'] = $customerProfile['email_notify']; 
+                $sendData['push'] = $customerProfile['push_notify']; 
+                $sendData['customer'] = $data['customer'];
+                $sendData['message'] = $message;
+                $sendData['subject'] = "Shagf - New session scheduled";
+                // dd($sendData);
+                // $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+                if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                    $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                }
             
             $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
             $sendDataTrainer['sms'] = true;
@@ -388,7 +403,15 @@ class ServiceProviderSlotController extends ApiBaseController
             Log::info('reschedule data new updated', [$data]);
             
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+
+
+            if (empty($sendData['customer_tokens'])) {
+                // If customer tokens are not found, log the message and skip sending notification
+                Log::warning('Customer tokens not found for user ID ' . $data['customer']['id']);
+                return $this->sendOk($data, 'Session rescheduled, but no customer tokens found for notification.', '302');
+            }
             
             $customer_name = $data['customer']['userprofile']['name'];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
@@ -1835,7 +1858,6 @@ class ServiceProviderSlotController extends ApiBaseController
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
 
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
-
             if (empty($sendData['customer_tokens'])) {
                 // If customer tokens are not found, log the message and skip sending notification
                 Log::warning('Customer tokens not found for user ID ' . $data['customer']['id']);
