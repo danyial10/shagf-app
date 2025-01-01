@@ -2383,6 +2383,7 @@ class CommonController extends ApiBaseController
             ->value('token');
     }
 
+
     // Fetch the iOS token (second token in the array)
     $iosToken = null;
     if (isset($data['customer_tokens'][1])) {
@@ -2407,7 +2408,6 @@ class CommonController extends ApiBaseController
 
         $message = CloudMessage::withTarget('token', $androidToken)
             ->withNotification($notification);
-
         // Send the message
         $messaging->send($message);
     }
@@ -2418,7 +2418,6 @@ class CommonController extends ApiBaseController
 
         $message = CloudMessage::withTarget('token', $iosToken)
             ->withNotification($notification);
-
         // Send the message
         $messaging->send($message);
     } else {

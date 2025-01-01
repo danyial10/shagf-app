@@ -2736,7 +2736,6 @@ class ServiceProviderSlotController extends ApiBaseController
                     if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
 
                      $data['notifications'] = (new CommonController())->SendNotificationcronjob($sendData);
-                     dd($sendData);
                    
                     } else {
                         ;
