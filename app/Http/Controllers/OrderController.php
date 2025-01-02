@@ -1462,7 +1462,7 @@ class OrderController extends ApiBaseController
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
 
-    public function downloadOrderList($data)
+    public function downloadOrderList2($data)
     {
         return Excel::create('odds', function ($excel) use ($data) {
             $excel->sheet('mySheet', function ($sheet) use ($data) {
@@ -1482,13 +1482,15 @@ class OrderController extends ApiBaseController
                 $sheet->cell('M1', 'Trainer Email');
                 $sheet->cell('N1', 'Sessions');
                 $sheet->cell('O1', 'Purchase Date');
-                $sheet->cell('P1', 'Invoice Amount');
+                $sheet->cell('P1', 'Package Price');
                 $sheet->cell('Q1', 'Discount Amount');
                 $sheet->cell('R1', 'Coupon Code');
-                $sheet->cell('S1', 'Tax');
-                $sheet->cell('T1', 'Paid Amount');
-                $sheet->cell('U1', 'Payment Mode');
-                $sheet->cell('V1', 'Remaining Sessions');
+                $sheet->cell('S1', 'Invoice Amount');
+                $sheet->cell('T1', 'Tax');
+                $sheet->cell('U1', 'Subtotal');
+                $sheet->cell('V1', 'Paid Amount');
+                $sheet->cell('W1', 'Payment Mode');
+                $sheet->cell('X1', 'Remaining Sessions');
             
                 // Start from the second row for data
                 $rowIndex = 2;
@@ -1536,6 +1538,82 @@ class OrderController extends ApiBaseController
             });
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
+    public function downloadOrderList($data)
+{
+    return Excel::create('odds', function ($excel) use ($data) {
+        $excel->sheet('mySheet', function ($sheet) use ($data) {
+            // Define the header row
+            $sheet->cell('A1', 'Invoice No');
+            $sheet->cell('B1', 'Customer Name');
+            $sheet->cell('C1', 'Customer Mobile');
+            $sheet->cell('D1', 'Customer Email');
+            $sheet->cell('E1', 'Address');
+            $sheet->cell('F1', 'Item Bought');
+            $sheet->cell('G1', 'Sales Type');
+            $sheet->cell('H1', 'Category');
+            $sheet->cell('I1', 'Trainee');
+            $sheet->cell('J1', 'Expiry Date');
+            $sheet->cell('K1', 'Trainer Name');
+            $sheet->cell('L1', 'Trainer Mobile');
+            $sheet->cell('M1', 'Trainer Email');
+            $sheet->cell('N1', 'Sessions');
+            $sheet->cell('O1', 'Purchase Date');
+            $sheet->cell('P1', 'Package Price');
+            $sheet->cell('Q1', 'Discount Amount');
+            $sheet->cell('R1', 'Coupon Code');
+            $sheet->cell('S1', 'Invoice Amount');
+            $sheet->cell('T1', 'Tax');
+            $sheet->cell('U1', 'Subtotal');
+            $sheet->cell('V1', 'Paid Amount');
+            $sheet->cell('W1', 'Payment Mode');
+            $sheet->cell('X1', 'Remaining Sessions');
+            
+            $rowIndex = 2;
+            foreach ($data as $value) {
+                $orderItems = $value->orderitems[0] ?? null;
+                $product = $orderItems->product ?? null;
+
+                $sessions = is_array($value->sessions) ? $value->sessions : [];
+                $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
+                $remainingSessions = $totalSessions - count($sessions);
+
+                $totalPrice = $value->total_price ?? 0.0; // Package Price
+                $discountPrice = $value->discount_price ?? 0.0; // Discount Amount
+                $tax = $value->tax ?? 0.0; // Tax
+                $invoiceAmount = abs($totalPrice - $discountPrice); // Invoice Amount
+                $subtotal = abs($invoiceAmount - $tax); // Subtotal
+
+                $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
+                $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
+                $sheet->cell('C' . $rowIndex, '+' . ($value->user->countrycode->country_code ?? '') . ($value->user->mobileno ?? ''));
+                $sheet->cell('D' . $rowIndex, (string)($value->user->email ?? ''));
+                $sheet->cell('E' . $rowIndex, (string)($value->address_other_details ?? ''));
+                $sheet->cell('F' . $rowIndex, (string)($orderItems->item_name ?? ''));
+                $sheet->cell('G' . $rowIndex, 'Package');
+                $sheet->cell('H' . $rowIndex, (string)($product->categories[0]->title ?? ''));
+                $sheet->cell('I' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
+                $sheet->cell('J' . $rowIndex, (string)($value->expiry_date ?? ''));
+                $sheet->cell('K' . $rowIndex, (string)($value->serviceProvider->serviceProviderProfile->name ?? ''));
+                $sheet->cell('L' . $rowIndex, '+' . ($value->serviceProvider->countrycode->country_code ?? '') . ($value->serviceProvider->mobileno ?? ''));
+                $sheet->cell('M' . $rowIndex, (string)($value->serviceProvider->email ?? ''));
+                $sheet->cell('N' . $rowIndex, (string)($totalSessions));
+                $sheet->cell('O' . $rowIndex, (string)($value->created_at ?? ''));
+                $sheet->cell('P' . $rowIndex, number_format($totalPrice, 2, '.', '')); // Package Price
+                $sheet->cell('Q' . $rowIndex, number_format($discountPrice, 2, '.', '')); // Discount Amount
+                $sheet->cell('R' . $rowIndex, $value->discount_code == '0' ? 'NA' : (string)$value->discount_code);
+                $sheet->cell('S' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Invoice Amount
+                $sheet->cell('T' . $rowIndex, number_format($tax, 2, '.', '')); // Tax
+                $sheet->cell('U' . $rowIndex, number_format($subtotal, 2, '.', '')); // Subtotal
+                $sheet->cell('V' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Paid Amount
+                $sheet->cell('W' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
+                $sheet->cell('X' . $rowIndex, (string)$remainingSessions);
+
+                $rowIndex++;
+            }
+        });
+    })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+}
+
 
 
     public function ongoingordersearchLists($id)
