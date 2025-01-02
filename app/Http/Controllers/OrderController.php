@@ -1577,8 +1577,11 @@ class OrderController extends ApiBaseController
                 $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
                 $remainingSessions = $totalSessions - count($sessions);
 
+
                 $totalPrice = $value->total_price ?? 0.0; // Package Price
                 $discountPrice = $value->discount_price ?? 0.0; // Discount Amount
+
+                $pacakgeprice =  $totalPrice + $discountPrice;
                 $tax = $value->tax ?? 0.0; // Tax
                 $invoiceAmount = abs($totalPrice - $discountPrice); // Invoice Amount
                 $subtotal = abs($invoiceAmount - $tax); // Subtotal
@@ -1598,7 +1601,7 @@ class OrderController extends ApiBaseController
                 $sheet->cell('M' . $rowIndex, (string)($value->serviceProvider->email ?? ''));
                 $sheet->cell('N' . $rowIndex, (string)($totalSessions));
                 $sheet->cell('O' . $rowIndex, (string)($value->created_at ?? ''));
-                $sheet->cell('P' . $rowIndex, number_format($totalPrice, 2, '.', '')); // Package Price
+                $sheet->cell('P' . $rowIndex, number_format($pacakgeprice, 2, '.', '')); // Package Price
                 $sheet->cell('Q' . $rowIndex, number_format($discountPrice, 2, '.', '')); // Discount Amount
                 $sheet->cell('R' . $rowIndex, $value->discount_code == '0' ? 'NA' : (string)$value->discount_code);
                 $sheet->cell('S' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Invoice Amount
