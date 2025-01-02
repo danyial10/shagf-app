@@ -2503,22 +2503,69 @@ class CommonController extends ApiBaseController
         }
 
 
-        // Check if push notification is enabled and tokens are available
-        if ($data['push'] === 'active' && isset($data['customer_tokens'][1])) {
+        if ($data['push'] === 'active') {
+    // Firebase setup
+    $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
+    $notification = Notification::create($data['subject'], $data['message']);
+    $messaging = $firebase->createMessaging();
 
-            $fcmTokens = $data['customer_tokens'][1];
-           
-            $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
-            $notification = Notification::create($data['subject'], $data['message']);
-            $messaging = $firebase->createMessaging();
+    // Fetch the Android token (first token in the array)
+    $androidToken = null;
+    if (isset($data['customer_tokens'][0])) {
+        // Get the Android token from the database
+        $androidToken = DB::table('device_tokens')
+            ->where('user_id', $data['customer']['id'])
+            ->where('device', 'android')
+            ->where('token', $data['customer_tokens'][0]) // Match Android token by index 0
+            ->value('token');
+    }
+    
 
-            $message = CloudMessage::withTarget('token', $fcmTokens)
-                ->withNotification($notification);
+    // Fetch the iOS token (second token in the array)
+    $iosToken = null;
+    if (isset($data['customer_tokens'][1])) {
+        // Get the iOS token from the database
+        $iosToken = DB::table('device_tokens')
+            ->where('user_id', $data['customer']['id'])
+            ->where('device', 'ios')
+            ->where('token', $data['customer_tokens'][1]) // Match iOS token by index 1
+            ->value('token');
+    }
 
-            $messaging->send($message);
+    
+    // Debugging: Log token retrieval for Android and iOS
+    logger('Tokens retrieved', [
+        'androidToken' => $androidToken,
+        'iosToken' => $iosToken,
+        'customerTokens' => $data['customer_tokens'] // Log the customer_tokens for additional context
+    ]);
 
-            return true;
-        }
+    // Send notification to Android device (if the Android token is available)
+    if ($androidToken) {
+        logger('Sending notification to Android device', ['token' => $androidToken]);
+
+        $message = CloudMessage::withTarget('token', $androidToken)
+            ->withNotification($notification);
+        // Send the message
+        $messaging->send($message);
+    }
+
+    // Send notification to iOS device (if the iOS token is available)
+    if ($iosToken) {
+        logger('Sending notification to iOS device', ['token' => $iosToken]);
+
+        $message = CloudMessage::withTarget('token', $iosToken)
+            ->withNotification($notification);
+        // Send the message
+        $messaging->send($message);
+    } else {
+        // Debugging if iOS token is not found
+        logger('iOS token not found or missing in database.');
+    }
+
+    return true; // Ensure this happens after processing both tokens
+}
+
 
         return false; // Return false if no valid notification was sent
     }

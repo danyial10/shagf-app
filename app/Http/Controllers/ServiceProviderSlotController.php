@@ -2653,7 +2653,8 @@ class ServiceProviderSlotController extends ApiBaseController
         $request->validate([
             'latitude' => 'required|numeric',
             'longitude' => 'required|numeric',
-            'distance' => 'required|numeric', // Validate the distance field
+            'distance' => 'required|numeric',
+            "notify"=>"string"
         ]);
 
         $user = JWTAuth::parseToken()->authenticate();
@@ -2719,17 +2720,18 @@ class ServiceProviderSlotController extends ApiBaseController
 
               $data['customerprofile'] = User_profile::where('user_id',$existingLocation->user_id)->first();
                 $data['customer'] = User::where('id',$existingLocation->user_id)->first();
+                
             if ($data['customer']) {
                     $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']->id)->pluck('token')->toArray();
                     $sendData['sms'] = $data['customerprofile']->sms_notify ?? false;
                     $sendData['email'] = $data['customerprofile']->email_notify ?? false;
                     $sendData['push'] = $data['customerprofile']->push_notify ?? false;
                     if (isset($closestGym['name'])) {
-                        $sendData['message'] = "The nearest gym to your location is " . $closestGym['name'] . ". Check it out!";
+                        $sendData['message'] = "Exclusive Sale! Get up to 50% off at your favorite Gyms in " . $closestGym['name'] . ". Check it out!";
                     } else {
                         $sendData['message'] = "No gym name available.";
                     }
-                    $sendData['subject'] = "Nearest Gym Notification";
+                    $sendData['subject'] = "Shagf Notification";
                     $sendData['customer'] = $data['customer']; // Ensure this is set
 
                     // Ensure that 'customer' exists in sendData before calling SendNotification
