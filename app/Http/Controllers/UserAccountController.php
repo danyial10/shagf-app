@@ -1066,29 +1066,38 @@ class UserAccountController extends ApiBaseController
     public function customeradd(Request $request)
     {
         $validator = Validator::make($request->all(), [
-                    'name'  => 'max:255|string', // Name is required
-                    'email' => 'email',          // Email is required and must be a valid email format
-                    'dob'   => 'date',           // DOB is required and must be a valid date
-                    'status' => 'in:active,inactive',
-                    'goals' => 'array|min:1',    // Goals are required, must be an array, and have at least one element
-                ]);
+            'name'    => 'max:255|string', // Name is required
+            'email'   => 'email',          // Email must be valid
+            'dob'     => 'date',           // DOB must be a valid date
+            'status'  => 'in:active,inactive',
+            'mobileno' => 'required',      // Mobile number is required
+            'goals'   => 'array|min:1',    // Goals must be an array with at least one element
+        ]);
 
-        if($validator->fails())
-        {
-            return  $this->sendError('Validation Failed',$validator->messages());
-        } 
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
 
-        $lang = $request->language ?? 'en';
+        // Check if the email or mobile number already exists
+        $existingUser = User::where('email', $request->email)
+            ->orWhere('mobileno', $request->mobileno)
+            ->first();
+
+        if ($existingUser) {
+            return $this->sendError('User is found', ['message' => 'This user is already exists in the database.'], 409);
+        }
+
+        // Proceed to add the user if no match is found
         $user = new User();
         $user->email = $request->email;
         $user->status = $request->status;
         $user->mobileno = $request->mobileno;
-        $user->registration_step = 4;z
+        $user->registration_step = 4;
         $user->type = 6;
         $user->password = bcrypt(md5($request->password));
 
-        $country_code=$request->country_code_id;
-        $country_codes_details=Country_code::find($country_code);
+        $country_code = $request->country_code_id;
+        $country_codes_details = Country_code::find($country_code);
         $user->countrycode()->associate($country_codes_details);
 
         $user->save();
@@ -1098,30 +1107,29 @@ class UserAccountController extends ApiBaseController
         $userProfile->user_id = $user->id;
         $userProfile->name = $request->name;
         $userProfile->email = $user->email;
-        $userProfile->language =$request->language;
+        $userProfile->language = $request->language ?? 'en';
         $userProfile->dob = $request->dob;
         $userProfile->loyality_card = $request->loyality_card;
         $userProfile->map_link = $request->map_link;
         $userProfile->address = $request->address;
         $userProfile->gender = $request->gender;
-        $userProfile->referral_code= $this->generateRandomString(6);
+        $userProfile->referral_code = $this->generateRandomString(6);
         $userProfile->save();
 
+        // Save goals
         $goals = $request->goals;
-
         if (is_array($goals)) {
             foreach ($goals as $goal) {
-                $user_goal = new UserGoal;
-                $user_goal->goal_id = $goal;
-                $user_goal->user_id = $user->id;
-                $user_goal->save();
+                $userGoal = new UserGoal();
+                $userGoal->goal_id = $goal;
+                $userGoal->user_id = $user->id;
+                $userGoal->save();
             }
         }
-       
 
-        return $this->sendResponse('Customer Add successfully', 201);
-
+        return $this->sendResponse('Customer added successfully', 201);
     }
+
 
     /**
      * user edit
@@ -1363,18 +1371,71 @@ class UserAccountController extends ApiBaseController
 
     }
 
-    public function addressdelete($id)
+    public function addressdelete(Request $request ,$id)
     {
-        $user = User_address::where('user_id',$id)->first();
-         if(!$user){
+        $user = User::where('id',$id)->first();
+
+
+        $user_address = User_address::where('id',$id)->first();
+         
+        if(!$user){
             return  $this->sendNotOk('Invalid ID','304');
         }
  
             
-        if($user->delete()){
+        if($user_address->delete()){
             return  $this->sendResponse('User Address deleted Successfully','309');  
         }
     }
+
+    public function addressadd(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id'         => 'required|exists:users,id', // Ensure user_id is valid
+            'name'            => 'required',
+            'mobile'          => 'required',
+            'country_code_id' => 'required',
+            'address'         => 'string',
+            'type'            => 'string',
+            'is_default'      => 'string',
+            'longitude'       => 'required',
+            'latitude'       => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Find existing address for the user or create a new instance
+        $address = User_address::where('user_id', $id)->first();
+
+        if (!$address) {
+            // If no address exists for the user, create a new one
+            $address = new User_address();
+            $address->user_id = $request->user_id;
+        }
+
+        // Update or set address fields
+        $address->name = $request->name;
+        $address->mobile = $request->mobile;
+        $address->country_code_id = $request->country_code_id;
+        $address->address = $request->address;
+        $address->type = $request->type;
+        $address->is_default = $request->is_default;
+        $address->longitude = $request->longitude;
+        $address->latitude = $request->latitude;
+        $address->store_id = $request->store_id;
+
+        $saved = $address->save();
+
+        if (!$saved) {
+            return $this->sendNotOk('Something went wrong', '301');
+        }
+
+        return $this->sendResponse('User Address saved successfully', '304');
+    }
+
+
 
     public function mobileNumberChange(Request $request)
     {
