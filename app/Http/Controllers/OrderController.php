@@ -1583,7 +1583,7 @@ class OrderController extends ApiBaseController
 
                 $pacakgeprice =  $totalPrice + $discountPrice;
                 $tax = $value->tax ?? 0.0; // Tax
-                $invoiceAmount = abs($totalPrice - $discountPrice); // Invoice Amount
+                $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
                 $subtotal = abs($invoiceAmount - $tax); // Subtotal
 
                 $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
