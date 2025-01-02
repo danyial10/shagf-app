@@ -1083,7 +1083,7 @@ class UserAccountController extends ApiBaseController
         $user->email = $request->email;
         $user->status = $request->status;
         $user->mobileno = $request->mobileno;
-        $user->registration_step = 4;
+        $user->registration_step = 4;z
         $user->type = 6;
         $user->password = bcrypt(md5($request->password));
 
@@ -1109,14 +1109,14 @@ class UserAccountController extends ApiBaseController
 
         $goals = $request->goals;
 
-if (is_array($goals)) {
-    foreach ($goals as $goal) {
-        $user_goal = new UserGoal;
-        $user_goal->goal_id = $goal;
-        $user_goal->user_id = $user->id;
-        $user_goal->save();
-    }
-}
+        if (is_array($goals)) {
+            foreach ($goals as $goal) {
+                $user_goal = new UserGoal;
+                $user_goal->goal_id = $goal;
+                $user_goal->user_id = $user->id;
+                $user_goal->save();
+            }
+        }
        
 
         return $this->sendResponse('Customer Add successfully', 201);
@@ -1363,7 +1363,18 @@ if (is_array($goals)) {
 
     }
 
-
+    public function addressdelete($id)
+    {
+        $user = User_address::where('user_id',$id)->first();
+         if(!$user){
+            return  $this->sendNotOk('Invalid ID','304');
+        }
+ 
+            
+        if($user->delete()){
+            return  $this->sendResponse('User Address deleted Successfully','309');  
+        }
+    }
 
     public function mobileNumberChange(Request $request)
     {
