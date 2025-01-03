@@ -1083,7 +1083,7 @@ class UserAccountController extends ApiBaseController
         $existingUser = User::where('mobileno', $request->mobileno)->first();
 
         if ($existingUser) {
-            return $this->sendResponse('Customer Already exists', 205);
+            return $this->sendNotOk('This Customer already exists', '301');
         }
 
         // Proceed to add the user if no match is found
@@ -1377,10 +1377,7 @@ class UserAccountController extends ApiBaseController
 
         $user_address = User_address::where('id',$id)->first();
          
-        if(!$user){
-            return  $this->sendNotOk('Invalid ID','304');
-        }
-
+        
         $count_sessions = ServiceProviderSlot::where('address_id', $id)->count();
         if($count_sessions > 0) {
              return $this->sendNotOk('This address is associate with sessions', '301');
