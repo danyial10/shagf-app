@@ -1083,7 +1083,7 @@ class UserAccountController extends ApiBaseController
         $existingUser = User::where('mobileno', $request->mobileno)->first();
 
         if ($existingUser) {
-            return $this->sendResponse('Customer Already exists', 201);
+            return  $this->sendNotOk('This Customer already exists','301');
         }
 
         // Proceed to add the user if no match is found
