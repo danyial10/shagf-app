@@ -1079,12 +1079,10 @@ class UserAccountController extends ApiBaseController
         }
 
         // Check if the email or mobile number already exists
-        $existingUser = User::where('email', $request->email)
-            ->orWhere('mobileno', $request->mobileno)
-            ->first();
+        $existingUser = User::where('mobileno', $request->mobileno)->first();
 
         if ($existingUser) {
-            return $this->sendError('User is found', ['message' => 'This user is already exists in the database.'], 409);
+            return $this->sendError('User is found', ['message' => 'This user is already exists.'], 409);
         }
 
         // Proceed to add the user if no match is found
