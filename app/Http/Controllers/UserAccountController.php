@@ -1066,12 +1066,13 @@ class UserAccountController extends ApiBaseController
     public function customeradd(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name'    => 'max:255|string', // Name is required
-            'email'   => 'email',          // Email must be valid
-            'dob'     => 'date',           // DOB must be a valid date
+            'name'    => 'required|max:255|string', // Name is required
+            'email'   => 'required|email',          // Email must be valid
+            'dob'     => 'required|date',           // DOB must be a valid date
             'status'  => 'in:active,inactive',
             'mobileno' => 'required',      // Mobile number is required
-            'goals'   => 'array|min:1',    // Goals must be an array with at least one element
+            'country_code_id' => 'required', 
+            'goals'   => 'required|array|min:1',    // Goals must be an array with at least one element
         ]);
 
         if ($validator->fails()) {
