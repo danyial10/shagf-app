@@ -145,6 +145,9 @@ class UserAccountController extends ApiBaseController
           return  $this->sendNotOk('You can login after approving the credintials','305');
        }
 
+       else if($user->status == 'deleted'){
+          return  $this->sendNotOk('Your account has been disbaled. Please contact us customer care','305');
+       }
       
       $credentials['type']=6;
       
@@ -2131,6 +2134,15 @@ public function userArea($user_id){
             }
         }
 
+        $existingUser = User::where('mobileno', $request->mobileno)->first();
+
+        if ($existingUser) {
+            if ($existingUser->status === 'active') {
+                return $this->sendNotOk('The Customer has already exists.', '304');
+            } else {
+                return $this->sendNotOk('The Customer has already exists but is disabled.', '304');
+            }
+        }
         
         $user= new User;
         $user->mobileno=$mobileno;
