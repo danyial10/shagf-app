@@ -1005,7 +1005,6 @@ class UserAccountController extends ApiBaseController
       
         $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal')
         ->find($id);
-
     //    if ($user) {
     //     // Transform `userGoals` into a simplified structure
     //     $user->user_goals = $user->userGoals->map(function ($userGoal) {
@@ -1373,7 +1372,7 @@ class UserAccountController extends ApiBaseController
 
     public function addressdelete(Request $request ,$id)
     {
-        $user = User::where('id',$id)->first();
+        $user = User::where('id',$id)->first(); 
 
 
         $user_address = User_address::where('id',$id)->first();
@@ -1409,13 +1408,11 @@ class UserAccountController extends ApiBaseController
         // Find existing address for the user or create a new instance
         $address = User_address::where('user_id', $id)->first();
 
-        if (!$address) {
-            // If no address exists for the user, create a new one
-            $address = new User_address();
-            $address->user_id = $request->user_id;
-        }
 
-        // Update or set address fields
+       
+            // If no address exists for the user, create a new one
+        $address = new User_address();
+        $address->user_id = $request->user_id;
         $address->name = $request->name;
         $address->mobile = $request->mobile;
         $address->country_code_id = $request->country_code_id;
@@ -1425,7 +1422,6 @@ class UserAccountController extends ApiBaseController
         $address->longitude = $request->longitude;
         $address->latitude = $request->latitude;
         $address->store_id = $request->store_id;
-
         $saved = $address->save();
 
         if (!$saved) {
