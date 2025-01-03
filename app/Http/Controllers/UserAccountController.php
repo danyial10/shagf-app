@@ -1380,6 +1380,11 @@ class UserAccountController extends ApiBaseController
         if(!$user){
             return  $this->sendNotOk('Invalid ID','304');
         }
+
+        $count_sessions = ServiceProviderSlot::where('address_id', $id)->count();
+        if($count_sessions > 0) {
+             return $this->sendNotOk('This address is associate with sessions', '301');
+        }
             
         if($user_address->delete()){
             return  $this->sendResponse('User Address deleted Successfully','309');  
