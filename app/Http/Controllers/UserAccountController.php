@@ -22,7 +22,7 @@ use App\Goal;
 use App\UserGoal;
 use App\Mail\RegisterOtp;
 use App\Device_token;
-
+use App\ServiceProviderSlot;
 use DB;
 use Auth;
 use Illuminate\Http\Request;
@@ -1373,18 +1373,26 @@ class UserAccountController extends ApiBaseController
     public function addressdelete(Request $request ,$id)
     {
         $user = User::where('id',$id)->first(); 
-
+         $lang = $user->userprofile->language;
 
         $user_address = User_address::where('id',$id)->first();
-         
         if(!$user){
             return  $this->sendNotOk('Invalid ID','304');
         }
  
-            
-        if($user_address->delete()){
-            return  $this->sendResponse('User Address deleted Successfully','309');  
+        $count_sessions = ServiceProviderSlot::where('address_id', $id)->count();
+        if($count_sessions > 0) {
+            $berror1 = $this->getTranslations($page_id = 'page22', $label = 'berror1', $lang);
+            return  $this->sendNotOk($berror1,'301');
         }
+        if($user_address->delete()){
+            $bsuccess1 = $this->getTranslations($page_id = 'page22', $label = 'bsuccess1', $lang);
+            return  $this->sendOk($user_address, $bsuccess1,'302');
+        }
+        
+        
+            
+        
     }
 
     public function addressadd(Request $request, $id)
