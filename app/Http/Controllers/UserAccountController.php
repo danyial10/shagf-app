@@ -146,7 +146,7 @@ class UserAccountController extends ApiBaseController
        }
 
        else if($user->status == 'deleted'){
-          return  $this->sendNotOk('Your account has been disbaled. Please contact us customer care','305');
+          return  $this->sendNotOk('Your account has been disbaled. Please contact customer care','305');
        }
       
       $credentials['type']=6;
