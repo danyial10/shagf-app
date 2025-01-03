@@ -22,6 +22,7 @@ use App\Goal;
 use App\UserGoal;
 use App\Mail\RegisterOtp;
 use App\Device_token;
+use App\ServiceProviderSlot;
 
 use DB;
 use Auth;
