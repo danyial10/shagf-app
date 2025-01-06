@@ -2637,4 +2637,48 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
+    public function autoAssignServiceProvider()
+    {
+
+        $user = JWTAuth::parseToken()->toUser();
+
+        if (!$user) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        // Ensure the user has latitude and longitude
+        if (!$user->latitude || !$user->longitude) {
+            return response()->json(['message' => 'User location not set.'], 400);
+        }
+
+        $userLat = $user->latitude;
+        $userLng = $user->longitude;
+
+        // Find the nearest service provider
+        $nearestServiceProvider = DB::table('service_provider_profile')
+            ->select('id', 'name', DB::raw(
+                '(6371 * ACOS(COS(RADIANS(?)) * COS(RADIANS(latitude)) * COS(RADIANS(longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(latitude)))) AS distance'
+            ))
+            ->addBinding([$userLat, $userLng, $userLat], 'select')
+            ->where('is_available', 1) // Only available service providers
+            ->orderBy('distance', 'ASC') // Nearest first
+            ->first();
+
+        // Assign service provider to the user
+        if ($nearestServiceProvider) {
+            // Example of saving the assigned service provider ID
+            $user->service_provider_id = $nearestServiceProvider->id;
+            $user->save();
+
+            return response()->json([
+                'message' => 'Tariner assigned successfully!',
+                'service_provider' => $nearestServiceProvider,
+            ], 200);
+        }
+
+        return response()->json(['message' => 'No available service providers found.'], 404);
+    }
+
+
+
 }
