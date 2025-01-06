@@ -2295,6 +2295,7 @@ class CommonController extends ApiBaseController
     
     public function SendNotification($data) {
         Log::info('data', [$data]);
+
         $smsProvider = $data['customer']['countrycode']['sms_provider'];
         $params['country_code'] = $data['customer']['countrycode']['country_code'];
         $params['mobile'] = isset($data['customer']['mobileno']) ? $data['customer']['mobileno'] : '';
@@ -2382,6 +2383,7 @@ class CommonController extends ApiBaseController
             ->value('token');
     }
 
+
     // Fetch the iOS token (second token in the array)
     $iosToken = null;
     if (isset($data['customer_tokens'][1])) {
@@ -2406,7 +2408,6 @@ class CommonController extends ApiBaseController
 
         $message = CloudMessage::withTarget('token', $androidToken)
             ->withNotification($notification);
-
         // Send the message
         $messaging->send($message);
     }
@@ -2417,7 +2418,6 @@ class CommonController extends ApiBaseController
 
         $message = CloudMessage::withTarget('token', $iosToken)
             ->withNotification($notification);
-
         // Send the message
         $messaging->send($message);
     } else {
@@ -2431,6 +2431,144 @@ class CommonController extends ApiBaseController
 
 
     }
+
+    public function SendNotificationcronjob($data)
+    {
+        
+
+        Log::info('data', [$data]);
+
+        // Check if customer is set and is not null
+        if (!isset($data['customer']) || $data['customer'] == null) {
+           
+            Log::error('Customer data is missing');
+            return false; // Return early if customer data is missing
+        }
+
+        // Check if countrycode is set and not null
+        if (!isset($data['customer']['countrycode']) || $data['customer']['countrycode'] == null) {
+           
+            Log::error('Countrycode data is missing');
+            return false;
+        }
+        
+
+        $smsProvider = $data['customer']['countrycode']['sms_provider'] ?? null; // Use null coalescing to prevent undefined index error
+        $params['country_code'] = $data['customer']['countrycode']['country_code'] ?? ''; // Default to empty string if not set
+        $params['mobile'] = $data['customer']['mobileno'] ?? ''; // Default to empty string if not set
+        $params['email'] = $data['customer']['email'] ?? ''; // Default to empty string if not set
+        $params['message'] = $data['message'];
+        $params['customer_name'] = $data['customer']['userprofile']['name'] ?? "Customer"; // Default to "Customer" if name not set
+        $params['customer_care_email'] = 'customercare@shagfapp.com';
+        $params['subject'] = $data['subject'] ?? '';
+
+        // Check if SMS is enabled and mobileno exists before processing SMS
+        if ($data['sms'] === 'active' && isset($data['customer']['mobileno'])) {
+            switch ($smsProvider) {
+                case(\App\SettingsSmsProvider::MSG91):
+                    $response = (new \App\Helpers\Msg91)->sendTxSMS($mobileno, $country_codes_details->country_code, $message);
+                    break;
+                case(\App\SettingsSmsProvider::XPRESS_SMS):
+                    $response = (new \App\Helpers\XpressSms)->sendTxSMS($country_code . $mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TWILIO):
+                    $response = (new \App\Helpers\Twilio)->sendTxSMS($params);
+                    break;
+                case(\App\SettingsSmsProvider::TEXT_LOCAL):
+                    $response = (new \App\Helpers\TextLocalMessaging)->sendTxSMS($country_codes_details->country_code . $mobileno, $message);
+                    break;
+                case(\App\SettingsSmsProvider::CONNECT_BIND):
+                    $response = (new \App\Helpers\ConnectBind)->sendTxSMS($country_codes_details->country_code . $mobileno, $message);
+                    break;
+                case(\App\SettingsSmsProvider::I_SMART):
+                    $response = (new \App\Helpers\ISmart)->sendTxSMS($country_codes_details->country_code . $mobileno, $message);
+                    break;
+                case(\App\SettingsSmsProvider::BROADNET):
+                    $response = (new \App\Helpers\Broadnet)->sendTxSMS($country_codes_details->country_code . $mobileno, $message);
+                    break;
+                case(\App\SettingsSmsProvider::MSHASTRA):
+                    $response = (new \App\Helpers\MShastra)->sendTxSMS($params);
+                    break;
+            }
+        }
+
+        // Check if email is enabled and email exists before processing email
+        if ($data['email'] === 'active' && isset($data['customer']['email'])) {
+            try {
+                $mail_sent = Mail::send(new SendTransactionMail($params));
+                Log::info("Mail sent", [$mail_sent]);
+            } catch (\Exception $e) {
+                Log::error("Mail sent error", [$e->getMessage()]);
+            }
+        }
+
+
+if ($data['push'] === 'active') {
+    // Firebase setup
+    $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
+    $notification = Notification::create($data['subject'], $data['message']);
+    $messaging = $firebase->createMessaging();
+
+    // Fetch the Android token (first token in the array)
+    $androidToken = null;
+    if (isset($data['customer_tokens'][0])) {
+        // Get the Android token from the database
+        $androidToken = DB::table('device_tokens')
+            ->where('user_id', $data['customer']['id'])
+            ->where('device', 'android')
+            ->where('token', $data['customer_tokens'][0]) // Match Android token by index 0
+            ->value('token');
+    }
+
+
+    // Fetch the iOS token (second token in the array)
+    $iosToken = null;
+    if (isset($data['customer_tokens'][1])) {
+        // Get the iOS token from the database
+        $iosToken = DB::table('device_tokens')
+            ->where('user_id', $data['customer']['id'])
+            ->where('device', 'ios')
+            ->where('token', $data['customer_tokens'][1]) // Match iOS token by index 1
+            ->value('token');
+    }
+
+    
+    // Debugging: Log token retrieval for Android and iOS
+    logger('Tokens retrieved', [
+        'androidToken' => $androidToken,
+        'iosToken' => $iosToken,
+        'customerTokens' => $data['customer_tokens'] // Log the customer_tokens for additional context
+    ]);
+
+    // Send notification to Android device (if the Android token is available)
+    if ($androidToken) {
+        logger('Sending notification to Android device', ['token' => $androidToken]);
+
+        $message = CloudMessage::withTarget('token', $androidToken)
+            ->withNotification($notification);
+        // Send the message
+        $messaging->send($message);
+    }
+
+    // Send notification to iOS device (if the iOS token is available)
+    if ($iosToken) {
+        logger('Sending notification to iOS device', ['token' => $iosToken]);
+
+        $message = CloudMessage::withTarget('token', $iosToken)
+            ->withNotification($notification);
+        // Send the message
+        $messaging->send($message);
+    } else {
+        // Debugging if iOS token is not found
+        logger('iOS token not found or missing in database.');
+    }
+
+    return true; // Ensure this happens after processing both tokens
+}
+
+        
+    }
+
     
     public function SendTrainerNotification($data) {
         Log::info("push sent trainer init"); 
