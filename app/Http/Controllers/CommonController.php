@@ -2566,7 +2566,6 @@ class CommonController extends ApiBaseController
     return true; // Ensure this happens after processing both tokens
 }
 
-
         return false; // Return false if no valid notification was sent
     }
 

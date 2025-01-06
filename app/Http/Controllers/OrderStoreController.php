@@ -77,7 +77,7 @@ class OrderStoreController extends ApiBaseController
         DB::beginTransaction();
         try {
             $user = JWTAuth::parseToken()->toUser();
-            
+             $lang = $user->userprofile->language;
             if($user->status != "active") {
                 return $this->sendNotOk('Please logout and login again', '500');
             }
@@ -246,16 +246,16 @@ class OrderStoreController extends ApiBaseController
                     ->find($promo_code_id);
 
                 if (!$promocode) {
-                    return $this->sendNotOk('Invalid promo code id', '412');
+                    return $this->sendNotOk('Your promo code is invalid', '412');
                 }
 
                 // Validate promo code validity dates
                 $today = Carbon::now()->toDateString();
                 if ($promocode->valid_from >= $today) {
-                    return $this->sendNotOk('Promo code is not valid yet', '304');
+                    return $this->sendNotOk('Your promo code is invalid', '304');
                 }
                 if ($today > $promocode->valid_to) {
-                    return $this->sendNotOk('Promo code expired', '305');
+                    return $this->sendNotOk('Promo code has expired', '305');
                 }
 
                 // Validate promo code usage limit
@@ -284,7 +284,7 @@ class OrderStoreController extends ApiBaseController
                     $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
 
                     if (empty($matchedProductIds)) {
-                        return $this->sendNotOk('Promo code is not valid against this pacakge', '307');
+                        return $this->sendNotOk('Your Promo code is invalid', '307');
                     }
                 }
 
