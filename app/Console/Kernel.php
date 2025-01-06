@@ -4,6 +4,7 @@ namespace App\Console;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
+use App\Jobs\CheckUserLocation;
 
 class Kernel extends ConsoleKernel
 {
@@ -22,6 +23,8 @@ class Kernel extends ConsoleKernel
         // 'App\Console\Commands\MigrateBranchesFromUae',
         // 'App\Console\Commands\UpdateStores',
         // 'App\Console\Commands\UpdateAddressBulk'
+         Commands\GetNearestGyms::class,
+
     ];
 
     /**
@@ -32,20 +35,22 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('inspire')
-        //          ->hourly();
+    //     // $schedule->command('inspire')
+    //     //          ->hourly();
 
-        $schedule->command('orderstatus:change')
-                  ->everyMinute();
+        // $schedule->command('orderstatus:change')
+        //           ->everyMinute();
+        $schedule->job(new CheckUserLocation)->everyMinute();
 
-    //     $schedule->command('paymentstatus:change')
-    //                ->everyMinute();
+    // //     $schedule->command('paymentstatus:change')
+    // //                ->everyMinute();
 
-    //    $schedule->command('cakestatus:change')
-    //               ->everyFiveMinutes();       
-        // $schedule->command('stores:update')->everyFifteenMinutes();
-        // $schedule->command('address:update')->everyMinute();
+    // //    $schedule->command('cakestatus:change')
+    // //               ->everyFiveMinutes();       
+    //     // $schedule->command('stores:update')->everyFifteenMinutes();
+    //     // $schedule->command('address:update')->everyMinute();
     }
+
 
     /**
      * Register the Closure based commands for the application.
@@ -56,4 +61,5 @@ class Kernel extends ConsoleKernel
     {
         require base_path('routes/console.php');
     }
+
 }
