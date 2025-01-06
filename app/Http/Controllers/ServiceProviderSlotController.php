@@ -8,12 +8,14 @@ use App\ServiceProviderProfile;
 use App\Subscription;
 use App\Settings;
 use App\Http\Controllers\CommonController;
+use App\Jobs\CheckUserLocation;
 use App\User;
 use App\User_profile;
+use App\UserLocation;
 use App\Device_token;
 use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
-
+use App\Gymdetail;
 use Illuminate\Http\Request;
 use Validator;
 use JWTAuth;
@@ -2544,12 +2546,20 @@ class ServiceProviderSlotController extends ApiBaseController
             }
         
             if(isset($message)) {
+
+                $sendData['mobile'] = $data['serviceProvider']['mobileno'];
                 $sendData['sms'] = true;
-                $sendData['email'] = true;
+                $sendData['email'] = false;
                 $sendData['push'] = true;
-                $sendData['customer'] = $data['customer'];
-                $sendData['message'] = $message;
-                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                $sendData['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
+                 $sendData['message'] = $message;
+                (new CommonController())->SendTrainerNotification($sendData);
+                // $sendData['sms'] = true;
+                // $sendData['email'] = true;
+                // $sendData['push'] = true;
+                // $sendData['customer'] = $data['customer'];
+                // $sendData['message'] = $message;
+                // $data['notifications'] = (new CommonController())->SendNotification($sendData);
             }
             
             // send notification end
@@ -2634,6 +2644,223 @@ class ServiceProviderSlotController extends ApiBaseController
         } else {
             return $this->sendNotOk('No sessions', '302');
         }
+    }
+
+
+    public function saveUserLocation1(Request $request)
+    {
+        $request->validate([
+            'latitude' => 'required|numeric',
+            'longitude' => 'required|numeric',
+            'distance' => 'required|numeric',
+            "notify"=>"string"
+        ]);
+
+        $user = JWTAuth::parseToken()->authenticate();
+
+        if (!$user) {
+            return response()->json([
+                'status' => false,
+                'message' => 'User not authenticated',
+            ], 401);
+        }
+
+        // Check if a record with the given user_id exists
+        $existingLocation = UserLocation::where('user_id', $user->id)->first();
+
+        if ($existingLocation) {
+            // Update the existing record
+            $existingLocation->latitude = $request->latitude;
+            $existingLocation->longitude = $request->longitude;
+            $existingLocation->distance = $request->distance;
+            $existingLocation->updated_at = now();
+            $existingLocation->save();
+        } else {
+            // Create a new record
+            $existingLocation = UserLocation::create([
+                'user_id' => $user->id,
+                'latitude' => $request->latitude,
+                'longitude' => $request->longitude,
+                'distance' => $request->distance,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $nearestGyms = Gymdetail::selectRaw("id, name, latitude, longitude,
+                (6371000 * acos(cos(radians(?)) *
+                cos(radians(latitude)) *
+                cos(radians(longitude) - radians(?)) +
+                sin(radians(?)) *
+                sin(radians(latitude)))) AS distance",
+                [$request->latitude, $request->longitude, $request->latitude])
+            ->having("distance", "<", $request->distance)
+            ->orderBy("distance")
+            ->get();
+
+        $gymDetails = [];
+        if ($nearestGyms->isNotEmpty()) {
+            foreach ($nearestGyms as $gym) {
+                $gymDetails[] = [
+                    'id' => $gym->id,
+                    'name' => $gym->name,
+                    'latitude' => $gym->latitude,
+                    'longitude' => $gym->longitude,
+                    'distance' => $gym->distance,
+                ];
+            }
+        }
+
+        if (!empty($gymDetails)) {
+            $closestGym = $gymDetails[0];
+
+              $data['customerprofile'] = User_profile::where('user_id',$existingLocation->user_id)->first();
+                $data['customer'] = User::where('id',$existingLocation->user_id)->first();
+                
+            if ($data['customer']) {
+                    $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']->id)->pluck('token')->toArray();
+                    $sendData['sms'] = $data['customerprofile']->sms_notify ?? false;
+                    $sendData['email'] = $data['customerprofile']->email_notify ?? false;
+                    $sendData['push'] = $data['customerprofile']->push_notify ?? false;
+                    if (isset($closestGym['name'])) {
+                        $sendData['message'] = "Exclusive Sale! Get up to 50% off at your favorite Gyms in " . $closestGym['name'] . ". Check it out!";
+                    } else {
+                        $sendData['message'] = "No gym name available.";
+                    }
+                    $sendData['subject'] = "Shagf Notification";
+                    $sendData['customer'] = $data['customer']; // Ensure this is set
+
+                    // Ensure that 'customer' exists in sendData before calling SendNotification
+                    if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+
+                     $data['notifications'] = (new CommonController())->SendNotificationcronjob($sendData);
+                   
+                    } else {
+                        ;
+                        Log::error('Customer data missing in sendData');
+                    }
+                }
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'User location saved successfully, and nearest gym details are provided.',
+            'data' => [
+                'user_location' => $existingLocation,
+                'nearest_gyms' => $gymDetails,
+            ],
+        ]);
+    }
+    public function saveUserLocation(Request $request)
+    {
+        $request->validate([
+            'latitude' => 'required|numeric',
+            'longitude' => 'required|numeric',
+            'distance' => 'required|numeric',
+            "notify" => "string"
+        ]);
+
+        $user = JWTAuth::parseToken()->authenticate();
+
+        if (!$user) {
+            return response()->json([
+                'status' => false,
+                'message' => 'User not authenticated',
+            ], 401);
+        }
+
+        // Check if a record with the given user_id exists
+        $existingLocation = UserLocation::where('user_id', $user->id)->first();
+
+        if ($existingLocation) {
+            // Update the existing record
+            $existingLocation->latitude = $request->latitude;
+            $existingLocation->longitude = $request->longitude;
+            $existingLocation->distance = $request->distance;
+            $existingLocation->updated_at = now();
+            $existingLocation->save();
+        } else {
+            // Create a new record
+            $existingLocation = UserLocation::create([
+                'user_id' => $user->id,
+                'latitude' => $request->latitude,
+                'longitude' => $request->longitude,
+                'distance' => $request->distance,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $nearestGyms = Gymdetail::selectRaw("id, name, latitude, longitude,
+                (6371000 * acos(cos(radians(?)) *
+                cos(radians(latitude)) *
+                cos(radians(longitude) - radians(?)) +
+                sin(radians(?)) *
+                sin(radians(latitude)))) AS distance",
+                [$request->latitude, $request->longitude, $request->latitude])
+            ->having("distance", "<", $request->distance)
+            ->orderBy("distance")
+            ->get();
+
+        $gymDetails = [];
+        if ($nearestGyms->isNotEmpty()) {
+            foreach ($nearestGyms as $gym) {
+                $gymDetails[] = [
+                    'id' => $gym->id,
+                    'name' => $gym->name,
+                    'latitude' => $gym->latitude,
+                    'longitude' => $gym->longitude,
+                    'distance' => $gym->distance,
+                ];
+            }
+        }
+
+        if (!empty($gymDetails)) {
+            $closestGym = $gymDetails[0];
+
+            // Check last notification sent date and gym name
+            $lastNotificationDate = $existingLocation->last_notification_sent_date;
+            $lastNotificationGymName = $existingLocation->last_notification_gym_name;
+            $todayDate = now()->toDateString();
+
+            if ($lastNotificationDate != $todayDate || $lastNotificationGymName != $closestGym['name']) {
+                $data['customerprofile'] = User_profile::where('user_id', $existingLocation->user_id)->first();
+                $data['customer'] = User::where('id', $existingLocation->user_id)->first();
+
+                if ($data['customer']) {
+                    $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']->id)->pluck('token')->toArray();
+                    $sendData['sms'] = $data['customerprofile']->sms_notify ?? false;
+                    $sendData['email'] = $data['customerprofile']->email_notify ?? false;
+                    $sendData['push'] = $data['customerprofile']->push_notify ?? false;
+
+                    if (isset($closestGym['name'])) {
+                        $sendData['message'] = "Exclusive Sale! Get up to 50% off at your favorite Gyms in " . $closestGym['name'] . ". Check it out!";
+                    } else {
+                        $sendData['message'] = "No gym name available.";
+                    }
+                    $sendData['subject'] = "Shagf Notification";
+                    $sendData['customer'] = $data['customer'];
+
+                    if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                        $data['notifications'] = (new CommonController())->SendNotificationcronjob($sendData);
+
+                        // Update the last notification sent date and gym name
+                        $existingLocation->last_notification_sent_date = $todayDate;
+                        $existingLocation->last_notification_gym_name = $closestGym['name'];
+                        $existingLocation->save();
+                    }
+                }
+            }
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'User location saved successfully, and nearest gym details are provided.',
+            'data' => [
+                'user_location' => $existingLocation,
+                'nearest_gyms' => $gymDetails,
+            ],
+        ]);
     }
 
 }
