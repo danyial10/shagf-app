@@ -2752,14 +2752,13 @@ class ServiceProviderSlotController extends ApiBaseController
             ],
         ]);
     }
-
-    public function saveUserLocation2(Request $request)
+    public function saveUserLocation(Request $request)
     {
         $request->validate([
             'latitude' => 'required|numeric',
             'longitude' => 'required|numeric',
             'distance' => 'required|numeric',
-            "notify" => "string",
+            "notify" => "string"
         ]);
 
         $user = JWTAuth::parseToken()->authenticate();
@@ -2771,13 +2770,29 @@ class ServiceProviderSlotController extends ApiBaseController
             ], 401);
         }
 
-        // Get the user's previous location
-        $previousLocation = UserLocation::where('user_id', $user->id)->first();
+        // Check if a record with the given user_id exists
+        $existingLocation = UserLocation::where('user_id', $user->id)->first();
 
-        $gymName = null;
+        if ($existingLocation) {
+            // Update the existing record
+            $existingLocation->latitude = $request->latitude;
+            $existingLocation->longitude = $request->longitude;
+            $existingLocation->distance = $request->distance;
+            $existingLocation->updated_at = now();
+            $existingLocation->save();
+        } else {
+            // Create a new record
+            $existingLocation = UserLocation::create([
+                'user_id' => $user->id,
+                'latitude' => $request->latitude,
+                'longitude' => $request->longitude,
+                'distance' => $request->distance,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
 
-        // Find the nearest gym based on the current latitude and longitude
-        $nearestGym = Gymdetail::selectRaw("id, name, latitude, longitude,
+        $nearestGyms = Gymdetail::selectRaw("id, name, latitude, longitude,
                 (6371000 * acos(cos(radians(?)) *
                 cos(radians(latitude)) *
                 cos(radians(longitude) - radians(?)) +
@@ -2786,55 +2801,32 @@ class ServiceProviderSlotController extends ApiBaseController
                 [$request->latitude, $request->longitude, $request->latitude])
             ->having("distance", "<", $request->distance)
             ->orderBy("distance")
-            ->first();
+            ->get();
 
-        if ($nearestGym) {
-            $gymName = $nearestGym->name;
+        $gymDetails = [];
+        if ($nearestGyms->isNotEmpty()) {
+            foreach ($nearestGyms as $gym) {
+                $gymDetails[] = [
+                    'id' => $gym->id,
+                    'name' => $gym->name,
+                    'latitude' => $gym->latitude,
+                    'longitude' => $gym->longitude,
+                    'distance' => $gym->distance,
+                ];
+            }
         }
 
-        // Update or create the user's current location
-        if ($previousLocation) {
-            $previousLatitude = $previousLocation->latitude;
-            $previousLongitude = $previousLocation->longitude;
-            $previousLocation->latitude = $request->latitude;
-            $previousLocation->longitude = $request->longitude;
-            $previousLocation->distance = $request->distance;
-            $previousLocation->gym_name = $gymName;
-            $previousLocation->updated_at = now();
-            $previousLocation->save();
-        } else {
-            $previousLatitude = $request->latitude; // Default to current latitude
-            $previousLongitude = $request->longitude; // Default to current longitude
+        if (!empty($gymDetails)) {
+            $closestGym = $gymDetails[0];
 
-            $previousLocation = UserLocation::create([
-                'user_id' => $user->id,
-                'latitude' => $request->latitude,
-                'longitude' => $request->longitude,
-                'distance' => $request->distance,
-                'gym_name' => $gymName,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
+            // Check last notification sent date and gym name
+            $lastNotificationDate = $existingLocation->last_notification_sent_date;
+            $lastNotificationGymName = $existingLocation->last_notification_gym_name;
+            $todayDate = now()->toDateString();
 
-        // Check for notification logic only if a gym was found
-        if ($nearestGym) {
-            $distanceToGym = $nearestGym->distance;
-
-            // Calculate previous distance to the closest gym
-            $previousDistanceToGym = 6371000 * acos(cos(deg2rad($previousLatitude)) *
-                cos(deg2rad($nearestGym->latitude)) *
-                cos(deg2rad($nearestGym->longitude) - deg2rad($previousLongitude)) +
-                sin(deg2rad($previousLatitude)) *
-                sin(deg2rad($nearestGym->latitude)));
-
-            // Check if the user entered or exited the gym's range
-            $entered = $previousDistanceToGym > $request->distance && $distanceToGym <= $request->distance;
-            $exited = $previousDistanceToGym <= $request->distance && $distanceToGym > $request->distance;
-
-            if ($entered || $exited) {
-                $data['customerprofile'] = User_profile::where('user_id', $previousLocation->user_id)->first();
-                $data['customer'] = User::where('id', $previousLocation->user_id)->first();
+            if ($lastNotificationDate != $todayDate || $lastNotificationGymName != $closestGym['name']) {
+                $data['customerprofile'] = User_profile::where('user_id', $existingLocation->user_id)->first();
+                $data['customer'] = User::where('id', $existingLocation->user_id)->first();
 
                 if ($data['customer']) {
                     $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']->id)->pluck('token')->toArray();
@@ -2842,13 +2834,21 @@ class ServiceProviderSlotController extends ApiBaseController
                     $sendData['email'] = $data['customerprofile']->email_notify ?? false;
                     $sendData['push'] = $data['customerprofile']->push_notify ?? false;
 
-                    $messagePrefix = $entered ? "Welcome to" : "Goodbye from";
-                    $sendData['message'] = "Exclusive Sale! Get up to 50% off at your favorite Gyms in " . $nearestGym->name . ". Check it out!";
+                    if (isset($closestGym['name'])) {
+                        $sendData['message'] = "Exclusive Sale! Get up to 50% off at your favorite Gyms in " . $closestGym['name'] . ". Check it out!";
+                    } else {
+                        $sendData['message'] = "No gym name available.";
+                    }
                     $sendData['subject'] = "Shagf Notification";
                     $sendData['customer'] = $data['customer'];
 
                     if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
                         $data['notifications'] = (new CommonController())->SendNotificationcronjob($sendData);
+
+                        // Update the last notification sent date and gym name
+                        $existingLocation->last_notification_sent_date = $todayDate;
+                        $existingLocation->last_notification_gym_name = $closestGym['name'];
+                        $existingLocation->save();
                     }
                 }
             }
@@ -2858,101 +2858,8 @@ class ServiceProviderSlotController extends ApiBaseController
             'status' => true,
             'message' => 'User location saved successfully, and nearest gym details are provided.',
             'data' => [
-                'user_location' => $previousLocation,
-                'nearest_gyms' => $nearestGym ? [$nearestGym] : [],
-            ],
-        ]);
-    }
-    public function saveUserLocation(Request $request)
-    {
-        $request->validate([
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
-            'distance' => 'required|numeric',
-            "notify" => "string",
-        ]);
-
-        $user = JWTAuth::parseToken()->authenticate();
-
-        if (!$user) {
-            return response()->json([
-                'status' => false,
-                'message' => 'User not authenticated',
-            ], 401);
-        }
-
-        // Get the user's previous location
-        $previousLocation = UserLocation::where('user_id', $user->id)->first();
-
-        $gymName = null;
-        $sendNotification = false;
-
-        // Find the nearest gym based on the current latitude and longitude
-        $nearestGym = Gymdetail::selectRaw("id, name, latitude, longitude,
-                (6371000 * acos(cos(radians(?)) *
-                cos(radians(latitude)) *
-                cos(radians(longitude) - radians(?)) +
-                sin(radians(?)) *
-                sin(radians(latitude)))) AS distance",
-                [$request->latitude, $request->longitude, $request->latitude])
-            ->having("distance", "<", $request->distance)
-            ->orderBy("distance")
-            ->first();
-
-        if ($nearestGym) {
-            $gymName = $nearestGym->name;
-
-            // Check if the gym name has changed
-            if (!$previousLocation || $previousLocation->gym_name !== $gymName) {
-                $sendNotification = true;
-            }
-        }
-
-        // Update or create the user's current location
-        if ($previousLocation) {
-            $previousLocation->latitude = $request->latitude;
-            $previousLocation->longitude = $request->longitude;
-            $previousLocation->distance = $request->distance;
-            $previousLocation->gym_name = $gymName;
-            $previousLocation->updated_at = now();
-            $previousLocation->save();
-        } else {
-            $previousLocation = UserLocation::create([
-                'user_id' => $user->id,
-                'latitude' => $request->latitude,
-                'longitude' => $request->longitude,
-                'distance' => $request->distance,
-                'gym_name' => $gymName,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-
-        // Send notification if the gym name has changed and a gym was found
-        if ($sendNotification && $nearestGym) {
-            $data['customerprofile'] = User_profile::where('user_id', $user->id)->first();
-            $data['customer'] = $user;
-
-            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']->id)->pluck('token')->toArray();
-            $sendData['sms'] = $data['customerprofile']->sms_notify ?? false;
-            $sendData['email'] = $data['customerprofile']->email_notify ?? false;
-            $sendData['push'] = $data['customerprofile']->push_notify ?? false;
-
-            $sendData['message'] = "Exclusive Sale! Get up to 50% off at your favorite Gyms in " . $gymName . ". Check it out!";
-            $sendData['subject'] = "Shagf Notification";
-            $sendData['customer'] = $data['customer'];
-
-            if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
-                $data['notifications'] = (new CommonController())->SendNotificationcronjob($sendData);
-            }
-        }
-
-        return response()->json([
-            'status' => true,
-            'message' => 'User location saved successfully, and nearest gym details are provided.',
-            'data' => [
-                'user_location' => $previousLocation,
-                'nearest_gyms' => $nearestGym ? [$nearestGym] : [],
+                'user_location' => $existingLocation,
+                'nearest_gyms' => $gymDetails,
             ],
         ]);
     }

@@ -2503,7 +2503,7 @@ class CommonController extends ApiBaseController
         }
 
 
-        if ($data['push'] === 'active') {
+if ($data['push'] === 'active') {
     // Firebase setup
     $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
     $notification = Notification::create($data['subject'], $data['message']);
@@ -2519,7 +2519,7 @@ class CommonController extends ApiBaseController
             ->where('token', $data['customer_tokens'][0]) // Match Android token by index 0
             ->value('token');
     }
-    
+
 
     // Fetch the iOS token (second token in the array)
     $iosToken = null;
@@ -2566,7 +2566,7 @@ class CommonController extends ApiBaseController
     return true; // Ensure this happens after processing both tokens
 }
 
-        return false; // Return false if no valid notification was sent
+        
     }
 
     

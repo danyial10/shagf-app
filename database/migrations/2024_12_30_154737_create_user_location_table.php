@@ -20,6 +20,8 @@ class CreateUserLocationTable extends Migration
             $table->decimal('latitude');
             $table->decimal('longitude');
             $table->float('distance');
+            $table->string('last_notification_sent_date');
+            $table->string('last_notification_gym_name');
             $table->timestamps();
         });
     }
