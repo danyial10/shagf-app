@@ -10,6 +10,7 @@ use App\Settings;
 use App\Http\Controllers\CommonController;
 use App\User;
 use App\User_profile;
+use App\UserGoal;
 use App\Device_token;
 use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
@@ -2637,48 +2638,92 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function autoAssignServiceProvider()
+    public function autoAssignTrainer()
     {
-
         $user = JWTAuth::parseToken()->toUser();
 
-        if (!$user) {
+        // Fetch user profile and goals
+        $userProfile = User_profile::where('user_id', $user->id)->first();
+        $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal')->toArray();
+
+        if (!$userProfile) {
             return response()->json(['message' => 'Unauthorized'], 401);
         }
 
         // Ensure the user has latitude and longitude
-        if (!$user->latitude || !$user->longitude) {
+        if (!$userProfile->latitude || !$userProfile->longitude) {
             return response()->json(['message' => 'User location not set.'], 400);
         }
 
-        $userLat = $user->latitude;
-        $userLng = $user->longitude;
+        $userLat = $userProfile->latitude;
+        $userLng = $userProfile->longitude;
+        $userAge = $userProfile->dob;
 
-        // Find the nearest service provider
-        $nearestServiceProvider = DB::table('service_provider_profile')
-            ->select('id', 'name', DB::raw(
-                '(6371 * ACOS(COS(RADIANS(?)) * COS(RADIANS(latitude)) * COS(RADIANS(longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(latitude)))) AS distance'
-            ))
+        // Fetch trainers with calculated distance
+        $trainers = DB::table('service_provider_profile')
+            ->select(
+                'id',
+                'name',
+                'latitude',
+                'longitude',
+                'dob',
+                'goal',
+                'is_available',
+                DB::raw(
+                    '(6371 * ACOS(COS(RADIANS(?)) * COS(RADIANS(latitude)) * COS(RADIANS(longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(latitude)))) AS distance'
+                )
+            )
             ->addBinding([$userLat, $userLng, $userLat], 'select')
-            ->where('is_available', 1) // Only available service providers
-            ->orderBy('distance', 'ASC') // Nearest first
-            ->first();
+            ->having('distance', '<=', 50) // Only consider trainers within 50 km
+            ->get();
 
-        // Assign service provider to the user
-        if ($nearestServiceProvider) {
-            // Example of saving the assigned service provider ID
-            $user->service_provider_id = $nearestServiceProvider->id;
+        if ($trainers->isEmpty()) {
+            return response()->json(['message' => 'No trainers available within 50 km radius.'], 404);
+        }
+
+        // Calculate compatibility score for each trainer
+        $highestScore = 0;
+        $bestTrainer = null;
+
+        foreach ($trainers as $trainer) {
+            $score = 0;
+
+            // Calculate location score (50%)
+            $locationScore = max(0, 50 - $trainer->distance); // Closer trainers score higher
+            $score += $locationScore * 0.5;
+
+            // Calculate age compatibility score (15%)
+            $ageDifference = abs($trainer->age - $userAge);
+            $ageScore = max(0, 15 - $ageDifference); // Smaller age differences score higher
+            $score += $ageScore * 0.15;
+
+            // Calculate goal matching score (20%)
+            $goalScore = in_array($trainer->goal, $userGoals) ? 20 : 0; // Match with any user goal
+            $score += $goalScore * 0.2;
+
+            // Calculate availability score (15%)
+            $availabilityScore = $trainer->is_available ? 15 : 0; // Fully available trainers get full score
+            $score += $availabilityScore * 0.15;
+
+            // Update the highest score and best trainer
+            if ($score > $highestScore) {
+                $highestScore = $score;
+                $bestTrainer = $trainer;
+            }
+        }
+
+        // Assign the best trainer to the user
+        if ($bestTrainer) {
+            $user->service_provider_id = $bestTrainer->id;
             $user->save();
 
             return response()->json([
-                'message' => 'Tariner assigned successfully!',
-                'service_provider' => $nearestServiceProvider,
+                'message' => 'Trainer assigned successfully based on highest compatibility score!',
+                'service_provider' => $bestTrainer,
             ], 200);
         }
 
-        return response()->json(['message' => 'No available service providers found.'], 404);
+        return response()->json(['message' => 'No suitable trainers found.'], 404);
     }
-
-
 
 }

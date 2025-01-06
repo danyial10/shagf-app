@@ -136,6 +136,7 @@ Route::prefix('customer')->group(function() {
         Route::post('reschedule-session', 'ServiceProviderSlotController@rescheduleSession');
         Route::get('return-reasons', 'OrderReturnController@getAllReturnReason');
         Route::post('cancel-session', 'ServiceProviderSlotController@cancelSession');
+        Route::get('autoAssigntrainer', 'ServiceProviderSlotController@autoAssigntrainer');
         
         // my profile
         Route::get('profile', 'UserProfileController@getProfileDetails');
