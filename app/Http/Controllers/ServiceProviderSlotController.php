@@ -11,11 +11,8 @@ use App\Http\Controllers\CommonController;
 use App\Jobs\CheckUserLocation;
 use App\User;
 use App\User_profile;
-<<<<<<< HEAD
 use App\UserLocation;
-=======
 use App\UserGoal;
->>>>>>> c13fdb8822ce418698476a600205aaaea63f4982
 use App\Device_token;
 use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
