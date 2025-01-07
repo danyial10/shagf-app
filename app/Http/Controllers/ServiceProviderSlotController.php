@@ -2648,7 +2648,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-<<<<<<< HEAD
+
 
     public function saveUserLocation1(Request $request)
     {
@@ -2864,7 +2864,6 @@ class ServiceProviderSlotController extends ApiBaseController
                 'nearest_gyms' => $gymDetails,
             ],
         ]);
-=======
     public function autoAssignTrainer1()
     {
         $user = JWTAuth::parseToken()->toUser();
@@ -3054,7 +3053,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         return response()->json(['message' => 'No suitable trainers found.'], 404);
->>>>>>> c13fdb8822ce418698476a600205aaaea63f4982
+
     }
 
 }
