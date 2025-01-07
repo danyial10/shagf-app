@@ -13,4 +13,8 @@ class ServiceProviderProfile extends Model
     {
         return $this->belongsTo('App\Country_code','country_code_id');
     }
+    public function trainergoal()
+    {
+        return $this->hasMany(ServiceProviderGoal::class, 'service_provider_id', 'service_provider_id');
+    }
 }
