@@ -25,6 +25,7 @@ use App\Otp_log;
 use Carbon\Carbon;
 use App\Order;
 use App\Order_item;
+use App\ServiceProviderGoal;
 use App\Cake;
 use App\ServiceProviderSlot;
 use App\Subscription;
@@ -231,7 +232,7 @@ class ServiceProviderController extends ApiBaseController
         return  $this->sendOk($data, 'Service Providers fetched successfully', '304');
     }
 
-    public function adminAddServiceProvider(Request $request)
+    public function adminAddServiceProvider1(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required',
@@ -313,123 +314,216 @@ class ServiceProviderController extends ApiBaseController
 
     }
 
- 
+    public function adminAddServiceProvider(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required',
+            'name_ar' => 'required',
+            'email' => [
+                'required',
+                Rule::unique("service_provider_profiles", 'email')
+            ],
+            'mobileno' => [
+                'required',
+                'digits_between:8,10',
+                Rule::unique('users')->where(function ($query) {
+                    return $query->where('type', 7);
+                }),
+            ],
+            'country_code_id' => 'required',
+            'type' => 'required',
+            'category' => 'required',
+            'nationality_id' => 'required',
+            'image' => 'required',
+            'gender' => 'required',
+            'longitude' => 'required',
+            'latitude' => 'required',
+            'capacity' => 'required|integer|min:1|max:1000',
+            'goals'   => 'required|array|min:1', // Validate goals as an optional array
+        ]);
 
-   public function adminViewServiceProvider($id)
-{
-    // Fetch the service provider with necessary relationships
-    $service_provider = User::with(
-        'serviceProviderProfile',
-        'serviceProviderProfile.nationality', 
-        'countrycode',
-    )->findOrFail($id);
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
 
-    if ($service_provider->serviceProviderProfile) {
-        // Get subscriptions where expiry_date is greater than or equal to today's date
-        $subscription = $service_provider->subscriptions()
-            ->where('expiry_date', '>=', Carbon::today())
-            ->where('package_name', '!=', 'Free trial (one session)')
+        $service_provider = new User();
+        $service_provider->mobileno = $request->get('mobileno');
+        $service_provider->email = $request->get('email');
+        $service_provider->country_code_id = $request->get('country_code_id');
+        $service_provider->type = 7;
+        $service_provider->password = bcrypt(md5($request->password));
+        $service_provider->status = 'active';
+        $service_provider->save();
+
+        $service_provider->serviceProviderProfile()->create([
+            'name' => $request->get('name'),
+            'name_ar' => $request->get('name_ar'),
+            'email' => $request->get('email'),
+            'designation' => '',
+            'description' => $request->get('description'),
+            'type' => $request->get('type'),
+            'gender' => $request->get('gender'),
+            'photo' => $request->get('image'),
+            'govt_id' => $request->get('govt_id'),
+            'dob' => $request->get('dob'),
+            'country_code_id' => $request->get('nationality_id'),
+            'address' => $request->get('address'),
+            'category' => $request->get('category'),
+            'latitude' => $request->get('latitude'),
+            'longitude' => $request->get('longitude'),
+            'capacity' => $request->get('capacity'),
+        ]);
+
+        $quickBloxActive = SettingsModule::query()
+            ->where('name', 'quickblox')
+            ->where('status', 'active')->first();
+
+        if ($quickBloxActive) {
+            try {
+                $data = (new QuickBlox())->createUser($service_provider);
+                $qbloxId = $data['user_response']['user']['id'] ?? null;
+
+                $service_provider->userExternals()->create([
+                    "uuid" => $qbloxId,
+                    "vendor" => "qblox",
+                ]);
+
+            } catch (\Exception $e) {
+                Log::info("quickblox error" . $e->getMessage(), [$e]);
+                logger()->error($e->getMessage(), ["exception" => $e]);
+            }
+        }
+
+        // Add goals for the service provider
+        $goals = $request->get('goals'); // Get goals from request
+        if (is_array($goals)) {
+            foreach ($goals as $goal) {
+                $userGoal = new ServiceProviderGoal();
+                $userGoal->goal_id = $goal;
+                $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $userGoal->save();
+            }
+        }
+
+        if (!$service_provider) {
+            return $this->sendNotOk('Service Provider not stored', '305');
+        }
+
+        return $this->sendOk($service_provider, 'Service Provider stored successfully', '304');
+    }
+
+
+    public function adminViewServiceProvider($id)
+    {
+        // Fetch the service provider with necessary relationships
+        $service_provider = User::with(
+            'serviceProviderProfile',
+            'serviceProviderProfile.nationality','serviceProviderProfile.trainergoal.goal', 
+            'countrycode',
+        )->findOrFail($id);
+
+        if ($service_provider->serviceProviderProfile) {
+            // Get subscriptions where expiry_date is greater than or equal to today's date
+            $subscription = $service_provider->subscriptions()
+                ->where('expiry_date', '>=', Carbon::today())
+                ->where('package_name', '!=', 'Free trial (one session)')
+                ->get();
+
+            if ($subscription->isNotEmpty()) {
+                // Loop through the subscriptions to fetch sessions related to the package_name
+                $subscription->map(function ($subscription) {
+
+                    // Fetch sessions based on the package_name
+                       // Assuming user_id is in the subscription table
+                    $order_id = $subscription->order_id;
+                    $package_name = $subscription->package_name;
+                    $sessions = $this->getSessionsForPackage($package_name); // Custom method to fetch sessions
+
+                    // Get used sessions for the user from the serviceproviderslot table by user_id and order_id
+                    $used_sessions_data = $this->getUsedSessionsForUser($subscription->user_id, $subscription->order_id); // Get used sessions by user_id and order_id
+
+                    // Calculate remaining sessions (Total sessions for the package - used sessions)
+                    $remaining_sessions = $sessions - ($used_sessions_data['total_sessions'] ?? 0); // Sum of all sessions used
+
+                    // Attach the sessions, remaining sessions, order summary, and total orders to the subscription
+                    $subscription->sessions = $sessions;
+                    $subscription->remaining_sessions = abs($remaining_sessions);
+                     // Attach order summary
+                     // Attach total orders
+
+                    return $subscription;
+                });
+
+                // Attach the modified subscriptions to the service provider
+                $service_provider->subscription = $subscription;  // Changed from subscription to subscriptions (correct plural)
+            } else {
+                // No subscriptions found, set empty array
+                $service_provider->serviceProviderProfile->subscription = [];
+            }
+        }
+
+        // Return service provider data with subscriptions, sessions, and order summary
+        return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
+    }
+
+    protected function getSessionsForPackage($package_name)
+    {
+        // Logic to fetch sessions based on the package name
+        // For example, let's assume you have a model called Package that stores package_name and associated sessions.
+        $package = Cake::where('title', $package_name)->first();
+
+        // Return the number of sessions or any other session-related data for that package
+        return $package ? $package->sessions : 0; // Assuming 'sessions' is a field in the Package model
+    }
+
+    protected function getUsedSessionsForUser($user_id, $order_id)
+    {
+
+        // Get the total number of sessions booked for the same user_id and order_id
+        $total_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)->count();
+          
+            // Optionally, filter based on status (e.g., only completed sessions)
+         // Sum the 'sessions' field
+
+        // Get all orders associated with the same user_id and order_id
+        $orders = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
             ->get();
 
-        if ($subscription->isNotEmpty()) {
-            // Loop through the subscriptions to fetch sessions related to the package_name
-            $subscription->map(function ($subscription) {
+        // Initialize an array to hold the order summary
+        $order_summary = [];
 
-                // Fetch sessions based on the package_name
-                   // Assuming user_id is in the subscription table
-                $order_id = $subscription->order_id;
-                $package_name = $subscription->package_name;
-                $sessions = $this->getSessionsForPackage($package_name); // Custom method to fetch sessions
+        // Loop through the orders and group them by order_id
+        foreach ($orders as $order) {
+            $order_id = $order->order_id;
 
-                // Get used sessions for the user from the serviceproviderslot table by user_id and order_id
-                $used_sessions_data = $this->getUsedSessionsForUser($subscription->user_id, $subscription->order_id); // Get used sessions by user_id and order_id
+            // If the order_id doesn't exist in the array, initialize it
+            if (!isset($order_summary[$order_id])) {
+                $order_summary[$order_id] = [
+                    'total_sessions' => 0,  // Initialize total_sessions
+                    'order_count' => 0      // Initialize order_count
+                ];
+            }
 
-                // Calculate remaining sessions (Total sessions for the package - used sessions)
-                $remaining_sessions = $sessions - ($used_sessions_data['total_sessions'] ?? 0); // Sum of all sessions used
-
-                // Attach the sessions, remaining sessions, order summary, and total orders to the subscription
-                $subscription->sessions = $sessions;
-                $subscription->remaining_sessions = abs($remaining_sessions);
-                 // Attach order summary
-                 // Attach total orders
-
-                return $subscription;
-            });
-
-            // Attach the modified subscriptions to the service provider
-            $service_provider->subscription = $subscription;  // Changed from subscription to subscriptions (correct plural)
-        } else {
-            // No subscriptions found, set empty array
-            $service_provider->serviceProviderProfile->subscription = [];
-        }
-    }
-
-    // Return service provider data with subscriptions, sessions, and order summary
-    return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
-}
-
-protected function getSessionsForPackage($package_name)
-{
-    // Logic to fetch sessions based on the package name
-    // For example, let's assume you have a model called Package that stores package_name and associated sessions.
-    $package = Cake::where('title', $package_name)->first();
-
-    // Return the number of sessions or any other session-related data for that package
-    return $package ? $package->sessions : 0; // Assuming 'sessions' is a field in the Package model
-}
-
-protected function getUsedSessionsForUser($user_id, $order_id)
-{
-
-    // Get the total number of sessions booked for the same user_id and order_id
-    $total_sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)->count();
-      
-        // Optionally, filter based on status (e.g., only completed sessions)
-     // Sum the 'sessions' field
-
-    // Get all orders associated with the same user_id and order_id
-    $orders = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->get();
-
-    // Initialize an array to hold the order summary
-    $order_summary = [];
-
-    // Loop through the orders and group them by order_id
-    foreach ($orders as $order) {
-        $order_id = $order->order_id;
-
-        // If the order_id doesn't exist in the array, initialize it
-        if (!isset($order_summary[$order_id])) {
-            $order_summary[$order_id] = [
-                'total_sessions' => 0,  // Initialize total_sessions
-                'order_count' => 0      // Initialize order_count
-            ];
+            // Add the sessions for the current order
+            $order_summary[$order_id]['total_sessions'] += $order->sessions;
+            // Increment the order count
+            $order_summary[$order_id]['order_count']++;
         }
 
-        // Add the sessions for the current order
-        $order_summary[$order_id]['total_sessions'] += $order->sessions;
-        // Increment the order count
-        $order_summary[$order_id]['order_count']++;
+        // Count the total number of unique orders
+        $total_orders = count($order_summary); // This gives the number of unique orders
+
+        // Return both the total_sessions and the order_summary
+        return [
+            'total_sessions' => $total_sessions,  // The total number of sessions for the given user_id and order_id
+            'order_summary' => $order_summary,    // Contains the order_id as the key
+            'total_orders' => $total_orders       // Return the total count of unique orders
+        ];
     }
 
-    // Count the total number of unique orders
-    $total_orders = count($order_summary); // This gives the number of unique orders
-
-    // Return both the total_sessions and the order_summary
-    return [
-        'total_sessions' => $total_sessions,  // The total number of sessions for the given user_id and order_id
-        'order_summary' => $order_summary,    // Contains the order_id as the key
-        'total_orders' => $total_orders       // Return the total count of unique orders
-    ];
-}
-
-
-
-
-
-    public function adminUpdateServiceProvider($id, Request $request)
+    public function adminUpdateServiceProvider1($id, Request $request)
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required',
@@ -447,6 +541,11 @@ protected function getUsedSessionsForUser($user_id, $order_id)
             'nationality_id' => 'required',
             'image' => 'required',
             'gender' => 'required',
+            'longitude' => 'required',
+            'latitude' => 'required',
+            'capacity' => 'capacity',
+            'goals'   => 'required|array|min:1',
+
         ]);
 
         if ($validator->fails()) {
@@ -494,7 +593,20 @@ protected function getUsedSessionsForUser($user_id, $order_id)
            'country_code_id' => $request->get('nationality_id'),
            'address' => $request->get('address'),
            'category' => $request->get('category'),
+            'latitude' => $request->get('latitude'),
+            'longitude' => $request->get('longitude'),
+            'capacity' => $request->get('capacity'),
         ]);
+
+        $goals = $request->get('goals'); // Get goals from request
+        if (is_array($goals)) {
+            foreach ($goals as $goal) {
+                $userGoal = new ServiceProviderGoal();
+                $userGoal->goal_id = $goal;
+                $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $userGoal->save();
+            }
+        }
 
         if (!$service_provider) {
             return  $this->sendNotOk('Service provider not updated','305');
@@ -502,6 +614,95 @@ protected function getUsedSessionsForUser($user_id, $order_id)
         return  $this->sendOk($service_provider,'service provider updated successfully','304');
 
     }
+
+    public function adminUpdateServiceProvider($id, Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required',
+            'name_ar' => 'required',
+            'email' => ['required'],
+            'mobileno' => ['required', 'digits_between:8,10'],
+            'country_code_id' => 'required',
+            'type' => 'required',
+            'category' => 'required',
+            'nationality_id' => 'required',
+            'image' => 'required',
+            'gender' => 'required',
+            'longitude' => 'required',
+            'latitude' => 'required',
+            'capacity' => 'required|integer|min:1|max:1000',
+            'goals' => 'required|array|min:1',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        if ($request->status == 'inactive') {
+            $session_count = ServiceProviderSlot::where('service_provider_id', $id)
+                ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                ->count();
+            $sales_count = Order::where('service_provider_id', $id)
+                ->where('order_status_id', 1)
+                ->count();
+
+            if ($session_count > 0) {
+                return $this->sendNotOk('Trainer has assigned slots', '305');
+            }
+            if ($sales_count > 0) {
+                return $this->sendNotOk('Trainer has assigned packages', '305');
+            }
+        }
+
+        $service_provider = User::findOrFail($id);
+        $service_provider->mobileno = $request->get('mobileno');
+        $service_provider->email = $request->get('email');
+        $service_provider->country_code_id = $request->get('country_code_id');
+        $service_provider->type = 7;
+        $service_provider->password = bcrypt(md5($request->password));
+        $service_provider->status = $request->status;
+        $service_provider->save();
+
+        $service_provider->serviceProviderProfile()->update([
+            'name' => $request->get('name'),
+            'name_ar' => $request->get('name_ar'),
+            'email' => $request->get('email'),
+            'designation' => '',
+            'description' => $request->get('description'),
+            'type' => $request->get('type'),
+            'gender' => $request->get('gender'),
+            'photo' => $request->get('image'),
+            'govt_id' => $request->get('govt_id'),
+            'dob' => $request->get('dob'),
+            'country_code_id' => $request->get('nationality_id'),
+            'address' => $request->get('address'),
+            'category' => $request->get('category'),
+            'latitude' => $request->get('latitude'),
+            'longitude' => $request->get('longitude'),
+            'capacity' => $request->get('capacity'),
+        ]);
+
+        // Update goals
+        $goals = $request->get('goals'); // Get goals from request
+        if (is_array($goals)) {
+            // Remove existing goals
+            ServiceProviderGoal::where('service_provider_id', $service_provider->id)->delete();
+
+            // Add new goals
+            foreach ($goals as $goal) {
+                $userGoal = new ServiceProviderGoal();
+                $userGoal->goal_id = $goal;
+                $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $userGoal->save();
+            }
+        }
+
+        if (!$service_provider) {
+            return $this->sendNotOk('Service provider not updated', '305');
+        }
+        return $this->sendOk($service_provider, 'Service provider updated successfully', '304');
+    }
+
 
     public function trainerStatusUpdate(Request $request, $id)
     {
