@@ -141,7 +141,7 @@ Route::prefix('customer')->group(function() {
         Route::get('getNearestGyms', 'ServiceProviderSlotController@getNearestGyms');
         Route::post('saveUserLocation', 'ServiceProviderSlotController@saveUserLocation');
 
-        Route::get('autoAssigntrainer', 'ServiceProviderSlotController@autoAssigntrainer');
+        Route::get('autoAssigntrainer/{orderId}', 'OrderStoreController@autoAssigntrainer');
         
         // my profile
         Route::get('profile', 'UserProfileController@getProfileDetails');

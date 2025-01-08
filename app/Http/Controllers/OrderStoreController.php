@@ -21,6 +21,8 @@ use App\ProductItem;
 use App\User;
 use App\RedeemLog;
 use App\Card;
+use App\UserGoal;
+use App\ServiceProviderProfile;
 use App\ProductItemAttribute;
 use App\ProductItemAttributeValue;
 use App\PromoCode;
@@ -166,7 +168,7 @@ class OrderStoreController extends ApiBaseController
                 $cartItem->total = $cartIndividualTotal * $cartItem->qty;
                 $cartTotal += $cartItem->total;
             }
-            
+           
             $orderMin = Settings::where('attribute_name','minimum_order_amount')->first();
 
             $calculated_amount = 0;
@@ -401,7 +403,7 @@ class OrderStoreController extends ApiBaseController
                 $delivery_contact_name = $user->userprofile->name;
                 $delivery_contact_phone = $user->countrycode->country_code . $user->mobileno;
             }
-            
+           
             $current_timestamp = Carbon::now()->timestamp;
             $created_at = Carbon::now()->setTimezone($store->city->country->time_zone);
             $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
@@ -458,13 +460,14 @@ class OrderStoreController extends ApiBaseController
                     return $this->sendNotOk('Something went wrong', '30');
                 }
                 $user->orders()->save($order);
-                
-                
+                $createdOrderId = $order->id;
+                $this->autoAssignTrainer($createdOrderId);
                 $product_item = Cake::find($order_item->cake_id);
+
                 if (!$product_item) {
                     continue;
                 }
-                
+        
                 $orderItemQuantity = $order_item->qty;
                 $ordered_item = new Order_item();
                 $ordered_item->item_name = $product_item->title;
@@ -587,7 +590,7 @@ class OrderStoreController extends ApiBaseController
 
             DB::commit();
             //Notification
-            if ($order) {
+            if (isset($order)) {
                 if ($payment_option == "cod") {
                     //$xmlgenerate = (new CommonController)->xmlGenerate($order->id);
                     $xmlgenerate = true;
@@ -596,22 +599,22 @@ class OrderStoreController extends ApiBaseController
                         
                         $customer = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
                         
-                        $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
-                        $invoice_url = env('APP_URL') . $pdf;
+                        // $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
+                        // $invoice_url = env('APP_URL') . $pdf;
                         
                         // send notification start.
                         $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
                         $package_name = $order['orderitems'][0]['item_name'];
                         $customer_name = $customer['userprofile']['name'];
                         $invoice_no = $order->order_id;
-                        $invoice_url_short = TinyUrlHelper::shorten($invoice_url);;
+                        // $invoice_url_short = TinyUrlHelper::shorten($invoice_url);;
                         $customer_care_email = "customercare@shagfapp.com";
                         
                         if($customer['userprofile']['language'] == 'ar') {
                             $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
 
                         } else {
-                            $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no ($invoice_url_short). For any assistance please contact us at $customer_care_email";
+                            $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no . For any assistance please contact us at $customer_care_email";
                         }
                         
                     
@@ -669,4 +672,105 @@ class OrderStoreController extends ApiBaseController
             return $this->sendNotOk($e . 'Something went wrong', '500');
         }
     }
+
+    public function autoAssignTrainer($orderId)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Fetch user profile and goals
+        $userProfile = User_profile::where('user_id', $user->id)->first();
+        $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
+
+        if (!$userProfile) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        // Ensure the user has latitude and longitude
+        if (!$userProfile->latitude || !$userProfile->longitude) {
+            return response()->json(['message' => 'User location not set.'], 400);
+        }
+
+        $userLat = $userProfile->latitude;
+        $userLng = $userProfile->longitude;
+
+        // Calculate user's age using Carbon
+        $userAge = \Carbon\Carbon::parse($userProfile->dob)->age;
+
+        // Fetch trainers with calculated distance
+        $trainers = ServiceProviderProfile::with(['serviceProviderGoals.goal'])
+            ->select(
+                'service_provider_profiles.id',
+                'service_provider_profiles.service_provider_id',
+                'service_provider_profiles.name',
+                'service_provider_profiles.latitude',
+                'service_provider_profiles.longitude',
+                'service_provider_profiles.dob',
+                'service_provider_profiles.capacity',
+                DB::raw(
+                    '(6371 * ACOS(COS(RADIANS(?)) * COS(RADIANS(service_provider_profiles.latitude)) * COS(RADIANS(service_provider_profiles.longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(service_provider_profiles.latitude)))) AS distance'
+                )
+            )
+            ->addBinding([$userLat, $userLng, $userLat], 'select')
+            ->having('distance', '<=', 50) // Only consider trainers within 50 km
+            ->get();
+
+        if ($trainers->isEmpty()) {
+            return response()->json(['message' => 'No trainers available within 50 km radius.'], 404);
+        }
+
+        // Calculate compatibility score for each trainer
+        $highestScore = 0;
+        $bestTrainer = null;
+
+        foreach ($trainers as $trainer) {
+            $score = 0;
+
+            // Calculate location score (50%)
+            $locationScore = is_numeric($trainer->distance) ? abs(50 - $trainer->distance) : 0; // Fallback if distance is invalid
+            $score += $locationScore * 0.5;
+
+            // Calculate age compatibility score (15%)
+            if ($trainer->dob) {
+                $trainerAge = \Carbon\Carbon::parse($trainer->dob)->age;
+            } else {
+                $trainerAge = 0; // Fallback if dob is null
+            }
+
+            $ageDifference = abs($trainerAge - $userAge);
+            $ageScore = abs(15 - $ageDifference); // Smaller age differences score higher
+            $score += $ageScore * 0.15;
+
+            // Calculate goal matching score (20%)
+            $goalScore = ($trainer->goal && in_array($trainer->goal, $userGoals)) ? 20 : 0;
+            $score += $goalScore * 0.2;
+
+            // Calculate availability score (15%)
+            $availabilityScore = $trainer->capacity ? 15 : 0; // Fully available trainers get full score
+            $score += $availabilityScore * 0.15;
+
+            // Update the highest score and best trainer
+            if ($score > $highestScore) {
+                $highestScore = $score;
+                $bestTrainer = $trainer;
+            }
+        }
+        // Assign the best trainer to the user
+        if ($bestTrainer) {
+            $order = Order::find($orderId);
+            if ($order) {
+                $order->service_provider_id = $bestTrainer->service_provider_id;
+                $order->save();
+            }
+
+            return response()->json([
+                'message' => 'Trainer assigned and free session placed successfully!',
+                'order' => $order,
+                'trainer' => $bestTrainer,
+            ], 200);
+        }
+
+        return response()->json(['message' => 'No suitable trainers found.'], 404);
+    }
+
+
 }
