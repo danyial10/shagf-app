@@ -10,6 +10,7 @@ use App\Settings;
 use App\Http\Controllers\CommonController;
 use App\Jobs\CheckUserLocation;
 use App\User;
+use App\Order_item;
 use App\User_profile;
 use App\UserLocation;
 use App\UserGoal;
@@ -2863,6 +2864,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 'nearest_gyms' => $gymDetails,
             ],
         ]);
+    }
     public function autoAssignTrainer1()
     {
         $user = JWTAuth::parseToken()->toUser();
@@ -3037,9 +3039,9 @@ class ServiceProviderSlotController extends ApiBaseController
             $order->save();
 
             // Place free session for user
-            $orderItem = new OrderItem();
+            $orderItem = new Order_item();
             $orderItem->order_id = $order->id;
-            $orderItem->item_name = 'Free Session';
+            $orderItem->item_name = 'Free trial (one session)';
             $orderItem->quantity = 1;
             $orderItem->price = 0.00; // Free session
             $orderItem->save();
