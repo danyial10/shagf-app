@@ -2097,16 +2097,16 @@ public function userArea($user_id){
             $mobileno=$request->mobileno;
         }
         
-        $unverified_users = User::where('status', 'unverified')
-             ->where(function ($query) use ($request, $mobileno) {
-                 $query->where('email', $request->email)
-                       ->orWhere('mobileno', $mobileno);
-             })
-             ->get();
+        // $unverified_users = User::where('status', 'unverified')
+        //      ->where(function ($query) use ($request, $mobileno) {
+        //          $query->where('email', $request->email)
+        //                ->orWhere('mobileno', $mobileno);
+        //      })
+        //      ->get();
         
-        foreach ($unverified_users as $unverified_user) {
-            $unverified_user->delete();
-        }
+        // foreach ($unverified_users as $unverified_user) {
+        //     $unverified_user->delete();
+        // }
 
         $existingUser = User::where('mobileno', $request->mobileno)->where('email',$request->email)->first();
 
