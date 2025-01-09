@@ -339,6 +339,7 @@ class ServiceProviderController extends ApiBaseController
             'gender' => 'required',
             'longitude' => 'required',
             'latitude' => 'required',
+            'radius' => 'required',
             'capacity' => 'required|integer|min:1|max:1000',
             'goals'   => 'required|array|min:1', // Validate goals as an optional array
         ]);
@@ -373,6 +374,7 @@ class ServiceProviderController extends ApiBaseController
             'latitude' => $request->get('latitude'),
             'longitude' => $request->get('longitude'),
             'capacity' => $request->get('capacity'),
+            'radius' => $request->get('radius'),
         ]);
 
         $quickBloxActive = SettingsModule::query()
@@ -538,6 +540,7 @@ class ServiceProviderController extends ApiBaseController
             'image' => 'required',
             'gender' => 'required',
             'longitude' => 'required',
+            'radius' => 'required',
             'latitude' => 'required',
             'capacity' => 'required|integer|min:1|max:1000',
             'goals' => 'required|array|min:1',
@@ -589,6 +592,7 @@ class ServiceProviderController extends ApiBaseController
             'latitude' => $request->get('latitude'),
             'longitude' => $request->get('longitude'),
             'capacity' => $request->get('capacity'),
+            'radius' => $request->get('radius'),
         ]);
 
         // Update goals
