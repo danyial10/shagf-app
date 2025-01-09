@@ -2117,6 +2117,9 @@ public function userArea($user_id){
             else if ($existingUser->status === 'deleted') {
                 return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '304');
             } 
+             else if ($existingUser->status === 'unverified') {
+                return $this->sendNotOk('Your account has been unverified. Please contact customer care for recovery', '304');
+            } 
             else
             {
                 return $this->sendNotOk('The Customer has already exists. Please Contact cutsomer care', '304');
