@@ -492,6 +492,7 @@ Route::prefix('admin')->group( function () {
     Route::get('service-provider/{id}', 'ServiceProviderController@adminViewServiceProvider');
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
+    Route::post('allowfreesession/{service_provider_id}', 'ServiceProviderController@allowfreesession');
     Route::post('delete-service-provider/{id}', 'ServiceProviderController@adminDeleteServiceProvider');
     Route::get('service-provider/slots/{id}', 'ServiceProviderSlotController@adminServiceProviderSlots');
      Route::get('adminServiceProvidersubscription/slots/{id}', 'ServiceProviderSlotController@adminServiceProvidersubscription');
