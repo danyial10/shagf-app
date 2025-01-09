@@ -28,6 +28,7 @@ use App\Order_item;
 use App\ServiceProviderGoal;
 use App\Cake;
 use App\ServiceProviderSlot;
+use App\ServiceProviderProfile;
 use App\Subscription;
 use App\Device_token;
 
@@ -523,98 +524,6 @@ class ServiceProviderController extends ApiBaseController
         ];
     }
 
-    public function adminUpdateServiceProvider1($id, Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'name' => 'required',
-            'name_ar' => 'required',
-            'email' => [
-                'required'
-            ],
-            'mobileno' => [
-                'required',
-                'digits_between:8,10'
-            ],
-            'country_code_id' => 'required',
-            'type' => 'required',
-            'category' => 'required',
-            'nationality_id' => 'required',
-            'image' => 'required',
-            'gender' => 'required',
-            'longitude' => 'required',
-            'latitude' => 'required',
-            'capacity' => 'capacity',
-            'goals'   => 'required|array|min:1',
-
-        ]);
-
-        if ($validator->fails()) {
-            return $this->sendError('Validation Failed', $validator->messages());
-        }
-        
-        if($request->status == 'inactive') {
-            $session_count = ServiceProviderSlot::
-                where('service_provider_id', $id)
-                ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-                ->count();
-            $sales_count = Order::where('service_provider_id', $id)
-                ->where('order_status_id', 1)
-                ->count();
-            
-            if($session_count > 0) {
-                return  $this->sendNotOk('Trainer have assigned slots','305');
-            }
-            if($sales_count > 0) {
-                return  $this->sendNotOk('Trainer have assigned packages','305');
-            }
-                
-        }
-
-        $service_provider = User::findOrFail($id);
-        $service_provider->mobileno = $request->get('mobileno');
-        $service_provider->email = $request->get('email');
-        $service_provider->country_code_id = $request->get('country_code_id');
-        $service_provider->type = 7;
-        $service_provider->password= bcrypt(md5($request->password));
-        $service_provider->status = $request->status;
-        $service_provider->save();
-
-        $service_provider->serviceProviderProfile()->update([
-            'name' => $request->get('name'),
-            'name_ar' => $request->get('name_ar'),
-            'email' => $request->get('email'),
-           'designation' => '',
-           'description' => $request->get('description'),
-           'type' => $request->get('type'),
-           'gender' => $request->get('gender'),
-           'photo' => $request->get('image'),
-           'govt_id' => $request->get('govt_id'),
-           'dob' => $request->get('dob'),
-           'country_code_id' => $request->get('nationality_id'),
-           'address' => $request->get('address'),
-           'category' => $request->get('category'),
-            'latitude' => $request->get('latitude'),
-            'longitude' => $request->get('longitude'),
-            'capacity' => $request->get('capacity'),
-        ]);
-
-        $goals = $request->get('goals'); // Get goals from request
-        if (is_array($goals)) {
-            foreach ($goals as $goal) {
-                $userGoal = new ServiceProviderGoal();
-                $userGoal->goal_id = $goal;
-                $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
-                $userGoal->save();
-            }
-        }
-
-        if (!$service_provider) {
-            return  $this->sendNotOk('Service provider not updated','305');
-        }
-        return  $this->sendOk($service_provider,'service provider updated successfully','304');
-
-    }
-
     public function adminUpdateServiceProvider($id, Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -727,6 +636,27 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendNotOk('We Cannot Process Your Request', '308');
     }
+
+    public function allowfreesession(Request $request, $service_provider_id)
+    {
+        $validator = Validator::make($request->all(), [
+            'allow_free_session' => 'in:active,inactive',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        $tariner = ServiceProviderProfile::where('service_provider_id',$service_provider_id)->first();
+
+        $tariner->allow_free_session = $request->allow_free_session;
+ 
+        if ($tariner->save()) {
+            return $this->sendOk($tariner, 'Allow Free Session Updated Successfully', '309');
+        }
+
+        return $this->sendNotOk('We Cannot Process Your Request', '308');
+    }
+    
     public function adminDeleteServiceProvider($id)
     {
         $doctor = User::findOrFail($id);

@@ -112,7 +112,7 @@ class UserAccountController extends ApiBaseController
             $user = User::where('mobileno', $mobileno)
                 ->where('country_code_id', $request->country_code_id)
                 ->where('type', 6)
-                ->where('status', '<>','deleted')
+                // ->where('status', '<>','deleted')
                 ->where('status', '<>','unverified')
                 ->first();
             
@@ -123,9 +123,10 @@ class UserAccountController extends ApiBaseController
            //$credentials = $request->only('mobileno', 'password');
             
         }
-        
+
         if(!$user){
             $berror2 = $this->getTranslations($page_id = 'page2', $label = 'berror2', $lang);
+
             return  $this->sendNotOk($berror2,'309');
            }
         if($user->type != '6'){
@@ -146,9 +147,8 @@ class UserAccountController extends ApiBaseController
        }
 
        else if($user->status == 'deleted'){
-          return  $this->sendNotOk('Your account has been disbaled. Please contact customer care','305');
+          return  $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery','305');
        }
-      
       $credentials['type']=6;
       
       Log::info('jwt cred array ', [$credentials]);
@@ -2108,23 +2108,38 @@ public function userArea($user_id){
             $unverified_user->delete();
         }
 
-        $userExist = User::where(function($query) use ($request, $mobileno) {
-            $query->where('email', $request->email)
-                  ->orWhere('mobileno', $mobileno);
-        })
-        ->where('status', '<>', 'deleted')
-        ->first();
+        $existingUser = User::where('mobileno', $request->mobileno)->where('email',$request->email)->first();
 
-        if ($userExist) {
-            
-            if ($userExist->mobileno == $mobileno) {
-                return $this->sendNotOk('Mobile number already registered. Please Login.',108);
-            } else if ($userExist->email == $request->email) {
-                return $this->sendNotOk('Email already registered. Please Login.',108);
+        if ($existingUser) {
+            if ($existingUser->status === 'active') {
+                return $this->sendNotOk('The Customer has already exists.', '304');
             }
+            else if ($existingUser->status === 'deleted') {
+                return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '304');
+            } 
+            else
+            {
+                return $this->sendNotOk('The Customer has already exists. Please Contact cutsomer care', '304');
+            }
+        }
+
+        // $userExist = User::where(function($query) use ($request, $mobileno) {
+        //     $query->where('email', $request->email)
+        //           ->orWhere('mobileno', $mobileno);
+        // })
+        // ->where('status', '<>', 'deleted')
+        // ->first();
+
+        // if ($userExist) {
+            
+        //     if ($userExist->mobileno == $mobileno) {
+        //         return $this->sendNotOk('Mobile number already registered. Please Login.',108);
+        //     } else if ($userExist->email == $request->email) {
+        //         return $this->sendNotOk('Email already registered. Please Login.',108);
+        //     }
                 
             
-        }
+        // }
         $referral_code=$request->referral_code;
         if( $referral_code){
             $referral_checks=User_profile::where('referral_code', $referral_code)->first();
@@ -2134,15 +2149,7 @@ public function userArea($user_id){
             }
         }
 
-        $existingUser = User::where('mobileno', $request->mobileno)->first();
-
-        if ($existingUser) {
-            if ($existingUser->status === 'active') {
-                return $this->sendNotOk('The Customer has already exists.', '304');
-            } else {
-                return $this->sendNotOk('The Customer has already exists but is disabled.', '304');
-            }
-        }
+        
         
         $user= new User;
         $user->mobileno=$mobileno;
