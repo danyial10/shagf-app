@@ -2108,7 +2108,7 @@ public function userArea($user_id){
         //     $unverified_user->delete();
         // }
 
-        $existingUser = User::where('mobileno', $request->mobileno)->where('email',$request->email)->first();
+        $existingUser = User::where('mobileno', $request->mobileno)->first();
 
         if ($existingUser) {
             if ($existingUser->status === 'active') {
