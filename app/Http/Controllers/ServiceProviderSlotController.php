@@ -161,9 +161,11 @@ class ServiceProviderSlotController extends ApiBaseController
             $trainer_name =  $slot['serviceProvider']['serviceProviderProfile']['name'];
             
             $customer_name = $customer['userprofile']['name'];
+            $dob = $customer['userprofile']['dob'];
             $date = $slot->date;
             $time = $slot->time;
             $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_phone = "+966 55 130 9323";
             
             // if($customer['userprofile']['language'] == 'ar') {
             //     $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
@@ -177,7 +179,8 @@ class ServiceProviderSlotController extends ApiBaseController
             if ($customer['userprofile']['language'] == 'ar') {
                 // Set Arabic package name
                 $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
-
+                $expiry_date = $data['order']['expiry_date'];
+                $purchase_date = $data['order']['date_of_purchase'];
                 // Fetch the Arabic message dynamically using the getTranslation function
                 $message = getTranslation(
                     'scheduled_message',  // Translation key
@@ -187,13 +190,51 @@ class ServiceProviderSlotController extends ApiBaseController
                         'trainer_name'  => $trainer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'package_name'  => $package_name
+                        'package_name'  => $package_name,
+                        'dob'=>$dob,
+                        'expiry_date'=>$expiry_date,
+                        'date_of_purchase'=> $purchase_date,
+                        'customer_care_phone'=> $customer_care_phone,
                     ]
                 );
+
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
+                    );
+
             } else {
                 // Set English package name
                 $package_name = $slot['order']['orderitems'][0]['product']['title'];
-
+                $expiry_date = $data['order']['expiry_date'];
+                $purchase_date = $data['order']['date_of_purchase'];
                 // Fetch the English message dynamically using the getTranslation function
                 $message = getTranslation(
                     'scheduled_message',  // Translation key
@@ -203,9 +244,45 @@ class ServiceProviderSlotController extends ApiBaseController
                         'trainer_name'  => $trainer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'package_name'  => $package_name
+                        'package_name'  => $package_name,
+                        'dob'=>$dob,
+                        'expiry_date'=>$expiry_date,
+                        'date_of_purchase'=> $purchase_date,
+                        'customer_care_phone'=> $customer_care_phone,
                     ]
                 );
+
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
+                    );
             }
             // $sendData['sms'] = true;
             // $sendData['email'] = true;
@@ -253,6 +330,8 @@ class ServiceProviderSlotController extends ApiBaseController
             if ($slot['serviceProvider']['serviceProviderProfile']['language'] == 'ar') 
             {
                 $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
+                $expiry_date = $data['order']['expiry_date'];
+                $purchase_date = $data['order']['date_of_purchase'];
                 
                     // Fetch Arabic message dynamically
                     $messageTrainer = getTranslation(
@@ -263,13 +342,51 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_name' => $customer_name,
                             'date'          => $date,
                             'time'          => $time,
-                            'package_name'  => $package_name
+                            'package_name'  => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+
+                    $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $messageTrainer
                     );
             } 
             else 
             {
                 $package_name = $slot['order']['orderitems'][0]['product']['title'];
+                $expiry_date = $data['order']['expiry_date'];
+                $purchase_date = $data['order']['date_of_purchase'];
                     
                     // Fetch English message dynamically
                 $messageTrainer = getTranslation(
@@ -280,9 +397,46 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_name' => $customer_name,
                             'date'          => $date,
                             'time'          => $time,
-                            'package_name'  => $package_name
+                            'package_name'  => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
+
+                $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $messageTrainer
+                    );
+
             }
 
             $sendDataTrainer['message'] = $messageTrainer;
@@ -416,6 +570,7 @@ class ServiceProviderSlotController extends ApiBaseController
             }
             
             $customer_name = $data['customer']['userprofile']['name'];
+            $dob = $data['customer']['userprofile'][''];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
@@ -423,6 +578,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $new_date_time = $date . '/' . $time;
             
             $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_phone = "+966 55 130 9323";
 
             
            //  if($current_trainer_id == $request->trainer_id) {
@@ -460,6 +616,8 @@ class ServiceProviderSlotController extends ApiBaseController
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     // Set Arabic package name
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                    $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
 
                     // Fetch the Arabic message dynamically
                     $message = getTranslation(
@@ -471,12 +629,45 @@ class ServiceProviderSlotController extends ApiBaseController
                             'old_date_time' => $old_date_time,
                             'new_date_time' => $new_date_time,
                             'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
+                            'customer_care_email' => $customer_care_email,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+                     $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{old_date_time}", 
+                            "{new_date_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $old_date_time, 
+                            $new_date_time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone
+                        ],
+                        $message
                     );
                 } else {
                     // Set English package name
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                    $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
 
                     // Fetch the English message dynamically
                     $message = getTranslation(
@@ -488,8 +679,40 @@ class ServiceProviderSlotController extends ApiBaseController
                             'old_date_time' => $old_date_time,
                             'new_date_time' => $new_date_time,
                             'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
+                            'customer_care_email' => $customer_care_email,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+
+                     $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{old_date_time}", 
+                            "{new_date_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $old_date_time, 
+                            $new_date_time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone
+                        ],
+                        $message
                     );
                 }
             } else {
@@ -500,6 +723,8 @@ class ServiceProviderSlotController extends ApiBaseController
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     // Set Arabic package name (new date-time)
                     $package_name = $new_date_time;
+                    $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
 
                     // Fetch the Arabic message dynamically
                     $message = getTranslation(
@@ -509,8 +734,39 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_name' => $customer_name,
                             'trainer_name'  => $trainer_name,
                             'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
+                            'customer_care_email' => $customer_care_email,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+                     $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{old_date_time}", 
+                            "{new_date_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $old_date_time, 
+                            $new_date_time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone
+                        ],
+                        $message
                     );
                 } else {
                     // Fetch the English message dynamically
@@ -521,8 +777,39 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_name' => $customer_name,
                             'trainer_name'  => $trainer_name,
                             'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
+                            'customer_care_email' => $customer_care_email,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+                     $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{old_date_time}", 
+                            "{new_date_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $old_date_time, 
+                            $new_date_time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone
+                        ],
+                        $message
                     );
                 }
             }
@@ -572,6 +859,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                    $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $messageTrainer = getTranslation(
                         'trainer_rescheduled_message', // Translation key for Arabic message
                         'ar', // Arabic language
@@ -581,11 +870,43 @@ class ServiceProviderSlotController extends ApiBaseController
                             'old_date_time' => $old_date_time,
                             'new_date_time' => $new_date_time,
                             'package_name' => $package_name,
-                            'date' => $date,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+                     $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{old_date_time}", 
+                            "{new_date_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $old_date_time, 
+                            $new_date_time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone
+                        ],
+                        $messageTrainer
                     );
                 } else {
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                    $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $messageTrainer = getTranslation(
                         'trainer_rescheduled_message', // Translation key for English message
                         'en', // English language
@@ -595,7 +916,38 @@ class ServiceProviderSlotController extends ApiBaseController
                             'old_date_time' => $old_date_time,
                             'new_date_time' => $new_date_time,
                             'package_name' => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+                     $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{old_date_time}", 
+                            "{new_date_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $old_date_time, 
+                            $new_date_time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone
+                        ],
+                        $messageTrainer
                     );
                 }
                 
@@ -704,10 +1056,12 @@ class ServiceProviderSlotController extends ApiBaseController
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
             
             $customer_name = $data['customer']['userprofile']['name'];
+            $dob = $data['customer']['userprofile']['dob'];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
             $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_phone = "+966 55 130 9323";
             
             // if($data['customer']['userprofile']['language'] == 'ar') {
             //     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
@@ -721,6 +1075,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
             if ($data['customer']['userprofile']['language'] == 'ar') {
                 $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                $expiry_date = $data['order']['expiry_date'];
+                $purchase_date = $data['order']['date_of_purchase'];
 
                 // Fetch Arabic message dynamically
                 $message = getTranslation(
@@ -731,11 +1087,51 @@ class ServiceProviderSlotController extends ApiBaseController
                         'trainer_name'  => $trainer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'customer_care_email' => $customer_care_email
+                        'customer_care_email' => $customer_care_email,
+                        'dob'=>$dob,
+                        'expiry_date'=>$expiry_date,
+                        'date_of_purchase'=> $purchase_date,
+                        'customer_care_phone'=> $customer_care_phone,
                     ]
                 );
+
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
+                    );
+
+
             } else {
                 $package_name = $data['order']['orderitems'][0]['product']['title'];
+                 $expiry_date = $data['order']['expiry_date'];
+                $purchase_date = $data['order']['date_of_purchase'];
 
                 // Fetch English message dynamically
                 $message = getTranslation(
@@ -746,9 +1142,45 @@ class ServiceProviderSlotController extends ApiBaseController
                         'trainer_name'  => $trainer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'customer_care_email' => $customer_care_email
+                        'customer_care_email' => $customer_care_email,
+                        'dob'=>$dob,
+                        'expiry_date'=>$expiry_date,
+                        'date_of_purchase'=> $purchase_date,
+                        'customer_care_phone'=> $customer_care_phone,
                     ]
                 );
+
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
+                    );
             }
             
         
@@ -790,9 +1222,45 @@ class ServiceProviderSlotController extends ApiBaseController
                         'customer_name' => $customer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'package_name'  => $package_name
+                        'package_name'  => $package_name,
+                        'customer_care_email' => $customer_care_email,
+                        'dob'=>$dob,
+                        'expiry_date'=>$expiry_date,
+                        'date_of_purchase'=> $purchase_date,
+                        'customer_care_phone'=> $customer_care_phone,
                     ]
                 );
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
+                    );
             } else {
                 $package_name = $data['order']['orderitems'][0]['product']['title'];
                 $messageTrainer = getTranslation(
@@ -803,9 +1271,46 @@ class ServiceProviderSlotController extends ApiBaseController
                         'customer_name' => $customer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'package_name'  => $package_name
+                        'package_name'  => $package_name,
+                        'customer_care_email' => $customer_care_email,
+                        'dob'=>$dob,
+                        'expiry_date'=>$expiry_date,
+                        'date_of_purchase'=> $purchase_date,
+                        'customer_care_phone'=> $customer_care_phone,
                     ]
                 );
+
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
+                    );
             }
             
             $sendDataTrainer['message'] = $messageTrainer;
@@ -863,10 +1368,12 @@ class ServiceProviderSlotController extends ApiBaseController
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
             
             $customer_name = $data['customer']['userprofile']['name'];
+            $dob = $data['customer']['userprofile']['dob'];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
             $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_phone = "+966 55 130 9323";
             
             // if($data['customer']['userprofile']['language'] == 'ar') {
             //     $message = "مرحبًا " . $customer_name . "، شكرًا لتأكيدك الجلسة التي قدمها " . $trainer_name . " في " . $date . " و " . $time . ". لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email . ".";
@@ -885,9 +1392,37 @@ class ServiceProviderSlotController extends ApiBaseController
                         'trainer_name'  => $trainer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'customer_care_email' => $customer_care_email
+                        'customer_care_email' => $customer_care_email,
+
                     ]
                 );
+
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            
+                        ],
+                        $message
+                    );
+
             } else {
                 // Fetch English message dynamically
                 $message = getTranslation(
@@ -901,6 +1436,32 @@ class ServiceProviderSlotController extends ApiBaseController
                         'customer_care_email' => $customer_care_email
                     ]
                 );
+
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            
+                        ],
+                        $message
+                    );
             }
             
         
@@ -940,6 +1501,31 @@ class ServiceProviderSlotController extends ApiBaseController
                         'customer_care_email' => $customer_care_email
                     ]
                 );
+
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            
+                        ],
+                        $message
+                    );
+
             } else {
                 $messageTrainer = getTranslation(
                     'trainer_confirmation_message', // English translation key
@@ -952,6 +1538,30 @@ class ServiceProviderSlotController extends ApiBaseController
                         'customer_care_email' => $customer_care_email
                     ]
                 );
+
+                $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            
+                        ],
+                        $messageTrainer
+                    );
             }
 
             
@@ -1018,6 +1628,27 @@ class ServiceProviderSlotController extends ApiBaseController
                         'time'          => $time,
                     ]
                 );
+                $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            
+                        ],
+                        $messageTrainer
+                    );
             } else {
                 $messageTrainer = getTranslation(
                     'trainer_rejection_message', // English translation key
@@ -1029,6 +1660,29 @@ class ServiceProviderSlotController extends ApiBaseController
                         'time'          => $time,
                     ]
                 );
+                $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            
+                        ],
+                        $messageTrainer
+                    );
             }
             
             
@@ -1399,10 +2053,12 @@ class ServiceProviderSlotController extends ApiBaseController
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
             
             $customer_name = $data['customer']['userprofile']['name'];
+            $dob = $data['customer']['userprofile']['dob'];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
             $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_phone = "+966 55 130 9323";
             $sendData['subject'] = "Shagf - Session status updated";
             
             // if($request->status == 'enroute') {
@@ -1421,6 +2077,8 @@ class ServiceProviderSlotController extends ApiBaseController
             if($request->status == 'enroute') {
                 if($data['customer']['userprofile']['language'] == 'ar') {
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                    $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $message = getTranslation(
                         'admin_customer_session_notification', // Translation key for Arabic message
                         'ar', // Arabic language
@@ -1431,10 +2089,47 @@ class ServiceProviderSlotController extends ApiBaseController
                             'time' => $time,
                             'package_name' => $package_name,
                             'customer_care_email' => $customer_care_email,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
                     );
                 } else {
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                    $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $message = getTranslation(
                         'admin_customer_session_notification', // Translation key for English message
                         'en', // English language
@@ -1445,7 +2140,42 @@ class ServiceProviderSlotController extends ApiBaseController
                             'time' => $time,
                             'package_name' => $package_name,
                             'customer_care_email' => $customer_care_email,
+                             'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
                     );
                 }
             }
@@ -1483,6 +2213,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $message = getTranslation(
                         'admin_scheduled_message', // Translation key for Arabic message
                         'ar', // Arabic language
@@ -1493,10 +2225,49 @@ class ServiceProviderSlotController extends ApiBaseController
                             'date' => $date,
                             'time' => $time,
                             'customer_care_email' => $customer_care_email,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
+                    );
+
                 } else {
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $message = getTranslation(
                         'admin_scheduled_message', // Translation key for English message
                         'en', // English language
@@ -1507,12 +2278,50 @@ class ServiceProviderSlotController extends ApiBaseController
                             'date' => $date,
                             'time' => $time,
                             'customer_care_email' => $customer_care_email,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
                     );
                 }
 
                 if ($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $messageTrainer = getTranslation(
                         'admin_trainer_messages', // Translation key for Arabic message
                         'ar', // Arabic language
@@ -1522,10 +2331,49 @@ class ServiceProviderSlotController extends ApiBaseController
                             'date' => $date,
                             'time' => $time,
                             'package_name' => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
+
+                    $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $messageTrainer
+                    );
+
                 } else {
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $messageTrainer = getTranslation(
                         'admin_trainer_messages', // Translation key for English message
                         'en', // English language
@@ -1535,7 +2383,43 @@ class ServiceProviderSlotController extends ApiBaseController
                             'date' => $date,
                             'time' => $time,
                             'package_name' => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+
+                    $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $messageTrainer
                     );
                 }
 
@@ -1558,6 +2442,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $message = getTranslation(
                         'admin_customer_session_confirmation', // Translation key for Arabic message
                         'ar', // Arabic language
@@ -1568,10 +2454,49 @@ class ServiceProviderSlotController extends ApiBaseController
                             'time' => $time,
                             'customer_care_email' => $customer_care_email,
                             'package_name' => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
+                    );
+
                 } else {
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $message = getTranslation(
                         'admin_customer_session_confirmation', // Translation key for English message
                         'en', // English language
@@ -1582,7 +2507,43 @@ class ServiceProviderSlotController extends ApiBaseController
                             'time' => $time,
                             'customer_care_email' => $customer_care_email,
                             'package_name' => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
                     );
                 }
 
@@ -1624,6 +2585,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $message = getTranslation(
                         'admin_customer_session_cancelled', // Translation key for Arabic message
                         'ar', // Arabic language
@@ -1634,10 +2597,49 @@ class ServiceProviderSlotController extends ApiBaseController
                             'time' => $time,
                             'customer_care_email' => $customer_care_email,
                             'package_name' => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
+                    );
+
                 } else {
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $message = getTranslation(
                         'admin_customer_session_cancelled', // Translation key for English message
                         'en', // English language
@@ -1648,12 +2650,50 @@ class ServiceProviderSlotController extends ApiBaseController
                             'time' => $time,
                             'customer_care_email' => $customer_care_email,
                             'package_name' => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
                     );
                 }
 
                 if ($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $messageTrainer = getTranslation(
                         'admin_trainer_session_cancelled', // Translation key for Arabic message
                         'ar', // Arabic language
@@ -1663,10 +2703,49 @@ class ServiceProviderSlotController extends ApiBaseController
                             'date' => $date,
                             'time' => $time,
                             'package_name' => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
+
+                    $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $messageTrainer
+                    );
+
                 } else {
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $messageTrainer = getTranslation(
                         'admin_trainer_session_cancelled', // Translation key for English message
                         'en', // English language
@@ -1676,7 +2755,43 @@ class ServiceProviderSlotController extends ApiBaseController
                             'date' => $date,
                             'time' => $time,
                             'package_name' => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+
+                    $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $messageTrainer
                     );
                 }
 
@@ -1699,6 +2814,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $message = getTranslation(
                         'admin_customer_session_successful', // Translation key for Arabic message
                         'ar', // Arabic language
@@ -1709,10 +2826,48 @@ class ServiceProviderSlotController extends ApiBaseController
                             'time' => $time,
                             'customer_care_email' => $customer_care_email,
                             'package_name' => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
                     );
                 } else {
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $message = getTranslation(
                         'admin_customer_session_successful', // Translation key for English message
                         'en', // English language
@@ -1723,7 +2878,43 @@ class ServiceProviderSlotController extends ApiBaseController
                             'time' => $time,
                             'customer_care_email' => $customer_care_email,
                             'package_name' => $package_name,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
+                    );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
                     );
                 }
 
@@ -1869,6 +3060,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
             
             $customer_name = $data['customer']['userprofile']['name'];
+            $dob = $data['customer']['userprofile']['dob'];
+
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
@@ -1877,6 +3070,7 @@ class ServiceProviderSlotController extends ApiBaseController
              
             
             $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_phone = "+966 55 130 9323";
 
             
            //  if($current_trainer_id == $request->trainer_id) {
@@ -1915,6 +3109,8 @@ class ServiceProviderSlotController extends ApiBaseController
                    
                     // Set Arabic package name
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     
                     // Fetch the Arabic message dynamically
                     $message = getTranslation(
@@ -1926,30 +3122,99 @@ class ServiceProviderSlotController extends ApiBaseController
                             'old_date_time' => $old_date_time,
                             'new_date_time' => $new_date_time,
                             'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
+                            'customer_care_email' => $customer_care_email,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
+
                         ]
                     );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{old_date_time}", 
+                            "{new_date_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $old_date_time, 
+                            $new_date_time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone
+                        ],
+                        $message
+                    );
+                  
+                     
 
                 } else {
                    
                     // Set English package name
+                   
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
-
-                    // Fetch the English message dynamically
+                    $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $message = getTranslation(
                         'admin_rescheduled_session',  // Translation key for English message
                         'en',  // English language
                         [
                             'customer_name' => $customer_name,
                             'trainer_name'  => $trainer_name,
-                             'old_date_time' => $old_date_time,
+                            'old_date_time' => $old_date_time,
                             'new_date_time' => $new_date_time,
                             'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
+                            'customer_care_email' => $customer_care_email,
+                            'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
-                }
 
+                     $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{old_date_time}", 
+                            "{new_date_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $old_date_time, 
+                            $new_date_time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
+                    );
+
+
+                }
             } else {
                 // Set subject for the email
                 $sendData['subject'] = "Shagf - Trainer and schedule updated";
@@ -1960,6 +3225,8 @@ class ServiceProviderSlotController extends ApiBaseController
                     
                     // Set Arabic package name (new date-time)
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                    
                     // Fetch the Arabic message dynamically
                     $message = getTranslation(
@@ -1971,12 +3238,51 @@ class ServiceProviderSlotController extends ApiBaseController
                             'date' => $date,
                             'time' => $time,
                             'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
+                            'customer_care_email' => $customer_care_email,
+                             'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
+                    );
+                    
                     
                 } else {
                      $package_name = $data['order']['orderitems'][0]['product']['title'];
+                      $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                       
                     // Fetch the English message dynamically
                     $message = getTranslation(
@@ -1988,8 +3294,41 @@ class ServiceProviderSlotController extends ApiBaseController
                             'date' => $date,
                             'time' => $time,
                             'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email
+                            'customer_care_email' => $customer_care_email,
+                            'customer_care_phone' => $customer_care_phone,
                         ]
+                    );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob,
+                            $package_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $message
                     );
                     
                 }
@@ -2036,6 +3375,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     $messageTrainer = getTranslation(
                         'admin_trainer_rescheduled_message', // Translation key for Arabic message
                         'ar', // Arabic language
@@ -2045,10 +3386,46 @@ class ServiceProviderSlotController extends ApiBaseController
                             'old_date_time' => $old_date_time,
                             'new_date_time' => $new_date_time,
                             'package_name' => $package_name,
+                             'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
+                    $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{old_date_time}", 
+                            "{new_date_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $package_name, 
+                            $trainer_name, 
+                            $old_date_time, 
+                            $new_date_time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $messageTrainer
+                    );
+                  
+                     
                 } else {
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                     $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
+                   
                     $messageTrainer = getTranslation(
                         'admin_trainer_rescheduled_message', // Translation key for English message
                         'en', // English language
@@ -2058,8 +3435,56 @@ class ServiceProviderSlotController extends ApiBaseController
                             'old_date_time' => $old_date_time,
                             'new_date_time' => $new_date_time,
                             'package_name' => $package_name,
+                             'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
+
+                    $messageTrainer = getTranslation(
+                        'admin_trainer_rescheduled_message', // Translation key for Arabic message
+                        'ar', // Arabic language
+                        [
+                            'trainer_name' => $trainer_name,
+                            'customer_name' => $customer_name,
+                            'old_date_time' => $old_date_time,
+                            'new_date_time' => $new_date_time,
+                            'package_name' => $package_name,
+                             'dob'=>$dob,
+                            'expiry_date'=>$expiry_date,
+                            'date_of_purchase'=> $purchase_date,
+                            'customer_care_phone'=> $customer_care_phone,
+                        ]
+                    );
+                    $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}",  // Placeholder for customer_dob
+                            "{package_name}", 
+                            "{trainer_name}", 
+                            "{old_date_time}", 
+                            "{new_date_time}", 
+                            "{customer_care_email}", 
+                            "{package_expiry_date}", 
+                            "{package_start_date}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name, 
+                            $dob,
+                            $package_name, 
+                            $trainer_name, 
+                            $old_date_time, 
+                            $new_date_time, 
+                            $customer_care_email, 
+                            $expiry_date, 
+                            $purchase_date,
+                            $customer_care_phone,
+                        ],
+                        $messageTrainer
+                    );
+                     
                 }
                  
                 $sendDataTrainer['message'] = $messageTrainer;
@@ -2445,6 +3870,31 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_care_email' => $customer_care_email,
                         ]
                     );
+
+                     $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                        
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                           
+                        ],
+                        $message
+                    );
+
                 } else {
                     // Get English message content using translation function
                     $message = getTranslation(
@@ -2457,6 +3907,30 @@ class ServiceProviderSlotController extends ApiBaseController
                             'time' => $time,
                             'customer_care_email' => $customer_care_email,
                         ]
+                    );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                        
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                           
+                        ],
+                        $message
                     );
                 }
                 
@@ -2488,6 +3962,31 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_care_email' => $customer_care_email,
                         ]
                     );
+                     $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{trainer_phone}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                        
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $trainer_phone, 
+                           
+                        ],
+                        $message
+                    );
                 } else {
                     // Get English message content using translation function
                     $message = getTranslation(
@@ -2501,6 +4000,32 @@ class ServiceProviderSlotController extends ApiBaseController
                             'time' => $time,
                             'customer_care_email' => $customer_care_email,
                         ]
+                    );
+
+                    $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{trainer_phone}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                        
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            $trainer_phone, 
+                           
+                        ],
+                        $message
                     );
                 }
                 
@@ -2529,6 +4054,29 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_care_email' => $customer_care_email,
                         ]
                     );
+                     $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                        
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                           
+                        ],
+                        $message
+                    );
                 } else {
                     // Get English message content using translation function
                     $message = getTranslation(
@@ -2542,6 +4090,32 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_care_email' => $customer_care_email,
                         ]
                     );
+
+                     $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                        
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                           
+                        ],
+                        $message
+                    );
+
+
                 }
                 
                 $sendData['subject'] = "Shagf - Trainer completed session";
