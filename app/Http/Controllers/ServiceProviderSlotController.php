@@ -649,7 +649,7 @@ class ServiceProviderSlotController extends ApiBaseController
                             "{trainer_name}", 
                             "{old_date_time}", 
                             "{session_schedule_date}", 
-                            "{session_delivery_date}"
+                            "{session_delivery_date}",
                             "{customer_care_email}", 
                             "{package_expiry_date}", 
                             "{package_start_date}",
@@ -702,7 +702,7 @@ class ServiceProviderSlotController extends ApiBaseController
                             "{trainer_name}", 
                             "{old_date_time}", 
                             "{session_schedule_date}",
-                            "{session_delivery_date}" 
+                            "{session_delivery_date}", 
                             "{customer_care_email}", 
                             "{package_expiry_date}", 
                             "{package_start_date}",
@@ -758,7 +758,7 @@ class ServiceProviderSlotController extends ApiBaseController
                             "{trainer_name}", 
                             "{old_date_time}", 
                            "{session_schedule_date}", 
-                           "{session_delivery_date}"
+                           "{session_delivery_date}",
                             "{customer_care_email}", 
                             "{package_expiry_date}", 
                             "{package_start_date}",
@@ -3148,7 +3148,8 @@ class ServiceProviderSlotController extends ApiBaseController
                             "{package_name}", 
                             "{trainer_name}", 
                             "{old_date_time}", 
-                            "{session_schedule_date}/{session_delivery_date}",  
+                            "{session_schedule_date}", 
+                            "{session_delivery_date}" ,
                             "{customer_care_email}", 
                             "{package_expiry_date}", 
                             "{package_start_date}",
