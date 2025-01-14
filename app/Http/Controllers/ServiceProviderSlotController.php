@@ -1419,7 +1419,6 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             $customer_name, 
                             $dob, 
-                            $package_name, 
                             $trainer_name, 
                             $date, 
                             $time, 
@@ -1459,7 +1458,6 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             $customer_name, 
                             $dob, 
-                            $package_name, 
                             $trainer_name, 
                             $date, 
                             $time, 
@@ -1679,8 +1677,7 @@ class ServiceProviderSlotController extends ApiBaseController
                             $customer_name, 
                             $trainer_name, 
                             $date, 
-                            $time, 
-                            $customer_care_email, 
+                            $time,  
                             
                         ],
                         $messageTrainer
