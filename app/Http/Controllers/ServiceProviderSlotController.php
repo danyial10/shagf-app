@@ -155,6 +155,12 @@ class ServiceProviderSlotController extends ApiBaseController
             
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
             
+            if (empty($sendData['customer_tokens'])) {
+                // If customer tokens are not found, log the message and skip sending notification
+                Log::warning('Customer tokens not found for user ID ' . $data['customer']['id']);
+                return $this->sendOk($data, 'Session scheduled, but no customer tokens found for notification.', '302');
+            }
+
             $slot = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order.orderitems')->where('id', $request->slot_id)->first();
 
             
@@ -179,8 +185,8 @@ class ServiceProviderSlotController extends ApiBaseController
             if ($customer['userprofile']['language'] == 'ar') {
                 // Set Arabic package name
                 $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
-                $expiry_date = $data['order']['expiry_date'];
-                $purchase_date = $data['order']['date_of_purchase'];
+                $expiry_date = $slot['order']['expiry_date'];
+                $purchase_date = $slot['order']['date_of_purchase'];
                 // Fetch the Arabic message dynamically using the getTranslation function
                 $message = getTranslation(
                     'scheduled_message',  // Translation key
@@ -233,8 +239,8 @@ class ServiceProviderSlotController extends ApiBaseController
             } else {
                 // Set English package name
                 $package_name = $slot['order']['orderitems'][0]['product']['title'];
-                $expiry_date = $data['order']['expiry_date'];
-                $purchase_date = $data['order']['date_of_purchase'];
+                $expiry_date = $slot['order']['expiry_date'];
+                $purchase_date = $slot['order']['date_of_purchase'];
                 // Fetch the English message dynamically using the getTranslation function
                 $message = getTranslation(
                     'scheduled_message',  // Translation key
@@ -330,8 +336,8 @@ class ServiceProviderSlotController extends ApiBaseController
             if ($slot['serviceProvider']['serviceProviderProfile']['language'] == 'ar') 
             {
                 $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
-                $expiry_date = $data['order']['expiry_date'];
-                $purchase_date = $data['order']['date_of_purchase'];
+                $expiry_date = $slot['order']['expiry_date'];
+                $purchase_date = $slot['order']['date_of_purchase'];
                 
                     // Fetch Arabic message dynamically
                     $messageTrainer = getTranslation(
@@ -385,8 +391,8 @@ class ServiceProviderSlotController extends ApiBaseController
             else 
             {
                 $package_name = $slot['order']['orderitems'][0]['product']['title'];
-                $expiry_date = $data['order']['expiry_date'];
-                $purchase_date = $data['order']['date_of_purchase'];
+                $expiry_date = $slot['order']['expiry_date'];
+                $purchase_date = $slot['order']['date_of_purchase'];
                     
                     // Fetch English message dynamically
                 $messageTrainer = getTranslation(
@@ -1417,8 +1423,6 @@ class ServiceProviderSlotController extends ApiBaseController
                             $trainer_name, 
                             $date, 
                             $time, 
-                            $date, 
-                            $time, 
                             $customer_care_email, 
                             
                         ],
@@ -1457,8 +1461,6 @@ class ServiceProviderSlotController extends ApiBaseController
                             $dob, 
                             $package_name, 
                             $trainer_name, 
-                            $date, 
-                            $time, 
                             $date, 
                             $time, 
                             $customer_care_email, 
@@ -1524,8 +1526,6 @@ class ServiceProviderSlotController extends ApiBaseController
                             $trainer_name, 
                             $date, 
                             $time, 
-                            $date, 
-                            $time, 
                             $customer_care_email, 
                             
                         ],
@@ -1561,8 +1561,6 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             $customer_name, 
                             $trainer_name, 
-                            $date, 
-                            $time, 
                             $date, 
                             $time, 
                             $customer_care_email, 
@@ -1651,8 +1649,6 @@ class ServiceProviderSlotController extends ApiBaseController
                             $trainer_name, 
                             $date, 
                             $time, 
-                            $date, 
-                            $time, 
                             
                         ],
                         $messageTrainer
@@ -1682,8 +1678,6 @@ class ServiceProviderSlotController extends ApiBaseController
                         [
                             $customer_name, 
                             $trainer_name, 
-                            $date, 
-                            $time, 
                             $date, 
                             $time, 
                             $customer_care_email, 
