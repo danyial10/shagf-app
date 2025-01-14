@@ -570,7 +570,7 @@ class ServiceProviderSlotController extends ApiBaseController
             }
             
             $customer_name = $data['customer']['userprofile']['name'];
-            $dob = $data['customer']['userprofile'][''];
+            $dob = $data['customer']['userprofile']['dob'];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
@@ -1393,6 +1393,7 @@ class ServiceProviderSlotController extends ApiBaseController
                         'date'          => $date,
                         'time'          => $time,
                         'customer_care_email' => $customer_care_email,
+                        'dob' => $dob,
 
                     ]
                 );
@@ -1400,6 +1401,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 $message = str_replace(
                         [
                             "{customer_name}", 
+                            "{customer_dob}", 
                             "{trainer_name}", 
                             "{session_schedule_date}", 
                             "{session_schedule_time}", 
@@ -1433,13 +1435,15 @@ class ServiceProviderSlotController extends ApiBaseController
                         'trainer_name'  => $trainer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'customer_care_email' => $customer_care_email
+                        'customer_care_email' => $customer_care_email,
+                        'dob' => $dob,
                     ]
                 );
 
                 $message = str_replace(
                         [
                             "{customer_name}", 
+                            "{customer_dob}", 
                             "{trainer_name}", 
                             "{session_schedule_date}", 
                             "{session_schedule_time}", 
@@ -1498,13 +1502,15 @@ class ServiceProviderSlotController extends ApiBaseController
                         'customer_name' => $customer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'customer_care_email' => $customer_care_email
+                        'customer_care_email' => $customer_care_email,
+                        'dob' => $dob,
                     ]
                 );
 
                 $message = str_replace(
                         [
                             "{customer_name}", 
+                            "{customer_dob}", 
                             "{trainer_name}", 
                             "{session_schedule_date}", 
                             "{session_schedule_time}", 
@@ -1535,13 +1541,15 @@ class ServiceProviderSlotController extends ApiBaseController
                         'customer_name' => $customer_name,
                         'date'          => $date,
                         'time'          => $time,
-                        'customer_care_email' => $customer_care_email
+                        'customer_care_email' => $customer_care_email,
+                        'dob' => $dob,
                     ]
                 );
 
                 $messageTrainer = str_replace(
                         [
                             "{customer_name}", 
+                            "{customer_dob}", 
                             "{trainer_name}", 
                             "{session_schedule_date}", 
                             "{session_schedule_time}", 
