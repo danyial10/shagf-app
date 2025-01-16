@@ -40,7 +40,6 @@ use App\Helpers\FCM;
 use App\Helpers\TinyUrlHelper;
 
 use App\Http\Controllers\CartController as CartController;
-
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -462,7 +461,8 @@ class OrderStoreController extends ApiBaseController
                 }
                 $user->orders()->save($order);
                 $createdOrderId = $order->id;
-                $this->autoAssignTrainer($createdOrderId);
+                // $this->autoAssignTrainer($createdOrderId);
+                $this->autoAssignTrainer($createdOrderId, $request);
                 $product_item = Cake::find($order_item->cake_id);
 
                 if (!$product_item) {
@@ -674,7 +674,7 @@ class OrderStoreController extends ApiBaseController
         }
     }
 
-    public function autoAssignTrainer($orderId)
+    public function autoAssignTrainer1($orderId)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -748,7 +748,7 @@ class OrderStoreController extends ApiBaseController
             $distance = round($trainer->distance ?? 1000);
             $maxDistance = 50;
             $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
-
+            dd($locationPercentage);
             // Calculate goal match percentage based on goal matches
             $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
 
@@ -804,6 +804,130 @@ class OrderStoreController extends ApiBaseController
             $order = Order::find($orderId);
             if ($order) {
                 // Ensure the goal_percentage is being updated properly
+                $order->service_provider_id = $bestTrainer->service_provider_id;
+                $order->location_percentage = $bestTrainer->location_percentage;
+                $order->goal_percentage = $bestTrainer->goal_percentage;
+                $order->age_percentage = $bestTrainer->age_percentage;
+                $order->capacity_percentage = $bestTrainer->capacity_percentage;
+                $order->save();
+            }
+
+            return response()->json([
+                'message' => 'Trainer assigned successfully!',
+                'order' => $order,
+                'trainer' => $bestTrainer,
+            ], 200);
+        }
+
+        return response()->json(['message' => 'No suitable trainers found.'], 404);
+    }
+
+    public function autoAssignTrainer($orderId, Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Fetch all addresses for the user
+        $userAddresses = User_address::where('user_id', $user->id)->get();
+
+        if ($userAddresses->isEmpty()) {
+            return response()->json(['message' => 'User has no registered addresses.'], 404);
+        }
+
+        // Use the selected address (from the request) or the first address as default
+        $addressId = $request->get('address_id', $userAddresses->first()->id);
+
+        // Find the selected address
+        $selectedAddress = $userAddresses->firstWhere('id', $addressId);
+
+        if (!$selectedAddress) {
+            return response()->json(['message' => 'Invalid or missing address.'], 400);
+        }
+
+        if (!$selectedAddress) {
+            return response()->json(['message' => 'Invalid address selected.'], 400);
+        }
+
+        $userLat = $selectedAddress->latitude;
+        $userLng = $selectedAddress->longitude;
+        $userAge = \Carbon\Carbon::parse($user->dob)->age;
+
+        // Rest of your logic remains unchanged
+        $todayDate = Carbon::today()->subDays(7);
+        $nextMonthDate = Carbon::today()->addMonth()->subDays(7);
+
+        $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
+            ->select(
+                'service_provider_profiles.id',
+                'service_provider_profiles.service_provider_id',
+                'service_provider_profiles.name',
+                'service_provider_profiles.latitude',
+                'service_provider_profiles.longitude',
+                'service_provider_profiles.dob',
+                'service_provider_profiles.allow_free_session',
+                DB::raw(
+                    '(6371 * ACOS(COS(RADIANS(?)) * COS(RADIANS(service_provider_profiles.latitude)) * COS(RADIANS(service_provider_profiles.longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(service_provider_profiles.latitude)))) AS distance'
+                )
+            )
+            ->addBinding([$userLat, $userLng, $userLat], 'select')
+            ->whereIn('allow_free_session', ['active', null])
+            ->get();
+
+        if ($trainers->isEmpty()) {
+            return response()->json(['message' => 'No trainers available.'], 404);
+        }
+
+        // Continue with trainer selection logic (unchanged)...
+        $bestTrainer = null;
+        $highestPercentage = 0;
+
+        foreach ($trainers as $trainer) {
+            // Calculate the trainer metrics (slots, goals, age, etc.)
+            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+                ->whereBetween('date', [$todayDate, $nextMonthDate])
+                ->count();
+
+            $usedSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+                ->whereBetween('date', [$todayDate, $nextMonthDate])
+                ->whereIn('status', ['scheduled', 'completed', 'confirmed', 'enroute', 'arrived', 'cancelled', 'rejected'])
+                ->count();
+
+            $remainingCapacity = $totalSlots - $usedSlots;
+
+            $trainer->total_capacity = $totalSlots;
+            $trainer->used_capacity = $usedSlots;
+            $trainer->remaining_capacity = $remainingCapacity;
+
+            $distance = round($trainer->distance ?? 1000);
+            $maxDistance = 50;
+            $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
+
+            $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
+            $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
+
+            $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
+            $goalPercentage = count($userGoals) > 0 ? round(($matchedGoals * 20) / count($userGoals), 2) : 0;
+
+            $trainerAge = $trainer->dob ? \Carbon\Carbon::parse($trainer->dob)->age : 0;
+            $ageDifference = abs($trainerAge - $userAge);
+            $agePercentage = $ageDifference <= 5 ? 15 : 0;
+
+            $capacityPercentage = $totalSlots > 0 ? round(($remainingCapacity / $totalSlots) * 15, 2) : 0;
+
+            $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
+
+            if ($totalPercentage > $highestPercentage) {
+                $highestPercentage = $totalPercentage;
+                $bestTrainer = $trainer;
+                $bestTrainer->location_percentage = $locationPercentage;
+                $bestTrainer->goal_percentage = $goalPercentage;
+                $bestTrainer->age_percentage = $agePercentage;
+                $bestTrainer->capacity_percentage = $capacityPercentage;
+            }
+        }
+
+        if ($bestTrainer) {
+            $order = Order::find($orderId);
+            if ($order) {
                 $order->service_provider_id = $bestTrainer->service_provider_id;
                 $order->location_percentage = $bestTrainer->location_percentage;
                 $order->goal_percentage = $bestTrainer->goal_percentage;
