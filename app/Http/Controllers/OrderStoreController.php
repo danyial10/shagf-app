@@ -23,6 +23,7 @@ use App\RedeemLog;
 use App\Card;
 use App\UserGoal;
 use App\ServiceProviderProfile;
+use App\ServiceProviderSlot;
 use App\ProductItemAttribute;
 use App\ProductItemAttributeValue;
 use App\PromoCode;
@@ -685,19 +686,25 @@ class OrderStoreController extends ApiBaseController
             return response()->json(['message' => 'Unauthorized'], 401);
         }
 
-        // Ensure the user has latitude and longitude
         if (!$userProfile->latitude || !$userProfile->longitude) {
             return response()->json(['message' => 'User location not set.'], 400);
         }
 
         $userLat = $userProfile->latitude;
         $userLng = $userProfile->longitude;
-
-        // Calculate user's age using Carbon
         $userAge = \Carbon\Carbon::parse($userProfile->dob)->age;
 
-        // Fetch trainers with calculated distance
-        $trainers = ServiceProviderProfile::with(['serviceProviderGoals.goal'])
+        $todayDate = Carbon::today()->subDays(7); // Start from 7 days before today
+        $nextMonthDate = Carbon::today()->addMonth()->subDays(7);
+
+        // Get the current month and year
+        $currentMonth = $todayDate->month;
+        $currentYear = $todayDate->year;
+
+        // Define the maximum distance outside the loop
+        $maxDistance = 50; // Maximum distance to consider (e.g., 50 km)
+
+        $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
             ->select(
                 'service_provider_profiles.id',
                 'service_provider_profiles.service_provider_id',
@@ -705,65 +712,107 @@ class OrderStoreController extends ApiBaseController
                 'service_provider_profiles.latitude',
                 'service_provider_profiles.longitude',
                 'service_provider_profiles.dob',
-                'service_provider_profiles.capacity',
+                'service_provider_profiles.allow_free_session',
                 DB::raw(
                     '(6371 * ACOS(COS(RADIANS(?)) * COS(RADIANS(service_provider_profiles.latitude)) * COS(RADIANS(service_provider_profiles.longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(service_provider_profiles.latitude)))) AS distance'
                 )
             )
             ->addBinding([$userLat, $userLng, $userLat], 'select')
-            ->having('distance', '<=', 50) // Only consider trainers within 50 km
+            ->whereIn('allow_free_session', ['active', null])
             ->get();
 
         if ($trainers->isEmpty()) {
-            return response()->json(['message' => 'No trainers available within 50 km radius.'], 404);
+            return response()->json(['message' => 'No trainers available.'], 404);
         }
 
-        // Calculate compatibility score for each trainer
-        $highestScore = 0;
         $bestTrainer = null;
+        $highestPercentage = 0;
 
         foreach ($trainers as $trainer) {
-            $score = 0;
+            // Monthly slots calculation
+            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+                ->whereBetween('date', [$todayDate, $nextMonthDate])
+                ->count();
 
-            // Calculate location score (50%)
-            $locationScore = is_numeric($trainer->distance) ? abs(50 - $trainer->distance) : 0; // Fallback if distance is invalid
-            $score += $locationScore * 0.5;
+            $usedSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+                ->whereBetween('date', [$todayDate, $nextMonthDate])
+                ->whereIn('status', ['scheduled', 'completed', 'confirmed', 'enroute', 'arrived', 'cancelled', 'rejected'])
+                ->count();
 
-            // Calculate age compatibility score (15%)
-            if ($trainer->dob) {
-                $trainerAge = \Carbon\Carbon::parse($trainer->dob)->age;
-            } else {
-                $trainerAge = 0; // Fallback if dob is null
+            $remainingCapacity = $totalSlots - $usedSlots;
+
+            $trainer->total_capacity = $totalSlots;
+            $trainer->used_capacity = $usedSlots;
+            $trainer->remaining_capacity = $remainingCapacity;
+
+            $distance = round($trainer->distance ?? 1000);
+            $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
+
+            // Calculate goal match percentage based on goal matches
+            $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
+
+            $totalGoals = count($userGoals); // Only user goals are considered
+
+            // Correct calculation of matched goals
+            $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
+
+            $goalPercentage = 0;
+            if ($totalGoals > 0) {
+                $goalPercentage = ($matchedGoals * 20) / $totalGoals;
+                $goalPercentage = round($goalPercentage, 2);
             }
 
+            $trainerAge = $trainer->dob ? \Carbon\Carbon::parse($trainer->dob)->age : 0;
             $ageDifference = abs($trainerAge - $userAge);
-            $ageScore = abs(15 - $ageDifference); // Smaller age differences score higher
-            $score += $ageScore * 0.15;
+            $agePercentage = 0;
 
-            // Calculate goal matching score (20%)
-            $goalScore = ($trainer->goal && in_array($trainer->goal, $userGoals)) ? 20 : 0;
-            $score += $goalScore * 0.2;
+            $agePercentage = 0;
 
-            // Calculate availability score (15%)
-            $availabilityScore = $trainer->capacity ? 15 : 0; // Fully available trainers get full score
-            $score += $availabilityScore * 0.15;
+            // Set age percentage to 15% if age difference is small, otherwise 0%
+            if ($trainerAge >= 18 && $trainerAge <= 25) {
+                $agePercentage = $ageDifference <= 5 ? 15 : 0;
+            } elseif ($trainerAge > 25 && $trainerAge <= 30) {
+                $agePercentage = $ageDifference <= 5 ? 15 : 0;
+            } elseif ($trainerAge > 30 && $trainerAge <= 35) {
+                $agePercentage = $ageDifference <= 5 ? 15 : 0;
+            } elseif ($trainerAge > 35 && $trainerAge <= 50) {
+                $agePercentage = $ageDifference <= 5 ? 15 : 0;
+            }
 
-            // Update the highest score and best trainer
-            if ($score > $highestScore) {
-                $highestScore = $score;
+            $agePercentage = round($agePercentage, 2);
+
+            $capacityPercentage = 0;
+            if ($totalSlots > 0) {
+                $capacityPercentage = (($remainingCapacity / 100) * 15);
+            }
+
+            $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
+
+            if ($totalPercentage > $highestPercentage) {
+                $highestPercentage = $totalPercentage;
                 $bestTrainer = $trainer;
+
+                $bestTrainer->location_percentage = $locationPercentage;
+                $bestTrainer->goal_percentage = $goalPercentage;
+                $bestTrainer->age_percentage = $agePercentage;
+                $bestTrainer->capacity_percentage = $capacityPercentage;
             }
         }
-        // Assign the best trainer to the user
+
         if ($bestTrainer) {
             $order = Order::find($orderId);
             if ($order) {
+                // Ensure the goal_percentage is being updated properly
                 $order->service_provider_id = $bestTrainer->service_provider_id;
+                $order->location_percentage = $bestTrainer->location_percentage;
+                $order->goal_percentage = $bestTrainer->goal_percentage;
+                $order->age_percentage = $bestTrainer->age_percentage;
+                $order->capacity_percentage = $bestTrainer->capacity_percentage;
                 $order->save();
             }
 
             return response()->json([
-                'message' => 'Trainer assigned and free session placed successfully!',
+                'message' => 'Trainer assigned successfully!',
                 'order' => $order,
                 'trainer' => $bestTrainer,
             ], 200);

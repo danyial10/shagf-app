@@ -19,6 +19,6 @@ class ServiceProviderProfile extends Model
     }
     public function serviceProviderGoals()
     {
-        return $this->hasMany(ServiceProviderGoal::class, 'service_provider_id', 'id');
+        return $this->hasMany(ServiceProviderGoal::class, 'service_provider_id', 'service_provider_id');
     }
 }
