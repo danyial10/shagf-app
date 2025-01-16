@@ -702,7 +702,7 @@ class OrderStoreController extends ApiBaseController
         $currentYear = $todayDate->year;
 
         // Define the maximum distance outside the loop
-        $maxDistance = 50; // Maximum distance to consider (e.g., 50 km)
+         // Maximum distance to consider (e.g., 50 km)
 
         $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
             ->select(
@@ -746,6 +746,7 @@ class OrderStoreController extends ApiBaseController
             $trainer->remaining_capacity = $remainingCapacity;
 
             $distance = round($trainer->distance ?? 1000);
+            $maxDistance = $trainer->radius;
             $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
 
             // Calculate goal match percentage based on goal matches
