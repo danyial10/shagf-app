@@ -783,7 +783,7 @@ class OrderStoreController extends ApiBaseController
 
             $capacityPercentage = 0;
             if ($totalSlots > 0) {
-                $capacityPercentage = (($remainingCapacity / 100) * 15);
+                $capacityPercentage = (($remainingCapacity / $totalSlots) * 15);
             }
 
             $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
