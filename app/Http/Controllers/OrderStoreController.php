@@ -746,7 +746,7 @@ class OrderStoreController extends ApiBaseController
             $trainer->remaining_capacity = $remainingCapacity;
 
             $distance = round($trainer->distance ?? 1000);
-            $maxDistance = $trainer->radius;
+            $maxDistance = 50;
             $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
 
             // Calculate goal match percentage based on goal matches
