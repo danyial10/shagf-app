@@ -375,6 +375,7 @@ class ServiceProviderController extends ApiBaseController
             'longitude' => $request->get('longitude'),
             'capacity' => $request->get('capacity'),
             'radius' => $request->get('radius'),
+            'allow_free_session' => "active",
         ]);
 
         $quickBloxActive = SettingsModule::query()
@@ -592,7 +593,11 @@ class ServiceProviderController extends ApiBaseController
             'latitude' => $request->get('latitude'),
             'longitude' => $request->get('longitude'),
             'capacity' => $request->get('capacity'),
+<<<<<<< HEAD
             'radius' => $request->get('radius'),
+=======
+            'allow_free_session' => "active",
+>>>>>>> 7e4f8142dd76e54f4c9a11988b98e7489f586e05
         ]);
 
         // Update goals
