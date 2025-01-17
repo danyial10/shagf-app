@@ -2412,7 +2412,7 @@ public function userArea($user_id){
                     break;
                     
                 case(\App\SettingsSmsProvider::MSHASTRA):
-                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno,$request->email);
+                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno);
                     break;
             }
 
