@@ -17,10 +17,11 @@ class RegisterOtp extends Mailable
      *
      * @return void
      */
-    public function __construct($email,$six_digit_random_number)
+    public function __construct($email,$six_digit_random_number,$name)
     {
         $this->email = $email;
         $this->otp = $six_digit_random_number;
+        $this->name = $name;
 
     }
 
@@ -31,12 +32,10 @@ class RegisterOtp extends Mailable
      */
     public function build()
     {
-        $user = User::with('userprofile')->where('email', $this->email)->first();
-
-        $name = $user && $user->userprofile ? $user->userprofile->name : 'Valued User';
 
         $customer_care_email = "customercare@shagfapp.com";
         $otp=$this->otp;
+        $name = $this->name;
         $from_address = env('MAIL_FROM_ADDRESS');
         $from_name = env('MAIL_FROM_NAME');
         $subject = env('MAIL_FROM_NAME') . ' registration OTP';

@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 use App\Mail\RegisterOtp;
+use App\User;
+use App\user_profile;
 
 class MShastra
 {
@@ -50,8 +52,12 @@ class MShastra
         return $json;
     }
 
-    public function sendOtp($country_code, $mobileNumber,$email)
+    public function sendOtp($country_code, $mobileNumber)
     {
+        $user = User::where("mobileno",$mobileNumber)->first();
+        $userprofile = user_profile::where("id",$user->id)->first();
+        $email = $userprofile->email;
+        $name = $userprofile->name;
         $six_digit_random_number = mt_rand(1000, 9999);
 
         $expiryTime = date("Y-m-d H:i:s", strtotime('+1 hour', strtotime(date("Y-m-d H:i:s"))));
@@ -62,7 +68,7 @@ class MShastra
         $otplog->phone = $country_code.$mobileNumber;
         $otplog->email = $email;
         $otplog->save();
-        $mail_sent = Mail::send(new RegisterOtp($email, $six_digit_random_number));
+        $mail_sent = Mail::send(new RegisterOtp($email, $six_digit_random_number,$name,$email));
         
         $language = "en";
         //  $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
