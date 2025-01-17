@@ -4,8 +4,9 @@ namespace App\Helpers;
 use App\Otp_log;
 use App\Helpers\TranslationHelper;
 use Illuminate\Support\Facades\DB;
-
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use App\Mail\RegisterOtp;
 
 class MShastra
 {
@@ -49,7 +50,7 @@ class MShastra
         return $json;
     }
 
-    public function sendOtp($country_code, $mobileNumber)
+    public function sendOtp($country_code, $mobileNumber,$email)
     {
         $six_digit_random_number = mt_rand(1000, 9999);
 
@@ -59,8 +60,10 @@ class MShastra
         $otplog->otp = $six_digit_random_number;
         $otplog->expire_at = $expiryTime;
         $otplog->phone = $country_code.$mobileNumber;
+        $otplog->email = $email;
         $otplog->save();
-
+        $mail_sent = Mail::send(new RegisterOtp($email, $six_digit_random_number));
+        
         $language = "en";
         //  $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
         //  dd($message);
