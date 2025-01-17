@@ -70,7 +70,8 @@ class MShastra
         $user = User::where("mobileno",$mobileNumber)->first();
         $userprofile = User_profile::where("id",$user->id)->first();
         $email = $user->email;
-        $name = $userprofile->name;
+        
+        $name = $userprofile && $userprofile->name ? $userprofile->name : '';
         $six_digit_random_number = mt_rand(1000, 9999);
 
         $expiryTime = date("Y-m-d H:i:s", strtotime('+1 hour', strtotime(date("Y-m-d H:i:s"))));
