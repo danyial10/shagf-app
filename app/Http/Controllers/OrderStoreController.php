@@ -864,12 +864,15 @@ class OrderStoreController extends ApiBaseController
                 'service_provider_profiles.longitude',
                 'service_provider_profiles.dob',
                 'service_provider_profiles.allow_free_session',
+                 'service_provider_profiles.gender',
                 DB::raw(
                     '(6371 * ACOS(COS(RADIANS(?)) * COS(RADIANS(service_provider_profiles.latitude)) * COS(RADIANS(service_provider_profiles.longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(service_provider_profiles.latitude)))) AS distance'
                 )
             )
             ->addBinding([$userLat, $userLng, $userLat], 'select')
             ->where('users.status', 'active') // Ensure trainer is active
+            ->where('users.type', 7)
+            ->where('service_provider_profiles.gender', $customerGender)
             ->whereIn('allow_free_session', ['active', null])
             ->get();
 
