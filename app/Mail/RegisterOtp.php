@@ -32,7 +32,7 @@ class RegisterOtp extends Mailable
     public function build()
     {
         $user = User::with('userprofile')->where('email', $this->email)->first();
-        $name = $user->name;
+        $name = $user->userprofile->name;
         $customer_care_email = "customercare@shagfapp.com";
         $otp=$this->otp;
         $from_address = env('MAIL_FROM_ADDRESS');
