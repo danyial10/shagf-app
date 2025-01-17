@@ -2237,11 +2237,11 @@ public function userArea($user_id){
                     break;
                     
                 case(\App\SettingsSmsProvider::MSHASTRA):
-                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno);
+                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno,$request->email);
                     break;
             }
 
-            //$msg = $this->generateOtpNewRegister($mobileno,$country_codes_details->country_code,$user);
+            // $msg = $this->generateOtpNewRegister($mobileno,$country_codes_details->country_code,$user);
            // dd( $msg);
 //           if($msg['status']=="nocredit")
 //           {
@@ -2272,6 +2272,7 @@ public function userArea($user_id){
                 // $otplog->save();
 
                 // $mail_sent = Mail::send(new RegisterOtp($user->email, $six_digit_random_number));
+                // dd($mail_sent);
                     //Log::info("mail sent", [$mail_sent]);
                 } catch (\Exception $e) {
                     Log::info("mail sent", [$e->getMessage()]);  
