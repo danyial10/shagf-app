@@ -17,10 +17,10 @@ class RegisterOtp extends Mailable
      *
      * @return void
      */
-    public function __construct($email,$otp)
+    public function __construct($email,$six_digit_random_number)
     {
         $this->email = $email;
-        $this->otp = $otp;
+        $this->otp = $six_digit_random_number;
 
     }
 
