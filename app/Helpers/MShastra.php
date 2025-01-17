@@ -56,7 +56,7 @@ class MShastra
     {
         $user = User::where("mobileno",$mobileNumber)->first();
         $userprofile = User_profile::where("id",$user->id)->first();
-        $email = $userprofile->email;
+        $email = $user->email;
         $name = $userprofile->name;
         $six_digit_random_number = mt_rand(1000, 9999);
 
