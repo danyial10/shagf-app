@@ -2152,20 +2152,24 @@ public function userArea($user_id){
             }
         }
 
-        $existingUser = User::where('mobileno', $request->mobileno)->where('email',$request->email)->first();
+        $existingUser = User::whereIn('mobileno', [$request->mobileno])
+                    ->orWhereIn('email', [$request->email])
+                    ->first();;
 
         if ($existingUser) {
             if ($existingUser->status === 'active') {
                 return $this->sendNotOk('The Customer has already exists.', '304');
             }
 
-            else if ($existingUser->mobileno === $request->mobileno) {
+            if ($existingUser->mobileno === $request->mobileno) {
                 return $this->sendNotOk('This mobileno has already exists.', '304');
             }
-             else if ($existingUser->email === $request->email) {
+           
+            if ($existingUser->email === $request->email) {
+
                 return $this->sendNotOk('This email has already associated with any other account.', '304');
             }
-            else if(($existingUser->email === $request->email) && ($existingUser->mobileno === $request->mobileno))
+            if(($existingUser->email === $request->email) && ($existingUser->mobileno === $request->mobileno))
             {
                 return $this->sendNotOk('This email and phone number already exists.', '304');
             }
