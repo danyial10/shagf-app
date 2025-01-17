@@ -14,8 +14,19 @@ class MShastra
 {
     public function sendSMS($country_code, $mobile, $message, $six_digit_random_number)
     {
-        $user = "SAUDIGYMTR";
-        $pwd = "Dd@335tThd";
+        // $user = "SAUDIGYMTR";
+        // $pwd = "Dd@335tThd";
+        // $senderid = "ShagfApp";
+        // $CountryCode = $country_code;
+        // $smstype = 0; 
+        
+        // $mobileno = $mobile;
+        // $msgtext =  rawurlencode($message);
+
+        // $url = "https://saudi.mshastra.com/sendurl.aspx?user=" . $user . "&pwd=" . $pwd . "&senderid=" . $senderid . "&CountryCode=" . $CountryCode . "&mobileno=" . $mobileno . "&msgtext=" . $msgtext . "&smstype=" . $smstype;
+
+        $user = "ShahfTR";
+        $pwd = "Dd@usb6syyy";
         $senderid = "ShagfApp";
         $CountryCode = $country_code;
         $smstype = 0; 
@@ -23,7 +34,9 @@ class MShastra
         $mobileno = $mobile;
         $msgtext =  rawurlencode($message);
 
-        $url = "https://saudi.mshastra.com/sendurl.aspx?user=" . $user . "&pwd=" . $pwd . "&senderid=" . $senderid . "&CountryCode=" . $CountryCode . "&mobileno=" . $mobileno . "&msgtext=" . $msgtext . "&smstype=" . $smstype;
+        $url = "https://sms.connectsaudi.com/sendurl.aspx?user=" . $user . "&pwd=" . $pwd . "&senderid=" . $senderid . "&CountryCode=" . $CountryCode . "&mobileno=" . $mobileno . "&msgtext=" . $msgtext . "&smstype=" . $smstype;
+
+
 
         Log::info('url mshastra', [$url]);
         
