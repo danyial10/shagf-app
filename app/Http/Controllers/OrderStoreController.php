@@ -813,6 +813,8 @@ class OrderStoreController extends ApiBaseController
     public function autoAssignTrainer($orderId,Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
+        $userprofile = User_profile::where("user_id",$user->id)->first();
+        $customerGender = $userprofile->gender;
 
         $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
 
@@ -868,7 +870,6 @@ class OrderStoreController extends ApiBaseController
             )
             ->addBinding([$userLat, $userLng, $userLat], 'select')
             ->where('users.status', 'active') // Ensure trainer is active
-            ->where('users.type', 7)
             ->whereIn('allow_free_session', ['active', null])
             ->get();
 
