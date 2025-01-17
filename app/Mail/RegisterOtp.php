@@ -33,14 +33,7 @@ class RegisterOtp extends Mailable
     {
         $user = User::with('userprofile')->where('email', $this->email)->first();
 
-        if (!$user || !$user->userprofile || empty($user->userprofile->name)) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'User profile or name not found. Email cannot be sent.'
-            ], 400); // HTTP 400 Bad Request
-        }
-        
-        $name = $user->userprofile->name;
+        $name = $user && $user->userprofile ? $user->userprofile->name : 'Valued User';
 
         $customer_care_email = "customercare@shagfapp.com";
         $otp=$this->otp;
