@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 use App\Mail\RegisterOtp;
 use App\User;
-use App\user_profile;
+use App\User_profile;
 
 class MShastra
 {
@@ -55,7 +55,7 @@ class MShastra
     public function sendOtp($country_code, $mobileNumber)
     {
         $user = User::where("mobileno",$mobileNumber)->first();
-        $userprofile = user_profile::where("id",$user->id)->first();
+        $userprofile = User_profile::where("id",$user->id)->first();
         $email = $userprofile->email;
         $name = $userprofile->name;
         $six_digit_random_number = mt_rand(1000, 9999);
