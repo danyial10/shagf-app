@@ -396,7 +396,7 @@ class UserAccountController extends ApiBaseController
                     break;
                     
                 case(\App\SettingsSmsProvider::MSHASTRA):
-                    $response = (new \App\Helpers\MShastra)->sendOtp($country_code, $mobile);
+                    $response = (new \App\Helpers\MShastra)->sendOtp($country_code, $mobile,$request->email);
                     Log::info('mshastra response', [$response]);
                     break;
             }
@@ -2412,7 +2412,7 @@ public function userArea($user_id){
                     break;
                     
                 case(\App\SettingsSmsProvider::MSHASTRA):
-                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno,$request->email);
+                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno);
                     break;
             }
 
