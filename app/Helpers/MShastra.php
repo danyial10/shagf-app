@@ -26,7 +26,7 @@ class MShastra
         // $url = "https://saudi.mshastra.com/sendurl.aspx?user=" . $user . "&pwd=" . $pwd . "&senderid=" . $senderid . "&CountryCode=" . $CountryCode . "&mobileno=" . $mobileno . "&msgtext=" . $msgtext . "&smstype=" . $smstype;
 
         $user = "ShahfTR";
-        $pwd = "Dd@usb6syyy";
+        $pwd = "usb6syyy";
         $senderid = "ShagfApp";
         $CountryCode = $country_code;
         $smstype = 0; 
