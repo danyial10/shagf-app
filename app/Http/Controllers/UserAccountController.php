@@ -2108,23 +2108,23 @@ public function userArea($user_id){
         //     $unverified_user->delete();
         // }
 
-        $existingUser = User::where('mobileno', $request->mobileno)->first();
+        // $existingUser = User::where('mobileno', $request->mobileno)->first();
 
-        if ($existingUser) {
-            if ($existingUser->status === 'active') {
-                return $this->sendNotOk('The Customer has already exists.', '304');
-            }
-            else if ($existingUser->status === 'deleted') {
-                return $this->sendNotOk('The Customer has already exists. Please contact customer care for recovery', '304');
-            } 
-             else if ($existingUser->status === 'unverified') {
-                return $this->sendNotOk('Your account has been unverified. Please contact customer care for recovery', '304');
-            } 
-            else
-            {
-                return $this->sendNotOk('The Customer has already exists. Please Contact cutsomer care', '304');
-            }
-        }
+        // if ($existingUser) {
+        //     if ($existingUser->status === 'active') {
+        //         return $this->sendNotOk('The Customer has already exists.', '304');
+        //     }
+        //     else if ($existingUser->status === 'deleted') {
+        //         return $this->sendNotOk('The Customer has already exists. Please contact customer care for recovery', '304');
+        //     } 
+        //      else if ($existingUser->status === 'unverified') {
+        //         return $this->sendNotOk('Your account has been unverified. Please contact customer care for recovery', '304');
+        //     } 
+        //     else
+        //     {
+        //         return $this->sendNotOk('The Customer has already exists. Please Contact cutsomer care', '304');
+        //     }
+        // }
 
         // $userExist = User::where(function($query) use ($request, $mobileno) {
         //     $query->where('email', $request->email)
