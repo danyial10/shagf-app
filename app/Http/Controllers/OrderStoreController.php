@@ -923,24 +923,23 @@ class OrderStoreController extends ApiBaseController
             $agePercentage = 0;
 
             // Set age percentage to 15% if age difference is small, otherwise 0%
-            // if ($trainerAge >= 18 && $trainerAge <= 25) {
-            //     $agePercentage = $ageDifference <= 5 ? 15 : 0;
-            // } elseif ($trainerAge > 25 && $trainerAge <= 30) {
-            //     $agePercentage = $ageDifference <= 5 ? 15 : 0;
-            // } elseif ($trainerAge > 30 && $trainerAge <= 35) {
-            //     $agePercentage = $ageDifference <= 5 ? 15 : 0;
-            // } elseif ($trainerAge > 35 && $trainerAge <= 50) {
-            //     $agePercentage = $ageDifference <= 5 ? 15 : 0;
-            // }
+            if ($trainerAge >= 18 && $trainerAge <= 25) {
+                $agePercentage = $ageDifference  ? 15 : 0;
+               
+            } elseif ($trainerAge > 25 && $trainerAge <= 30) {
+                
+                $agePercentage = $ageDifference  ? 15 : 0;
 
-            if (
-                ($trainerAge >= 18 && $trainerAge <= 25 && $ageDifference <= 5) ||
-                ($trainerAge > 25 && $trainerAge <= 30 && $ageDifference <= 5) ||
-                ($trainerAge > 30 && $trainerAge <= 35 && $ageDifference <= 5) ||
-                ($trainerAge > 35 && $trainerAge <= 50 && $ageDifference <= 5) ||
-                ($trainerAge > 50 && $userAge > 50 && $ageDifference <= 5) // New condition for ages > 50
-            ) {
-                $agePercentage = 15;
+            } elseif ($trainerAge > 30 && $trainerAge <= 35) {
+               
+                $agePercentage = $ageDifference  ? 15 : 0;
+            } elseif ($trainerAge > 35 && $trainerAge <= 50) {
+
+                $agePercentage = $ageDifference  ? 15 : 0;
+            }
+            elseif ($trainerAge > 50 && $userAge > 50) {
+
+                $agePercentage = $ageDifference  ? 15 : 0;
             }
 
             $agePercentage = round($agePercentage, 2);
