@@ -925,6 +925,7 @@ class UserAccountController extends ApiBaseController
        }
 
        $user->status = $request->status;
+       $user->registration_step = 2;
        $saved = $user->save();
 
        if ($saved) {
