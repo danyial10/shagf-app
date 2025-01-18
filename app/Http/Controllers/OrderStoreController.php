@@ -919,7 +919,6 @@ class OrderStoreController extends ApiBaseController
 
             $trainerAge = $trainer->dob ? \Carbon\Carbon::parse($trainer->dob)->age : 0;
             $ageDifference = abs($trainerAge - $userAge);
-            $agePercentage = 0;
 
             $agePercentage = 0;
 
