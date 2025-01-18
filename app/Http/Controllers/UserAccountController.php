@@ -656,8 +656,8 @@ class UserAccountController extends ApiBaseController
         $query = User::with('userprofile', 'countrycode', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
             ->where('type', '6')
             ->orderBy('created_at', 'desc')
-            ->where('status', '!=', 'registration-pending')
-            ->where('status', '!=', 'unverified');
+            ->where('status', '!=', 'registration-pending');
+            
         
         if (isset($request->s_customer_name)) {
             $query->whereHas('userprofile', function ($q) use ($request) {
@@ -881,6 +881,36 @@ class UserAccountController extends ApiBaseController
           
            
            'status'        => 'in:active,inactive',
+          
+           
+       ]);
+
+       if($validator->fails())
+       {
+           return  $this->sendError('Validation Failed',$validator->messages());
+       }  
+        $user = User::find($id);
+        if(!$user){
+           return  $this->sendNotOk('Invalid ID','304');
+       }
+
+       $user->status = $request->status;
+       $saved = $user->save();
+
+       if ($saved) {
+           return  $this->sendOk($user,'user status Updated Successfully','309');  
+       }
+
+      return  $this->sendNotOk('We Cannot Process Your Request','308');  
+
+   }
+
+   public function usersunverifiedUpdate(Request $request, $id)
+   {   
+       $validator = Validator::make($request->all(), [
+          
+           
+           'status'        => 'in:verified,unverified',
           
            
        ]);

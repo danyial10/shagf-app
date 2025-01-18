@@ -690,6 +690,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('addressadd/{id}', 'UserAccountController@addressadd');
     
     Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
+    Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
     Route::get('orderList', 'OrderController@orderList');
     Route::get('orderLists', 'OrderController@orderLists');
     Route::get('pendingorderList', 'OrderController@pendingorderList');

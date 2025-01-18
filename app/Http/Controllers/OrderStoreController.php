@@ -460,8 +460,8 @@ class OrderStoreController extends ApiBaseController
                     return $this->sendNotOk('Something went wrong', '30');
                 }
                 $user->orders()->save($order);
-                $createdOrderId = $order->id;
-                $this->autoAssignTrainer($createdOrderId, $request);
+                // $createdOrderId = $order->id;
+                // $this->autoAssignTrainer($createdOrderId, $request);
                 $product_item = Cake::find($order_item->cake_id);
 
                 if (!$product_item) {
