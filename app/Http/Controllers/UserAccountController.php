@@ -69,7 +69,7 @@ class UserAccountController extends ApiBaseController
 
 
 
-    public function userLogin(Request $request){
+    public function userLogin1(Request $request){
         Log::info('request login', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'password'  => 'required',
@@ -129,6 +129,8 @@ class UserAccountController extends ApiBaseController
 
             return  $this->sendNotOk($berror2,'309');
            }
+
+
         if($user->type != '6'){
             return  $this->sendNotOk('No permission','304');  
         }
@@ -244,6 +246,105 @@ class UserAccountController extends ApiBaseController
 
 		
     }
+
+    public function userLogin(Request $request) {
+    Log::info('request login', [$request->all()]);
+
+    $validator = Validator::make($request->all(), [
+        'password' => 'required',
+    ]);
+
+    $lang = $request->language ?? 'en';
+
+    if ($validator->fails()) {
+        $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);
+        return $this->sendError($error1, $validator->messages());
+    }
+
+    if ($request->mode == 'email') {
+        $identifier = $request->email;
+        $user = User::where('email', $identifier)
+            ->where('type', 6)
+            ->where('status', '!=', 'deleted')
+            ->first();
+
+        $credentials = [
+            'email' => $identifier,
+            'password' => $request->password,
+        ];
+    } else {
+        $mobileno = ltrim($request->mobileno, $request->mobileno[0] === "0" ? "0" : "");
+        $user = User::where('mobileno', $mobileno)
+            ->where('country_code_id', $request->country_code_id)
+            ->where('type', 6)
+            ->where('status', '!=', 'deleted')
+            ->first();
+
+        $credentials = [
+            'mobileno' => $mobileno,
+            'password' => md5($request->password),
+        ];
+    }
+
+    if (!$user) {
+        $notFoundMessage = $this->getTranslations($page_id = 'page2', $label = 'berror2', $lang) ?? 'Customer not found';
+        return $this->sendNotOk($notFoundMessage, '309');
+    }
+
+    if ($user->status == 'unverified') {
+        return $this->sendNotOk("User is unverified. Please contact customer care", '304');
+    }
+
+    if ($user->status == 'inactive') {
+        return $this->sendNotOk('You can log in after approving the credentials', '305');
+    }
+
+    if ($user->status == 'deleted') {
+        return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '305');
+    }
+
+    $credentials['type'] = 6;
+    Log::info('jwt cred array', [$credentials]);
+
+    $token = null;
+    try {
+        $token = JWTAuth::attempt($credentials);
+        if (!$token) {
+            $credentials = [
+                'mobileno' => $mobileno,
+                'password' => $request->password,
+            ];
+            $token = JWTAuth::attempt($credentials);
+        }
+
+        if (!$token) {
+            $berror3 = $this->getTranslations($page_id = 'page2', $label = 'berror3', $lang);
+            return $this->sendNotOk($berror3, '302');
+        }
+    } catch (JWTAuthException $e) {
+        return $this->sendNotOk('Failed to create a token', '303');
+    }
+
+    if ($token) {
+        $user->load('userProfile');
+        $user->userProfile->language = $request->language;
+        $user->userProfile->save();
+
+        $user['qbToken'] = null;
+        $user['qbID'] = null;
+
+        Log::info('qblox login user', [$user]);
+
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => '402',
+            'message' => 'User logged in successfully',
+            'token' => $token,
+            'data' => $user
+        ]);
+    }
+}
+
 
     /**
      * Show the form for creating a new resource.
