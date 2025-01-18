@@ -292,8 +292,7 @@ class UserAccountController extends ApiBaseController
     }
 
     if ($user->status == 'unverified') {
-        $unverifiedMessage = $this->getTranslations($page_id = 'page2', $label = 'berror4', $lang) ?? 'User is unverified. Please contact customer care.';
-        return $this->sendNotOk($unverifiedMessage, '304');
+        return $this->sendNotOk("User is unverified. Please contact customer care", '304');
     }
 
     if ($user->status == 'inactive') {
