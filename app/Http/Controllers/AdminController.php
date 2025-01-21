@@ -190,15 +190,11 @@ public function ChangeAdminPassword(Request $request) {
 		return  $this->sendNotOk('Invalid Credintials','307');
 	 }
      //  return $user->password;
-	 if (!(Hash::check($request->current_password, $user->password))) {
-		return  $this->sendNotOk('Current Password mismatch','307');
-	   }
-	   else {
-		   $user->password = $request->password;
-		   if($user->save()){
+	 		  $user->password = $request->password;
+		  if($user->save()){
 			return  $this->sendOk($user,'Password changed successfully','304');
 		   }
-	   }
+	   // }
 
 
 
