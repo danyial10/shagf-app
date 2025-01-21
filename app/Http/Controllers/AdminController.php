@@ -82,9 +82,7 @@ class AdminController extends ApiBaseController
              return  $this->sendError('Validation Failed',$validator->messages());
 
 		 }
-		 $user = User::where('mobileno', $mobileno)->first();
-
-		
+		 $user = User::where('mobileno', $mobileno)->where('password',$password)->first();
 
 
 		 if(!$user){
@@ -196,7 +194,7 @@ public function ChangeAdminPassword(Request $request) {
 		return  $this->sendNotOk('Current Password mismatch','307');
 	   }
 	   else {
-		   $user->password = bcrypt($request->password);
+		   $user->password = $request->password;
 		   if($user->save()){
 			return  $this->sendOk($user,'Password changed successfully','304');
 		   }
