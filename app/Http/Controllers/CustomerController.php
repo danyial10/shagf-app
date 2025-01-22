@@ -261,4 +261,103 @@ class CustomerController extends ApiBaseController
 
     }
 
+
+    public function promotionalMessage(Request $request)
+    {
+
+// Validate the incoming request
+        $validated = $request->validate([
+            'title' => 'required|string',
+            'description' => 'required|string',
+            'type' => 'required|string|in:customer,service provider,all',
+            'filter' => 'required|string|in:all,selected,except_selected',
+            'customer_ids' => 'array', // Optional, required only for "selected" and "except_selected"
+            'customer_ids.*' => 'integer|exists:users,id',
+            'notification_types' => 'required|array|min:1', // At least one notification type required
+            'notification_types.*' => 'string|in:push,sms,email' // Valid notification types
+        ]);
+
+        $type = $validated['type'];
+        $filter = $validated['filter'];
+        $customerIds = $validated['customer_ids'] ?? [];
+        $notificationTypes = $validated['notification_types'];
+
+        if ($type === 'all') {
+            if ($filter === 'all') {
+                $users = User::whereHas('userType', function ($query) {
+                    $query->whereIn('type', [6, 7]);
+                })->get();
+            } elseif ($filter === 'selected') {
+                $users = User::whereHas('userType', function ($query) {
+                    $query->whereIn('type', [6, 7]);
+                })->whereIn('id', $customerIds)->get();
+            } elseif ($filter === 'except_selected') {
+                $users = User::whereHas('userType', function ($query) {
+                    $query->whereIn('type', [6, 7]);
+                })->whereNotIn('id', $customerIds)->get();
+            } else {
+                return response()->json(['message' => 'Invalid filter'], 400);
+            }
+
+        } elseif ($type === 'customer') {
+            if ($filter === 'all') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->whereIn('type', [6]);
+                })->get();
+            } elseif ($filter === 'selected') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->where('name', $type);
+                })->whereIn('id', $customerIds)->get();
+            } elseif ($filter === 'except_selected') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->where('name', $type);
+                })->whereNotIn('id', $customerIds)->get();
+            } else {
+                return response()->json(['message' => 'Invalid filter'], 400);
+            }
+        }
+        elseif ($type === 'service provider') {
+            if ($filter === 'all') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->whereIn('type', [7]);
+                })->get();
+            } elseif ($filter === 'selected') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->where('name', $type);
+                })->whereIn('id', $customerIds)->get();
+            } elseif ($filter === 'except_selected') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->where('name', $type);
+                })->whereNotIn('id', $customerIds)->get();
+            } else {
+                return response()->json(['message' => 'Invalid filter'], 400);
+            }
+        }
+        else {
+            return response()->json(['message' => 'Invalid type'], 400);
+        }
+
+// Send notifications based on selected types
+        foreach ($users as $user) {
+            if (in_array('push', $notificationTypes)) {
+                // Logic for sending push notification
+            }
+
+            if (in_array('sms', $notificationTypes)) {
+                // Logic for sending SMS
+            }
+
+            if (in_array('email', $notificationTypes)) {
+                // Logic for sending email
+            }
+        }
+
+        return response()->json([
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'users' => $users,
+            'notification_types' => $notificationTypes,
+        ], 200);
+    }
+
 }
