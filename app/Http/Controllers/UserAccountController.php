@@ -2296,11 +2296,11 @@ public function userArea($user_id){
 
         if ($existingUser) {
             if ($existingUser->status === 'active') {
-                return $this->sendNotOk('The Customer has already exists.', '304');
+                return $this->sendNotOk('Your account has already exists.Please Login', '304');
             }
 
             if ($existingUser->mobileno === $request->mobileno) {
-                return $this->sendNotOk('This mobileno has already exists.', '304');
+                return $this->sendNotOk('This mobileno has already exists.Please Login', '304');
             }
            
             if ($existingUser->email === $request->email) {
@@ -2309,7 +2309,7 @@ public function userArea($user_id){
             }
             if(($existingUser->email === $request->email) && ($existingUser->mobileno === $request->mobileno))
             {
-                return $this->sendNotOk('This email and phone number already exists.', '304');
+                return $this->sendNotOk('This email and phone number already exists.Please Login', '304');
             }
              else {
                 return $this->sendNotOk('The Customer has already exists but is disabled.', '304');
