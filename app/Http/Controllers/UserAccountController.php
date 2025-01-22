@@ -326,9 +326,15 @@ class UserAccountController extends ApiBaseController
     }
 
     if ($token) {
+
+         if ($request->get('token')) {
+            $result = (new DeviceTokenController)->getDeviceToken($request->get('token'), $user->id);
+        }
+
         $user->load('userProfile');
         $user->userProfile->language = $request->language;
         $user->userProfile->save();
+
 
         $user['qbToken'] = null;
         $user['qbID'] = null;
@@ -2328,6 +2334,9 @@ public function userArea($user_id){
         $profile->latitude = $request->latitude;
         $profile->address=$request->address;
         $profile->map_link=$request->map_link;
+        $profile->push_notify= "active";
+        $profile->email_notify= "active";
+        $profile->phone_notify= "active";
         $profile->referral_code= $this->generateRandomString(6);
         $saved = $user->userprofile()->save($profile);
         if($saved)
@@ -2771,6 +2780,9 @@ public function userArea($user_id){
         $profile->city_id=$request->city_id;
         $profile->country_code_id= $request->country_code_id;
         $profile->govt_id= $request->govt_id;
+        $profile->push_notify= "active";
+        $profile->email_notify= "active";
+        $profile->email_notify= "active";
         $profile->save();
         //$user->userprofile()->save($profile);
         
