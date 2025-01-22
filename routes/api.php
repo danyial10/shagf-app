@@ -25,6 +25,7 @@ Route::post('check-ios-version',  'CommonController@checkIosVersion');
 Route::get('settings/symptoms', 'SymptomController@index');
 
 Route::prefix('customer')->group(function() {
+    Route::post('reset-password','CustomerController@resetPassword');
     // Init
     Route::get('settings', 'SettingsController@commonSettings');
     Route::get('languages', 'LanguagesTranslationController@downloadLanguages');
@@ -116,7 +117,7 @@ Route::prefix('customer')->group(function() {
         Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@listCakesByCategoryAndStore');
         Route::get('product-details/{id}/{cart_id}', 'ProductItemController@productDetails');
         
-        
+
         // Checkout
         Route::post('add-address', 'UserAddressController@addAddress');
         Route::get('my-address', 'UserAddressController@listAllAddress');
