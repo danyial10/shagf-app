@@ -2305,7 +2305,7 @@ class CommonController extends ApiBaseController
         $params['customer_care_email'] = 'customercare@shagfapp.com';
         $params['subject'] = isset($data['subject']) ? $data['subject'] : '';
         
-        if ($data['sms'] === 'active' && isset($data['customer']['mobileno'])) {
+        if ($data['sms'] === 'active' || ($data['sms'] === '') && isset($data['customer']['mobileno'])) {
             switch ($smsProvider) {
                 case(\App\SettingsSmsProvider::MSG91):
                     $response = (new \App\Helpers\Msg91)->sendTxSMS($mobileno, $country_codes_details->country_code, $message);
@@ -2339,7 +2339,7 @@ class CommonController extends ApiBaseController
             }
         }
         
-       if ($data['email'] === 'active' && isset($data['customer']['email'])) {
+      if (($data['email'] === 'active' || ($data['email']=='') && isset($data['customer']['email'])) {
             try {
                 $mail_sent = Mail::send(new SendTransactionMail($params));
                 Log::info("mail sent", [$mail_sent]);
@@ -2366,7 +2366,7 @@ class CommonController extends ApiBaseController
 
        //  }
 
-        if ($data['push'] === 'active') {
+        if ($data['push'] === 'active' || ($data['push']=='')) {
     // Firebase setup
     $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
     $notification = Notification::create($data['subject'], $data['message']);
