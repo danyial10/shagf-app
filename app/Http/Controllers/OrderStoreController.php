@@ -597,7 +597,7 @@ class OrderStoreController extends ApiBaseController
                     if ($xmlgenerate) {
                         CartGroup::where('user_id', $user->id)->delete();
                         
-                        $customer = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
+                        $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
                         
                         // $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
                         // $invoice_url = env('APP_URL') . $pdf;
@@ -605,26 +605,39 @@ class OrderStoreController extends ApiBaseController
                         // send notification start.
                         $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
                         $package_name = $order['orderitems'][0]['item_name'];
-                        $customer_name = $customer['userprofile']['name'];
+                        $customer_name = $data['customer']['userprofile']['name'];
                         $invoice_no = $order->order_id;
                         // $invoice_url_short = TinyUrlHelper::shorten($invoice_url);;
                         $customer_care_email = "customercare@shagfapp.com";
                         
-                        if($customer['userprofile']['language'] == 'ar') {
+                        if($data['customer']['userprofile']['language'] == 'ar') {
                             $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
 
                         } else {
                             $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no . For any assistance please contact us at $customer_care_email";
                         }
                         
-                    
-                        $sendData['sms'] = true;
-                        $sendData['email'] = true;
-                        $sendData['push'] = true;
-                        $sendData['customer'] = $customer;
+                        $customerProfile = $data['customer']['userprofile'];
+                        $sendData['sms'] = $customerProfile['sms_notify']; 
+                        $sendData['email'] = $customerProfile['email_notify']; 
+                        $sendData['push'] = $customerProfile['push_notify']; 
+                        $sendData['customer'] = $data['customer'];
                         $sendData['message'] = $message;
-                        $sendData['subject'] = "Shagf - Package purchased";
-                        (new CommonController())->SendNotification($sendData);
+                        $sendData['subject'] = "Shagf - Package Subscribe";
+                        // dd($sendData);
+                        // $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+                        if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                            $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                        }
+                    
+                        // $sendData['sms'] = true;
+                        // $sendData['email'] = true;
+                        // $sendData['push'] = true;
+                        // $sendData['customer'] = $customer;
+                        // $sendData['message'] = $message;
+                        // $sendData['subject'] = "Shagf - Package purchased";
+                        // (new CommonController())->SendNotification($sendData);
                         
                         try {
                             $user_id = $order->user_id;
