@@ -2305,7 +2305,7 @@ class CommonController extends ApiBaseController
         $params['customer_care_email'] = 'customercare@shagfapp.com';
         $params['subject'] = isset($data['subject']) ? $data['subject'] : '';
         
-        if ($data['sms'] === 'active' || ($data['sms'] === '') && isset($data['customer']['mobileno'])) {
+        if (($data['sms'] === 'active' || $data['sms'] === '') && isset($data['customer']['mobileno'])) {
             switch ($smsProvider) {
                 case(\App\SettingsSmsProvider::MSG91):
                     $response = (new \App\Helpers\Msg91)->sendTxSMS($mobileno, $country_codes_details->country_code, $message);
@@ -2339,15 +2339,15 @@ class CommonController extends ApiBaseController
             }
         }
         
-      if (($data['email'] === 'active' || ($data['email']=='') && isset($data['customer']['email'])) {
-            try {
-                $mail_sent = Mail::send(new SendTransactionMail($params));
-                Log::info("mail sent", [$mail_sent]);
-            } catch (\Exception $e) {
-                Log::info("mail sent error", [$e->getMessage()]);  
-            }    
-            
+     if (($data['email'] === 'active' || $data['email'] === '') && isset($data['customer']['email'])) {
+        try {
+            $mail_sent = Mail::send(new SendTransactionMail($params));
+            Log::info("mail sent", [$mail_sent]);
+        } catch (\Exception $e) {
+            Log::info("mail sent error", [$e->getMessage()]);
         }
+    }
+
 
        
        // if ($data['push'] === 'active' && isset($data['customer_tokens'][1])){
@@ -2382,7 +2382,6 @@ class CommonController extends ApiBaseController
             ->where('token', $data['customer_tokens'][0]) // Match Android token by index 0
             ->value('token');
     }
-
 
     // Fetch the iOS token (second token in the array)
     $iosToken = null;
