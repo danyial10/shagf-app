@@ -4142,19 +4142,33 @@ class ServiceProviderSlotController extends ApiBaseController
         
             if(isset($message)) {
 
-                $sendData['mobile'] = $data['serviceProvider']['mobileno'];
-                $sendData['sms'] = true;
-                $sendData['email'] = false;
-                $sendData['push'] = true;
-                $sendData['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
-                 $sendData['message'] = $message;
-                (new CommonController())->SendTrainerNotification($sendData);
+                // $sendData['mobile'] = $data['serviceProvider']['mobileno'];
+                // $sendData['sms'] = true;
+                // $sendData['email'] = false;
+                // $sendData['push'] = true;
+                // $sendData['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
+                //  $sendData['message'] = $message;
+                // (new CommonController())->SendTrainerNotification($sendData);
                 // $sendData['sms'] = true;
                 // $sendData['email'] = true;
                 // $sendData['push'] = true;
                 // $sendData['customer'] = $data['customer'];
                 // $sendData['message'] = $message;
                 // $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+                 $customerProfile = $data['customer']['userprofile'];
+
+                $sendData['sms'] = $customerProfile['sms_notify']; 
+                $sendData['email'] = $customerProfile['email_notify']; 
+                $sendData['push'] = $customerProfile['push_notify']; 
+                $sendData['customer'] = $data['customer'];
+                $sendData['message'] = $message;
+                // dd($sendData);
+                // $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+                if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                    $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                }
             }
             
             // send notification end
