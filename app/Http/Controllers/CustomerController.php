@@ -345,6 +345,21 @@ class CustomerController extends ApiBaseController
 
             if (in_array('sms', $notificationTypes)) {
                 // Logic for sending SMS
+                $countryCode = $user->countrycode->country_code; // Replace with the actual field for the country code in your user model
+                $mobile = $user->mobileno; // Replace with the actual field for the mobile number in your user model
+                $message = "this is test message"; // Extract the OTP if needed
+                // Create an instance of the MShastra class
+                $mshastra = new \App\Helpers\MShastra();
+
+                // Send the SMS
+                $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $message, 0);
+
+                // Log or handle the response if needed
+                if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
+                    Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+                } else {
+                    Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+                }
             }
 
             if (in_array('email', $notificationTypes)) {
