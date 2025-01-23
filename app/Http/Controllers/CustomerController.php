@@ -261,4 +261,25 @@ class CustomerController extends ApiBaseController
 
     }
 
+    public function resetPassword(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'customer_id' => 'required|integer',
+            'new_password' => 'required|string|min:8',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->errors());
+        }
+        $user = User::find($request->customer_id);
+
+        if (!$user) {
+            return response()->json(['message' => 'User not found'], 404);
+        }
+        $user->password = bcrypt(md5($request->new_password));
+        $user->save();
+
+        return response()->json(['message' => 'Password reset successfully']);
+    }
+
 }
