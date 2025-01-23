@@ -709,6 +709,7 @@ class ServiceProviderController extends ApiBaseController
             $credentials = [
                 'mobileno' => $mobileno,
                 'password' => md5($request->password),
+                'type' => 7,
             ];
         
         if(!$user){
@@ -736,6 +737,7 @@ class ServiceProviderController extends ApiBaseController
 		        $credentials = [
                     'mobileno' => $mobileno,
                     'password' => md5($request->password),
+                    'type' => 7,
                 ];
                 
                 $token = JWTAuth::attempt($credentials);
