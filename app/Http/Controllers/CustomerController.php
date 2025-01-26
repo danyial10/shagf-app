@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Country_code;
 use App\Customization;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
+use App\Mail\PromotionaMessagelMail;
 use App\Otp_log;
 use App\SettingsSmsProvider;
 use App\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use Validator;
 use Illuminate\Support\Facades\Log;
@@ -344,11 +346,10 @@ class CustomerController extends ApiBaseController
             }
 
             if (in_array('sms', $notificationTypes)) {
-                // Logic for sending SMS
-                $countryCode = $user->countrycode->country_code; // Replace with the actual field for the country code in your user model
-                $mobile = $user->mobileno; // Replace with the actual field for the mobile number in your user model
-                $message = "this is test message"; // Extract the OTP if needed
-                // Create an instance of the MShastra class
+                $countryCode = $user->countrycode->country_code;
+                $mobile = $user->mobileno;
+                $message = "this is test message";
+
                 $mshastra = new \App\Helpers\MShastra();
 
                 // Send the SMS
@@ -363,7 +364,13 @@ class CustomerController extends ApiBaseController
             }
 
             if (in_array('email', $notificationTypes)) {
-                // Logic for sending email
+
+                $email = $user->email;
+                $message = "This is a test message";
+
+                // Send email
+                Mail::to($email)->send(new PromotionaMessagelMail($message,$email));
+
             }
         }
 
