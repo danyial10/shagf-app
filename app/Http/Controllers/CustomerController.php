@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Country_code;
 use App\Customization;
+use App\Device_token;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 use App\Mail\PromotionaMessagelMail;
 use App\Otp_log;
@@ -280,9 +281,11 @@ class CustomerController extends ApiBaseController
         ]);
 
         $type = $validated['type'];
+        $description = $validated['description'];
         $filter = $validated['filter'];
         $customerIds = $validated['customer_ids'] ?? [];
         $notificationTypes = $validated['notification_types'];
+
 
         if ($type === 'all') {
             if ($filter === 'all') {
@@ -341,8 +344,19 @@ class CustomerController extends ApiBaseController
 
 // Send notifications based on selected types
         foreach ($users as $user) {
+//            return $notificationTypes;
             if (in_array('push', $notificationTypes)) {
                 // Logic for sending push notification
+                $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+
+                $sendData['sms'] = "";
+                $sendData['email'] = "";
+                $sendData['push'] = 'active';
+                $sendData['customer'] = $user;
+                $sendData['message'] = $description;
+                $sendData['subject'] = "Shagf - Package purchased";
+//                return $sendData['push'];
+                (new CommonController())->SendNotification($sendData);
             }
 
             if (in_array('sms', $notificationTypes)) {
