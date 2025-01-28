@@ -282,6 +282,7 @@ class CustomerController extends ApiBaseController
 
         $type = $validated['type'];
         $description = $validated['description'];
+        $title = $validated['title'];
         $filter = $validated['filter'];
         $customerIds = $validated['customer_ids'] ?? [];
         $notificationTypes = $validated['notification_types'];
@@ -344,7 +345,6 @@ class CustomerController extends ApiBaseController
 
 // Send notifications based on selected types
         foreach ($users as $user) {
-//            return $notificationTypes;
             if (in_array('push', $notificationTypes)) {
                 // Logic for sending push notification
                 $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
@@ -354,15 +354,16 @@ class CustomerController extends ApiBaseController
                 $sendData['push'] = 'active';
                 $sendData['customer'] = $user;
                 $sendData['message'] = $description;
-                $sendData['subject'] = "Shagf - Package purchased";
-//                return $sendData['push'];
+                $sendData['subject'] = $title;
+
                 (new CommonController())->SendNotification($sendData);
             }
 
             if (in_array('sms', $notificationTypes)) {
+
                 $countryCode = $user->countrycode->country_code;
                 $mobile = $user->mobileno;
-                $message = "this is test message";
+                $message = $description;
 
                 $mshastra = new \App\Helpers\MShastra();
 
@@ -380,7 +381,7 @@ class CustomerController extends ApiBaseController
             if (in_array('email', $notificationTypes)) {
 
                 $email = $user->email;
-                $message = "This is a test message";
+                $message = $description;
 
                 // Send email
                 Mail::to($email)->send(new PromotionaMessagelMail($message,$email));
