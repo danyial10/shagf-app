@@ -21,4 +21,13 @@ class ServiceProviderProfile extends Model
     {
         return $this->hasMany(ServiceProviderGoal::class, 'service_provider_id', 'service_provider_id');
     }
+    public function orders()
+    {
+        return $this->hasMany(Order::class, 'service_provider_id', 'id');
+    }
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
 }

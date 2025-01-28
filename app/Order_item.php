@@ -36,4 +36,13 @@ class Order_item extends Model
     public function order(){
         return $this->belongsTo('App\Order','order_id','id');
     }
+    public function orderItems()
+    {
+        return $this->hasMany(OrderItem::class, 'order_id', 'id');
+    }
+
+    public function cake()
+    {
+        return $this->belongsTo(Cake::class, 'product_id','id');
+    }
 }

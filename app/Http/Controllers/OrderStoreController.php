@@ -902,8 +902,13 @@ class OrderStoreController extends ApiBaseController
         $userAge = \Carbon\Carbon::parse($user->dob)->age;
 
 
-        $todayDate = Carbon::today()->subDays(7); // Start from 7 days before today
-        $nextMonthDate = Carbon::today()->addMonth()->subDays(7);
+        // $todayDate = Carbon::today()->subDays(7); // Start from 7 days before today
+        // $nextMonthDate = Carbon::today()->addMonth()->subDays(7);
+
+        $todayDate = Carbon::today()->subDays(7);
+
+        // Corresponding date in the previous month
+        $prevMonthDate = $todayDate->subMonthNoOverflow();
 
         // Get the current month and year
         $currentMonth = $todayDate->month;
@@ -948,7 +953,7 @@ class OrderStoreController extends ApiBaseController
 
 
            $usedSlots = Order::where('service_provider_id', $trainer->service_provider_id)
-             ->whereBetween('created_at', [$todayDate, $nextMonthDate])
+             ->whereBetween('created_at', [$todayDate, $prevMonthDate])
             ->count();
 
             $remainingCapacity = $totalSlots - $usedSlots;
@@ -1017,6 +1022,7 @@ class OrderStoreController extends ApiBaseController
                 $bestTrainer->goal_percentage = $goalPercentage;
                 $bestTrainer->age_percentage = $agePercentage;
                 $bestTrainer->capacity_percentage = $capacityPercentage;
+                $bestTrainer->remaining_capacity = $remainingCapacity;
             }
         }
 
