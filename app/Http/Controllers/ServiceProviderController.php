@@ -942,6 +942,7 @@ public function adminViewServiceProvider3($id)
             $credentials = [
                 'mobileno' => $mobileno,
                 'password' => md5($request->password),
+                'type' => 7,
             ];
         
         if(!$user){
@@ -969,6 +970,7 @@ public function adminViewServiceProvider3($id)
 		        $credentials = [
                     'mobileno' => $mobileno,
                     'password' => md5($request->password),
+                    'type' => 7,
                 ];
                 
                 $token = JWTAuth::attempt($credentials);
