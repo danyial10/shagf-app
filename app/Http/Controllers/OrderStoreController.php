@@ -461,11 +461,16 @@ class OrderStoreController extends ApiBaseController
                 }
                 $user->orders()->save($order);
                 $createdOrderId = $order->id;
-                $this->autoAssignTrainer($createdOrderId, $request);
+
+               
                 $product_item = Cake::find($order_item->cake_id);
 
                 if (!$product_item) {
                     continue;
+                }
+
+                if ($product_item->title === "Free trial (one session)") {
+                    $this->autoAssignTrainer($createdOrderId, $request);
                 }
         
                 $orderItemQuantity = $order_item->qty;
@@ -854,6 +859,7 @@ class OrderStoreController extends ApiBaseController
                 $order->goal_percentage = $bestTrainer->goal_percentage;
                 $order->age_percentage = $bestTrainer->age_percentage;
                 $order->capacity_percentage = $bestTrainer->capacity_percentage;
+                $order->remaining_capacity = $bestTrainer->remaining_capacity;
                 $order->save();
             }
 
@@ -902,13 +908,17 @@ class OrderStoreController extends ApiBaseController
         $userAge = \Carbon\Carbon::parse($user->dob)->age;
 
 
-        // $todayDate = Carbon::today()->subDays(7); // Start from 7 days before today
+        // $todayDate = Carbon::today()->subDays(30); // Start from 7 days before today
         // $nextMonthDate = Carbon::today()->addMonth()->subDays(7);
 
-        $todayDate = Carbon::today()->subDays(7);
+        $todayDate = Carbon::now(); // Current date and time
+        $last30days = Carbon::now()->subDays(30);
 
-        // Corresponding date in the previous month
-        $prevMonthDate = $todayDate->subMonthNoOverflow();
+        
+        // $todayDate = Carbon::today()->subDays(7);
+
+        // // Corresponding date in the previous month
+        // $prevMonthDate = $todayDate->subMonthNoOverflow();
 
         // Get the current month and year
         $currentMonth = $todayDate->month;
@@ -945,7 +955,6 @@ class OrderStoreController extends ApiBaseController
 
         $bestTrainer = null;
         $highestPercentage = 0;
-
         foreach ($trainers as $trainer) {
             // Monthly slots calculation
           $totalSlots = ServiceProviderProfile::where('service_provider_id', $trainer->service_provider_id)
@@ -953,10 +962,12 @@ class OrderStoreController extends ApiBaseController
 
 
            $usedSlots = Order::where('service_provider_id', $trainer->service_provider_id)
-             ->whereBetween('created_at', [$todayDate, $prevMonthDate])
+           ->whereIn('payment_status_id', [2,7])
+              ->whereBetween('created_at', [$last30days, $todayDate])
             ->count();
 
             $remainingCapacity = $totalSlots - $usedSlots;
+
 
             $trainer->total_capacity = $totalSlots;
             $trainer->used_capacity = $usedSlots;
@@ -1017,16 +1028,17 @@ class OrderStoreController extends ApiBaseController
             if ($totalPercentage > $highestPercentage) {
                 $highestPercentage = $totalPercentage;
                 $bestTrainer = $trainer;
-
                 $bestTrainer->location_percentage = $locationPercentage;
                 $bestTrainer->goal_percentage = $goalPercentage;
                 $bestTrainer->age_percentage = $agePercentage;
                 $bestTrainer->capacity_percentage = $capacityPercentage;
-                $bestTrainer->remaining_capacity = $remainingCapacity;
+                $bestTrainer->remaining_capacity = $usedSlots;
+
             }
         }
 
         if ($bestTrainer) {
+
 
             $trainerDetails = User::where('id', $bestTrainer->service_provider_id)->first(['status', 'type']);
 
@@ -1041,6 +1053,7 @@ class OrderStoreController extends ApiBaseController
                 $order->goal_percentage = $bestTrainer->goal_percentage;
                 $order->age_percentage = $bestTrainer->age_percentage;
                 $order->capacity_percentage = $bestTrainer->capacity_percentage;
+                $order->remaining_capacity = $bestTrainer->remaining_capacity;
                 $order->save();
             }
 
