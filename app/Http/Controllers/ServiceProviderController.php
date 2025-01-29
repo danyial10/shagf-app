@@ -520,6 +520,7 @@ public function adminViewServiceProvider($id)
         // Fetch and group orders by customer (user), only include orders where the associated subscription is not expired
         $orders = Order::with('user.userProfile', 'orderItems.cake')
             ->where('service_provider_id', $id)
+            ->whereIn('payment_status_id',[2,7])
             ->get()
             ->groupBy('user_id');
 
@@ -606,42 +607,25 @@ public function adminViewServiceProvider($id)
 
 private function getFreeSessionsForUser($service_provider_id, $user_id)
 {
-    // Fetch all service provider slots related to the service_provider and order
-  // $free_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider_id)
-  //   ->where('user_id', $user_id)
-  //   ->where(function ($query) {
-  //       $query->where(function ($subQuery) {
-  //           $subQuery->where('status', 'scheduled')
-  //              ->where('date', '>=', Carbon::today()->startOfDay()); // Date condition only for 'scheduled'
-  //       })
-  //       ->orWhere(function ($subQuery) {
-  //           $subQuery->where('status', '!=', 'cancelled') // No date condition for other statuses
-  //               ->where('status', '!=', 'rejected');
-  //       });
-  //   })
-  //   ->get();
 
     $free_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider_id)
     ->where('user_id', $user_id)
-    ->where('status', '!=', 'cancelled')
-    ->where('status', '!=', 'rejected')
+    ->whereNotIn('status', ['cancelled']) // Exclude cancelled & rejected statuses
     ->where(function ($query) {
         $query->where(function ($subQuery) {
-            // Apply the date condition only for 'scheduled' status
+            // For 'scheduled' sessions, check future dates
             $subQuery->where('status', 'scheduled')
-                ->where('date', '>=', Carbon::today()->startOfDay());  // Date condition for scheduled status
+                ->where('date', '>=', Carbon::today()->startOfDay());
         })
         ->orWhere(function ($subQuery) {
-            // Apply the date condition for other statuses to be less than or equal to today
-            $subQuery->where('status', '!=', 'scheduled')
-                ->where('date', '<=', Carbon::today()->endOfDay());  // Date condition for other statuses
+            // For 'completed' and 'confirmed', check past dates
+            $subQuery->whereIn('status', ['completed', 'confirmed','enroute','rejected','arrived']);
         });
     })
     ->orderBy('date', 'desc')
     ->get();
 
-   
-    // Return the number of free sessions
+    
     return $free_sessions->count();
 }
 
@@ -659,104 +643,6 @@ private function getUsedSessionsForUser($user_id, $order_id,$service_provider_id
         'sessions_details' => $used_sessions,          // Optional: You can return session details if needed
     ];
 }
-
-
-
-
-
-
-
-// Helper Methods
-protected function getFreeSessionsForUser2($service_provider_id, $order_id)
-{
-    return ServiceProviderSlot::where('service_provider_id', $service_provider_id)
-        ->where('order_id', $order_id)
-        ->count();
-}
-
-protected function getUsedSessionsForUser2($user_id, $order_id)
-{
-    $sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->get();
-
-    $session_summary = $sessions->groupBy('order_id')->map(function ($group) {
-        return [
-            'total_sessions' => $group->count(),
-            'order_count' => $group->unique('order_id')->count(),
-        ];
-    });
-
-    return [
-        'total_sessions' => $sessions->count(),
-        'order_summary' => $session_summary,
-        'total_orders' => $session_summary->count(),
-    ];
-}
-
-public function adminViewServiceProvider3($id)
-{
-    // Fetch the service provider (trainer) with necessary relationships
-    $service_provider = User::with(
-        'serviceProviderProfile',
-        'serviceProviderProfile.nationality',
-        'serviceProviderProfile.trainergoal.goal',
-        'countrycode'
-    )->findOrFail($id);
-
-    if ($service_provider->serviceProviderProfile) {
-        // Fetch orders for the given trainer
-        $orders = Order::with('user.userProfile', 'orderItems.cake') // Only necessary relationships
-            ->where('service_provider_id', $id)
-            ->get();
-
-        // Map orders for the given service provider
-        $valid_orders = $orders->map(function ($order) {
-            // Filter order items to include only the "Free trial (one session)" item
-            $order->order_items = $order->orderItems->filter(function ($item) {
-                return $item->item_name === 'Free trial (one session)';
-            })->map(function ($item) {
-                return [
-                    'id' => $item->id,
-                    'item_name' => $item->item_name,
-                    'image' => $item->image,
-                    'qty' => $item->quantity,
-                    'price' => $item->price,
-                    'deleted_at' => $item->deleted_at,
-                    'created_at' => $item->created_at,
-                    'updated_at' => $item->updated_at,
-                    'order_id' => $item->order_id,
-                    'customized' => $item->customized,
-                    'description' => $item->description,
-                    'code' => $item->code,
-                    'product_id' => $item->product_id,
-                ];
-            });
-
-            // Additional session data (free and paid sessions)
-            $order->free_sessions = $this->getFreeSessionsForUser($order->service_provider_id, $order->id);
-            $order->paid_sessions = $this->getUsedSessionsForUser($order->user_id, $order->id)['total_sessions'];
-
-            // Add user_id to the order data
-            $order->user_id = $order->user_id;
-
-            return $order;
-        });
-
-        // Count the total valid orders for this trainer
-        $order_count = $valid_orders->count();
-
-        // Attach the order count to the service provider object
-        $service_provider->order_count = $order_count;
-        $service_provider->orders = $valid_orders; // Attach orders data to service provider
-    }
-
-    // Return the service provider data along with order count and order details
-    return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
-}
-
-
-
 
 
 
