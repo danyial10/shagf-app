@@ -562,7 +562,7 @@ public function adminViewServiceProvider($id)
                 })->filter(); // Filter out invalid items
 
                 // Add session details for each order
-                $free_sessions = $this->getFreeSessionsForUser($order->service_provider_id, $order->user_id);
+                $free_sessions = $this->getFreeSessionsForUser($order->user_id);
                 $used_sessions_data = $this->getUsedSessionsForUser($order->user_id, $order->id, $order->service_provider_id);
 
                 // Attach user and session details to the order
@@ -603,9 +603,33 @@ public function adminViewServiceProvider($id)
 }
 
 
+private function getFreeSessionsForUser($user_id)
+{
+    // Fetch orders for the user where the order status is valid (e.g., [1, 2, 3, 4, 5, 6])
+    $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions', 'orderitems.product')
+        ->where('user_id', $user_id)
+        ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+        ->get();
 
+    // Initialize counter for free trial sessions
+    $free_trial_session_count = 0;
 
-private function getFreeSessionsForUser($service_provider_id, $user_id)
+    // Iterate over the orders and their order items
+    foreach ($orders as $order) {
+        foreach ($order->orderitems as $item) {
+            // Check if the cake exists and if its title matches "Free trial (one session)"
+            if ($item->cake && $item->cake->title === 'Free trial (one session)') {
+                // Increment the free trial session count
+                $free_trial_session_count++;
+            }
+        }
+    }
+
+    // Return the count of free trial sessions
+    return $free_trial_session_count;
+}
+
+private function getFreeSessionsForUser2($service_provider_id, $user_id)
 {
 
     $free_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider_id)
