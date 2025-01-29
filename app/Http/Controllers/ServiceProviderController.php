@@ -611,10 +611,8 @@ private function getFreeSessionsForUser($user_id)
         ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
         ->get();
 
-    // Initialize counter for free trial sessions
     $free_trial_session_count = 0;
 
-    // Iterate over the orders and their order items
     foreach ($orders as $order) {
         foreach ($order->orderitems as $item) {
             // Check if the cake exists and if its title matches "Free trial (one session)"
