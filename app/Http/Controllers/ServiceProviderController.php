@@ -605,8 +605,8 @@ public function adminViewServiceProvider($id)
 
 private function getFreeSessionsForUser($user_id)
 {
-    // Fetch orders for the user where the order status is valid (e.g., [1, 2, 3, 4, 5, 6])
-    $orders = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions', 'orderitems.product')
+    // Fetch orders for the user where the order status is valid
+    $orders = Order::with(['orderitems.cake', 'sessions'])
         ->where('user_id', $user_id)
         ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
         ->get();
@@ -615,89 +615,18 @@ private function getFreeSessionsForUser($user_id)
 
     foreach ($orders as $order) {
         foreach ($order->orderitems as $item) {
-            // Check if the cake exists and if its title matches "Free trial (one session)"
-            if ($item->cake && $item->cake->title === 'Free trial (one session)') {
-                // Increment the free trial session count
-                $free_trial_session_count++;
+            // Check if the item is a "Free trial (one session)"
+            if (isset($item->cake) && $item->cake->title === 'Free trial (one session)') {
+                // Ensure the session exists and is assigned to a trainer
+                if ($order->sessions->isNotEmpty()) {
+                    $free_trial_session_count++;
+                }
             }
         }
     }
 
-    // Return the count of free trial sessions
     return $free_trial_session_count;
 }
-
-private function getFreeSessionsForUser2($service_provider_id, $user_id)
-{
-
-    $free_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider_id)
-    ->where('user_id', $user_id)
-    ->whereNotIn('status', ['cancelled']) // Exclude cancelled & rejected statuses
-    ->where(function ($query) {
-        $query->where(function ($subQuery) {
-            // For 'scheduled' sessions, check future dates
-            $subQuery->where('status', 'scheduled')
-                ->where('date', '>=', Carbon::today()->startOfDay());
-        })
-        ->orWhere(function ($subQuery) {
-            // For 'completed' and 'confirmed', check past dates
-            $subQuery->whereIn('status', ['completed', 'confirmed','enroute','rejected','arrived']);
-        });
-    })
-    ->orderBy('date', 'desc')
-    ->get();
-
-    
-    return $free_sessions->count();
-}
-
-private function getFreeSessionsForUser1($service_provider_id, $user_id, $order_id)
-{
-    // Get the product IDs from order items based on the order ID
-
-    $order_items = Order_item::where('order_id', $order_id)->get();
-
-    // Get the product IDs related to 'Free trial session' in the cakes table
-    $free_trial_product_ids = Cake::where('title', 'Free trial (one session)')->pluck('id')->toArray();
-
-    // Filter the order items to check if they contain the 'Free trial session' products
-    $order_item_product_ids = $order_items->pluck('product_id')->toArray();
-
-    // Check if any of the order items have the 'Free trial session' product
-    $free_trial_order_items = array_intersect($order_item_product_ids, $free_trial_product_ids);
-
-    $free_sessions_count = 0;
-
-    // Loop through each free trial order item and check for valid free sessions
-    foreach ($free_trial_order_items as $product_id) {
-        // Get the free sessions for the specific service provider and user
-        $free_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider_id)
-            ->where('user_id', $user_id)
-            ->whereNotIn('status', ['cancelled']) // Exclude cancelled & rejected statuses
-            ->where(function ($query) {
-                $query->where(function ($subQuery) {
-                    // For 'scheduled' sessions, check future dates
-                    $subQuery->where('status', 'scheduled')
-                        ->where('date', '>=', Carbon::today()->startOfDay());
-                })
-                ->orWhere(function ($subQuery) {
-                    // For 'completed', 'confirmed', 'enroute', 'rejected', 'arrived', check past dates
-                    $subQuery->whereIn('status', ['completed', 'confirmed', 'enroute', 'rejected', 'arrived']);
-                });
-            })
-            ->orderBy('date', 'desc')
-            ->get();
-
-        // Add the count of valid free sessions found for this order item
-        $free_sessions_count += $free_sessions->count();
-
-    }
-
-    // Return the total count of free sessions
-    return $free_sessions_count;
-}
-
-
 
 
 private function getUsedSessionsForUser($user_id, $order_id,$service_provider_id)
