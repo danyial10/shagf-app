@@ -45,4 +45,9 @@ class Order_item extends Model
     {
         return $this->belongsTo(Cake::class, 'product_id','id');
     }
+
+    public function cakes()
+    {
+        return $this->belongsTo(Cake::class, 'product_id');
+    }
 }
