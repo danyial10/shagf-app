@@ -28,6 +28,9 @@ Route::prefix('customer')->group(function() {
 
     //adhoc sms,email,notification
     Route::post('promotional-message','CustomerController@promotionalMessage');
+    //get all promotioanl message
+    Route::get('promotional-messages','CustomerController@getPromotionalMessages');
+
 
     // Init
     Route::get('settings', 'SettingsController@commonSettings');

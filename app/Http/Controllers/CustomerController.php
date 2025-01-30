@@ -8,6 +8,7 @@ use App\Device_token;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 use App\Mail\PromotionaMessagelMail;
 use App\Otp_log;
+use App\PromotionalMessage;
 use App\SettingsSmsProvider;
 use App\User;
 use Carbon\Carbon;
@@ -287,7 +288,6 @@ class CustomerController extends ApiBaseController
         $customerIds = $validated['customer_ids'] ?? [];
         $notificationTypes = $validated['notification_types'];
 
-
         if ($type === 'all') {
             if ($filter === 'all') {
                 $users = User::whereHas('userType', function ($query) {
@@ -389,11 +389,39 @@ class CustomerController extends ApiBaseController
             }
         }
 
+        $existingMessage = PromotionalMessage::where('title', $title)
+            ->where('description', $description)
+            ->first();
+
+        if ($existingMessage) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'A promotional message with the same title and description already exists.'
+            ], 409);
+        }
+
+        $promotionalMessage = new PromotionalMessage();
+        $promotionalMessage->title = $title;
+        $promotionalMessage->description = $description;
+        $promotionalMessage->save();
+
+//        return response()->json([
+//            'title' => $validated['title'],
+//            'description' => $validated['description'],
+//            'users' => $users,
+//            'notification_types' => $notificationTypes,
+//        ], 200);
+    }
+
+    public function getPromotionalMessages()
+    {
+
+        $messages = PromotionalMessage::select('title', 'description')->get();
+
+        // Return response as JSON
         return response()->json([
-            'title' => $validated['title'],
-            'description' => $validated['description'],
-            'users' => $users,
-            'notification_types' => $notificationTypes,
+            'status' => 'success',
+            'data' => $messages
         ], 200);
     }
 
