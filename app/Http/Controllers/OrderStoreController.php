@@ -755,7 +755,6 @@ class OrderStoreController extends ApiBaseController
             ->where('users.type', 7)
             ->where('service_provider_profiles.gender', $customerGender)
             ->whereIn('allow_free_session', ['active', null])
-            ->where('service_provider_profiles.service_provider_id',750)
             ->get();
 
 
