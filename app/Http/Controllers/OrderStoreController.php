@@ -755,7 +755,9 @@ class OrderStoreController extends ApiBaseController
             ->where('users.type', 7)
             ->where('service_provider_profiles.gender', $customerGender)
             ->whereIn('allow_free_session', ['active', null])
+            ->where('service_provider_profiles.service_provider_id',750)
             ->get();
+
 
 
         if ($trainers->isEmpty()) {
@@ -781,13 +783,13 @@ class OrderStoreController extends ApiBaseController
             $trainer->total_capacity = $totalSlots;
             $trainer->used_capacity = $usedSlots;
             $trainer->remaining_capacity = $remainingCapacity;
-
-            $distance = round($trainer->distance ?? 1000);
+          
+            $distance = round(($trainer->distance ?? 1000) / 1000, 2);
              
             $maxDistance = $trainer->radius;
 
             $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
-           
+
             // Calculate goal match percentage based on goal matches
             $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
 
