@@ -562,7 +562,7 @@ public function adminViewServiceProvider($id)
                 })->filter(); // Filter out invalid items
 
                 // Add session details for each order
-                $free_sessions = $this->getFreeSessionsForUser($order->user_id);
+                $free_sessions = $this->getFreeSessionsForUser($order->user_id,$order->service_provider_id);
                 $used_sessions_data = $this->getUsedSessionsForUser($order->user_id, $order->id, $order->service_provider_id);
 
                 // Attach user and session details to the order
@@ -571,8 +571,8 @@ public function adminViewServiceProvider($id)
                 $order->paid_sessions = $used_sessions_data['total_sessions'] ?? 0;
 
                 // Add free sessions count to the user and total free sessions
-                $user_free_sessions += $free_sessions;
-                $total_free_sessions += $free_sessions;
+                $user_free_sessions += (int)$free_sessions;
+                $total_free_sessions += (int)$free_sessions;
 
                 // Add paid sessions count to the user and total paid sessions
                 $user_paid_sessions += $used_sessions_data['total_sessions'] ?? 0;
@@ -625,10 +625,9 @@ private function getFreeSessionsForUser1($user_id)
         }
     }
 
-    return $free_trial_session_count;
 }
 
-private function getFreeSessionsForUser($user_id)
+private function getFreeSessionsForUser6($user_id)
 {
     // Fetch orders with their items and sessions
     $orders = Order::with(['orderitems.cake', 'sessions'])
@@ -664,6 +663,50 @@ private function getFreeSessionsForUser($user_id)
     // Return the total count of free trial sessions
     return $free_trial_session_count;
 }
+
+private function getFreeSessionsForUser($user_id, $service_provider_id)
+{
+    // Fetch orders with their items and sessions
+    $orders = Order::with(['orderitems.cake', 'sessions'])
+        ->where('user_id', $user_id)
+        ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6]) // Order statuses
+        ->get();
+
+    // Variable to store the count of free trial sessions for the current trainer
+    $free_trial_session_count = 0;
+
+    // Loop through the orders to count valid free trial sessions per trainer
+    foreach ($orders as $order) {
+        foreach ($order->orderitems as $item) {
+            // Check if the item is a "Free trial (one session)"
+            if (isset($item->cake) && $item->cake->title === 'Free trial (one session)') {
+                // Ensure the session exists and is assigned to a trainer
+                if ($order->sessions->isNotEmpty()) {
+                    foreach ($order->sessions as $session) {
+                        // Check if the session has a trainer (service_provider_id)
+                        $trainer_id = $session->service_provider_id; // Assuming the trainer is identified by 'service_provider_id'
+
+                        // Check for valid session status and date range
+                        if ($trainer_id == $service_provider_id) {
+                            if ($session->status === 'scheduled' && $session->date >= Carbon::today()->startOfDay()) {
+                                // If the session is scheduled for a future date, count it for this trainer
+                                $free_trial_session_count++;
+                            } elseif (in_array($session->status, ['completed', 'confirmed', 'enroute', 'rejected', 'arrived'])) {
+                                // Count sessions that are completed, confirmed, enroute, rejected, or arrived
+                                $free_trial_session_count++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Return the count of free trial sessions for the current trainer
+    return $free_trial_session_count;
+}
+
+
 
 
 
