@@ -630,40 +630,42 @@ private function getFreeSessionsForUser1($user_id)
 
 private function getFreeSessionsForUser($user_id)
 {
+    // Fetch orders with their items and sessions
     $orders = Order::with(['orderitems.cake', 'sessions'])
-    ->where('user_id', $user_id)
-    ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-    ->whereHas('sessions', function ($query) {
-        $query->where(function ($subQuery) {
-            // For 'scheduled' sessions, check future dates
-            $subQuery->where('status', 'scheduled')
-                ->where('date', '>=', Carbon::today()->startOfDay());
-        })
-        ->orWhere(function ($subQuery) {
-            // For 'completed', 'confirmed', 'enroute', 'rejected', and 'arrived', check past dates
-            $subQuery->whereIn('status', ['completed', 'confirmed', 'enroute', 'rejected', 'arrived']);
-                 // Ensure past dates for these statuses
-        });
-    })
-    ->get();
+        ->where('user_id', $user_id)
+        ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6]) // Order statuses
+        
+        ->get();
 
-$free_trial_session_count = 0;
+    $free_trial_session_count = 0;
 
-foreach ($orders as $order) {
-    foreach ($order->orderitems as $item) {
-        // Check if the item is a "Free trial (one session)"
-        if (isset($item->cake) && $item->cake->title === 'Free trial (one session)') {
-            // Ensure the session exists and is assigned to a trainer
-            if ($order->sessions->isNotEmpty()) {
-                $free_trial_session_count++;
+    // Loop through the orders to count valid free trial sessions
+    foreach ($orders as $order) {
+        foreach ($order->orderitems as $item) {
+            // Check if the item is a "Free trial (one session)"
+            if (isset($item->cake) && $item->cake->title === 'Free trial (one session)') {
+                // Ensure the session exists and is assigned to a trainer
+                if ($order->sessions->isNotEmpty()) {
+                    foreach ($order->sessions as $session) {
+                        // Check for valid session status
+                        if ($session->status === 'scheduled' && $session->date >= Carbon::today()->startOfDay()) {
+                            // If the session is scheduled for a future date, count it
+                            $free_trial_session_count++;
+                        } elseif (in_array($session->status, ['completed', 'confirmed', 'enroute', 'rejected', 'arrived'])) {
+                            // Count sessions that are completed, confirmed, enroute, rejected, or arrived
+                            $free_trial_session_count++;
+                        }
+                    }
+                }
             }
         }
     }
+
+    // Return the total count of free trial sessions
+    return $free_trial_session_count;
 }
 
-return $free_trial_session_count;
 
-}
 
 
 private function getFreeSessionsForUser2($service_provider_id, $user_id)
