@@ -559,6 +559,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->user_id = null;
             // $data_new->old = $data_old->reschedule_count + 1;
             $data_old->save();
+
             
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
             
@@ -3054,6 +3055,14 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->user_id = $data_old->user_id ;
 
             $data_old->save();
+
+            $order = $data_old->order; // Get the associated order
+
+            if ($order) {
+                // Update the service_provider_id in the Order table to reflect the new trainer
+                $order->service_provider_id = $request->trainer_id;
+                $order->save(); // Save the order with the updated trainer ID
+            }
            
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
            
@@ -3615,6 +3624,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $user = User_profile::where('user_id', $request->customer_id)->first();
 
         $data = ServiceProviderSlot::where('id', $request->slot_id)->first();
+        $order = Order::where('id', $request->order_id)->first();
        
         $data->service_provider_id = $data->service_provider_id;
         $data->order_id = $request->order_id;
@@ -3623,6 +3633,10 @@ class ServiceProviderSlotController extends ApiBaseController
         // $data->subscription = $user->id;
 
         $data->status = "scheduled";
+
+        $order->service_provider_id = $data->service_provider_id; 
+        $order->save();
+
         if ($data->save()) {
             return $this->sendOk($data, 'Sessions added successfully', '302');
         }
