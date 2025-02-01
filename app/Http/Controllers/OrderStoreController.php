@@ -755,6 +755,7 @@ class OrderStoreController extends ApiBaseController
             ->where('users.type', 7)
             ->where('service_provider_profiles.gender', $customerGender)
             ->whereIn('allow_free_session', ['active', null])
+            ->where('service_provider_profiles.service_provider_id',750)
             ->get();
 
 
@@ -772,10 +773,13 @@ class OrderStoreController extends ApiBaseController
             ->value('capacity');
 
 
-           $usedSlots = Order::where('service_provider_id', $trainer->service_provider_id)
-           ->whereIn('payment_status_id', [2,7])
-              ->whereBetween('created_at', [$last30days, $todayDate])
-            ->count();
+          $usedSlots = Order::where('service_provider_id', $trainer->service_provider_id)
+                    ->whereIn('payment_status_id', [2, 7])
+                    ->whereBetween('created_at', [$last30days, $todayDate])
+                    ->whereDoesntHave('orderitems.cake', function ($query) {
+                        $query->where('title', 'Free trial (one session)');
+                    })
+                    ->count();
 
             $remainingCapacity = $totalSlots - $usedSlots;
 
@@ -849,6 +853,7 @@ class OrderStoreController extends ApiBaseController
                 $bestTrainer->age_percentage = $agePercentage;
                 $bestTrainer->capacity_percentage = $capacityPercentage;
                 $bestTrainer->remaining_capacity = $usedSlots;
+                $bestTrainer->distance = $distance;
 
             }
         }
@@ -870,6 +875,7 @@ class OrderStoreController extends ApiBaseController
                 $order->age_percentage = $bestTrainer->age_percentage;
                 $order->capacity_percentage = $bestTrainer->capacity_percentage;
                 $order->remaining_capacity = $bestTrainer->remaining_capacity;
+                $order->distance = $bestTrainer->distance;
                 $order->save();
             }
 
