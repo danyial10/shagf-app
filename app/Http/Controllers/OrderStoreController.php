@@ -759,6 +759,7 @@ class OrderStoreController extends ApiBaseController
 
 
 
+
         if ($trainers->isEmpty()) {
             return response()->json(['message' => 'No trainers available.'], 404);
         }
@@ -782,12 +783,15 @@ class OrderStoreController extends ApiBaseController
             $trainer->total_capacity = $totalSlots;
             $trainer->used_capacity = $usedSlots;
             $trainer->remaining_capacity = $remainingCapacity;
+
           
-            $distance = round(($trainer->distance ?? 1000) / 1000, 2);
+            $distance = round($trainer->distance ?? 1000, 2);
              
             $maxDistance = $trainer->radius;
 
+
             $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
+
 
             // Calculate goal match percentage based on goal matches
             $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
