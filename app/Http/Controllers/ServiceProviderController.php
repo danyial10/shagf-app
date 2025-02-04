@@ -815,6 +815,7 @@ class ServiceProviderController extends ApiBaseController
             if($request->device=="android") {
                 $deviceExist = Device_token::where('user_id', $id)
                 ->where('device','android')
+                ->where('user_type','trainer')
                 ->first();
 
                 if($deviceExist) {

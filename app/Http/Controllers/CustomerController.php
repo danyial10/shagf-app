@@ -268,7 +268,6 @@ class CustomerController extends ApiBaseController
 
     public function promotionalMessage(Request $request)
     {
-
 // Validate the incoming request
         $validated = $request->validate([
             'title' => 'required|string',
@@ -343,20 +342,37 @@ class CustomerController extends ApiBaseController
             return response()->json(['message' => 'Invalid type'], 400);
         }
 
-// Send notifications based on selected types
+        // Logic for sending push notification
         foreach ($users as $user) {
             if (in_array('push', $notificationTypes)) {
-                // Logic for sending push notification
-                $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
-
-                $sendData['sms'] = "";
-                $sendData['email'] = "";
-                $sendData['push'] = 'active';
-                $sendData['customer'] = $user;
-                $sendData['message'] = $description;
-                $sendData['subject'] = $title;
-
-                (new CommonController())->SendNotification($sendData);
+                switch ($user->type) {
+                    case 7:
+                        $sendData['trainer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+                        $sendData['sms'] = "";
+                        $sendData['email'] = "";
+                        $sendData['push'] = true;
+                        $sendData['mobile']=$user->mobileno;
+                        $sendData['customer'] = $user;
+                        $sendData['message'] = $description;
+                        $sendData['subject'] = $title;
+                        (new CommonController())->SendTrainerNotification($sendData);
+                        break;
+                    case 6:
+                        $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+                        $sendData['sms'] = "";
+                        $sendData['email'] = "";
+                        $sendData['push'] = 'active';
+                        $sendData['customer'] = $user;
+                        $sendData['message'] = $description;
+                        $sendData['subject'] = $title;
+                        (new CommonController())->SendNotification($sendData);
+                        break;
+                    default:
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => 'Invalid User Type',
+                        ], 409);
+                }
             }
 
             if (in_array('sms', $notificationTypes)) {
