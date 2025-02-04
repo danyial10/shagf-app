@@ -604,15 +604,15 @@ class OrderStoreController extends ApiBaseController
                         
                         $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
                         
-                        // $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
-                        // $invoice_url = env('APP_URL') . $pdf;
+                        $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
+                        $invoice_url = env('APP_URL') . $pdf;
                         
                         // send notification start.
                         $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
                         $package_name = $order['orderitems'][0]['item_name'];
                         $customer_name = $data['customer']['userprofile']['name'];
                         $invoice_no = $order->order_id;
-                        // $invoice_url_short = TinyUrlHelper::shorten($invoice_url);;
+                        $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
                         $customer_care_email = "customercare@shagfapp.com";
                         
                         if($data['customer']['userprofile']['language'] == 'ar') {
