@@ -82,7 +82,7 @@ class MShastra
         $otplog->phone = $country_code.$mobileNumber;
         $otplog->email = $email;
         $otplog->save();
-        // $mail_sent = Mail::send(new RegisterOtp($email, $six_digit_random_number,$name,$email));
+        $mail_sent = Mail::send(new RegisterOtp($email, $six_digit_random_number,$name,$email));
         
         $language = "en";
         //  $message = "Greeting from " . env('APP_NAME') . ", Your onetime code is : ". $six_digit_random_number;
