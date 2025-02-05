@@ -387,7 +387,7 @@ class PromoCodeController extends ApiBaseController
         return  $this->sendOk($promocodes,'promocodes fetched Successfully','304'); 
     }
     
-    public function applyPromocode(Request $request)
+    public function applyPromocode1(Request $request)
     {
         Log::info('promo code', $request->all());
         $validator = Validator::make($request->all(), [
@@ -488,6 +488,108 @@ class PromoCodeController extends ApiBaseController
         return  $this->sendOk([],'Promocode applied Successfully','200'); 
     }
     
+    public function applyPromocode(Request $request)
+    {
+        Log::info('Promo code', $request->all());
+
+        $validator = Validator::make($request->all(), [
+            'promo_code' => 'required'
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Check if the cart contains the product with cake_id 384
+        $cartProductIds = CartNew::where('user_id', $user->id)->pluck('cake_id')->toArray();
+        if (in_array(384, $cartProductIds)) {
+            return $this->sendNotOk('Promo code cannot be applied on Free Sessions', '307');
+        }
+
+        $promocode = PromoCode::where('code', $request->promo_code)
+            ->where('status', 'active')
+            ->first();
+
+        if (!$promocode) {
+            return $this->sendNotOk('Invalid promo code', '303');
+        }
+
+        if ($promocode->product_id) {
+            $searchCakeId = $promocode->product_id;
+            $cakeIdFound = false;
+            $cart_product_ids = CartNew::select('cake_id')->where('user_id', $user->id)->get();
+
+            foreach ($cart_product_ids as $item) {
+                if ($item['cake_id'] == $searchCakeId) {
+                    $cakeIdFound = true;
+                    break; // Exit the loop since we found the cake_id
+                }
+            }
+
+            if (!$cakeIdFound) {
+                return $this->sendNotOk('Invalid promo code', '304');
+            }
+        }
+
+        // this code is for multiple products
+        if (!$promocode->product_id) {
+            $promoProductIds = Cakepromocodeproduct::where('promo_code_id', $promocode->id)
+                ->pluck('cake_id')
+                ->toArray();
+
+            if ($promoProductIds) {
+                // Get all cake IDs from the user's cart
+                $cartProductIds = CartNew::where('user_id', $user->id)
+                    ->pluck('cake_id')
+                    ->toArray();
+
+                // Check if any product in the cart matches the promo code products
+                $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
+
+                if (empty($matchedProductIds)) {
+                    return $this->sendNotOk('Invalid promo code', '304');
+                }
+            }
+        }
+        // this code is for multiple products
+
+        $valid_from = $promocode->valid_from;
+        $valid_to = $promocode->valid_to;
+        $dt = Carbon::now();
+        $today = $dt->toDateString();
+        $valid_from_result = $valid_from > $today;
+
+        if ($valid_from_result) {
+            return $this->sendNotOk('Invalid promo code', '304');
+        }
+        $valid_to_result = $today > $valid_to;
+        if ($valid_to_result) {
+            return $this->sendNotOk('Promo code expired', '305');
+        }
+
+        $no_of_times = $promocode->no_of_times;
+
+        $used_count = Order::where('user_id', $user->id)
+            ->where('discount_code', $promocode->code)
+            ->where('order_status_id', '<>', 0)
+            ->where('order_status_id', '<>', 6)
+            ->count();
+
+        if ($used_count >= $no_of_times) {
+            return $this->sendNotOk('Promo code has already been used', '306');
+        }
+
+        $cartGroup = CartGroup::where('user_id', $user->id)->first();
+        if ($cartGroup) {
+            $cartGroup->promo_code_id = $promocode->id;
+            $cartGroup->save();
+        }
+
+        return $this->sendOk([], 'Promo code applied successfully', '200');
+    }
+
     public function removePromocode()
     {
         $user = JWTAuth::parseToken()->toUser();
