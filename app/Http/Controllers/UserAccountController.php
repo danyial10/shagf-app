@@ -292,15 +292,15 @@ class UserAccountController extends ApiBaseController
     }
 
     if ($user->status == 'unverified') {
-        // $data = [
-        //     'id' => $user->id,
-        //     'name' => $user->name,
-        //     'email' => $user->email,
-        //     'mobileno' => $user->mobileno,
-        //     'status' => $user->status,
-        //     'registration_step' => $user->registration_step,
-        // ];
-        return $this->sendNotOk("User is unverified. Please contact customer care", '304');
+        $data = [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'mobileno' => $user->mobileno,
+            'status' => $user->status,
+            'registration_step' => $user->registration_step,
+        ];
+        return $this->sendNotOk($data,"User is unverified. Please contact customer care", '200');
     }
 
     if ($user->status == 'inactive') {
