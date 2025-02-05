@@ -1377,12 +1377,28 @@ class OrderController extends ApiBaseController
                 $query->orderBy('total_price', 'DESC');
             }
         }
+        if (isset($request->mop_gateway)) {
+            if($request->mop_gateway == 'sort_asc') {
+                $query->orderBy('total_price', 'ASC');
+            }
+            else if($request->mop_gateway == 'sort_dsc') {
+                $query->orderBy('total_price', 'DESC');
+            }
+        }
         if (isset($request->trainee_name)) {
             if($request->trainee_name == 'sort_asc') {
                 $query->orderBy('name', 'ASC');
             }
             else if($request->trainee_name == 'sort_dsc') {
                 $query->orderBy('name', 'DESC');
+            }
+        }
+        if (isset($request->coupon_code)) {
+            if($request->coupon_code == 'sort_asc') {
+                $query->orderBy('discount_code', 'ASC');
+            }
+            else if($request->coupon_code == 'sort_dsc') {
+                $query->orderBy('discount_code', 'DESC');
             }
         }
 
@@ -1394,7 +1410,43 @@ class OrderController extends ApiBaseController
                 $query->orderBy('date_of_purchase', 'DESC');
             }
         }
+        if (isset($request->sort_order) && in_array($request->sort_order, ['sort_asc', 'sort_dsc'])) {
+            $query->whereHas('orderitems', function ($q) use ($request) {
+                $q->orderBy('item_name', $request->sort_order);
+            });
+        }
+        if (isset($request->payment_reference) && in_array($request->payment_reference, ['sort_asc', 'sort_dsc'])) {
+            $query->whereHas('paymentDetails', function ($q) use ($request) {
+                $q->orderBy('tracking_id', $request->sort_order);
+            });
+        }
+        if (isset($request->trainer) && in_array($request->trainer, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->trainer === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->whereHas('serviceProvider.serviceProviderProfile')
+                ->orderBy('name', $sortDirection);
+        }
 
+        if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems.product.categories', function ($query) use ($sortDirection) {
+                $query->orderBy('title', $sortDirection);
+            });
+        }
+        if (isset($request->sessions) && in_array($request->sessions, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sessions === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems.product', function ($query) use ($sortDirection) {
+                $query->orderBy('sessions', $sortDirection);
+            });
+        }
+        if (isset($request->vat) && in_array($request->vat, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->vat === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems.product', function ($query) use ($sortDirection) {
+                $query->orderBy('vat', $sortDirection);
+            });
+        }
         if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
             $startDate = $request->s_invoice_date_from;
             $endDate = $request->s_invoice_date_to;
