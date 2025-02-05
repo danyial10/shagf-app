@@ -1285,6 +1285,11 @@ class OrderController extends ApiBaseController
             
         if (isset($request->s_customer_name)) {
             $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
+                  if ($request->sort_order == 'asc') {
+                      $query->orderBy('user_id', 'asc'); // Order ascending by title
+                  } elseif ($request->sort_order == 'desc') {
+                      $query->orderBy('user_id', 'desc'); // Order descending by title
+                  }
         }
         if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
             $mobile = $request->s_customer_country_code_id.$request->s_customer_mobile;
@@ -1322,9 +1327,74 @@ class OrderController extends ApiBaseController
         }
         
         if (isset($request->s_invoice_no)) {
-            $query->where('order_id', $request->s_invoice_no);
+//            $query->where('order_id', $request->s_invoice_no);
+            if($request->s_invoice_no == 'sort_asc') {
+                $query->orderBy('order_id', 'ASC');
+            }
+            else if($request->s_invoice_no == 'sort_dsc') {
+                $query->orderBy('order_id', 'DESC');
+            }
         }
-        
+
+        if (isset($request->address)) {
+            if($request->address == 'sort_asc') {
+                $query->orderBy('address_other_details', 'ASC');
+            }
+            else if($request->address == 'sort_dsc') {
+                $query->orderBy('address_other_details', 'DESC');
+            }
+        }
+
+        if (isset($request->expiry_date)) {
+            if($request->expiry_date == 'sort_asc') {
+                $query->orderBy('expiry_date', 'ASC');
+            }
+            else if($request->expiry_date == 'sort_dsc') {
+                $query->orderBy('expiry_date', 'DESC');
+            }
+        }
+        if (isset($request->discount_price)) {
+            if($request->discount_price == 'sort_asc') {
+                $query->orderBy('discount_price', 'ASC');
+            }
+            else if($request->discount_price == 'sort_dsc') {
+                $query->orderBy('discount_price', 'DESC');
+            }
+        }
+        if (isset($request->payment_option)) {
+            if($request->payment_option == 'sort_asc') {
+                $query->orderBy('payment_option', 'ASC');
+            }
+            else if($request->payment_option == 'sort_dsc') {
+                $query->orderBy('payment_option', 'DESC');
+            }
+        }
+        if (isset($request->total_price)) {
+            if($request->total_price == 'sort_asc') {
+                $query->orderBy('total_price', 'ASC');
+            }
+            else if($request->total_price == 'sort_dsc') {
+                $query->orderBy('total_price', 'DESC');
+            }
+        }
+        if (isset($request->trainee_name)) {
+            if($request->trainee_name == 'sort_asc') {
+                $query->orderBy('name', 'ASC');
+            }
+            else if($request->trainee_name == 'sort_dsc') {
+                $query->orderBy('name', 'DESC');
+            }
+        }
+
+        if (isset($request->date_of_purchase)) {
+            if($request->date_of_purchase == 'sort_asc') {
+                $query->orderBy('date_of_purchase', 'ASC');
+            }
+            else if($request->date_of_purchase == 'sort_dsc') {
+                $query->orderBy('date_of_purchase', 'DESC');
+            }
+        }
+
         if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
             $startDate = $request->s_invoice_date_from;
             $endDate = $request->s_invoice_date_to;
