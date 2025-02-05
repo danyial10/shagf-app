@@ -320,7 +320,7 @@ class OrderStoreController extends ApiBaseController
                     return $this->sendNotOk('Your promo code is invalid', '304');
                 }
 
-                if ($cartGroup->cake_id != 384 && $today > $promocode->valid_to) {
+                if ($cart[0]['cake_id'] != 384 && $today > $promocode->valid_to) {
                     return $this->sendNotOk('Promo code has expired', '305');
                 }
 
