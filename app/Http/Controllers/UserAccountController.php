@@ -300,7 +300,7 @@ class UserAccountController extends ApiBaseController
             'status' => $user->status,
             'registration_step' => $user->registration_step,
         ];
-        return $this->sendNotOk("User is unverified. Please contact customer care", '304',$data);
+        return $this->oksend("User is unverified. Please contact customer care", '200',$data);
     }
 
     if ($user->status == 'inactive') {
