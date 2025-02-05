@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use Validator;
 use Illuminate\Support\Facades\Log;
+use DB;
 
 class CustomerController extends ApiBaseController
 {
@@ -42,9 +43,23 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-        $user->userprofile()->update([
-           "email" => isset($request->email) ? $request->email : $request->name
-        ]);
+        // $user->userprofile()->update([
+        //    "email" => isset($request->email) ? $request->email : $request->name
+        // ]);
+
+        $emailValue = $request->email ?? $request->name;
+
+        // Update the User table
+        $user->email = $emailValue;
+        $user->save();
+
+        // Update the user_profile table
+        $userProfile = $user->userprofile;
+        if ($userProfile) {
+            $userProfile->email = $emailValue;
+            $userProfile->save();
+        }
+
         return  $this->sendResponse('Email updated successfully', '200');
 
     }
