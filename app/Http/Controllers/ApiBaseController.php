@@ -43,12 +43,13 @@ class ApiBaseController extends Controller
     }
 
 
-    public function sendNotOk( $message,$code)
+    public function sendNotOk( $message,$code,$data=[])
     {
     $response = [
             'status' => 'notok',
             'statuscode'    => $code,
             'message' => $message,
+            'data' => $data,
             
             
         ];
