@@ -302,9 +302,9 @@ class OrderStoreController extends ApiBaseController
 
             if (isset($cartGroup->promo_code_id)) {
                 // Check if cake_id is 384, if so, bypass promo code logic
-                if ($cartGroup->cake_id == 384) {
-                    return $this->sendOk('Promo code is not applied for this cake.', '200');
-                }
+                // if ($cartGroup->cake_id == 384) {
+                //     return $this->sendOk('Promo code is not applied for this cake.', '200');
+                // }
 
                 $promo_code_id = $cartGroup->promo_code_id;
                 $promocode = PromoCode::where('status', 'active')
@@ -319,7 +319,8 @@ class OrderStoreController extends ApiBaseController
                 if ($promocode->valid_from >= $today) {
                     return $this->sendNotOk('Your promo code is invalid', '304');
                 }
-                if ($today > $promocode->valid_to) {
+
+                if ($cartGroup->cake_id != 384 && $today > $promocode->valid_to) {
                     return $this->sendNotOk('Promo code has expired', '305');
                 }
 
