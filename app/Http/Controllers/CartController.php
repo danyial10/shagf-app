@@ -930,6 +930,10 @@ class CartController extends ApiBaseController
                     CartItemAttribute::whereIn('id', $cartItemAttributeIds)->delete();
                     CartItem::whereIn('id', $cartItemIds)->delete();
                     CartAddon::whereIn('id', $cartAddonsIds)->delete();
+                    if ($cartItem->cartGroup) {
+                        CartGroup::where('id', $cartItem->cartGroup->id)->delete();
+                    }   
+
                     $cartItem->delete();
                 }
     
