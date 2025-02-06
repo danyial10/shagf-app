@@ -132,7 +132,6 @@ class CartController extends ApiBaseController
                 if($cart) {
                     $cartGroup = CartGroup::where('user_id', $userId)->first();
                     if(!$cartGroup){
-                        dd("hyyy");
                         $cartGroup = CartGroup::create([
                             'user_id' => $userId,
                             'promo_code_id' => null,
