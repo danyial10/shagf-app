@@ -1285,11 +1285,6 @@ class OrderController extends ApiBaseController
             
         if (isset($request->s_customer_name)) {
             $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
-                  if ($request->sort_order == 'asc') {
-                      $query->orderBy('user_id', 'asc'); // Order ascending by title
-                  } elseif ($request->sort_order == 'desc') {
-                      $query->orderBy('user_id', 'desc'); // Order descending by title
-                  }
         }
         if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
             $mobile = $request->s_customer_country_code_id.$request->s_customer_mobile;
@@ -1301,8 +1296,12 @@ class OrderController extends ApiBaseController
                 $q->where('email', 'LIKE', "%{$request->s_customer_email}%");
             });
         }
-        if (isset($request->s_customer_id)) {
-            $query->where('user_id', $request->s_customer_id);
+        if (isset($request->customer_id)) {
+            if ($request->customer_id == 'sort_asc') {
+                $query->orderBy('user_id', 'asc');
+            } elseif ($request->customer_id == 'sort_dsc') {
+                $query->orderBy('user_id', 'desc');
+            }
         }
         
         if (isset($request->s_trainer_name)) {
@@ -1416,8 +1415,9 @@ class OrderController extends ApiBaseController
             });
         }
         if (isset($request->payment_reference) && in_array($request->payment_reference, ['sort_asc', 'sort_dsc'])) {
-            $query->whereHas('paymentDetails', function ($q) use ($request) {
-                $q->orderBy('tracking_id', $request->sort_order);
+            $sortDirection = ($request->payment_reference === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->whereHas('paymentDetails', function ($q) use ($sortDirection) {
+                $q->orderBy('tracking_id', $sortDirection);
             });
         }
         if (isset($request->trainer) && in_array($request->trainer, ['sort_asc', 'sort_dsc'])) {
