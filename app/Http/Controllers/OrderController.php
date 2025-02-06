@@ -1427,10 +1427,10 @@ class OrderController extends ApiBaseController
                 foreach ($data as $value) {
                     $orderItems = $value->orderitems[0] ?? null;
                     $product = $orderItems->product ?? null;
-
-                    $sessions = is_array($value->sessions) ? $value->sessions : [];
+//                    $sessions = is_array($value->sessions) ? $value->sessions : [];
+                    $sessions = ServiceProviderSlot::where('order_id', $value->id)->count();
                     $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
-                    $remainingSessions = $totalSessions - count($sessions);
+                    $remainingSessions = $totalSessions - $sessions;
 
 
                     $totalPrice = $value->total_price ?? 0.0; // Package Price
