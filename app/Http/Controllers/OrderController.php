@@ -1421,16 +1421,17 @@ class OrderController extends ApiBaseController
                 $sheet->cell('U1', 'Subtotal');
                 $sheet->cell('V1', 'Paid Amount');
                 $sheet->cell('W1', 'Payment Mode');
-                $sheet->cell('X1', 'Remaining Sessions');
+                $sheet->cell('X1', 'Active Sessions');
+                $sheet->cell('Y1', 'Remaining Sessions');
                 
                 $rowIndex = 2;
                 foreach ($data as $value) {
                     $orderItems = $value->orderitems[0] ?? null;
                     $product = $orderItems->product ?? null;
-
-                    $sessions = is_array($value->sessions) ? $value->sessions : [];
+//                    $sessions = is_array($value->sessions) ? $value->sessions : [];
+                    $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->count();
                     $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
-                    $remainingSessions = $totalSessions - count($sessions);
+                    $remainingSessions = $totalSessions - $activeSessions;
 
 
                     $totalPrice = $value->total_price ?? 0.0; // Package Price
@@ -1464,7 +1465,8 @@ class OrderController extends ApiBaseController
                     $sheet->cell('U' . $rowIndex, number_format($subtotal, 2, '.', '')); // Subtotal
                     $sheet->cell('V' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Paid Amount
                     $sheet->cell('W' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
-                    $sheet->cell('X' . $rowIndex, (string)$remainingSessions);
+                    $sheet->cell('X' . $rowIndex, (string)$activeSessions);
+                    $sheet->cell('Y' . $rowIndex, (string)$remainingSessions);
 
                     $rowIndex++;
                 }
