@@ -139,6 +139,7 @@ class CartController extends ApiBaseController
                             'service_provider_id' => $request->trainer_code
                         ]);
                     }
+                    
                     if (isset($product['repeat']) && $product['repeat'] == "false") {
                         $cart = CartNew::create([
                             'user_id' => $userId,
@@ -165,10 +166,17 @@ class CartController extends ApiBaseController
                 } else {
                     $cartGroup = CartGroup::where('user_id', $userId)->first();
                     
-                    if(!$cartGroup) {
+                   if(!$cartGroup) {
+                        // Create new CartGroup if it doesn't exist
                         $cartGroup = CartGroup::create([
                             'user_id' => $userId,
                             'promo_code_id' => null,
+                            'store_id' => $request->store_id,
+                            'service_provider_id' => $request->trainer_code
+                        ]);
+                    } else {
+                        // Update existing CartGroup if it already exists
+                        $cartGroup->update([
                             'store_id' => $request->store_id,
                             'service_provider_id' => $request->trainer_code
                         ]);
@@ -180,6 +188,7 @@ class CartController extends ApiBaseController
                             'qty' => isset($product['qty']) ? $product['qty'] : 1,
                             'cart_group_id' => $cartGroup->id
                         ]);
+
                 }
                 
     
@@ -930,6 +939,10 @@ class CartController extends ApiBaseController
                     CartItemAttribute::whereIn('id', $cartItemAttributeIds)->delete();
                     CartItem::whereIn('id', $cartItemIds)->delete();
                     CartAddon::whereIn('id', $cartAddonsIds)->delete();
+                    // if ($cartItem->cartGroup) {
+                    //     CartGroup::where('id', $cartItem->cartGroup->id)->delete();
+                    // }   
+
                     $cartItem->delete();
                 }
     

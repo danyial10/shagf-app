@@ -272,6 +272,7 @@ class UserAccountController extends ApiBaseController
             'email' => $identifier,
             'password' => $request->password,
         ];
+
     } else {
         $mobileno = ltrim($request->mobileno, $request->mobileno[0] === "0" ? "0" : "");
         $user = User::where('mobileno', $mobileno)
@@ -291,8 +292,30 @@ class UserAccountController extends ApiBaseController
         return $this->sendNotOk($notFoundMessage, '309');
     }
 
-    if ($user->status == 'unverified') {
-        return $this->sendNotOk("User is unverified. Please contact customer care", '304');
+    if ($token = JWTAuth::attempt($credentials)) {
+        // Retrieve the authenticated user
+        $user = Auth::user();
+
+        // Check if the user's status is 'unverified'
+        if ($user->status === 'unverified') {
+            // Prepare the response data
+            $data = [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'mobileno' => $user->mobileno,
+                'status' => $user->status,
+                'registration_step' => $user->registration_step,
+            ];
+
+            return $this->oksend($data,'User is unverified. Please contact customer care.','200');
+            // Return the response with the token
+           
+        } 
+    }
+     else {
+        // If authentication fails, return an error response
+         return $this->sendNotOk('Mobile number or password is wrong','304');
     }
 
     if ($user->status == 'inactive') {
@@ -316,6 +339,8 @@ class UserAccountController extends ApiBaseController
             ];
             $token = JWTAuth::attempt($credentials);
         }
+
+
 
         if (!$token) {
             $berror3 = $this->getTranslations($page_id = 'page2', $label = 'berror3', $lang);
