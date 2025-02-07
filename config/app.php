@@ -181,6 +181,7 @@ return [
         Rahulreghunath\Textlocal\ServiceProvider::class,
         SimpleSoftwareIO\QrCode\QrCodeServiceProvider::class,
          Kreait\Laravel\Firebase\ServiceProvider::class,
+        
     ],
 
     /*
@@ -233,6 +234,7 @@ return [
         'JWTFactory' => 'Tymon\JWTAuth\Facades\JWTFactory',
         'Excel' => 'Maatwebsite\Excel\Facades\Excel',
         'QrCode' => SimpleSoftwareIO\QrCode\Facades\QrCode::class
+       
     ],
 
 ];

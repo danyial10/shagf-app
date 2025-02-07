@@ -416,7 +416,6 @@ Route::get('addProductTOFavorite/{id}', 'CakeController@addProductTOFavorite');
 Route::get('removeProductFromFavorite/{id}', 'CakeController@removeProductFromFavorite');
 Route::get('checkFavorite/{id}', 'CakeController@checkFavorite');
 
-
 Route::post('store-return', 'OrderReturnController@store');
 Route::get('return-history/{id}', 'OrderReturnController@getReturnHistory');
 Route::get('return-list', 'OrderReturnController@ReturnLists');
@@ -494,6 +493,7 @@ Route::prefix('admin')->group( function () {
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
     Route::post('allowfreesession/{service_provider_id}', 'ServiceProviderController@allowfreesession');
+    Route::post('downloadTrainerList', 'ServiceProviderController@downloadTrainerList');
     Route::post('delete-service-provider/{id}', 'ServiceProviderController@adminDeleteServiceProvider');
     Route::get('service-provider/slots/{id}', 'ServiceProviderSlotController@adminServiceProviderSlots');
      Route::get('adminServiceProvidersubscription/slots/{id}', 'ServiceProviderSlotController@adminServiceProvidersubscription');
