@@ -1440,6 +1440,14 @@ class OrderController extends ApiBaseController
                 $query->orderBy('sessions', $sortDirection);
             });
         }
+
+        if (isset($request->item_bought) && in_array($request->item_bought, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->item_bought === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems', function ($query) use ($sortDirection) {
+                $query->orderBy('item_name', $sortDirection);
+            });
+        }
         if (isset($request->vat) && in_array($request->vat, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->vat === 'sort_asc') ? 'ASC' : 'DESC';
 
