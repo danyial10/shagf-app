@@ -848,7 +848,7 @@ class ServiceProviderController extends ApiBaseController
                     $order['cancelled_free_sessions'] ?? 0,
                     $order['rejected_free_sessions'] ?? 0,
                     '',
-                    $order['booked_paid_sessions'] ?? 0,
+                    $order['user_count'] ?? 0,
                     $order['scheduled_paid_sessions'] ?? 0,
                     $order['delivered_paid_sessions'] ?? 0,
                     $order['cancelled_paid_sessions'] ?? 0,
