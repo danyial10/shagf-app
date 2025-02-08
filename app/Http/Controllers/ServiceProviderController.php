@@ -581,7 +581,8 @@ class ServiceProviderController extends ApiBaseController
                     $order->free_sessions = $free_sessions;
                     $order->paid_sessions = $used_sessions_data['total_sessions'] ?? 0;
 
-                    $scheduled_free_sessions += $used_sessions_data['scheduled_free'] ?? 0;
+                    $scheduled_free_sessions += $used_sessions_data['scheduled_free_sessions'] ?? 0;
+
                     $booked_free_sessions += $used_sessions_data['booked_free'] ?? 0;
                     $delivered_free_sessions += $used_sessions_data['delivered_free'] ?? 0;
                     $cancelled_free_sessions += $used_sessions_data['cancelled_free'] ?? 0;
@@ -635,7 +636,6 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
     }
 
-
     private function getFreeSessionsForUser($user_id, $service_provider_id)
     {
         // Fetch orders with their items and sessions
@@ -686,10 +686,67 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id',$service_provider_id)
             ->get();
 
+        $scheduled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id',$service_provider_id)
+            ->where('status','scheduled')
+            ->get();
+
+        $booked_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id',$service_provider_id)
+            ->where('status','booked')
+            ->get();
+
+        $cancelled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id',$service_provider_id)
+            ->where('status','cancelled')
+            ->get();
+
+        $delivered_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id',$service_provider_id)
+            ->where('status','cancelled')
+            ->get();
+
+
+         $scheduled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id',$service_provider_id)
+            ->where('status','scheduled')
+            ->get();
+
+        $booked_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id',$service_provider_id)
+            ->where('status','booked')
+            ->get();
+
+        $cancelled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id',$service_provider_id)
+            ->where('status','cancelled')
+            ->get();
+            
+        $delivered_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id',$service_provider_id)
+            ->where('status','cancelled')
+            ->get();
+           
         // Return detailed session information
         return [
             'total_sessions' => $used_sessions->count(),  // Total number of used sessions
-            'sessions_details' => $used_sessions,          // Optional: You can return session details if needed
+            'sessions_details' => $used_sessions,  
+            'scheduled_free_sessions' =>  $scheduled_free_sessions->count(),
+            'booked_free_sessions' =>     $booked_free_sessions->count(),
+            'cancelled_free_sessions' =>  $cancelled_free_sessions->count(),       
+            'delivered_free_sessions' =>  $delivered_free_sessions->count(),  
+            'scheduled_paid_sessions' =>  $scheduled_paid_sessions->count(),
+            'booked_paid_sessions' =>     $booked_paid_sessions->count(),
+            'cancelled_paid_sessions' =>  $cancelled_paid_sessions->count(),       
+            'delivered_paid_sessions' =>  $delivered_paid_sessions->count(),        
         ];
     }
 
