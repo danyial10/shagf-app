@@ -834,7 +834,7 @@ class ServiceProviderController extends ApiBaseController
 
             // Write actual column headers
             fputcsv($handle, [
-                'Customer','Scheduled', 'Booked', 'Delivered', 'Cancelled','Rejected','',
+                'Customer','Booked','Scheduled', 'Delivered', 'Cancelled','Rejected','',
                 'Booked','Scheduled', 'Delivered', 'Cancelled','Rejected'
             ]);
 
@@ -842,8 +842,8 @@ class ServiceProviderController extends ApiBaseController
             foreach ($service_provider->orders as $order) {
                 fputcsv($handle, [
                     $order['user_name'],
+                    $order['user_count'] ?? 0,
                     $order['scheduled_free_sessions'] ?? 0,
-                    $order['booked_free_sessions'] ?? 0,
                     $order['delivered_free_sessions'] ?? 0,
                     $order['cancelled_free_sessions'] ?? 0,
                     $order['rejected_free_sessions'] ?? 0,
