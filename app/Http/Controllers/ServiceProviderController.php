@@ -931,11 +931,11 @@ class ServiceProviderController extends ApiBaseController
             ->whereHas('order', $paidSessionFilter)
             ->count();
 
-        $booked_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
+        $booked_paid_sessions = Order::where('user_id', $user_id)
+            // ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-           ->whereIn('status', ['scheduled','enroute'])
-            ->whereHas('order', $paidSessionFilter)
+           // ->whereIn('status', ['scheduled','enroute'])
+            // ->whereHas('order', $paidSessionFilter)
             ->count();
 
         $cancelled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
