@@ -842,13 +842,13 @@ class ServiceProviderController extends ApiBaseController
             foreach ($service_provider->orders as $order) {
                 fputcsv($handle, [
                     $order['user_name'],
-                    $order['user_count'] ?? 0,
+                    $order['free_sessions'] ?? 0,
                     $order['scheduled_free_sessions'] ?? 0,
                     $order['delivered_free_sessions'] ?? 0,
                     $order['cancelled_free_sessions'] ?? 0,
                     $order['rejected_free_sessions'] ?? 0,
                     '',
-                    $order['user_count'] ?? 0,
+                    $order['paid_sessions'] ?? 0,
                     $order['scheduled_paid_sessions'] ?? 0,
                     $order['delivered_paid_sessions'] ?? 0,
                     $order['cancelled_paid_sessions'] ?? 0,
