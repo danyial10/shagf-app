@@ -583,13 +583,13 @@ class ServiceProviderController extends ApiBaseController
 
                     $scheduled_free_sessions += $used_sessions_data['scheduled_free_sessions'] ?? 0;
 
-                    $booked_free_sessions += $used_sessions_data['booked_free'] ?? 0;
-                    $delivered_free_sessions += $used_sessions_data['delivered_free'] ?? 0;
-                    $cancelled_free_sessions += $used_sessions_data['cancelled_free'] ?? 0;
-                    $scheduled_paid_sessions += $used_sessions_data['scheduled_paid'] ?? 0;
-                    $booked_paid_sessions += $used_sessions_data['booked_paid'] ?? 0;
-                    $delivered_paid_sessions += $used_sessions_data['delivered_paid'] ?? 0;
-                    $cancelled_paid_sessions += $used_sessions_data['cancelled_paid'] ?? 0;
+                    $booked_free_sessions += $used_sessions_data['booked_free_sessions'] ?? 0;
+                    $delivered_free_sessions += $used_sessions_data['delivered_free_sessions'] ?? 0;
+                    $cancelled_free_sessions += $used_sessions_data['cancelled_free_sessions'] ?? 0;
+                    $scheduled_paid_sessions += $used_sessions_data['scheduled_paid_sessions'] ?? 0;
+                    $booked_paid_sessions += $used_sessions_data['booked_paid_sessions'] ?? 0;
+                    $delivered_paid_sessions += $used_sessions_data['delivered_paid_sessions'] ?? 0;
+                    $cancelled_paid_sessions += $used_sessions_data['cancelled_paid_sessions'] ?? 0;
 
 
                     // Add free sessions count to the user and total free sessions
