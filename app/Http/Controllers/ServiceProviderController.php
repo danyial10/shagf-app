@@ -542,16 +542,18 @@ class ServiceProviderController extends ApiBaseController
                 $booked_free_sessions = 0;
                 $delivered_free_sessions = 0;
                 $cancelled_free_sessions = 0;
+                $rejected_free_sessions = 0;
                 $scheduled_paid_sessions = 0;
                 $booked_paid_sessions = 0;
                 $delivered_paid_sessions = 0;
                 $cancelled_paid_sessions = 0;
+                $rejected_paid_sessions = 0;
                 
 
                 // Map orders for each user
                 // $mapped_orders = $user_orders->map(function ($order) use ($service_provider, &$user_free_sessions, &$user_paid_sessions, &$total_free_sessions, &$total_paid_sessions, &$expired_package_user_count) {
 
-                $mapped_orders = $user_orders->map(function ($order) use ($service_provider,&$user_free_sessions, &$user_paid_sessions, &$scheduled_free_sessions, &$booked_free_sessions, &$delivered_free_sessions, &$scheduled_paid_sessions, &$booked_paid_sessions, &$delivered_paid_sessions,&$total_free_sessions, &$total_paid_sessions, &$expired_package_user_count,&$cancelled_free_sessions,&$cancelled_paid_sessions){
+                $mapped_orders = $user_orders->map(function ($order) use ($service_provider,&$user_free_sessions, &$user_paid_sessions, &$scheduled_free_sessions, &$booked_free_sessions, &$delivered_free_sessions, &$scheduled_paid_sessions, &$booked_paid_sessions, &$delivered_paid_sessions,&$total_free_sessions, &$total_paid_sessions, &$expired_package_user_count,&$cancelled_free_sessions,&$cancelled_paid_sessions,&$rejected_paid_sessions,&$rejected_free_sessions){
                     // Exclude 'Free trial session' items and ensure product validity
                     $order->order_items = $order->orderItems->map(function ($item) use (&$expired_package_user_count) {
                         // Check if it's a valid product (not 'Free trial session' and valid to date)
@@ -586,10 +588,12 @@ class ServiceProviderController extends ApiBaseController
                     $booked_free_sessions += $used_sessions_data['booked_free_sessions'] ?? 0;
                     $delivered_free_sessions += $used_sessions_data['delivered_free_sessions'] ?? 0;
                     $cancelled_free_sessions += $used_sessions_data['cancelled_free_sessions'] ?? 0;
+                    $rejected_free_sessions += $used_sessions_data['rejected_free_sessions'] ?? 0;
                     $scheduled_paid_sessions += $used_sessions_data['scheduled_paid_sessions'] ?? 0;
                     $booked_paid_sessions += $used_sessions_data['booked_paid_sessions'] ?? 0;
                     $delivered_paid_sessions += $used_sessions_data['delivered_paid_sessions'] ?? 0;
                     $cancelled_paid_sessions += $used_sessions_data['cancelled_paid_sessions'] ?? 0;
+                    $rejected_paid_sessions += $used_sessions_data['rejected_paid_sessions'] ?? 0;
 
 
                     // Add free sessions count to the user and total free sessions
@@ -617,10 +621,12 @@ class ServiceProviderController extends ApiBaseController
                     'booked_free_sessions' => $booked_free_sessions,
                     'delivered_free_sessions' => $delivered_free_sessions,
                     'cancelled_free_sessions' => $cancelled_free_sessions,
+                    'rejected_free_sessions' => $rejected_free_sessions,
                     'scheduled_paid_sessions' => $scheduled_paid_sessions,
                     'booked_paid_sessions' => $booked_paid_sessions,
                     'delivered_paid_sessions' => $delivered_paid_sessions,
                     'cancelled_paid_sessions' => $cancelled_paid_sessions,
+                    'rejected_paid_sessions' => $rejected_paid_sessions,
                 ];
             })->filter()->values(); // Filter out null values
 
@@ -702,6 +708,11 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id',$service_provider_id)
             ->where('status','cancelled')
             ->get();
+        $rejected_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id',$service_provider_id)
+            ->where('status','rejected')
+            ->get();
         $delivered_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id',$service_provider_id)
@@ -730,6 +741,12 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id',$service_provider_id)
             ->where('status','confirmed')
             ->get();
+
+        $rejected_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id',$service_provider_id)
+            ->where('status','rejected')
+            ->get();
            
         // Return detailed session information
         return [
@@ -738,11 +755,13 @@ class ServiceProviderController extends ApiBaseController
             'scheduled_free_sessions' =>  $scheduled_free_sessions->count(),
             'booked_free_sessions' =>     $booked_free_sessions->count(),
             'cancelled_free_sessions' =>  $cancelled_free_sessions->count(),       
+            'rejected_free_sessions' =>  $rejected_free_sessions->count(),       
             'delivered_free_sessions' =>  $delivered_free_sessions->count(),  
             'scheduled_paid_sessions' =>  $scheduled_paid_sessions->count(),
             'booked_paid_sessions' =>     $booked_paid_sessions->count(),
             'cancelled_paid_sessions' =>  $cancelled_paid_sessions->count(),       
             'delivered_paid_sessions' =>  $delivered_paid_sessions->count(),        
+            'rejected_paid_sessions' =>   $rejected_paid_sessions->count(),        
         ];
     }
 
@@ -897,6 +916,13 @@ class ServiceProviderController extends ApiBaseController
             ->whereHas('order', $freeTrialFilter)
             ->count();
 
+        $rejected_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->where('status', 'rejected')
+            ->whereHas('order', $freeTrialFilter)
+            ->count();
+
         // **Paid Sessions Queries**
         $scheduled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
@@ -926,6 +952,13 @@ class ServiceProviderController extends ApiBaseController
             ->whereHas('order', $paidSessionFilter)
             ->count();
 
+        $rejected_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->where('status', 'rejected')
+            ->whereHas('order', $freeTrialFilter)
+            ->count();
+
         // Return detailed session information
         return [
             'total_sessions' => $used_sessions->count(),
@@ -933,11 +966,13 @@ class ServiceProviderController extends ApiBaseController
             'scheduled_free_sessions' => $scheduled_free_sessions,
             'booked_free_sessions' => $booked_free_sessions,
             'cancelled_free_sessions' => $cancelled_free_sessions,
+            'rejected_free_sessions' => $rejected_free_sessions,
             'delivered_free_sessions' => $delivered_free_sessions,
             'scheduled_paid_sessions' => $scheduled_paid_sessions,
             'booked_paid_sessions' => $booked_paid_sessions,
             'cancelled_paid_sessions' => $cancelled_paid_sessions,
             'delivered_paid_sessions' => $delivered_paid_sessions,
+            'rejected_paid_sessions' => $rejected_paid_sessions,
         ];
     }
 
@@ -964,35 +999,38 @@ class ServiceProviderController extends ApiBaseController
             fputcsv($handle, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
 
             // Write Date From and Date To in a separate row
-            fputcsv($handle, ['Date From:', $startDate, 'Date To:', $endDate]);
+            fputcsv($handle, ['','Date From:', $startDate, 'Date To:', $endDate]);
 
             // Leave a blank row for readability
             fputcsv($handle, []);
 
             // Write merged column headers for Free Sessions and Paid Sessions
             fputcsv($handle, [
-                'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', ''
+                '','Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', ''
             ]);
 
             // Write actual column headers
             fputcsv($handle, [
-                'User Name','Scheduled', 'Booked', 'Delivered', 'Cancelled','',
-                'Scheduled', 'Booked', 'Delivered', 'Cancelled'
+                'Customer','Scheduled', 'Booked', 'Delivered', 'Cancelled','Rejected','',
+                'Scheduled', 'Booked', 'Delivered', 'Cancelled','Rejected'
             ]);
 
             // Write service provider order details
             foreach ($service_provider->orders as $order) {
                 fputcsv($handle, [
-                     $order['user_name'],
+                    $order['user_name'],
                     $order['scheduled_free_sessions'] ?? 0,
                     $order['booked_free_sessions'] ?? 0,
                     $order['delivered_free_sessions'] ?? 0,
                     $order['cancelled_free_sessions'] ?? 0,
+                    $order['rejected_free_sessions'] ?? 0,
                     '',
                     $order['scheduled_paid_sessions'] ?? 0,
                     $order['booked_paid_sessions'] ?? 0,
                     $order['delivered_paid_sessions'] ?? 0,
                     $order['cancelled_paid_sessions'] ?? 0,
+                    $order['rejected_paid_sessions'] ?? 0,
+                    '',
                 ]);
             }
 
