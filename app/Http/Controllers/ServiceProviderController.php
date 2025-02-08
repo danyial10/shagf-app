@@ -684,183 +684,6 @@ class ServiceProviderController extends ApiBaseController
         return $free_trial_session_count;
     }
 
-    private function getUsedSessionsForUser1($user_id, $order_id,$service_provider_id)
-    {
-        // Fetch all service provider slots related to the user and order
-        $used_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id',$service_provider_id)
-            ->get();
-
-        $scheduled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id',$service_provider_id)
-            ->where('status','scheduled')
-            ->get();
-
-        $booked_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id',$service_provider_id)
-            ->where('status','booked')
-            ->get();
-        $cancelled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id',$service_provider_id)
-            ->where('status','cancelled')
-            ->get();
-        $rejected_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id',$service_provider_id)
-            ->where('status','rejected')
-            ->get();
-        $delivered_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id',$service_provider_id)
-            ->where('status','confirmed')
-            ->get();
-        $scheduled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id',$service_provider_id)
-            ->where('status','scheduled')
-            ->get();
-
-        $booked_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id',$service_provider_id)
-            ->where('status','booked')
-            ->get();
-
-        $cancelled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id',$service_provider_id)
-            ->where('status','cancelled')
-            ->get();
-            
-        $delivered_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id',$service_provider_id)
-            ->where('status','confirmed')
-            ->get();
-
-        $rejected_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id',$service_provider_id)
-            ->where('status','rejected')
-            ->get();
-           
-        // Return detailed session information
-        return [
-            'total_sessions' => $used_sessions->count(),  // Total number of used sessions
-            'sessions_details' => $used_sessions,  
-            'scheduled_free_sessions' =>  $scheduled_free_sessions->count(),
-            'booked_free_sessions' =>     $booked_free_sessions->count(),
-            'cancelled_free_sessions' =>  $cancelled_free_sessions->count(),       
-            'rejected_free_sessions' =>  $rejected_free_sessions->count(),       
-            'delivered_free_sessions' =>  $delivered_free_sessions->count(),  
-            'scheduled_paid_sessions' =>  $scheduled_paid_sessions->count(),
-            'booked_paid_sessions' =>     $booked_paid_sessions->count(),
-            'cancelled_paid_sessions' =>  $cancelled_paid_sessions->count(),       
-            'delivered_paid_sessions' =>  $delivered_paid_sessions->count(),        
-            'rejected_paid_sessions' =>   $rejected_paid_sessions->count(),        
-        ];
-    }
-
-    private function getUsedSessionsForUser2($user_id, $order_id, $service_provider_id)
-    {
-        // Fetch all service provider slots related to the user and order
-        $used_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id', $service_provider_id)
-            ->get();
-
-        // Free sessions (sessions under the "Free Trial" package)
-        $scheduled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'scheduled')
-            ->whereHas('orders.cakes', function ($query) {
-                $query->where('title', 'Free trial (one session)');
-            })
-            ->count();
-
-        $booked_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'booked')
-            ->whereHas('orders.cakes', function ($query) {
-                $query->where('title', 'Free trial (one session)');
-            })
-            ->count();
-
-        $cancelled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'cancelled')
-            ->whereHas('orders.cakes', function ($query) {
-                $query->where('title', 'Free trial (one session)');
-            })
-            ->count();
-
-        $delivered_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'confirmed')
-            ->whereHas('orders.cakes', function ($query) {
-                $query->where('title', 'Free trial (one session)');
-            })
-            ->count();
-
-        // Paid sessions (all sessions that are NOT under "Free Trial")
-        $scheduled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'scheduled')
-            ->whereHas('orders.cakes', function ($query) {
-                $query->where('title', '!=', 'Free trial (one session)');
-            })
-            ->count();
-
-        $booked_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'booked')
-            ->whereHas('orders.cakes', function ($query) {
-                $query->where('title', '!=', 'Free trial (one session)');
-            })
-            ->count();
-
-        $cancelled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'cancelled')
-            ->whereHas('orders.cakes', function ($query) {
-                $query->where('title', '!=', 'Free trial (one session)');
-            })
-            ->count();
-
-        $delivered_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'confirmed')
-            ->whereHas('orders.cakes', function ($query) {
-                $query->where('title', '!=', 'Free trial (one session)');
-            })
-            ->count();
-
-        // Return detailed session information
-        return [
-            'total_sessions' => $used_sessions->count(),
-            'sessions_details' => $used_sessions,
-            'scheduled_free_sessions' => $scheduled_free_sessions,
-            'booked_free_sessions' => $booked_free_sessions,
-            'cancelled_free_sessions' => $cancelled_free_sessions,
-            'delivered_free_sessions' => $delivered_free_sessions,
-            'scheduled_paid_sessions' => $scheduled_paid_sessions,
-            'booked_paid_sessions' => $booked_paid_sessions,
-            'cancelled_paid_sessions' => $cancelled_paid_sessions,
-            'delivered_paid_sessions' => $delivered_paid_sessions,
-        ];
-    }
 
     private function getUsedSessionsForUser($user_id, $order_id, $service_provider_id)
     {
@@ -1012,7 +835,7 @@ class ServiceProviderController extends ApiBaseController
             // Write actual column headers
             fputcsv($handle, [
                 'Customer','Scheduled', 'Booked', 'Delivered', 'Cancelled','Rejected','',
-                'Scheduled', 'Booked', 'Delivered', 'Cancelled','Rejected'
+                'Booked','Scheduled', 'Delivered', 'Cancelled','Rejected'
             ]);
 
             // Write service provider order details
@@ -1025,8 +848,8 @@ class ServiceProviderController extends ApiBaseController
                     $order['cancelled_free_sessions'] ?? 0,
                     $order['rejected_free_sessions'] ?? 0,
                     '',
-                    $order['scheduled_paid_sessions'] ?? 0,
                     $order['booked_paid_sessions'] ?? 0,
+                    $order['scheduled_paid_sessions'] ?? 0,
                     $order['delivered_paid_sessions'] ?? 0,
                     $order['cancelled_paid_sessions'] ?? 0,
                     $order['rejected_paid_sessions'] ?? 0,
