@@ -110,4 +110,9 @@ class Order extends Model
     {
         return $this->belongsTo(ServiceProviderSlot::class, 'service_provider_id');
     }
+
+    public function cakes()
+    {
+        return $this->belongsTo(Cake::class, 'product_id');
+    }
 }
