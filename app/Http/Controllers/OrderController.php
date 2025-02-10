@@ -1428,32 +1428,33 @@ class OrderController extends ApiBaseController
 
         if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
-
-            $query->whereHas('orderitems.product.categories', function ($query) use ($sortDirection) {
-                $query->orderBy('title', $sortDirection);
-            });
+            $query->join('order_items', 'orders.id', '=', 'order_items.order_id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->join('cake_categories', 'cakes.cake_category_id', '=', 'cake_categories.id')
+                ->orderBy('cake_categories.title', $sortDirection)
+                ->select('orders.*');
         }
         if (isset($request->sessions) && in_array($request->sessions, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sessions === 'sort_asc') ? 'ASC' : 'DESC';
-
-            $query->whereHas('orderitems.product', function ($query) use ($sortDirection) {
-                $query->orderBy('sessions', $sortDirection);
-            });
+            $query->join('order_items', 'orders.id', '=', 'order_items.order_id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->orderBy('cakes.sessions', $sortDirection)
+                ->select('orders.*');
         }
 
         if (isset($request->item_bought) && in_array($request->item_bought, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->item_bought === 'sort_asc') ? 'ASC' : 'DESC';
 
-            $query->whereHas('orderitems', function ($query) use ($sortDirection) {
-                $query->orderBy('item_name', $sortDirection);
-            });
+            $query->join('order_items', 'orders.id', '=', 'order_items.order_id')
+                ->orderBy('order_items.item_name', $sortDirection)
+                ->select('orders.*');
         }
         if (isset($request->vat) && in_array($request->vat, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->vat === 'sort_asc') ? 'ASC' : 'DESC';
-
-            $query->whereHas('orderitems.product', function ($query) use ($sortDirection) {
-                $query->orderBy('vat', $sortDirection);
-            });
+            $query->join('order_items', 'orders.id', '=', 'order_items.order_id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->orderBy('cakes.vat', $sortDirection)
+                ->select('orders.*');
         }
         if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
             $startDate = $request->s_invoice_date_from;
