@@ -832,7 +832,7 @@ class ServiceProviderController extends ApiBaseController
     $scheduled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
         ->where('order_id', $order_id)
         ->where('service_provider_id', $service_provider_id)
-        ->whereIn('status', ['scheduled', 'enroute'])
+        ->whereIn('status', ['scheduled', 'enroute','arrived'])
         ->whereHas('order', $freeTrialFilter)
         ->whereBetween('created_at', [$endDate, $startDate])
         ->count();
@@ -968,7 +968,7 @@ class ServiceProviderController extends ApiBaseController
             foreach ($service_provider->orders as $order) {
                 fputcsv($handle, [
                     $order['user_name'],
-                    $order['booked_free_sessions'] ?? 0,
+                    $order['free_sessions'] ?? 0,
                     $order['scheduled_free_sessions'] ?? 0,
                     $order['delivered_free_sessions'] ?? 0,
                     $order['cancelled_free_sessions'] ?? 0,
