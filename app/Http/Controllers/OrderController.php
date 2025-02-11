@@ -1428,12 +1428,16 @@ class OrderController extends ApiBaseController
 
         if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
+
             $query->join('order_items', 'orders.id', '=', 'order_items.order_id')
                 ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
-                ->join('cake_categories', 'cakes.cake_category_id', '=', 'cake_categories.id')
+                ->join('product_product_categories', 'cakes.id', '=', 'product_product_categories.cake_id')
+                ->join('cake_categories', 'product_product_categories.cake_category_id', '=', 'cake_categories.id')
                 ->orderBy('cake_categories.title', $sortDirection)
-                ->select('orders.*');
+                ->select('orders.*')
+                ->distinct();
         }
+
         if (isset($request->sessions) && in_array($request->sessions, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sessions === 'sort_asc') ? 'ASC' : 'DESC';
             $query->join('order_items', 'orders.id', '=', 'order_items.order_id')
