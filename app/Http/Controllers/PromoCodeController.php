@@ -581,9 +581,11 @@ class PromoCodeController extends ApiBaseController
             return $this->sendNotOk('Promo code has already been used', '306');
         }
 
+        $promoProductIds = Cakepromocodeproduct::where('promo_code_id', $promocode->id)->first();
         $cartGroup = CartGroup::where('user_id', $user->id)->first();
         if ($cartGroup) {
             $cartGroup->promo_code_id = $promocode->id;
+            $cartGroup->cake_id = $promoProductIds->cake_id;
             $cartGroup->save();
         }
 
