@@ -31,6 +31,9 @@ use App\ServiceProviderSlot;
 use App\ServiceProviderProfile;
 use App\Subscription;
 use App\Device_token;
+use App\Mail\TrainerReportMail;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 
@@ -685,14 +688,18 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    private function getUsedSessionsForUser1($user_id, $order_id, $service_provider_id)
+    private function getUsedSessionsForUser($user_id, $order_id, $service_provider_id)
     {
-        // Fetch all service provider slots related to the user and order
+        $startDate = now()->toDateString(); // Today's date
+        $endDate = now()->subDays(30)->toDateString(); // 30 days ago
+
+        // Fetch all service provider slots related to the user and order within the last 30 days
         $used_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->where('status','!=','cancelled')
+            ->where('status', '!=', 'cancelled')
             ->get();
+
         // Define filters for free and paid sessions
         $freeTrialFilter = function ($query) {
             $query->whereHas('orderItems', function ($subQuery) {
@@ -714,15 +721,17 @@ class ServiceProviderController extends ApiBaseController
         $scheduled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->whereIn('status', ['scheduled','enroute'])
+            ->whereIn('status', ['scheduled', 'enroute','arrived'])
             ->whereHas('order', $freeTrialFilter)
+            ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
 
         $booked_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->whereIn('status', ['scheduled','enroute'])
+            ->whereIn('status', ['scheduled', 'enroute'])
             ->whereHas('order', $freeTrialFilter)
+            ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
 
         $cancelled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -730,6 +739,7 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'cancelled')
             ->whereHas('order', $freeTrialFilter)
+            ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
 
         $delivered_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -737,6 +747,7 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'confirmed')
             ->whereHas('order', $freeTrialFilter)
+            ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
 
         $rejected_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -744,21 +755,21 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'rejected')
             ->whereHas('order', $freeTrialFilter)
+            ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
 
         // **Paid Sessions Queries**
         $scheduled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->whereIn('status', ['scheduled','enroute'])
+            ->whereIn('status', ['scheduled', 'enroute'])
             ->whereHas('order', $paidSessionFilter)
+            ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
 
         $booked_paid_sessions = Order::where('user_id', $user_id)
-            // ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-           // ->whereIn('status', ['scheduled','enroute'])
-            // ->whereHas('order', $paidSessionFilter)
+            ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
 
         $cancelled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -766,6 +777,7 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'cancelled')
             ->whereHas('order', $paidSessionFilter)
+            ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
 
         $delivered_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -773,13 +785,15 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'confirmed')
             ->whereHas('order', $paidSessionFilter)
+            ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
 
         $rejected_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'rejected')
-            ->whereHas('order', $freeTrialFilter)
+            ->whereHas('order', $paidSessionFilter)
+            ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
 
         // Return detailed session information
@@ -799,199 +813,177 @@ class ServiceProviderController extends ApiBaseController
         ];
     }
 
-    private function getUsedSessionsForUser($user_id, $order_id, $service_provider_id)
-{
-    $startDate = now()->toDateString(); // Today's date
-    $endDate = now()->subDays(30)->toDateString(); // 30 days ago
+    public function downloadTrainerList1($service_provider)
+    {
+        $fileName = 'trainer_data_' . now()->format('Y-m-d_H-i-s') . '.csv';
+        $filePath = storage_path('app/public/' . $fileName); // Temporary storage
 
-    // Fetch all service provider slots related to the user and order within the last 30 days
-    $used_sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->where('service_provider_id', $service_provider_id)
-        ->where('status', '!=', 'cancelled')
-        ->get();
+        // Open file to write CSV
+        $file = fopen($filePath, 'w');
 
-    // Define filters for free and paid sessions
-    $freeTrialFilter = function ($query) {
-        $query->whereHas('orderItems', function ($subQuery) {
-            $subQuery->whereIn('product_id', function ($query) {
-                $query->select('id')->from('cakes')->where('title', 'Free trial (one session)');
-            });
-        });
-    };
+        // Get the first and last date of the current month
+        $startDate = now()->toDateString(); // Today's date
+        $endDate = now()->subDays(30)->toDateString();
 
-    $paidSessionFilter = function ($query) {
-        $query->whereHas('orderItems', function ($subQuery) {
-            $subQuery->whereIn('product_id', function ($query) {
-                $query->select('id')->from('cakes')->where('title', '!=', 'Free trial (one session)');
-            });
-        });
-    };
+        // Write trainer details
+        fputcsv($file, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
+        fputcsv($file, ['', 'Date From:', $startDate, 'Date To:', $endDate]);
+        fputcsv($file, []); // Blank line
 
-    // **Free Sessions Queries**
-    $scheduled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->where('service_provider_id', $service_provider_id)
-        ->whereIn('status', ['scheduled', 'enroute','arrived'])
-        ->whereHas('order', $freeTrialFilter)
-        ->whereBetween('created_at', [$endDate, $startDate])
-        ->count();
+        // Column headers
+        fputcsv($file, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
+        fputcsv($file, ['Customer', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
+            'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected']);
 
-    $booked_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->where('service_provider_id', $service_provider_id)
-        ->whereIn('status', ['scheduled', 'enroute'])
-        ->whereHas('order', $freeTrialFilter)
-        ->whereBetween('created_at', [$endDate, $startDate])
-        ->count();
+        // Write service provider order details
+        foreach ($service_provider->orders as $order) {
+            fputcsv($file, [
+                $order['user_name'],
+                $order['free_sessions'] ?? 0,
+                $order['scheduled_free_sessions'] ?? 0,
+                $order['delivered_free_sessions'] ?? 0,
+                $order['cancelled_free_sessions'] ?? 0,
+                $order['rejected_free_sessions'] ?? 0,
+                '',
+                $order['user_count'] ?? 0,
+                $order['scheduled_paid_sessions'] ?? 0,
+                $order['delivered_paid_sessions'] ?? 0,
+                $order['cancelled_paid_sessions'] ?? 0,
+                $order['rejected_paid_sessions'] ?? 0,
+                '',
+            ]);
+        }
 
-    $cancelled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->where('service_provider_id', $service_provider_id)
-        ->where('status', 'cancelled')
-        ->whereHas('order', $freeTrialFilter)
-        ->whereBetween('created_at', [$endDate, $startDate])
-        ->count();
+        fclose($file); // Close file after writing
 
-    $delivered_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->where('service_provider_id', $service_provider_id)
-        ->where('status', 'confirmed')
-        ->whereHas('order', $freeTrialFilter)
-        ->whereBetween('created_at', [$endDate, $startDate])
-        ->count();
-
-    $rejected_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->where('service_provider_id', $service_provider_id)
-        ->where('status', 'rejected')
-        ->whereHas('order', $freeTrialFilter)
-        ->whereBetween('created_at', [$endDate, $startDate])
-        ->count();
-
-    // **Paid Sessions Queries**
-    $scheduled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->where('service_provider_id', $service_provider_id)
-        ->whereIn('status', ['scheduled', 'enroute'])
-        ->whereHas('order', $paidSessionFilter)
-        ->whereBetween('created_at', [$endDate, $startDate])
-        ->count();
-
-    $booked_paid_sessions = Order::where('user_id', $user_id)
-        ->where('service_provider_id', $service_provider_id)
-        ->whereBetween('created_at', [$endDate, $startDate])
-        ->count();
-
-    $cancelled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->where('service_provider_id', $service_provider_id)
-        ->where('status', 'cancelled')
-        ->whereHas('order', $paidSessionFilter)
-        ->whereBetween('created_at', [$endDate, $startDate])
-        ->count();
-
-    $delivered_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->where('service_provider_id', $service_provider_id)
-        ->where('status', 'confirmed')
-        ->whereHas('order', $paidSessionFilter)
-        ->whereBetween('created_at', [$endDate, $startDate])
-        ->count();
-
-    $rejected_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
-        ->where('order_id', $order_id)
-        ->where('service_provider_id', $service_provider_id)
-        ->where('status', 'rejected')
-        ->whereHas('order', $paidSessionFilter)
-        ->whereBetween('created_at', [$endDate, $startDate])
-        ->count();
-
-    // Return detailed session information
-    return [
-        'total_sessions' => $used_sessions->count(),
-        'sessions_details' => $used_sessions,
-        'scheduled_free_sessions' => $scheduled_free_sessions,
-        'booked_free_sessions' => $booked_free_sessions,
-        'cancelled_free_sessions' => $cancelled_free_sessions,
-        'rejected_free_sessions' => $rejected_free_sessions,
-        'delivered_free_sessions' => $delivered_free_sessions,
-        'scheduled_paid_sessions' => $scheduled_paid_sessions,
-        'booked_paid_sessions' => $booked_paid_sessions,
-        'cancelled_paid_sessions' => $cancelled_paid_sessions,
-        'delivered_paid_sessions' => $delivered_paid_sessions,
-        'rejected_paid_sessions' => $rejected_paid_sessions,
-    ];
-}
+        // Send the email with attachment
+        // Mail::to($service_provider->email)->send(new TrainerReportMail($filePath, $fileName));
 
 
+
+        return response()->json(['message' => 'Trainer report sent successfully.']);
+    }
+
+
+    public function downloadTrainerList2($service_provider)
+    {
+        $fileName = 'trainer_data_' . now()->format('Y-m-d_H-i-s') . '.csv';
+        $filePath = storage_path('app/public/' . $fileName); // Temporary storage
+
+        // Open file to write CSV
+        $file = fopen($filePath, 'w');
+
+        // Get the first and last date of the current month
+        $startDate = now()->toDateString(); // Today's date
+        $endDate = now()->subDays(30)->toDateString();
+
+        // Write trainer details
+        fputcsv($file, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
+        fputcsv($file, ['', 'Date From:', $startDate, 'Date To:', $endDate]);
+        fputcsv($file, []); // Blank line
+
+        // Column headers
+        fputcsv($file, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
+        fputcsv($file, ['Customer', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
+            'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected']);
+
+        // Write service provider order details
+        foreach ($service_provider->orders as $order) {
+            fputcsv($file, [
+                $order['user_name'],
+                $order['free_sessions'] ?? 0,
+                $order['scheduled_free_sessions'] ?? 0,
+                $order['delivered_free_sessions'] ?? 0,
+                $order['cancelled_free_sessions'] ?? 0,
+                $order['rejected_free_sessions'] ?? 0,
+                '',
+                $order['user_count'] ?? 0,
+                $order['scheduled_paid_sessions'] ?? 0,
+                $order['delivered_paid_sessions'] ?? 0,
+                $order['cancelled_paid_sessions'] ?? 0,
+                $order['rejected_paid_sessions'] ?? 0,
+                '',
+            ]);
+        }
+
+        fclose($file); // Close file after writing
+
+        // Send email with the CSV file as an attachment
+        // if(isset($service_provider->serviceProviderProfile->email))
+        // {
+        //     $email = $service_provider->serviceProviderProfile->email;
+        //     $name =  $service_provider->serviceProviderProfile->name ?? 'N/A';
+
+        //     Mail::to($email)->send(new TrainerReportMail($filePath, $fileName,$email,$name)); 
+        // }
+
+        // else
+        // {
+        //     $email = "";
+        //     $name = "";
+        // }
+
+       return response()->download($filePath)->deleteFileAfterSend(true);
+
+    }
 
     public function downloadTrainerList($service_provider)
     {
         $fileName = 'trainer_data_' . now()->format('Y-m-d_H-i-s') . '.csv';
+        $filePath = 'public/' . $fileName; // Path inside storage/app/public/
 
-        // Define CSV headers
-        $headers = [
-            "Content-Type" => "text/csv",
-            "Content-Disposition" => "attachment; filename=$fileName",
-        ];
+        // Ensure the public disk directory exists
+        if (!Storage::disk('public')->exists('/')) {
+            Storage::disk('public')->makeDirectory('/');
+        }
 
-        // Get the first and last date of the current month
-        $startDate = now()->startOfMonth()->format('Y-m-d');
-        $endDate = now()->endOfMonth()->format('Y-m-d');
+        // Open a temporary stream to write CSV
+        $stream = fopen('php://temp', 'w');
 
-        // Create a callback function to write CSV data
-        $callback = function () use ($service_provider, $startDate, $endDate) {
-            $handle = fopen('php://output', 'w');
+        // Write trainer details
+        fputcsv($stream, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
+        fputcsv($stream, ['', 'Date From:', now()->toDateString(), 'Date To:', now()->subDays(30)->toDateString()]);
+        fputcsv($stream, []); // Blank line
 
-            // Write trainer (service provider) name and ID as a header row
-            fputcsv($handle, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
+        // Column headers
+        fputcsv($stream, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
+        fputcsv($stream, ['Customer', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
+            'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected']);
 
-            // Write Date From and Date To in a separate row
-            fputcsv($handle, ['','Date From:', $startDate, 'Date To:', $endDate]);
-
-            // Leave a blank row for readability
-            fputcsv($handle, []);
-
-            // Write merged column headers for Free Sessions and Paid Sessions
-            fputcsv($handle, [
-                '','Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', ''
+        // Write service provider order details
+        foreach ($service_provider->orders as $order) {
+            fputcsv($stream, [
+                $order['user_name'],
+                $order['free_sessions'] ?? 0,
+                $order['scheduled_free_sessions'] ?? 0,
+                $order['delivered_free_sessions'] ?? 0,
+                $order['cancelled_free_sessions'] ?? 0,
+                $order['rejected_free_sessions'] ?? 0,
+                '',
+                $order['user_count'] ?? 0,
+                $order['scheduled_paid_sessions'] ?? 0,
+                $order['delivered_paid_sessions'] ?? 0,
+                $order['cancelled_paid_sessions'] ?? 0,
+                $order['rejected_paid_sessions'] ?? 0,
+                '',
             ]);
+        }
 
-            // Write actual column headers
-            fputcsv($handle, [
-                'Customer','Booked', 'Scheduled', 'Delivered', 'Cancelled','Rejected','',
-                'Booked','Scheduled', 'Delivered', 'Cancelled','Rejected'
-            ]);
+        // Save CSV to storage
+        rewind($stream);
+        Storage::disk('public')->put($fileName, stream_get_contents($stream));
+        fclose($stream);
 
-            // Write service provider order details
-            foreach ($service_provider->orders as $order) {
-                fputcsv($handle, [
-                    $order['user_name'],
-                    $order['free_sessions'] ?? 0,
-                    $order['scheduled_free_sessions'] ?? 0,
-                    $order['delivered_free_sessions'] ?? 0,
-                    $order['cancelled_free_sessions'] ?? 0,
-                    $order['rejected_free_sessions'] ?? 0,
-                    '',
-                    $order['user_count'] ?? 0,
-                    $order['scheduled_paid_sessions'] ?? 0,
-                    $order['delivered_paid_sessions'] ?? 0,
-                    $order['cancelled_paid_sessions'] ?? 0,
-                    $order['rejected_paid_sessions'] ?? 0,
-                    '',
-                ]);
-            }
+        // Email the file if email exists
+        if (isset($service_provider->serviceProviderProfile->email)) {
+            $email = $service_provider->serviceProviderProfile->email;
+            $name = $service_provider->serviceProviderProfile->name ?? 'N/A';
+            Mail::to($email)->send(new TrainerReportMail(storage_path('app/public/' . $fileName), $fileName, $email, $name));
+        }
 
-            fclose($handle);
-        };
-
-        // Return the response as a stream for CSV download
-        return response()->stream($callback, 200, $headers);
+        // Return file download response
+        return response()->download(storage_path('app/public/' . $fileName))->deleteFileAfterSend(true);
     }
-
-    
-
 
     public function adminUpdateServiceProvider($id, Request $request)
     {
