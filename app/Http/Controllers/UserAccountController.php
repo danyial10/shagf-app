@@ -813,8 +813,9 @@ class UserAccountController extends ApiBaseController
 
         if (isset($request->city) && in_array($request->city, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->city === 'sort_asc') ? 'ASC' : 'DESC';
-            $query->join('user_profiles', 'user_profiles.id', '=', 'user_profiles.user_id')
-                ->join('cities', 'user_profiles.city_id', '=', 'cities.id')
+
+            $query->join('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+            ->join('cities', 'user_profiles.city_id', '=', 'cities.id')
                 ->orderBy('cities.title', $sortDirection)
                 ->select('users.*');
         }
