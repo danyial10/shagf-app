@@ -1838,7 +1838,8 @@ class ServiceProviderSlotController extends ApiBaseController
         // $sql = $query->toSql();
         // $bindings = $query->getBindings();
         // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
-        $data = $query->paginate(50)->toArray();
+       $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
 
         if($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
