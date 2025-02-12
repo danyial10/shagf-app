@@ -31,13 +31,22 @@ class ServiceProviderSlot extends Model
         return $this->belongsTo(User_address::class, 'user_id'); // Adjust 'user_id' to the correct foreign key
     }
     public function orderItems()
-{
-    return $this->hasMany(Order_item::class);
-}
-// In the ServiceProviderSlot model
-public function cake()
-{
-    return $this->belongsTo(Cake::class);
-}
+    {
+        return $this->hasMany(Order_item::class);
+    }
+    // In the ServiceProviderSlot model
+    public function cake()
+    {
+        return $this->belongsTo(Cake::class);
+    }
+
+    public function orders()
+    {
+         return $this->belongsTo(Order::class, 'order_id');
+    }
+    public function serviceProviderProfile()
+    {
+        return $this->belongsTo(ServiceProviderProfile::class, 'service_provider_id', 'service_provider_id');
+    }
 
 }

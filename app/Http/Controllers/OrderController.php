@@ -1296,8 +1296,12 @@ class OrderController extends ApiBaseController
                 $q->where('email', 'LIKE', "%{$request->s_customer_email}%");
             });
         }
-        if (isset($request->s_customer_id)) {
-            $query->where('user_id', $request->s_customer_id);
+        if (isset($request->customer_id)) {
+            if ($request->customer_id == 'sort_asc') {
+                $query->orderBy('user_id', 'asc');
+            } elseif ($request->customer_id == 'sort_dsc') {
+                $query->orderBy('user_id', 'desc');
+            }
         }
         
         if (isset($request->s_trainer_name)) {
@@ -1322,9 +1326,135 @@ class OrderController extends ApiBaseController
         }
         
         if (isset($request->s_invoice_no)) {
-            $query->where('order_id', $request->s_invoice_no);
+//            $query->where('order_id', $request->s_invoice_no);
+            if($request->s_invoice_no == 'sort_asc') {
+                $query->orderBy('order_id', 'ASC');
+            }
+            else if($request->s_invoice_no == 'sort_dsc') {
+                $query->orderBy('order_id', 'DESC');
+            }
         }
-        
+
+        if (isset($request->address)) {
+            if($request->address == 'sort_asc') {
+                $query->orderBy('address_other_details', 'ASC');
+            }
+            else if($request->address == 'sort_dsc') {
+                $query->orderBy('address_other_details', 'DESC');
+            }
+        }
+
+        if (isset($request->expiry_date)) {
+            if($request->expiry_date == 'sort_asc') {
+                $query->orderBy('expiry_date', 'ASC');
+            }
+            else if($request->expiry_date == 'sort_dsc') {
+                $query->orderBy('expiry_date', 'DESC');
+            }
+        }
+        if (isset($request->discount_price)) {
+            if($request->discount_price == 'sort_asc') {
+                $query->orderBy('discount_price', 'ASC');
+            }
+            else if($request->discount_price == 'sort_dsc') {
+                $query->orderBy('discount_price', 'DESC');
+            }
+        }
+        if (isset($request->payment_option)) {
+            if($request->payment_option == 'sort_asc') {
+                $query->orderBy('payment_option', 'ASC');
+            }
+            else if($request->payment_option == 'sort_dsc') {
+                $query->orderBy('payment_option', 'DESC');
+            }
+        }
+        if (isset($request->total_price)) {
+            if($request->total_price == 'sort_asc') {
+                $query->orderBy('total_price', 'ASC');
+            }
+            else if($request->total_price == 'sort_dsc') {
+                $query->orderBy('total_price', 'DESC');
+            }
+        }
+        if (isset($request->mop_gateway)) {
+            if($request->mop_gateway == 'sort_asc') {
+                $query->orderBy('total_price', 'ASC');
+            }
+            else if($request->mop_gateway == 'sort_dsc') {
+                $query->orderBy('total_price', 'DESC');
+            }
+        }
+        if (isset($request->trainee_name)) {
+            if($request->trainee_name == 'sort_asc') {
+                $query->orderBy('name', 'ASC');
+            }
+            else if($request->trainee_name == 'sort_dsc') {
+                $query->orderBy('name', 'DESC');
+            }
+        }
+        if (isset($request->coupon_code)) {
+            if($request->coupon_code == 'sort_asc') {
+                $query->orderBy('discount_code', 'ASC');
+            }
+            else if($request->coupon_code == 'sort_dsc') {
+                $query->orderBy('discount_code', 'DESC');
+            }
+        }
+
+        if (isset($request->date_of_purchase)) {
+            if($request->date_of_purchase == 'sort_asc') {
+                $query->orderBy('date_of_purchase', 'ASC');
+            }
+            else if($request->date_of_purchase == 'sort_dsc') {
+                $query->orderBy('date_of_purchase', 'DESC');
+            }
+        }
+        if (isset($request->sort_order) && in_array($request->sort_order, ['sort_asc', 'sort_dsc'])) {
+            $query->whereHas('orderitems', function ($q) use ($request) {
+                $q->orderBy('item_name', $request->sort_order);
+            });
+        }
+        if (isset($request->payment_reference) && in_array($request->payment_reference, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->payment_reference === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->whereHas('paymentDetails', function ($q) use ($sortDirection) {
+                $q->orderBy('tracking_id', $sortDirection);
+            });
+        }
+        if (isset($request->trainer) && in_array($request->trainer, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->trainer === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->whereHas('serviceProvider.serviceProviderProfile')
+                ->orderBy('name', $sortDirection);
+        }
+
+        if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems.product.categories', function ($query) use ($sortDirection) {
+                $query->orderBy('title', $sortDirection);
+            });
+        }
+        if (isset($request->sessions) && in_array($request->sessions, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sessions === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems.product', function ($query) use ($sortDirection) {
+                $query->orderBy('sessions', $sortDirection);
+            });
+        }
+
+        if (isset($request->item_bought) && in_array($request->item_bought, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->item_bought === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems', function ($query) use ($sortDirection) {
+                $query->orderBy('item_name', $sortDirection);
+            });
+        }
+        if (isset($request->vat) && in_array($request->vat, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->vat === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems.product', function ($query) use ($sortDirection) {
+                $query->orderBy('vat', $sortDirection);
+            });
+        }
         if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
             $startDate = $request->s_invoice_date_from;
             $endDate = $request->s_invoice_date_to;
@@ -1383,7 +1513,7 @@ class OrderController extends ApiBaseController
             return $this->downloadOrderList($orders);
         }
        
-       $orders = $query->orderBy('id', 'DESC')->paginate(100)->toArray();
+       $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');
@@ -1421,16 +1551,17 @@ class OrderController extends ApiBaseController
                 $sheet->cell('U1', 'Subtotal');
                 $sheet->cell('V1', 'Paid Amount');
                 $sheet->cell('W1', 'Payment Mode');
-                $sheet->cell('X1', 'Remaining Sessions');
+                $sheet->cell('X1', 'Active Sessions');
+                $sheet->cell('Y1', 'Remaining Sessions');
                 
                 $rowIndex = 2;
                 foreach ($data as $value) {
                     $orderItems = $value->orderitems[0] ?? null;
                     $product = $orderItems->product ?? null;
-
-                    $sessions = is_array($value->sessions) ? $value->sessions : [];
+//                    $sessions = is_array($value->sessions) ? $value->sessions : [];
+                    $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->count();
                     $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
-                    $remainingSessions = $totalSessions - count($sessions);
+                    $remainingSessions = $totalSessions - $activeSessions;
 
 
                     $totalPrice = $value->total_price ?? 0.0; // Package Price
@@ -1464,7 +1595,8 @@ class OrderController extends ApiBaseController
                     $sheet->cell('U' . $rowIndex, number_format($subtotal, 2, '.', '')); // Subtotal
                     $sheet->cell('V' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Paid Amount
                     $sheet->cell('W' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
-                    $sheet->cell('X' . $rowIndex, (string)$remainingSessions);
+                    $sheet->cell('X' . $rowIndex, (string)$activeSessions);
+                    $sheet->cell('Y' . $rowIndex, (string)$remainingSessions);
 
                     $rowIndex++;
                 }
