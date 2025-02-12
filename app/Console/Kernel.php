@@ -37,23 +37,9 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-    //     // $schedule->command('inspire')
-    //     //          ->hourly();
+    
+        $schedule->command('trainer:send-report')->hourly();
 
-        // $schedule->command('orderstatus:change')
-        //           ->everyMinute();
-        $schedule->job(new CheckUserLocation)->everyMinute();
-        $schedule->command('email:send-trainer-report')->monthly();
-        $schedule->command('trainer:download-list')->monthlyOn(1, '00:00');
-         $schedule->command('trainer:send-report')->monthlyOn(1, '00:00');
-
-    // //     $schedule->command('paymentstatus:change')
-    // //                ->everyMinute();
-
-    // //    $schedule->command('cakestatus:change')
-    // //               ->everyFiveMinutes();       
-    //     // $schedule->command('stores:update')->everyFifteenMinutes();
-    //     // $schedule->command('address:update')->everyMinute();
     }
 
 

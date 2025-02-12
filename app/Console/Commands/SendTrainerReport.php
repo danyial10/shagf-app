@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use App\Models\ServiceProvider;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\TrainerReportMail;
@@ -12,109 +11,60 @@ use Carbon\Carbon;
 
 class SendTrainerReport extends Command
 {
+    /**
+     * The name and signature of the console command.
+     *
+     * @var string
+     */
     protected $signature = 'trainer:send-report';
-    protected $description = 'Send trainer report email after one month automatically';
 
-    public function __construct()
+    /**
+     * The console command description.
+     *
+     * @var string
+     */
+    protected $description = 'Generate trainer report and send via email daily';
+
+    /**
+     * Execute the console command.
+     */
+    public function handle()
     {
-        parent::__construct();
-    }
+        $serviceProviders = ServiceProviderSlot::with(['serviceProviderProfile', 'orders'])->get();
 
-    public function handle1()
-    {
-
-        // Fetch trainers who have reports older than 30 days
-        $oneMonthAgo = Carbon::now()->subMonth()->toDateString();
-        $serviceProviders = ServiceProviderSlot::with('serviceProviderProfile', 'orders')
-            ->whereHas('orders', function ($query) use ($oneMonthAgo) {
-                $query->whereDate('created_at', '<=', $oneMonthAgo);
-            })
-            ->get();
-
-        foreach ($serviceProviders as $service_provider) {
-            $fileName = 'trainer_data_' . now()->format('Y-m-d_H-i-s') . '.csv';
-            $filePath = 'public/' . $fileName; // Path inside storage/app/public/
-
-            // Open a temporary stream to write CSV
-            $stream = fopen('php://temp', 'w');
-
-            // Write trainer details
-            fputcsv($stream, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
-            fputcsv($stream, ['', 'Date From:', now()->subDays(30)->toDateString(), 'Date To:', now()->toDateString()]);
-            fputcsv($stream, []); // Blank line
-
-            // Column headers
-            fputcsv($stream, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
-            fputcsv($stream, ['Customer', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
-                'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected']);
-
-            // Write service provider order details
-            foreach ($service_provider->orders as $order) {
-                fputcsv($stream, [
-                    $order['user_name'],
-                    $order['free_sessions'] ?? 0,
-                    $order['scheduled_free_sessions'] ?? 0,
-                    $order['delivered_free_sessions'] ?? 0,
-                    $order['cancelled_free_sessions'] ?? 0,
-                    $order['rejected_free_sessions'] ?? 0,
-                    '',
-                    $order['user_count'] ?? 0,
-                    $order['scheduled_paid_sessions'] ?? 0,
-                    $order['delivered_paid_sessions'] ?? 0,
-                    $order['cancelled_paid_sessions'] ?? 0,
-                    $order['rejected_paid_sessions'] ?? 0,
-                    '',
-                ]);
-            }
-
-            // Save CSV to storage
-            rewind($stream);
-            Storage::disk('public')->put($fileName, stream_get_contents($stream));
-            fclose($stream);
-
-            // Email the file if email exists
-            if (isset($service_provider->serviceProviderProfile->email)) {
-                $email = $service_provider->serviceProviderProfile->email;
-                $name = $service_provider->serviceProviderProfile->name ?? 'N/A';
-                Mail::to($email)->send(new TrainerReportMail(storage_path('app/public/' . $fileName), $fileName, $email, $name));
-            }
-
-            $this->info("Report sent to " . ($service_provider->serviceProviderProfile->email ?? 'N/A'));
+        foreach ($serviceProviders as $serviceProvider) {
+            $this->downloadTrainerList($serviceProvider);
         }
 
-        return 0;
+        $this->info('Trainer reports sent successfully.');
     }
 
-     public function handle()
+    public function downloadTrainerList($service_provider)
     {
-        Log::info('Trainer report generation started.');
 
-        // Get all service providers
-        $service_providers = ServiceProvider::with('serviceProviderProfile', 'orders')->get();
+        $fileName = 'trainer_data_' . now()->format('Y-m-d_H-i-s') . '.csv';
+        $filePath = 'public/' . $fileName; // Path inside storage/app/public/
 
-        foreach ($service_providers as $service_provider) {
-            if (!$service_provider->serviceProviderProfile || empty($service_provider->serviceProviderProfile->email)) {
-                Log::warning("Trainer ID {$service_provider->id} has no valid email.");
-                continue;
-            }
+        // Ensure public disk directory exists
+        if (!Storage::disk('public')->exists('/')) {
+            Storage::disk('public')->makeDirectory('/');
+        }
 
-            // Generate CSV file
-            $fileName = 'trainer_data_' . Carbon::now()->format('Y-m-d_H-i-s') . '.csv';
-            $filePath = 'public/' . $fileName;
+        // Open a temporary stream to write CSV
+        $stream = fopen('php://temp', 'w');
 
-            // Open a temporary stream
-            $stream = fopen('php://temp', 'w');
+        // Write trainer details
+        fputcsv($stream, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
+        fputcsv($stream, ['', 'Date From:', now()->subDays(30)->toDateString(), 'Date To:', now()->toDateString()]);
+        fputcsv($stream, []); // Blank line
 
-            // Write trainer details
-            fputcsv($stream, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
-            fputcsv($stream, ['', 'Date From:', Carbon::now()->subDays(30)->toDateString(), 'Date To:', Carbon::now()->toDateString()]);
-            fputcsv($stream, []); // Blank line
+        // Column headers
+        fputcsv($stream, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
+        fputcsv($stream, ['Customer', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
+            'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected']);
 
-            // Column headers
-            fputcsv($stream, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
-            fputcsv($stream, ['Customer', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
-                'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected']);
-
+        // Ensure orders data is iterable
+        if (!empty($service_provider->orders) && is_iterable($service_provider->orders)) {
             foreach ($service_provider->orders as $order) {
                 fputcsv($stream, [
                     $order['user_name'] ?? 'N/A',
@@ -131,24 +81,24 @@ class SendTrainerReport extends Command
                     $order['rejected_paid_sessions'] ?? 0,
                 ]);
             }
-
-            // Save CSV to storage
-            rewind($stream);
-            Storage::disk('public')->put($fileName, stream_get_contents($stream));
-            fclose($stream);
-
-            // Send email
-            $email = $service_provider->serviceProviderProfile->email;
-            $name = $service_provider->serviceProviderProfile->name ?? 'N/A';
-            $fileFullPath = storage_path('app/public/' . $fileName);
-
-            Mail::to($email)->send(new TrainerReportMail($fileFullPath, $fileName, $email, $name));
-
-            Log::info("Trainer report sent to: {$email}");
+        } else {
+            \Log::warning('Orders data is empty or invalid for service provider ID: ' . $service_provider->id);
         }
 
-        Log::info('Trainer report generation completed.');
-    }
+        // Save CSV to storage
+        rewind($stream);
+        Storage::disk('public')->put($fileName, stream_get_contents($stream));
+        fclose($stream);
 
+        // Send email if trainer has an email
+        if (!empty($service_provider->serviceProviderProfile->email)) {
+            $email = $service_provider->serviceProviderProfile->email;
+            $name = $service_provider->serviceProviderProfile->name ?? 'N/A';
+            // Send email with the attachment
+            Mail::to($email)->send(new TrainerReportMail(storage_path('app/public/' . $fileName), $fileName, $email, $name));
+        }
+
+        return true;
+    }
 
 }
