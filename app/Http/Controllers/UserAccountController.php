@@ -786,9 +786,9 @@ class UserAccountController extends ApiBaseController
     public function usersLists(Request $request)
     {
         $query = User::with('userprofile', 'countrycode', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
-            ->where('type', '6')
-            ->orderBy('created_at', 'desc')
-            ->where('status', '!=', 'registration-pending');
+//              ->orderBy('created_at', 'desc')
+              ->where('type', '6');
+//            ->where('status', '!=', 'registration-pending');
             
         
         if (isset($request->s_customer_name)) {
@@ -796,24 +796,91 @@ class UserAccountController extends ApiBaseController
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
             });
         }
+        if (isset($request->s_customer_name) && in_array($request->s_customer_name, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->s_customer_name === 'sort_asc' ? 'ASC' : 'DESC';
+
+            $query->join('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('users.*');
+        }
+        if (isset($request->address) && in_array($request->address, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->address === 'sort_asc' ? 'ASC' : 'DESC';
+
+            $query->join('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+                ->orderBy('user_profiles.address', $sortDirection)
+                ->select('users.*');
+        }
+
+        if (isset($request->city) && in_array($request->city, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->city === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('user_profiles', 'user_profiles.id', '=', 'user_profiles.user_id')
+                ->join('cities', 'user_profiles.city_id', '=', 'cities.id')
+                ->orderBy('cities.title', $sortDirection)
+                ->select('users.*');
+        }
+
+        if (isset($request->nationality) && in_array($request->nationality, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->nationality === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->join('country_codes', 'user_profiles.country_code_id', '=', 'country_codes.id')
+                ->orderBy('country_codes.country_name', $sortDirection)
+                ->select('users.*');
+        }
+
         if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
             $query->where('country_code_id', $request->s_customer_country_code_id);
             $query->where('mobileno', $request->s_customer_mobile);
         }
-        
+
+        if (isset($request->package_bought) && in_array($request->package_bought, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->package_bought === 'sort_asc' ? 'ASC' : 'DESC';
+            $query->leftJoin('orders', 'users.id', '=', 'orders.user_id')
+            ->select('users.*', \DB::raw('COUNT(orders.id) as orders_count'))
+            ->groupBy('users.id')
+            ->orderBy('orders_count', $sortDirection);
+        }
+
+        if (isset($request->taken_session) && in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->taken_session === 'sort_asc' ? 'ASC' : 'DESC';
+
+            $query->leftJoin('service_provider_slots', 'users.id', '=', 'service_provider_slots.user_id')
+            ->select('users.*', \DB::raw('COUNT(service_provider_slots.id) as slots_count'))
+            ->where('service_provider_slots.status', '!=', 'cancelled')
+            ->groupBy('users.id')
+            ->orderBy('slots_count', $sortDirection);
+        }
+
+
         if (isset($request->s_customer_email)) {
             $query->where('email', $request->s_customer_email);
         }
         if (isset($request->s_customer_id)) {
-            $query->where('id', $request->s_customer_id);
+            if($request->s_customer_id == 'sort_asc') {
+                $query->orderBy('id', 'ASC');
+            }
+            else if($request->s_customer_id == 'sort_dsc') {
+                $query->orderBy('id', 'DESC');
+            }
+        }
+        if (isset($request->created_at)) {
+            if($request->created_at == 'sort_asc') {
+                $query->orderBy('created_at', 'ASC');
+            }
+            else if($request->created_at == 'sort_dsc') {
+                $query->orderBy('created_at', 'DESC');
+            }
         }
         
         if (isset($request->s_created_date) && isset($request->s_created_date_to)) {
             $query->whereBetween('created_at', [$request->s_created_date, $request->s_created_date_to]);
         }
-        
-        if (isset($request->s_status)) {
-            $query->where('status', $request->s_status);
+        if (isset($request->customer_status)) {
+            if($request->customer_status == 'sort_asc') {
+                $query->orderBy('status', 'ASC');
+            }
+            else if($request->customer_status == 'sort_dsc') {
+                $query->orderBy('status', 'DESC');
+            }
         }
         
         if($request->export == 'yes') {
