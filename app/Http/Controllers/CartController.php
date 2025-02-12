@@ -939,9 +939,16 @@ class CartController extends ApiBaseController
                     CartItemAttribute::whereIn('id', $cartItemAttributeIds)->delete();
                     CartItem::whereIn('id', $cartItemIds)->delete();
                     CartAddon::whereIn('id', $cartAddonsIds)->delete();
-                    // if ($cartItem->cartGroup) {
-                    //     CartGroup::where('id', $cartItem->cartGroup->id)->delete();
-                    // }   
+                    CartNew::where('id', $cartItem->id)->delete();
+                    if ($cartItem->cartGroup) {
+                        $cartGroup = CartGroup::where('user_id', $user->id)
+                            ->where('id',$cartItem->cart_group_id)
+                            ->where('cake_id',$cartItem->cake_id)->first();
+                        if($cartGroup){
+                            $cartGroup->promo_code_id = null;
+                            $cartGroup->save();
+                        }
+                    }
 
                     $cartItem->delete();
                 }

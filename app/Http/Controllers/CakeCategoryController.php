@@ -1551,6 +1551,14 @@ class CakeCategoryController extends ApiBaseController
                 $mainquery->whereBetween('sessions', [$sessions[0], $sessions[1]]);
             }
 
+             if ($request->price) {
+                  $priceRange = explode('-', $request->price);
+
+                  $mainquery->whereHas('addons', function ($query) use ($priceRange) {
+                     $query->whereBetween('price', [$priceRange[0], $priceRange[1]]);
+                  });
+              }
+
             $cakes = $mainquery->where('cakes.status', 'active')->where('free',  '<>', 'promo')
             
             // ->where('gender', isset($user_gender) ?  $user_gender : 'male')
