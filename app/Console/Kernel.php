@@ -24,6 +24,8 @@ class Kernel extends ConsoleKernel
         // 'App\Console\Commands\UpdateStores',
         // 'App\Console\Commands\UpdateAddressBulk'
          Commands\GetNearestGyms::class,
+         \App\Console\Commands\SendTrainerReport::class,
+          \App\Console\Commands\DownloadTrainerList::class,
 
     ];
 
@@ -41,6 +43,9 @@ class Kernel extends ConsoleKernel
         // $schedule->command('orderstatus:change')
         //           ->everyMinute();
         $schedule->job(new CheckUserLocation)->everyMinute();
+        $schedule->command('email:send-trainer-report')->monthly();
+        $schedule->command('trainer:download-list')->monthlyOn(1, '00:00');
+         $schedule->command('trainer:send-report')->monthlyOn(1, '00:00');
 
     // //     $schedule->command('paymentstatus:change')
     // //                ->everyMinute();
