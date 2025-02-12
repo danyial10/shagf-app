@@ -687,7 +687,6 @@ class ServiceProviderController extends ApiBaseController
         return $free_trial_session_count;
     }
 
-
     private function getUsedSessionsForUser($user_id, $order_id, $service_provider_id)
     {
         $startDate = now()->toDateString(); // Today's date
@@ -813,120 +812,6 @@ class ServiceProviderController extends ApiBaseController
         ];
     }
 
-    public function downloadTrainerList1($service_provider)
-    {
-        $fileName = 'trainer_data_' . now()->format('Y-m-d_H-i-s') . '.csv';
-        $filePath = storage_path('app/public/' . $fileName); // Temporary storage
-
-        // Open file to write CSV
-        $file = fopen($filePath, 'w');
-
-        // Get the first and last date of the current month
-        $startDate = now()->toDateString(); // Today's date
-        $endDate = now()->subDays(30)->toDateString();
-
-        // Write trainer details
-        fputcsv($file, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
-        fputcsv($file, ['', 'Date From:', $startDate, 'Date To:', $endDate]);
-        fputcsv($file, []); // Blank line
-
-        // Column headers
-        fputcsv($file, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
-        fputcsv($file, ['Customer', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
-            'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected']);
-
-        // Write service provider order details
-        foreach ($service_provider->orders as $order) {
-            fputcsv($file, [
-                $order['user_name'],
-                $order['free_sessions'] ?? 0,
-                $order['scheduled_free_sessions'] ?? 0,
-                $order['delivered_free_sessions'] ?? 0,
-                $order['cancelled_free_sessions'] ?? 0,
-                $order['rejected_free_sessions'] ?? 0,
-                '',
-                $order['user_count'] ?? 0,
-                $order['scheduled_paid_sessions'] ?? 0,
-                $order['delivered_paid_sessions'] ?? 0,
-                $order['cancelled_paid_sessions'] ?? 0,
-                $order['rejected_paid_sessions'] ?? 0,
-                '',
-            ]);
-        }
-
-        fclose($file); // Close file after writing
-
-        // Send the email with attachment
-        // Mail::to($service_provider->email)->send(new TrainerReportMail($filePath, $fileName));
-
-
-
-        return response()->json(['message' => 'Trainer report sent successfully.']);
-    }
-
-
-    public function downloadTrainerList2($service_provider)
-    {
-        $fileName = 'trainer_data_' . now()->format('Y-m-d_H-i-s') . '.csv';
-        $filePath = storage_path('app/public/' . $fileName); // Temporary storage
-
-        // Open file to write CSV
-        $file = fopen($filePath, 'w');
-
-        // Get the first and last date of the current month
-        $startDate = now()->toDateString(); // Today's date
-        $endDate = now()->subDays(30)->toDateString();
-
-        // Write trainer details
-        fputcsv($file, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
-        fputcsv($file, ['', 'Date From:', $startDate, 'Date To:', $endDate]);
-        fputcsv($file, []); // Blank line
-
-        // Column headers
-        fputcsv($file, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
-        fputcsv($file, ['Customer', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
-            'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected']);
-
-        // Write service provider order details
-        foreach ($service_provider->orders as $order) {
-            fputcsv($file, [
-                $order['user_name'],
-                $order['free_sessions'] ?? 0,
-                $order['scheduled_free_sessions'] ?? 0,
-                $order['delivered_free_sessions'] ?? 0,
-                $order['cancelled_free_sessions'] ?? 0,
-                $order['rejected_free_sessions'] ?? 0,
-                '',
-                $order['user_count'] ?? 0,
-                $order['scheduled_paid_sessions'] ?? 0,
-                $order['delivered_paid_sessions'] ?? 0,
-                $order['cancelled_paid_sessions'] ?? 0,
-                $order['rejected_paid_sessions'] ?? 0,
-                '',
-            ]);
-        }
-
-        fclose($file); // Close file after writing
-
-        // Send email with the CSV file as an attachment
-        // if(isset($service_provider->serviceProviderProfile->email))
-        // {
-        //     $email = $service_provider->serviceProviderProfile->email;
-        //     $name =  $service_provider->serviceProviderProfile->name ?? 'N/A';
-
-        //     Mail::to($email)->send(new TrainerReportMail($filePath, $fileName,$email,$name)); 
-        // }
-
-        // else
-        // {
-        //     $email = "";
-        //     $name = "";
-        // }
-
-       return response()->download($filePath)->deleteFileAfterSend(true);
-
-    }
-
     public function downloadTrainerList($service_provider)
     {
         $fileName = 'trainer_data_' . now()->format('Y-m-d_H-i-s') . '.csv';
@@ -952,8 +837,13 @@ class ServiceProviderController extends ApiBaseController
 
         // Write service provider order details
         foreach ($service_provider->orders as $order) {
+            if (!is_array($order) && !is_object($order)) {
+                \Log::error('Invalid order data:', ['order' => $order]);
+                continue; // Skip this iteration if $order is not valid
+            }
+
             fputcsv($stream, [
-                $order['user_name'],
+                $order['user_name'] ?? 'N/A',
                 $order['free_sessions'] ?? 0,
                 $order['scheduled_free_sessions'] ?? 0,
                 $order['delivered_free_sessions'] ?? 0,
@@ -969,12 +859,13 @@ class ServiceProviderController extends ApiBaseController
             ]);
         }
 
+
         // Save CSV to storage
         rewind($stream);
         Storage::disk('public')->put($fileName, stream_get_contents($stream));
         fclose($stream);
 
-        // Email the file if email exists
+        // // Email the file if email exists
         if (isset($service_provider->serviceProviderProfile->email)) {
             $email = $service_provider->serviceProviderProfile->email;
             $name = $service_provider->serviceProviderProfile->name ?? 'N/A';
