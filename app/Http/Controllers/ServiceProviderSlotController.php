@@ -1808,7 +1808,8 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
         if (isset($request->s_status)) {
-            $query->where('status', $request->s_status);
+            $query->orderBy('service_provider_slots.updated_at', 'DESC')
+            ->orderBy('service_provider_slots.id', 'DESC'); 
         }
         
         if (isset($request->s_sort)) {
@@ -1838,6 +1839,50 @@ class ServiceProviderSlotController extends ApiBaseController
                 $query->orderBy('date', 'DESC')->orderBy('time', 'DESC');
             } 
             
+        }
+
+        if (isset($request->s_invoice_no)) {
+            if($request->s_invoice_no == 'sort_asc') {
+                $query->orderBy('order_id', 'ASC');
+            }
+            else if($request->s_invoice_no == 'sort_dsc') {
+                $query->orderBy('order_id', 'DESC');
+            }
+        }
+
+        if (isset($request->expiry_date)) {
+            if($request->expiry_date == 'sort_asc') {
+                $query->orderBy('expiry_date', 'ASC');
+            }
+            else if($request->expiry_date == 'sort_dsc') {
+                $query->orderBy('expiry_date', 'DESC');
+            }
+        }
+
+        if (isset($request->trainee_name)) {
+            if($request->trainee_name == 'sort_asc') {
+                $query->orderBy('name', 'ASC');
+            }
+            else if($request->trainee_name == 'sort_dsc') {
+                $query->orderBy('name', 'DESC');
+            }
+        }
+
+        if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems.product.categories', function ($query) use ($sortDirection) {
+                $query->orderBy('title', $sortDirection);
+            });
+        }
+
+        if (isset($request->address)) {
+            if($request->address == 'sort_asc') {
+                $query->orderBy('address_other_details', 'ASC');
+            }
+            else if($request->address == 'sort_dsc') {
+                $query->orderBy('address_other_details', 'DESC');
+            }
         }
         
         if($request->export == 'yes') {
