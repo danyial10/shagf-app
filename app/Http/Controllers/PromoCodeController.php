@@ -547,6 +547,14 @@ class PromoCodeController extends ApiBaseController
 
                 // Check if any product in the cart matches the promo code products
                 $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
+                if (!empty($matchedProductIds)) {
+                    $cartGroup = CartGroup::where('user_id', $user->id)->first();
+                    if ($cartGroup) {
+                        $cartGroup->promo_code_id = $promocode->id;
+                        $cartGroup->cake_id = reset($matchedProductIds);
+                        $cartGroup->save();
+                    }
+                }
 
                 if (empty($matchedProductIds)) {
                     return $this->sendNotOk('Invalid promo code', '304');
@@ -581,11 +589,6 @@ class PromoCodeController extends ApiBaseController
             return $this->sendNotOk('Promo code has already been used', '306');
         }
 
-        $cartGroup = CartGroup::where('user_id', $user->id)->first();
-        if ($cartGroup) {
-            $cartGroup->promo_code_id = $promocode->id;
-            $cartGroup->save();
-        }
 
         return $this->sendOk([], 'Promo code applied successfully', '200');
     }

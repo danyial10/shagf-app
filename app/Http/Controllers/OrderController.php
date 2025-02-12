@@ -1518,7 +1518,7 @@ class OrderController extends ApiBaseController
             return $this->downloadOrderList($orders);
         }
        
-       $orders = $query->orderBy('id', 'DESC')->paginate(100)->toArray();
+       $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');
