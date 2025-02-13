@@ -206,6 +206,31 @@ class ServiceProviderController extends ApiBaseController
                 $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
             });
         }
+
+        if (isset($request->s_trainer_name) && in_array($request->s_trainer_name, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->s_trainer_name === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('service_provider_profiles', 'users.id', '=', 'service_provider_profiles.service_provider_id')
+                ->orderBy('service_provider_profiles.name', $sortDirection)
+                ->select('users.*');
+        }
+
+        if (isset($request->date_created_on) && in_array($request->date_created_on, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->date_created_on === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('service_provider_profiles', 'users.id', '=', 'service_provider_profiles.service_provider_id')
+                ->orderBy('service_provider_profiles.created_at', $sortDirection)
+                ->select('users.*');
+        }
+
+        if (isset($request->free_session) && in_array($request->free_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->free_session === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('service_provider_profiles', 'users.id', '=', 'service_provider_profiles.service_provider_id')
+                ->orderBy('service_provider_profiles.allow_free_session', $sortDirection)
+                ->select('users.*');
+        }
+
         if (isset($request->s_trainer_country_code_id)) {
             $query->where('country_code_id', $request->s_trainer_country_code_id);
         }
@@ -218,9 +243,16 @@ class ServiceProviderController extends ApiBaseController
             $query->where('email',$request->s_trainer_email);
         }
         if (isset($request->s_trainer_id)) {
-            $query->where('id', $request->s_trainer_id);
+            if (is_numeric($request->s_trainer_id)) {
+                $query->where('id', $request->s_trainer_id);
+            } elseif ($request->s_trainer_id === 'sort_asc') {
+                $query->orderBy('id', 'ASC');
+            } elseif ($request->s_trainer_id === 'sort_dsc') {
+                $query->orderBy('id', 'DESC');
+            }
         }
-            
+
+
         $data = $query
             ->latest()
             ->paginate(15);
