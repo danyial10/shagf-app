@@ -206,13 +206,16 @@ class ServiceProviderController extends ApiBaseController
                 $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
             });
         }
-        if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
+        if (isset($request->s_trainer_country_code_id)) {
             $query->where('country_code_id', $request->s_trainer_country_code_id);
+        }
+
+        if (isset($request->s_trainer_mobile)) {
             $query->where('mobileno', $request->s_trainer_mobile);
         }
         
         if (isset($request->s_trainer_email)) {
-            $query->where('email', 'LIKE', "%{$request->s_trainer_email}%");
+            $query->where('email',$request->s_trainer_email);
         }
         if (isset($request->s_trainer_id)) {
             $query->where('id', $request->s_trainer_id);
