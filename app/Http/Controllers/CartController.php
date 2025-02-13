@@ -181,13 +181,14 @@ class CartController extends ApiBaseController
                             'service_provider_id' => $request->trainer_code
                         ]);
                     }
-                    
-                     $cart = CartNew::create([
-                            'user_id' => $userId,
-                            'cake_id' => $product['product_id'],
-                            'qty' => isset($product['qty']) ? $product['qty'] : 1,
-                            'cart_group_id' => $cartGroup->id
-                        ]);
+
+                    $cartCount = CartNew::where('user_id', $userId)->count();
+                    $cart = CartNew::create([
+                        'user_id' => $userId,
+                        'cake_id' => $product['product_id'],
+                        'qty' => isset($product['qty']) ? $product['qty'] : 1,
+                        'cart_group_id' => $cartCount > 0 ? null : $cartGroup->id
+                    ]);
 
                 }
                 
@@ -256,15 +257,22 @@ class CartController extends ApiBaseController
                     
                 }
             }
-    
+
             if ($request->filled('promo_code_id')) {
-                CartGroup::updateOrCreate([
-                    'user_id' => $userId,
-                    'promo_code_id' => $request->promo_code_id,
-                ]);
+                $existingCartWithCoupon = CartNew::whereHas('cartGroup', function ($query) use ($userId, $request) {
+                    $query->where('user_id', $userId)
+                        ->where('promo_code_id', $request->promo_code_id);
+                })->exists();
+
+                if (!$existingCartWithCoupon) {
+                    $cartGroup->update([
+                        'promo_code_id' => $request->promo_code_id,
+                    ]);
+                }
             }
-            
-            
+
+
+
             DB::commit();
             $berror2 = $this->getTranslations($page_id = 'page12', $label = 'berror2', $lang);
             return $this->sendOk([], $berror2, '302');
