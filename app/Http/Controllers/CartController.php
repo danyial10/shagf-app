@@ -411,7 +411,7 @@ class CartController extends ApiBaseController
         // );
         
         $cartGroup = CartGroup::where('user_id', $user->id)->whereNotNull('promo_code_id')->first();
-        if($cartGroup) {
+        if($cartGroup && count($cart) > 0) {
             
             $discountValue = $this->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal, $cart_product_ids);
             Log::info('coupon applied', [$discountValue]);
