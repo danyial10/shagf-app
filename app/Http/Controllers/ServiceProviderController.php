@@ -748,7 +748,7 @@ class ServiceProviderController extends ApiBaseController
         $delivered_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'confirmed')
+            ->whereIn('status', ['confirmed','completed'])
             ->whereHas('order', $freeTrialFilter)
             ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
@@ -786,7 +786,7 @@ class ServiceProviderController extends ApiBaseController
         $delivered_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'confirmed')
+            ->whereIn('status', ['confirmed','completed'])
             ->whereHas('order', $paidSessionFilter)
             ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
@@ -831,7 +831,9 @@ class ServiceProviderController extends ApiBaseController
 
         // Write trainer details
         fputcsv($stream, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
-        fputcsv($stream, ['', 'Date From:', now()->toDateString(), 'Date To:', now()->subDays(30)->toDateString()]);
+
+        fputcsv($stream, ['', 'Date From:', now()->subDays(30)->toDateString(), 'Date To:', now()->toDateString()]);
+
         fputcsv($stream, []); // Blank line
 
         // Column headers
