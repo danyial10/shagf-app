@@ -796,10 +796,14 @@ class UserAccountController extends ApiBaseController
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
             });
         }
-        if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
+
+        if (isset($request->s_customer_country_code_id)) {
             $query->where('country_code_id', $request->s_customer_country_code_id);
-            $query->where('mobileno', $request->s_customer_mobile);
         }
+         if (isset($request->s_customer_mobile)) {
+             $query->where('mobileno', $request->s_customer_mobile);
+        }
+
         
         if (isset($request->s_customer_email)) {
             $query->where('email', $request->s_customer_email);
@@ -827,7 +831,7 @@ class UserAccountController extends ApiBaseController
         $data = $query
             ->orderBy('id', 'DESC')
             ->paginate(20);
-        
+      
         // Calculate totalAmountSpent and totalFreePackages for each user
         $data->each(function ($data) {
             $data->totalAmountSpent = $data->calculateTotalAmountSpent();
