@@ -343,6 +343,8 @@ class ServiceProviderController extends ApiBaseController
             'longitude' => 'required',
             'latitude' => 'required',
             'radius' => 'required',
+            'min_age' => 'required',
+            'max_age' => 'required',
             'capacity' => 'required|integer|min:1|max:1000',
             'goals'   => 'required|array|min:1', // Validate goals as an optional array
         ]);
@@ -378,6 +380,8 @@ class ServiceProviderController extends ApiBaseController
             'longitude' => $request->get('longitude'),
             'capacity' => $request->get('capacity'),
             'radius' => $request->get('radius'),
+            'min_age' => $request->get('min_age'),
+            'max_age' => $request->get('max_age'),
             'allow_free_session' => "active",
         ]);
 
@@ -891,6 +895,8 @@ class ServiceProviderController extends ApiBaseController
             'gender' => 'required',
             'longitude' => 'required',
             'radius' => 'required',
+            'min_age' => 'required',
+            'max_age' => 'required',
             'latitude' => 'required',
             'capacity' => 'required|integer|min:1|max:1000',
             'goals' => 'required|array|min:1',
@@ -943,6 +949,8 @@ class ServiceProviderController extends ApiBaseController
             'longitude' => $request->get('longitude'),
             'capacity' => $request->get('capacity'),
             'radius' => $request->get('radius'),
+            'min_age' => $request->get('min_age'),
+            'max_age' => $request->get('max_age'),
             'allow_free_session' => "active",
         ]);
 
