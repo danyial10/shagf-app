@@ -869,7 +869,7 @@ class ServiceProviderController extends ApiBaseController
         if (isset($service_provider->serviceProviderProfile->email)) {
             $email = $service_provider->serviceProviderProfile->email;
             $name = $service_provider->serviceProviderProfile->name ?? 'N/A';
-            // Mail::to($email)->send(new TrainerReportMail(storage_path('app/public/' . $fileName), $fileName, $email, $name));
+            Mail::to($email)->send(new TrainerReportMail(storage_path('app/public/' . $fileName), $fileName, $email, $name));
         }
 
         // Return file download response
