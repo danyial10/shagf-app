@@ -1304,6 +1304,12 @@ class OrderController extends ApiBaseController
                 $q->where('mobileno', $request->s_customer_mobile);
             });
         }
+
+         if (isset($request->s_customer_id)) {
+            $query->whereHas('user', function ($q) use ($request) {
+                $q->where('id', $request->s_customer_id);
+            });
+        }
         
         if (isset($request->s_customer_email)) {
             $query->whereHas('user', function ($q) use ($request) {
@@ -1345,7 +1351,10 @@ class OrderController extends ApiBaseController
         }
         
         if (isset($request->s_invoice_no)) {
-//            $query->where('order_id', $request->s_invoice_no);
+            if($request->s_invoice_no)
+            {
+                $query->where('order_id', $request->s_invoice_no);
+            }
             if($request->s_invoice_no == 'sort_asc') {
                 $query->orderBy('order_id', 'ASC');
             }
