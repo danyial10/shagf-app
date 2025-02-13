@@ -1746,10 +1746,23 @@ class ServiceProviderSlotController extends ApiBaseController
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
             });
         }
+        
         if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
+           $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+
+        if (isset($request->s_customer_country_code_id)) {
+            $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+            });
+        }
+
+        if (isset($request->s_customer_mobile)) {
             $query->whereHas('order.user', function ($q) use ($request) {
                 $q->where('mobileno', $request->s_customer_mobile);
-                $q->where('country_code_id', $request->s_customer_country_code_id);
             });
         }
         
@@ -1770,6 +1783,17 @@ class ServiceProviderSlotController extends ApiBaseController
         if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
             $query->whereHas('serviceProvider', function ($q) use ($request) {
                 $q->where('country_code_id', $request->s_trainer_country_code_id);
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+        }
+
+        if (isset($request->s_trainer_country_code_id)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+            });
+        }
+        if (isset($request->s_trainer_mobile)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
                 $q->where('mobileno', $request->s_trainer_mobile);
             });
         }
