@@ -555,7 +555,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->status = 'free';
             $data_old->order_id = null;
             $data_old->address_id = null;
-            $data_old->user_id = null;
+            $data_old->user_id = $data_old->user_id;
 
             // $data_old->user_id = $data_old->user_id ;
             // $data_new->old = $data_old->reschedule_count + 1;
