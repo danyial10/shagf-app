@@ -564,11 +564,11 @@ class ServiceProviderSlotController extends ApiBaseController
 
             $order = $data_old->order; // Get the associated order
 
-            // if ($order) {
-            //     // Update the service_provider_id in the Order table to reflect the new trainer
-            //     $order->service_provider_id = $request->trainer_id;
-            //     $order->save(); // Save the order with the updated trainer ID
-            // }
+            if ($order) {
+                // Update the service_provider_id in the Order table to reflect the new trainer
+                $order->service_provider_id = $request->trainer_id;
+                $order->save(); // Save the order with the updated trainer ID
+            }
             
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
             
