@@ -556,10 +556,19 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->status = 'free';
             $data_old->order_id = null;
             $data_old->address_id = null;
-            $data_old->user_id = null;
+            $data_old->user_id = $data_old->user_id;
+
+            // $data_old->user_id = $data_old->user_id ;
             // $data_new->old = $data_old->reschedule_count + 1;
             $data_old->save();
 
+            $order = $data_old->order; // Get the associated order
+
+            if ($order) {
+                // Update the service_provider_id in the Order table to reflect the new trainer
+                $order->service_provider_id = $request->trainer_id;
+                $order->save(); // Save the order with the updated trainer ID
+            }
             
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
             
@@ -674,9 +683,9 @@ class ServiceProviderSlotController extends ApiBaseController
                     );
                 } else {
                     // Set English package name
-                    $package_name = $data['order']['orderitems'][0]['product']['title'];
-                    $expiry_date = $data['order']['expiry_date'];
-                    $purchase_date = $data['order']['date_of_purchase'];
+                    $package_name = $data['order']['orderitems'][0]['product']['title'] ?? '';
+                    $expiry_date = $data['order']['expiry_date'] ?? '';
+                    $purchase_date = $data['order']['date_of_purchase'] ?? '';
 
                     // Fetch the English message dynamically
                     $message = getTranslation(
@@ -733,7 +742,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 // Check if customer language is Arabic or English
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     // Set Arabic package name (new date-time)
-                    $package_name = $new_date_time;
+                    $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
                     $expiry_date = $data['order']['expiry_date'];
                     $purchase_date = $data['order']['date_of_purchase'];
 
@@ -782,6 +791,10 @@ class ServiceProviderSlotController extends ApiBaseController
                         $message
                     );
                 } else {
+
+                    $package_name = $data['order']['orderitems'][0]['product']['title'];
+                    $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     // Fetch the English message dynamically
                     $message = getTranslation(
                         'trainer_assigned',  // Translation key for English message
