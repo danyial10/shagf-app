@@ -682,9 +682,9 @@ class ServiceProviderSlotController extends ApiBaseController
                     );
                 } else {
                     // Set English package name
-                    $package_name = $data['order']['orderitems'][0]['product']['title'];
-                    $expiry_date = $data['order']['expiry_date'];
-                    $purchase_date = $data['order']['date_of_purchase'];
+                    $package_name = $data['order']['orderitems'][0]['product']['title'] ?? '';
+                    $expiry_date = $data['order']['expiry_date'] ?? '';
+                    $purchase_date = $data['order']['date_of_purchase'] ?? '';
 
                     // Fetch the English message dynamically
                     $message = getTranslation(
