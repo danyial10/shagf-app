@@ -435,6 +435,7 @@ Route::prefix('admin')->group( function () {
     
     // slots
     Route::get('bookings', 'ServiceProviderSlotController@adminBookingsList');
+    Route::get('activesession', 'ServiceProviderSlotController@activesession');
     Route::get('packages/{user_id}', 'OrderController@adminPackagesCustomer');
     Route::get('slots/{trainer_id}', 'ServiceProviderSlotController@adminTrainerSlots');
     Route::post('reschedule-session', 'ServiceProviderSlotController@adminRescheduleSession');

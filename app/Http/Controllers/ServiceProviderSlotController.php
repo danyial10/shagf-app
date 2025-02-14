@@ -1925,7 +1925,40 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Session available', '302');
         }
     }
-    
+
+    public function activesession(Request $request) 
+    {
+        $query = ServiceProviderSlot::with(
+                'order', 
+                'order.orderitems', 
+                'order.orderstatus', 
+                'order.user.userprofile', 
+                'order.user.countrycode', 
+                'order.paymentStatus', 
+                'order.orderitems.product', 
+                'order.orderitems.product.categories', 
+                'serviceProvider', 
+                'serviceProvider.serviceProviderProfile',
+                'order.sessions',
+                'userAddress'
+            )
+            ->where('status', 'scheduled')
+            ->whereDate('date', '>=', now()); // Filter sessions with schedule date >= today
+
+        if ($request->export == 'yes') {
+            $orders = $query->get();
+            return $this->downloadSessionsList($orders);
+        }
+
+        $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+        if ($data) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No Session available', '302');
+        }
+    }
+
     public function downloadSessionsList($data)
     {
         
