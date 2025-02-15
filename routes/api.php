@@ -600,6 +600,8 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('addonStatusUpdate/{id}', 'CakeController@addonStatusUpdate');
     Route::get('cakeList', 'CakeController@cakeList');
     Route::get('FullProductList', 'CakeController@FullProductList');
+    Route::get('activeProductList', 'CakeController@activeProductList');
+    Route::get('inactiveProductList', 'CakeController@inactiveProductList');
     Route::post('FullProductListFilter', 'CakeController@FullProductListFilter');
     Route::post('uploadAndUpdatePackagesList', 'CakeController@uploadAndUpdatePackagesList');
 
