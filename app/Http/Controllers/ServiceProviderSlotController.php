@@ -2157,7 +2157,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 'order.sessions',
                 'userAddress'
             )
-            ->where('status','!=', 'scheduled');
+           ->whereNotIn('status', ['scheduled', 'free']);
 
          if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
