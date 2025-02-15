@@ -1689,19 +1689,31 @@ class CakeCategoryController extends ApiBaseController
             return  $this->sendNotOk($berror3, '305');
         }
 
-         $cakes = array_map(function ($cake) {
-             $price = $cake['addons'][0]['price'] ?? 0; 
+       $cakes = array_map(function ($cake) {
+            $price = $cake['addons'][0]['price'] ?? 0; 
             return [
+                'id' => $cake['id'],
                 'title' => $cake['title'],
+                'image' => $cake['image'],
                 'price' => $price,
                 'sessions' => $cake['sessions'],
                 'validity_days' => $cake['validity_days'],
                 'weight' => $cake['weight'],
                 'gender' => $cake['gender'],
-                'buddies'=>$cake['buddies']
+                'buddies' => $cake['buddies'],
+                'free' => $cake['free'],
             ];
         }, $cakes['data']);
-        return  $this->sendOk($cakes, 'packages fetched Successfully', '304');
+
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => '304',
+            'message' => 'packages fetched Successfully',
+            'data' => [
+                'data' => $cakes
+            ]
+        ]);
+
     }
 
 
