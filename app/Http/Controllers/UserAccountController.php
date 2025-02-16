@@ -786,47 +786,63 @@ class UserAccountController extends ApiBaseController
     public function usersLists(Request $request)
     {
         $query = User::with('userprofile', 'countrycode', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
-//              ->orderBy('created_at', 'desc')
               ->where('type', '6');
-//            ->where('status', '!=', 'registration-pending');
-            
+
         
         if (isset($request->s_customer_name)) {
             $query->whereHas('userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
             });
         }
-        if (isset($request->s_customer_name) && in_array($request->s_customer_name, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = $request->s_customer_name === 'sort_asc' ? 'ASC' : 'DESC';
+        if (isset($request->s_sort_by_name) && in_array($request->s_sort_by_name, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->s_sort_by_name === 'sort_asc' ? 'ASC' : 'DESC';
 
             $query->join('user_profiles', 'users.id', '=', 'user_profiles.user_id')
                 ->orderBy('user_profiles.name', $sortDirection)
-                ->select('users.*');
+                ->select('users.*', 'user_profiles.name');
         }
         if (isset($request->address) && in_array($request->address, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = $request->address === 'sort_asc' ? 'ASC' : 'DESC';
 
-            $query->join('user_profiles', 'users.id', '=', 'user_profiles.user_id')
-                ->orderBy('user_profiles.address', $sortDirection)
-                ->select('users.*');
+            $query->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+                ->orderByRaw("user_profiles.address IS NULL, user_profiles.address $sortDirection")
+                ->select('users.*'); // Ensure only 'users.*' is selected to avoid conflicts
         }
 
+
+//        if (isset($request->city) && in_array($request->city, ['sort_asc', 'sort_dsc'])) {
+//            $sortDirection = ($request->city === 'sort_asc') ? 'ASC' : 'DESC';
+//
+//            $query->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+//                ->leftJoin('cities', 'user_profiles.city_id', '=', 'cities.id')
+//                ->orderBy('cities.title', $sortDirection)
+//                ->select('users.*'); // Select only users.* to avoid conflicts
+//        }
         if (isset($request->city) && in_array($request->city, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->city === 'sort_asc') ? 'ASC' : 'DESC';
 
             $query->join('user_profiles', 'users.id', '=', 'user_profiles.user_id')
-            ->join('cities', 'user_profiles.city_id', '=', 'cities.id')
+                ->join('cities', 'user_profiles.city_id', '=', 'cities.id')
                 ->orderBy('cities.title', $sortDirection)
-                ->select('users.*');
+                ->select('users.*'); // Ensure users.* is selected
         }
 
+//        if (isset($request->nationality) && in_array($request->nationality, ['sort_asc', 'sort_dsc'])) {
+//            $sortDirection = ($request->nationality === 'sort_asc') ? 'ASC' : 'DESC';
+//
+//            $query->whereHas('userprofile.nationality', function ($q) use ($sortDirection) {
+//                $q->orderBy('country_name', $sortDirection);
+//            });
+//        }
         if (isset($request->nationality) && in_array($request->nationality, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->nationality === 'sort_asc') ? 'ASC' : 'DESC';
-            $query->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
-                ->join('country_codes', 'user_profiles.country_code_id', '=', 'country_codes.id')
-                ->orderBy('country_codes.country_name', $sortDirection)
-                ->select('users.*');
+
+            $query->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+                ->leftJoin('country_codes', 'user_profiles.country_code_id', '=', 'country_codes.id')
+                ->orderByRaw("country_codes.country_name IS NULL, country_codes.country_name $sortDirection")
+                ->select('users.*'); // Ensure only users.* is selected
         }
+
 
         if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
             $query->where('country_code_id', $request->s_customer_country_code_id);
@@ -841,27 +857,49 @@ class UserAccountController extends ApiBaseController
             ->orderBy('orders_count', $sortDirection);
         }
 
-        if (isset($request->taken_session) && in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = $request->taken_session === 'sort_asc' ? 'ASC' : 'DESC';
+        if (isset($request->free_session) && in_array($request->free_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->free_session === 'sort_asc' ? 'ASC' : 'DESC';
 
-            $query->leftJoin('service_provider_slots', 'users.id', '=', 'service_provider_slots.user_id')
-            ->select('users.*', \DB::raw('COUNT(service_provider_slots.id) as slots_count'))
-            ->where('service_provider_slots.status', '!=', 'cancelled')
-            ->groupBy('users.id')
-            ->orderBy('slots_count', $sortDirection);
+            $query->Join('orders', function ($join) {
+                $join->on('users.id', '=', 'orders.user_id')
+                    ->where('orders.payment_option', '=', 'free'); // Only count "free" orders
+            })
+                ->select('users.*', \DB::raw('COUNT(orders.id) as orders_count'))
+                ->groupBy('users.id')
+                ->orderBy('orders_count', $sortDirection);
         }
 
+//        if (isset($request->taken_session) && in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
+//            $sortDirection = $request->taken_session === 'sort_asc' ? 'ASC' : 'DESC';
+//
+//            $query->leftJoin('service_provider_slots', 'users.id', '=', 'service_provider_slots.user_id')
+//            ->select('users.*', \DB::raw('COUNT(service_provider_slots.id) as slots_count'))
+//            ->where('service_provider_slots.status', '!=', 'cancelled')
+//            ->groupBy('users.id')
+//            ->orderBy('slots_count', $sortDirection);
+//        }
+
+        if (isset($request->taken_session) && in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->taken_session === 'sort_asc') ? 'ASC' : 'DESC';
+
+            // Adding the count separately only if sorting is needed
+            $query->withCount([
+                'sessions as active_sessions_count' => function ($q) {
+                    $q->where('status', '<>', 'cancelled');
+                }
+            ])->orderBy('active_sessions_count', $sortDirection);
+        }
 
         if (isset($request->s_customer_email)) {
             $query->where('email', $request->s_customer_email);
         }
-        if (isset($request->s_customer_id)) {
-            if($request->s_customer_id == 'sort_asc') {
-                $query->orderBy('id', 'ASC');
-            }
-            else if($request->s_customer_id == 'sort_dsc') {
-                $query->orderBy('id', 'DESC');
-            }
+        if (isset($request->s_customer_id) && is_numeric($request->s_customer_id)) {
+            $query->where('id', $request->s_customer_id);
+        }
+
+        if (isset($request->s_customer_id) && in_array($request->s_customer_id, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->s_customer_id == 'sort_asc') ? 'asc' : 'desc';
+            $query->orderBy('id', $sortDirection);
         }
         if (isset($request->created_at)) {
             if($request->created_at == 'sort_asc') {
@@ -894,6 +932,7 @@ class UserAccountController extends ApiBaseController
         
         $data = $query
             ->orderBy('id', 'DESC')
+//            ->where('status', '!=', 'registration-pending')
             ->paginate(20);
         
         // Calculate totalAmountSpent and totalFreePackages for each user
