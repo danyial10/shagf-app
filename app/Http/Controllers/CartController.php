@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Cakepromocodeproduct;
 use App\CartGroup;
 use App\Cake;
 use App\CartAddon;
@@ -182,17 +183,16 @@ class CartController extends ApiBaseController
                         ]);
                     }
 
-                    $cartCount = CartNew::where('user_id', $userId)->count();
                     $cart = CartNew::create([
                         'user_id' => $userId,
                         'cake_id' => $product['product_id'],
                         'qty' => isset($product['qty']) ? $product['qty'] : 1,
-                        'cart_group_id' => $cartCount > 0 ? null : $cartGroup->id
+                        'cart_group_id' => $cartGroup->id
                     ]);
 
                 }
-                
-    
+
+
                 if (isset($product['addons']) && is_array($product['addons'])) {
                     foreach ($product['addons'] as $addon) {
                         CartAddon::updateOrCreate([
@@ -259,19 +259,11 @@ class CartController extends ApiBaseController
             }
 
             if ($request->filled('promo_code_id')) {
-                $existingCartWithCoupon = CartNew::whereHas('cartGroup', function ($query) use ($userId, $request) {
-                    $query->where('user_id', $userId)
-                        ->where('promo_code_id', $request->promo_code_id);
-                })->exists();
-
-                if (!$existingCartWithCoupon) {
-                    $cartGroup->update([
-                        'promo_code_id' => $request->promo_code_id,
-                    ]);
-                }
+                CartGroup::updateOrCreate([
+                    'user_id' => $userId,
+                    'promo_code_id' => $request->promo_code_id,
+                ]);
             }
-
-
 
             DB::commit();
             $berror2 = $this->getTranslations($page_id = 'page12', $label = 'berror2', $lang);
@@ -411,30 +403,49 @@ class CartController extends ApiBaseController
         // );
         
         $cartGroup = CartGroup::where('user_id', $user->id)->whereNotNull('promo_code_id')->first();
-        if($cartGroup && count($cart) > 0) {
-            
-            $discountValue = $this->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal, $cart_product_ids);
-            Log::info('coupon applied', [$discountValue]);
-            if($discountValue['discount_value'] > 0) {
-                if($user_language == 'ar') {
-                    $couponLabel = "الكوبون (" . $discountValue['code'] . ")";
-                } else {
-                    $couponLabel = "Coupon (" . $discountValue['code'] . ")";
+        $matchedCount = 0;
+        if($cartGroup){
+            $promoProductIds = Cakepromocodeproduct::where('promo_code_id', $cartGroup->promo_code_id)
+                ->pluck('cake_id')
+                ->toArray();
+            if ($promoProductIds) {
+                $cartProductIds = CartNew::where('user_id', $user->id)
+                    ->pluck('cake_id')
+                    ->toArray();
+                $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
+                $matchedCount = count($matchedProductIds);
+        }
+    }
+        $couponLabel = "";
+        $totalDiscount = 0;
+
+        if ($cartGroup && $matchedCount > 0) {
+            foreach ($matchedProductIds as $cakeId) {
+                $discountValue = $this->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal, $cakeId);
+                Log::info('Coupon Applied', [$discountValue, $cakeId]);
+
+                if (!empty($discountValue) && isset($discountValue['discount_value']) && $discountValue['discount_value'] > 0) {
+                    if ($user_language == 'ar') {
+                        $couponLabel = "الكوبون (" . $discountValue['code'] . ")";
+                    } else {
+                        $couponLabel = "Coupon (" . $discountValue['code'] . ")";
+                    }
+
+                    $discount = $discountValue['discount_value'];
+                    $totalDiscount += $discount;
                 }
-                
-                $discount = $discountValue['discount_value'];
-                
+            }
+            if ($totalDiscount > 0) {
                 $cart[] = array(
                     "module" => "coupon",
                     "label" => $couponLabel,
-                    "value" => $discount,
+                    "value" => $totalDiscount,
                     "type" => "deduct"
                 );
             }
-            
         }
-        
-        $total = $total - $discount;
+
+        $total -= $totalDiscount;
         
         $uaePromotionModule = Settings::where('attribute_name','uae_promotion')->first();
         
