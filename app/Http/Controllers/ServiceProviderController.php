@@ -199,7 +199,7 @@ class ServiceProviderController extends ApiBaseController
     public function adminServiceProviders(Request $request)
     {
         $query = User::with('serviceProviderProfile')
-                ->where('type', 7);
+                ->where('users.type', 7);
             
         if (isset($request->s_trainer_name)) {
             $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
@@ -207,12 +207,12 @@ class ServiceProviderController extends ApiBaseController
             });
         }
 
-        if (isset($request->s_trainer_name) && in_array($request->s_trainer_name, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = ($request->s_trainer_name === 'sort_asc') ? 'ASC' : 'DESC';
+        if (isset($request->s_sort_by_name) && in_array($request->s_sort_by_name, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->s_sort_by_name === 'sort_asc' ? 'ASC' : 'DESC';
 
             $query->join('service_provider_profiles', 'users.id', '=', 'service_provider_profiles.service_provider_id')
                 ->orderBy('service_provider_profiles.name', $sortDirection)
-                ->select('users.*');
+            ->select('users.*', 'service_provider_profiles.name');
         }
 
         if (isset($request->date_created_on) && in_array($request->date_created_on, ['sort_asc', 'sort_dsc'])) {
@@ -251,6 +251,12 @@ class ServiceProviderController extends ApiBaseController
                 $query->orderBy('id', 'DESC');
             }
         }
+        if (isset($request->status) && $request->status === 'sort_asc') {
+            $query->orderBy('status', 'ASC');
+        } elseif (isset($request->status) && $request->status === 'sort_dsc') {
+            $query->orderBy('status', 'DESC');
+        }
+
 
 
         $data = $query
