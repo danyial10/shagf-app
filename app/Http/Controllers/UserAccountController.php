@@ -806,34 +806,18 @@ class UserAccountController extends ApiBaseController
 
             $query->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
                 ->orderByRaw("user_profiles.address IS NULL, user_profiles.address $sortDirection")
-                ->select('users.*'); // Ensure only 'users.*' is selected to avoid conflicts
+                ->select('users.*');
         }
 
-
-//        if (isset($request->city) && in_array($request->city, ['sort_asc', 'sort_dsc'])) {
-//            $sortDirection = ($request->city === 'sort_asc') ? 'ASC' : 'DESC';
-//
-//            $query->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
-//                ->leftJoin('cities', 'user_profiles.city_id', '=', 'cities.id')
-//                ->orderBy('cities.title', $sortDirection)
-//                ->select('users.*'); // Select only users.* to avoid conflicts
-//        }
         if (isset($request->city) && in_array($request->city, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->city === 'sort_asc') ? 'ASC' : 'DESC';
 
             $query->join('user_profiles', 'users.id', '=', 'user_profiles.user_id')
                 ->join('cities', 'user_profiles.city_id', '=', 'cities.id')
                 ->orderBy('cities.title', $sortDirection)
+                ->orderByRaw("cities.title IS NULL, cities.title $sortDirection")
                 ->select('users.*'); // Ensure users.* is selected
         }
-
-//        if (isset($request->nationality) && in_array($request->nationality, ['sort_asc', 'sort_dsc'])) {
-//            $sortDirection = ($request->nationality === 'sort_asc') ? 'ASC' : 'DESC';
-//
-//            $query->whereHas('userprofile.nationality', function ($q) use ($sortDirection) {
-//                $q->orderBy('country_name', $sortDirection);
-//            });
-//        }
         if (isset($request->nationality) && in_array($request->nationality, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->nationality === 'sort_asc') ? 'ASC' : 'DESC';
 
@@ -851,38 +835,29 @@ class UserAccountController extends ApiBaseController
 
         if (isset($request->package_bought) && in_array($request->package_bought, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = $request->package_bought === 'sort_asc' ? 'ASC' : 'DESC';
-            $query->leftJoin('orders', 'users.id', '=', 'orders.user_id')
-            ->select('users.*', \DB::raw('COUNT(orders.id) as orders_count'))
-            ->groupBy('users.id')
-            ->orderBy('orders_count', $sortDirection);
+
+            $query->withCount('orders')->orderBy('orders_count', $sortDirection);
         }
 
         if (isset($request->free_session) && in_array($request->free_session, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = $request->free_session === 'sort_asc' ? 'ASC' : 'DESC';
 
-            $query->Join('orders', function ($join) {
-                $join->on('users.id', '=', 'orders.user_id')
-                    ->where('orders.payment_option', '=', 'free'); // Only count "free" orders
-            })
-                ->select('users.*', \DB::raw('COUNT(orders.id) as orders_count'))
-                ->groupBy('users.id')
-                ->orderBy('orders_count', $sortDirection);
+            $query->withCount([
+                'orders as orders_count' => function ($query) {
+                    $query->where('payment_option', 'free');
+                },
+                'countPurchasedProduct as purchased_product_count' => function ($query) {
+                    $query->where('order_status_id', '>', 0)
+                        ->whereHas('orderitems', function ($query) {
+                            $query->where('product_id', 384);
+                        });
+                }
+            ])->orderBy('purchased_product_count', $sortDirection);
         }
-
-//        if (isset($request->taken_session) && in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
-//            $sortDirection = $request->taken_session === 'sort_asc' ? 'ASC' : 'DESC';
-//
-//            $query->leftJoin('service_provider_slots', 'users.id', '=', 'service_provider_slots.user_id')
-//            ->select('users.*', \DB::raw('COUNT(service_provider_slots.id) as slots_count'))
-//            ->where('service_provider_slots.status', '!=', 'cancelled')
-//            ->groupBy('users.id')
-//            ->orderBy('slots_count', $sortDirection);
-//        }
 
         if (isset($request->taken_session) && in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->taken_session === 'sort_asc') ? 'ASC' : 'DESC';
 
-            // Adding the count separately only if sorting is needed
             $query->withCount([
                 'sessions as active_sessions_count' => function ($q) {
                     $q->where('status', '<>', 'cancelled');
