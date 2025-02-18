@@ -25,6 +25,11 @@ Route::post('check-ios-version',  'CommonController@checkIosVersion');
 Route::get('settings/symptoms', 'SymptomController@index');
 
 Route::prefix('customer')->group(function() {
+
+    //adhoc sms,email,notification
+    Route::post('promotional-message','CustomerController@promotionalMessage');
+    //get all promotioanl message
+    Route::get('promotional-messages','CustomerController@getPromotionalMessages');
     Route::post('reset-password','CustomerController@resetPassword');
     // Init
     Route::get('settings', 'SettingsController@commonSettings');
