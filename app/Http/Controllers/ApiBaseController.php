@@ -56,6 +56,21 @@ class ApiBaseController extends Controller
 
         return response()->json($response, 200);
     }
+
+    public function oksend($result,$message,$code)
+    {
+        $response = [
+                'status' => 'ok',
+                'statuscode'    => $code,
+                'message' => $message,
+                'data'    => $result,
+                
+                
+            ];
+
+
+        return response()->json($response, 200);
+    }
     
     public function sendNotOkWithData($result, $message,$code)
     {

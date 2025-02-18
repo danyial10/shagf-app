@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Mail;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use Validator;
 use Illuminate\Support\Facades\Log;
+use DB;
 
 class CustomerController extends ApiBaseController
 {
@@ -46,9 +47,23 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-        $user->userprofile()->update([
-           "email" => isset($request->email) ? $request->email : $request->name
-        ]);
+        // $user->userprofile()->update([
+        //    "email" => isset($request->email) ? $request->email : $request->name
+        // ]);
+
+        $emailValue = $request->email ?? $request->name;
+
+        // Update the User table
+        $user->email = $emailValue;
+        $user->save();
+
+        // Update the user_profile table
+        $userProfile = $user->userprofile;
+        if ($userProfile) {
+            $userProfile->email = $emailValue;
+            $userProfile->save();
+        }
+
         return  $this->sendResponse('Email updated successfully', '200');
 
     }
@@ -265,10 +280,9 @@ class CustomerController extends ApiBaseController
 
     }
 
-
     public function promotionalMessage(Request $request)
     {
-// Validate the incoming request
+    // Validate the incoming request
         $validated = $request->validate([
             'title' => 'required|string',
             'description' => 'required|string',
@@ -439,6 +453,27 @@ class CustomerController extends ApiBaseController
             'status' => 'success',
             'data' => $messages
         ], 200);
+=======
+    public function resetPassword(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'customer_id' => 'required|integer',
+            'new_password' => 'required|string|min:8',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->errors());
+        }
+        $user = User::find($request->customer_id);
+
+        if (!$user) {
+            return response()->json(['message' => 'User not found'], 404);
+        }
+        $user->password = bcrypt(md5($request->new_password));
+        $user->save();
+
+        return response()->json(['message' => 'Password reset successfully']);
+>>>>>>> eeb6428af2b37326709674473059c5531fe4e475
     }
 
 }

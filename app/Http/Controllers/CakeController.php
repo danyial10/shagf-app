@@ -758,6 +758,220 @@ class CakeController extends ApiBaseController
 
         return $this->sendOk($data, 'Cake  fetched Successfully', '304');
     }
+
+    public function activeProductList(Request $request)
+    {
+        $country_code_id = $request->country_id ? $request->country_id : 3;
+        $query = Cake::with('categories', 'addons')
+            ->where('country_code_id', $country_code_id)
+            ->where('status','active')
+            ->with('country');
+
+
+        if (isset($request->s_package_name)) {
+            $query->where('title', 'LIKE', "%{$request->s_package_name}%");
+
+            if ($request->sort_order == 'asc') {
+                $query->orderBy('title', 'asc'); // Order ascending by title
+            } elseif ($request->sort_order == 'desc') {
+                $query->orderBy('title', 'desc'); // Order descending by title
+            }
+        }
+
+        if (isset($request->s_sessions)) {
+            $query->where('sessions', $request->s_sessions);
+        }
+        if (isset($request->s_sessions)) {
+            if($request->s_sessions == 'sort_asc') {
+                $query->orderBy('sessions', 'ASC');
+            }
+            else if($request->s_sessions == 'sort_dsc') {
+                $query->orderBy('sessions', 'DESC');
+            }
+        }
+
+        
+        if (isset($request->s_package_id)) {
+            
+            if($request->s_package_id == 'sort_asc') {
+                $query->orderBy('id', 'ASC');
+            }
+            else if($request->s_package_id == 'sort_dsc') {
+                $query->orderBy('id', 'DESC');
+            }
+            else
+            {
+                $query->where('id', $request->s_package_id);
+            }
+        }
+
+        if (isset($request->validity_days)) {
+            if($request->validity_days == 'sort_asc') {
+                $query->orderBy('validity_days', 'ASC');
+            }
+            else if($request->validity_days == 'sort_dsc') {
+                $query->orderBy('validity_days', 'DESC');
+            }
+        }
+        if (isset($request->weight)) {
+            if($request->weight == 'sort_asc') {
+                $query->orderBy('weight', 'ASC');
+            }
+            else if($request->weight == 'sort_dsc') {
+                $query->orderBy('weight', 'DESC');
+            }
+        }
+        if (isset($request->sessions)) {
+            if($request->sessions == 'sort_asc') {
+                $query->orderBy('sessions', 'ASC');
+            }
+            else if($request->sessions == 'sort_dsc') {
+                $query->orderBy('sessions', 'DESC');
+            }
+        }
+        
+        if (isset($request->s_type)) {
+            if($request->s_type == 'single') {
+                $query->where('buddies', 0)->orderBy('buddies', 'ASC');
+            } elseif ($request->s_type == 'buddies') {
+                $query->where('buddies', '>', 0)->orderBy('buddies', 'DESC');
+            }
+            
+        }
+        
+        if (isset($request->s_created_date)) {
+            $query->where('created_at', $request->s_created_date);
+        }
+        
+        if (isset($request->s_category_id)) {
+            $query->whereHas('categories', function ($q) use ($request) {
+                $q->where('cake_category_id', $request->s_category_id);
+            });
+        }
+        
+        if (isset($request->s_status)) {
+            $query->where('status', $request->s_status);
+        }
+        
+        if($request->export == 'yes') {
+            $data = $query->get();
+            return $this->downloadPackagesList($data);
+        }
+            
+        $data = $query
+            ->orderBy('weight', 'DESC')
+            ->paginate(15);
+
+        return $this->sendOk($data, 'Cake  fetched Successfully', '304');
+    }
+
+    public function inactiveProductList(Request $request)
+    {
+        $country_code_id = $request->country_id ? $request->country_id : 3;
+        $query = Cake::with('categories', 'addons')
+            ->where('country_code_id', $country_code_id)
+            ->where('status','inactive')
+            ->with('country');
+
+
+        if (isset($request->s_package_name)) {
+            $query->where('title', 'LIKE', "%{$request->s_package_name}%");
+
+            if ($request->sort_order == 'asc') {
+                $query->orderBy('title', 'asc'); // Order ascending by title
+            } elseif ($request->sort_order == 'desc') {
+                $query->orderBy('title', 'desc'); // Order descending by title
+            }
+        }
+
+        if (isset($request->s_sessions)) {
+            $query->where('sessions', $request->s_sessions);
+        }
+        if (isset($request->s_sessions)) {
+            if($request->s_sessions == 'sort_asc') {
+                $query->orderBy('sessions', 'ASC');
+            }
+            else if($request->s_sessions == 'sort_dsc') {
+                $query->orderBy('sessions', 'DESC');
+            }
+        }
+
+        
+        if (isset($request->s_package_id)) {
+            
+            if($request->s_package_id == 'sort_asc') {
+                $query->orderBy('id', 'ASC');
+            }
+            else if($request->s_package_id == 'sort_dsc') {
+                $query->orderBy('id', 'DESC');
+            }
+            else
+            {
+                $query->where('id', $request->s_package_id);
+            }
+        }
+
+        if (isset($request->validity_days)) {
+            if($request->validity_days == 'sort_asc') {
+                $query->orderBy('validity_days', 'ASC');
+            }
+            else if($request->validity_days == 'sort_dsc') {
+                $query->orderBy('validity_days', 'DESC');
+            }
+        }
+        if (isset($request->weight)) {
+            if($request->weight == 'sort_asc') {
+                $query->orderBy('weight', 'ASC');
+            }
+            else if($request->weight == 'sort_dsc') {
+                $query->orderBy('weight', 'DESC');
+            }
+        }
+        if (isset($request->sessions)) {
+            if($request->sessions == 'sort_asc') {
+                $query->orderBy('sessions', 'ASC');
+            }
+            else if($request->sessions == 'sort_dsc') {
+                $query->orderBy('sessions', 'DESC');
+            }
+        }
+        
+        if (isset($request->s_type)) {
+            if($request->s_type == 'single') {
+                $query->where('buddies', 0)->orderBy('buddies', 'ASC');
+            } elseif ($request->s_type == 'buddies') {
+                $query->where('buddies', '>', 0)->orderBy('buddies', 'DESC');
+            }
+            
+        }
+        
+        if (isset($request->s_created_date)) {
+            $query->where('created_at', $request->s_created_date);
+        }
+        
+        if (isset($request->s_category_id)) {
+            $query->whereHas('categories', function ($q) use ($request) {
+                $q->where('cake_category_id', $request->s_category_id);
+            });
+        }
+        
+        if (isset($request->s_status)) {
+            $query->where('status', $request->s_status);
+        }
+        
+        if($request->export == 'yes') {
+            $data = $query->get();
+            return $this->downloadPackagesList($data);
+        }
+            
+        $data = $query
+            ->orderBy('weight', 'DESC')
+            ->paginate(15);
+
+            // dd($data);
+
+        return $this->sendOk($data, 'Cake  fetched Successfully', '304');
+    }
     
     public function downloadPackagesList($data)
     {

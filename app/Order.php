@@ -97,5 +97,22 @@ class Order extends Model
         return $this->hasOne('App\ServiceProviderSlot'::class); // or another appropriate relationship
     }
 
+    public function cake()
+    {
+        return $this->belongsTo(Cake::class, 'product_id', 'id'); // Ensure 'product_id' links to 'id' in the cake table
+    }
+    public function users()
+    {
+        return $this->belongsTo(User::class);
+    }
     
+    public function serviceProviderSlot()
+    {
+        return $this->belongsTo(ServiceProviderSlot::class, 'service_provider_id');
+    }
+
+    public function cakes()
+    {
+        return $this->belongsTo(Cake::class, 'product_id');
+    }
 }
