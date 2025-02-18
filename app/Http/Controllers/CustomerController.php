@@ -4,13 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Country_code;
 use App\Customization;
+use App\Device_token;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
+use App\Mail\PromotionaMessagelMail;
 use App\Otp_log;
+use App\PromotionalMessage;
 use App\SettingsSmsProvider;
 use App\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use Validator;
 use Illuminate\Support\Facades\Log;
@@ -276,6 +280,180 @@ class CustomerController extends ApiBaseController
 
     }
 
+    public function promotionalMessage(Request $request)
+    {
+    // Validate the incoming request
+        $validated = $request->validate([
+            'title' => 'required|string',
+            'description' => 'required|string',
+            'type' => 'required|string|in:customer,service provider,all',
+            'filter' => 'required|string|in:all,selected,except_selected',
+            'customer_ids' => 'array', // Optional, required only for "selected" and "except_selected"
+            'customer_ids.*' => 'integer|exists:users,id',
+            'notification_types' => 'required|array|min:1', // At least one notification type required
+            'notification_types.*' => 'string|in:push,sms,email' // Valid notification types
+        ]);
+
+        $type = $validated['type'];
+        $description = $validated['description'];
+        $title = $validated['title'];
+        $filter = $validated['filter'];
+        $customerIds = $validated['customer_ids'] ?? [];
+        $notificationTypes = $validated['notification_types'];
+
+        if ($type === 'all') {
+            if ($filter === 'all') {
+                $users = User::whereHas('userType', function ($query) {
+                    $query->whereIn('type', [6, 7]);
+                })->get();
+            } elseif ($filter === 'selected') {
+                $users = User::whereHas('userType', function ($query) {
+                    $query->whereIn('type', [6, 7]);
+                })->whereIn('id', $customerIds)->get();
+            } elseif ($filter === 'except_selected') {
+                $users = User::whereHas('userType', function ($query) {
+                    $query->whereIn('type', [6, 7]);
+                })->whereNotIn('id', $customerIds)->get();
+            } else {
+                return response()->json(['message' => 'Invalid filter'], 400);
+            }
+
+        } elseif ($type === 'customer') {
+            if ($filter === 'all') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->whereIn('type', [6]);
+                })->get();
+            } elseif ($filter === 'selected') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->where('name', $type);
+                })->whereIn('id', $customerIds)->get();
+            } elseif ($filter === 'except_selected') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->where('name', $type);
+                })->whereNotIn('id', $customerIds)->get();
+            } else {
+                return response()->json(['message' => 'Invalid filter'], 400);
+            }
+        }
+        elseif ($type === 'service provider') {
+            if ($filter === 'all') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->whereIn('type', [7]);
+                })->get();
+            } elseif ($filter === 'selected') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->where('name', $type);
+                })->whereIn('id', $customerIds)->get();
+            } elseif ($filter === 'except_selected') {
+                $users = User::whereHas('userType', function ($query) use ($type) {
+                    $query->where('name', $type);
+                })->whereNotIn('id', $customerIds)->get();
+            } else {
+                return response()->json(['message' => 'Invalid filter'], 400);
+            }
+        }
+        else {
+            return response()->json(['message' => 'Invalid type'], 400);
+        }
+
+        // Logic for sending push notification
+        foreach ($users as $user) {
+            if (in_array('push', $notificationTypes)) {
+                switch ($user->type) {
+                    case 7:
+                        $sendData['trainer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+                        $sendData['sms'] = "";
+                        $sendData['email'] = "";
+                        $sendData['push'] = true;
+                        $sendData['mobile']=$user->mobileno;
+                        $sendData['customer'] = $user;
+                        $sendData['message'] = $description;
+                        $sendData['subject'] = $title;
+                        (new CommonController())->SendTrainerNotification($sendData);
+                        break;
+                    case 6:
+                        $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+                        $sendData['sms'] = "";
+                        $sendData['email'] = "";
+                        $sendData['push'] = 'active';
+                        $sendData['customer'] = $user;
+                        $sendData['message'] = $description;
+                        $sendData['subject'] = $title;
+                        (new CommonController())->SendNotification($sendData);
+                        break;
+                    default:
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => 'Invalid User Type',
+                        ], 409);
+                }
+            }
+
+            if (in_array('sms', $notificationTypes)) {
+
+                $countryCode = $user->countrycode->country_code;
+                $mobile = $user->mobileno;
+                $message = $description;
+
+                $mshastra = new \App\Helpers\MShastra();
+
+                // Send the SMS
+                $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $message, 0);
+
+                // Log or handle the response if needed
+                if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
+                    Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+                } else {
+                    Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+                }
+            }
+
+            if (in_array('email', $notificationTypes)) {
+
+                $email = $user->email;
+                $message = $description;
+
+                // Send email
+                Mail::to($email)->send(new PromotionaMessagelMail($message,$email));
+
+            }
+        }
+
+        $existingMessage = PromotionalMessage::where('title', $title)
+            ->where('description', $description)
+            ->first();
+
+        if ($existingMessage) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'A promotional message with the same title and description already exists.'
+            ], 409);
+        }
+
+        $promotionalMessage = new PromotionalMessage();
+        $promotionalMessage->title = $title;
+        $promotionalMessage->description = $description;
+        $promotionalMessage->save();
+
+//        return response()->json([
+//            'title' => $validated['title'],
+//            'description' => $validated['description'],
+//            'users' => $users,
+//            'notification_types' => $notificationTypes,
+//        ], 200);
+    }
+
+    public function getPromotionalMessages()
+    {
+
+        $messages = PromotionalMessage::select('title', 'description')->get();
+
+        // Return response as JSON
+        return response()->json([
+            'status' => 'success',
+            'data' => $messages
+        ], 200);
+=======
     public function resetPassword(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -295,6 +473,7 @@ class CustomerController extends ApiBaseController
         $user->save();
 
         return response()->json(['message' => 'Password reset successfully']);
+>>>>>>> eeb6428af2b37326709674473059c5531fe4e475
     }
 
 }
