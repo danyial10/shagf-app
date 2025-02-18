@@ -1955,7 +1955,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 'order.sessions',
                 'userAddress'
             )
-            ->where('status', 'scheduled')
+            ->whereIn('status', ['scheduled','enroute','arrived'])
             ->whereDate('date', '>=', now()); // Filter sessions with schedule date >= today
 
 
