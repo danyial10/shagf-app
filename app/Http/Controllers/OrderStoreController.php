@@ -1021,7 +1021,7 @@ class OrderStoreController extends ApiBaseController
             ->where('users.status', 'active') // Ensure trainer is active
             ->where('users.type', 7)
             ->where('service_provider_profiles.gender', $customerGender)
-            ->whereIn('service_provider_profiles.allow_free_session', ['active', null])
+            ->whereIn('allow_free_session', ['active', null])
             ->get();
 
         if ($trainers->isEmpty()) {
