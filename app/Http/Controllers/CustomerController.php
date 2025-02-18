@@ -473,7 +473,7 @@ class CustomerController extends ApiBaseController
         $user->save();
 
         return response()->json(['message' => 'Password reset successfully']);
->>>>>>> eeb6428af2b37326709674473059c5531fe4e475
+
     }
 
 }
