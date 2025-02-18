@@ -1844,8 +1844,9 @@ class ServiceProviderSlotController extends ApiBaseController
             $query->where('id', $request->s_slot_id);
         }
         
-        if (isset($request->s_status)) {
+        if (isset($request->s_status) ) {
             $query->orderBy('service_provider_slots.updated_at', 'DESC')
+            ->where('status',$request->s_status)
             ->orderBy('service_provider_slots.id', 'DESC'); 
         }
         

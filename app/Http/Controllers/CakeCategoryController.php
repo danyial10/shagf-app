@@ -1689,11 +1689,58 @@ class CakeCategoryController extends ApiBaseController
             return  $this->sendNotOk($berror3, '305');
         }
 
-       $cakes = array_map(function ($cake) {
+       // $cakes = array_map(function ($cake) {
+       //      $price = $cake['addons'][0]['price'] ?? 0; 
+       //      $sorting_order = $cake['categories'][0]['sorting_order'] ?? null;
+       //      $category_title = $cake['categories'][0]['title'] ?? null;
+       //      $category_titlear = $cake['categories'][0]['title_ar'] ?? null;
+            
+       //      return [
+       //          'id' => $cake['id'],
+       //          'title' => $cake['title'],
+       //          'title_ar' => $cake['title_ar'],
+       //          'image' => $cake['image'],
+       //          'price' => $price,
+       //          'sessions' => $cake['sessions'],
+       //          'validity_days' => $cake['validity_days'],
+       //          'weight' => $cake['weight'],
+       //          'gender' => $cake['gender'],
+       //          'buddies' => $cake['buddies'],
+       //          'free' => $cake['free'],
+       //          'package_type' => $cake['type'],
+       //          'global_menu' => $cake['global_menu'],
+       //          'status' => $cake['status'],
+       //          'brand_id' => $cake['brand_id'],
+       //          'slug' => $cake['slug'],
+       //          'sorting_order' => $sorting_order,
+       //          'cake_category_id' => $cake['cake_category_id'],
+       //          'type' => $cake['type'],
+       //          'vat' => $cake['vat'],
+       //          'mrp' => $cake['mrp'],
+       //          'categories' => $category,
+       //      ];
+       //  }, $cakes['data']);
+
+
+        $cakes = array_map(function ($cake) {
             $price = $cake['addons'][0]['price'] ?? 0; 
+            $sorting_order = $cake['categories'][0]['sorting_order'] ?? null;
+            $category_title = $cake['categories'][0]['title'] ?? null;
+            $category_titlear = $cake['categories'][0]['title_ar'] ?? null;
+
+            $categories = array_map(function($category) {
+                return [
+                    'id' => $category['id'] ?? null,
+                    'title' => $category['title'] ?? null,
+                    'title_ar' => $category['title_ar'] ?? null,
+                    'sorting_order' => $category['sorting_order'] ?? null
+                ];
+            }, $cake['categories'] ?? []);
+
             return [
                 'id' => $cake['id'],
                 'title' => $cake['title'],
+                'title_ar' => $cake['title_ar'],
                 'image' => $cake['image'],
                 'price' => $price,
                 'sessions' => $cake['sessions'],
@@ -1702,8 +1749,21 @@ class CakeCategoryController extends ApiBaseController
                 'gender' => $cake['gender'],
                 'buddies' => $cake['buddies'],
                 'free' => $cake['free'],
+                'package_type' => $cake['type'],
+                'global_menu' => $cake['global_menu'],
+                'status' => $cake['status'],
+                'brand_id' => $cake['brand_id'],
+                'slug' => $cake['slug'],
+                'sorting_order' => $sorting_order,
+                'cake_category_id' => $cake['cake_category_id'],
+                'type' => $cake['type'],
+                'vat' => $cake['vat'],
+                'mrp' => $cake['mrp'],
+                'categories' => $categories, // Include all categories here
             ];
         }, $cakes['data']);
+
+        
 
         return response()->json([
             'status' => 'ok',
