@@ -453,7 +453,7 @@ class CustomerController extends ApiBaseController
             'status' => 'success',
             'data' => $messages
         ], 200);
-=======
+    }
     public function resetPassword(Request $request)
     {
         $validator = Validator::make($request->all(), [
