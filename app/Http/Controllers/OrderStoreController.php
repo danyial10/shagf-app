@@ -952,7 +952,7 @@ class OrderStoreController extends ApiBaseController
 
         return response()->json(['message' => 'No suitable trainers found.'], 404);
     }
-    public function autoAssignTrainer($orderId,Request $request,$addess_id)
+    public function autoAssignTrainer4($orderId,Request $request,$addess_id)
     {
         $user = JWTAuth::parseToken()->toUser();
         $userprofile = User_profile::where("user_id",$user->id)->first();
