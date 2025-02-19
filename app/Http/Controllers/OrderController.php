@@ -1286,9 +1286,31 @@ class OrderController extends ApiBaseController
         if (isset($request->s_customer_name)) {
             $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
         }
+         
         if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
-            $mobile = $request->s_customer_country_code_id.$request->s_customer_mobile;
-            $query->where('mobile', $mobile);
+            $query->whereHas('user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+                 $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+
+
+        if (isset($request->s_customer_country_code_id)) {
+            $query->whereHas('user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+            });
+        }
+
+        if (isset($request->s_customer_mobile)) {
+            $query->whereHas('user', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+
+         if (isset($request->s_customer_id)) {
+            $query->whereHas('user', function ($q) use ($request) {
+                $q->where('id', $request->s_customer_id);
+            });
         }
         
         if (isset($request->s_customer_email)) {
@@ -1296,8 +1318,12 @@ class OrderController extends ApiBaseController
                 $q->where('email', 'LIKE', "%{$request->s_customer_email}%");
             });
         }
-        if (isset($request->s_customer_id)) {
-            $query->where('user_id', $request->s_customer_id);
+        if (isset($request->customer_id)) {
+            if ($request->customer_id == 'sort_asc') {
+                $query->orderBy('user_id', 'asc');
+            } elseif ($request->customer_id == 'sort_dsc') {
+                $query->orderBy('user_id', 'desc');
+            }
         }
         
         if (isset($request->s_trainer_name)) {
@@ -1305,9 +1331,14 @@ class OrderController extends ApiBaseController
                 $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
             });
         }
-        if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
+        if (isset($request->s_trainer_country_code_id)) {
             $query->whereHas('serviceProvider', function ($q) use ($request) {
                 $q->where('country_code_id', $request->s_trainer_country_code_id);
+            });
+        }
+
+        if ( isset($request->s_trainer_mobile)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
                 $q->where('mobileno', $request->s_trainer_mobile);
             });
         }
@@ -1322,9 +1353,143 @@ class OrderController extends ApiBaseController
         }
         
         if (isset($request->s_invoice_no)) {
-            $query->where('order_id', $request->s_invoice_no);
+            if($request->s_invoice_no)
+            {
+                $query->where('order_id', $request->s_invoice_no);
+            }
+            if($request->s_invoice_no == 'sort_asc') {
+                $query->orderBy('order_id', 'ASC');
+            }
+            else if($request->s_invoice_no == 'sort_dsc') {
+                $query->orderBy('order_id', 'DESC');
+            }
         }
-        
+
+        if (isset($request->address)) {
+            if($request->address == 'sort_asc') {
+                $query->orderBy('address_other_details', 'ASC');
+            }
+            else if($request->address == 'sort_dsc') {
+                $query->orderBy('address_other_details', 'DESC');
+            }
+        }
+
+        if (isset($request->expiry_date)) {
+            if($request->expiry_date == 'sort_asc') {
+                $query->orderBy('expiry_date', 'ASC');
+            }
+            else if($request->expiry_date == 'sort_dsc') {
+                $query->orderBy('expiry_date', 'DESC');
+            }
+        }
+        if (isset($request->discount_price)) {
+            if($request->discount_price == 'sort_asc') {
+                $query->orderBy('discount_price', 'ASC');
+            }
+            else if($request->discount_price == 'sort_dsc') {
+                $query->orderBy('discount_price', 'DESC');
+            }
+        }
+        if (isset($request->payment_option)) {
+            if($request->payment_option == 'sort_asc') {
+                $query->orderBy('payment_option', 'ASC');
+            }
+            else if($request->payment_option == 'sort_dsc') {
+                $query->orderBy('payment_option', 'DESC');
+            }
+        }
+        if (isset($request->total_price)) {
+            if($request->total_price == 'sort_asc') {
+                $query->orderBy('total_price', 'ASC');
+            }
+            else if($request->total_price == 'sort_dsc') {
+                $query->orderBy('total_price', 'DESC');
+            }
+        }
+        if (isset($request->mop_gateway)) {
+            if($request->mop_gateway == 'sort_asc') {
+                $query->orderBy('total_price', 'ASC');
+            }
+            else if($request->mop_gateway == 'sort_dsc') {
+                $query->orderBy('total_price', 'DESC');
+            }
+        }
+        if (isset($request->trainee_name)) {
+            if($request->trainee_name == 'sort_asc') {
+                $query->orderBy('name', 'ASC');
+            }
+            else if($request->trainee_name == 'sort_dsc') {
+                $query->orderBy('name', 'DESC');
+            }
+        }
+        if (isset($request->coupon_code)) {
+            if($request->coupon_code == 'sort_asc') {
+                $query->orderBy('discount_code', 'ASC');
+            }
+            else if($request->coupon_code == 'sort_dsc') {
+                $query->orderBy('discount_code', 'DESC');
+            }
+        }
+
+        if (isset($request->date_of_purchase)) {
+            if($request->date_of_purchase == 'sort_asc') {
+                $query->orderBy('date_of_purchase', 'ASC');
+            }
+            else if($request->date_of_purchase == 'sort_dsc') {
+                $query->orderBy('date_of_purchase', 'DESC');
+            }
+        }
+        if (isset($request->sort_order) && in_array($request->sort_order, ['sort_asc', 'sort_dsc'])) {
+            $query->whereHas('orderitems', function ($q) use ($request) {
+                $q->orderBy('item_name', $request->sort_order);
+            });
+        }
+        if (isset($request->payment_reference) && in_array($request->payment_reference, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->payment_reference === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->whereHas('paymentDetails', function ($q) use ($sortDirection) {
+                $q->orderBy('tracking_id', $sortDirection);
+            });
+        }
+        if (isset($request->trainer) && in_array($request->trainer, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->trainer === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->whereHas('serviceProvider.serviceProviderProfile')
+                ->orderBy('name', $sortDirection);
+        }
+
+        if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('order_items', 'orders.id', '=', 'order_items.order_id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->join('product_product_categories', 'cakes.id', '=', 'product_product_categories.cake_id')
+                ->join('cake_categories', 'product_product_categories.cake_category_id', '=', 'cake_categories.id')
+                ->orderBy('cake_categories.title', $sortDirection)
+                ->select('orders.*')
+                ->distinct();
+        }
+
+        if (isset($request->sessions) && in_array($request->sessions, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sessions === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('order_items', 'orders.id', '=', 'order_items.order_id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->orderBy('cakes.sessions', $sortDirection)
+                ->select('orders.*');
+        }
+
+        if (isset($request->item_bought) && in_array($request->item_bought, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->item_bought === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('order_items', 'orders.id', '=', 'order_items.order_id')
+                ->orderBy('order_items.item_name', $sortDirection)
+                ->select('orders.*');
+        }
+        if (isset($request->vat) && in_array($request->vat, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->vat === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('order_items', 'orders.id', '=', 'order_items.order_id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->orderBy('cakes.vat', $sortDirection)
+                ->select('orders.*');
+        }
         if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
             $startDate = $request->s_invoice_date_from;
             $endDate = $request->s_invoice_date_to;
@@ -1352,7 +1517,7 @@ class OrderController extends ApiBaseController
             $query->where('refund_status', $request->s_refund_status);
         }
 
-    if (!empty($request->s_expiry_date_from) && !empty($request->s_expiry_date_to)) {
+        if (!empty($request->s_expiry_date_from) && !empty($request->s_expiry_date_to)) {
             if ($request->s_sort === 'sort_3') {
                 // Apply ascending order if s_sort is 'sort_3'
                 $query->whereBetween('expiry_date', [$request->s_expiry_date_from, $request->s_expiry_date_to])
@@ -1383,86 +1548,18 @@ class OrderController extends ApiBaseController
             return $this->downloadOrderList($orders);
         }
        
-        $orders = $query->paginate(100)->toArray();
+       $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');
         // }
         return $this->sendOk($orders, 'Orders fetched Successfully', '304');
 
     }
+
     
-    public function downloadOrderList1($data)
-    {
-        //dd( $data);
-        return Excel::create('odds', function ($excel) use ($data) {
-            $excel->sheet('mySheet', function ($sheet) use ($data) {
-            // Define the header row
-            $sheet->cell('A1', 'Invoice No');
-            $sheet->cell('B1', 'Customer Name');
-            $sheet->cell('C1', 'Customer Mobile');
-            $sheet->cell('D1', 'Customer Email');
-            $sheet->cell('E1', 'Address');
-            $sheet->cell('F1', 'Item Bought');
-            $sheet->cell('G1', 'Sales Type');
-            $sheet->cell('H1', 'Category');
-            $sheet->cell('I1', 'Trainee');
-            $sheet->cell('J1', 'Expiry Date');
-            $sheet->cell('K1', 'Trainer Name');
-            $sheet->cell('L1', 'Trainer Mobile');
-            $sheet->cell('M1', 'Trainer Email');
-            $sheet->cell('N1', 'Sessions');
-            $sheet->cell('O1', 'Purchase Date');
-            $sheet->cell('P1', 'Invoice Amount');
-            $sheet->cell('Q1', 'Discount Amount');
-            $sheet->cell('R1', 'Coupon Code');
-            $sheet->cell('S1', 'Tax');
-            $sheet->cell('T1', 'Paid Amount');
-            $sheet->cell('U1', 'Payment Mode');
-            $sheet->cell('V1', 'Remaining Sessions');
-        
-            // Start from the second row for data
-            $rowIndex = 2;
-        
-            // Iterate through the data
-            foreach ($data as $value) {
 
-                 $remainingSessions = ($value->orderitems[0]->product->sessions ?? 0) - count($value->sessions ?? []);
-                
-                // Populate the cells with data
-                $sheet->cell('A' . $rowIndex, $value->order_id ?? '');
-                $sheet->cell('B' . $rowIndex, $value->user->userprofile->name ?? '');
-                $sheet->cell('C' . $rowIndex, '+' . ($value->user->countrycode->country_code ?? '') . ($value->user->mobileno ?? ''));
-                $sheet->cell('D' . $rowIndex, $value->user->email ?? '');
-                $sheet->cell('E' . $rowIndex, $value->address_other_details ?? '');
-                $sheet->cell('F' . $rowIndex, $value->orderitems[0]->item_name ?? '');
-                $sheet->cell('G' . $rowIndex, 'Package');
-                $sheet->cell('H' . $rowIndex, $value->orderitems[0]->product->categories[0]->title ?? '');
-                $sheet->cell('I' . $rowIndex, $value->user->userprofile->name ?? '');
-                $sheet->cell('J' . $rowIndex, $value->expiry_date ?? '');
-                $sheet->cell('K' . $rowIndex, $value->serviceProvider->serviceProviderProfile->name ?? '');
-                $sheet->cell('L' . $rowIndex, '+' . ($value->serviceProvider->countrycode->country_code ?? '') . ($value->serviceProvider->mobileno ?? ''));
-                $sheet->cell('M' . $rowIndex, $value->serviceProvider->email ?? '');
-                $sheet->cell('N' . $rowIndex, (string)$value->orderitems[0]->product->sessions ?? '');
-                $sheet->cell('O' . $rowIndex, $value->created_at ?? '');
-                $sheet->cell('P' . $rowIndex, $value->total_price ?? '');
-                $sheet->cell('Q' . $rowIndex, $value->discount_price ?? '');
-                $sheet->cell('R' . $rowIndex, $value->discount_code == '0' ? 'NA' : $value->discount_code);
-                $sheet->cell('S' . $rowIndex, $value->tax ?? '');
-                $sheet->cell('T' . $rowIndex, $value->actual_total ?? '');
-                $sheet->cell('U' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
-                $sheet->cell('V' . $rowIndex, (string)$remainingSessions);
-        
-                // Increment the row index for the next iteration
-                $rowIndex++;
-            }
-        });
-
-       
-
-        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
-    }
-
-    public function downloadOrderList2($data)
+    public function downloadOrderList($data)
     {
         return Excel::create('odds', function ($excel) use ($data) {
             $excel->sheet('mySheet', function ($sheet) use ($data) {
@@ -1490,132 +1587,58 @@ class OrderController extends ApiBaseController
                 $sheet->cell('U1', 'Subtotal');
                 $sheet->cell('V1', 'Paid Amount');
                 $sheet->cell('W1', 'Payment Mode');
-                $sheet->cell('X1', 'Remaining Sessions');
-            
-                // Start from the second row for data
+                $sheet->cell('X1', 'Active Sessions');
+                $sheet->cell('Y1', 'Remaining Sessions');
+                
                 $rowIndex = 2;
-            
-              foreach ($data as $value) {
-                // Safely handle each value with validation and fallback defaults
-                $orderItems = $value->orderitems[0] ?? null;
-                $product = $orderItems->product ?? null;
+                foreach ($data as $value) {
+                    $orderItems = $value->orderitems[0] ?? null;
+                    $product = $orderItems->product ?? null;
+//                    $sessions = is_array($value->sessions) ? $value->sessions : [];
+                    $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->count();
+                    $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
+                    $remainingSessions = $totalSessions - $activeSessions;
 
-                $sessions = is_array($value->sessions) ? $value->sessions : [];
-                $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
-                $remainingSessions = $totalSessions - count($sessions);
 
-                $totalPrice = $value->total_price ?? 0.0;
-                $discountPrice = $value->discount_price ?? 0.0;
-                $tax = $value->tax ?? 0.0;
-                $actualTotal = abs($totalPrice - $discountPrice + $tax);
+                    $totalPrice = $value->total_price ?? 0.0; // Package Price
+                    $discountPrice = $value->discount_price ?? 0.0; // Discount Amount
 
-                $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
-                $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
-                $sheet->cell('C' . $rowIndex, '+' . ($value->user->countrycode->country_code ?? '') . ($value->user->mobileno ?? ''));
-                $sheet->cell('D' . $rowIndex, (string)($value->user->email ?? ''));
-                $sheet->cell('E' . $rowIndex, (string)($value->address_other_details ?? ''));
-                $sheet->cell('F' . $rowIndex, (string)($orderItems->item_name ?? ''));
-                $sheet->cell('G' . $rowIndex, 'Package');
-                $sheet->cell('H' . $rowIndex, (string)($product->categories[0]->title ?? ''));
-                $sheet->cell('I' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
-                $sheet->cell('J' . $rowIndex, (string)($value->expiry_date ?? ''));
-                $sheet->cell('K' . $rowIndex, (string)($value->serviceProvider->serviceProviderProfile->name ?? ''));
-                $sheet->cell('L' . $rowIndex, '+' . ($value->serviceProvider->countrycode->country_code ?? '') . ($value->serviceProvider->mobileno ?? ''));
-                $sheet->cell('M' . $rowIndex, (string)($value->serviceProvider->email ?? ''));
-                $sheet->cell('N' . $rowIndex, (string)($totalSessions));
-                $sheet->cell('O' . $rowIndex, (string)($value->created_at ?? ''));
-                $sheet->cell('P' . $rowIndex, number_format($totalPrice, 2, '.', ''));
-                $sheet->cell('Q' . $rowIndex, number_format($discountPrice, 2, '.', ''));
-                $sheet->cell('R' . $rowIndex, $value->discount_code == '0' ? 'NA' : (string)$value->discount_code);
-                $sheet->cell('S' . $rowIndex, number_format($tax, 2, '.', ''));
-                $sheet->cell('T' . $rowIndex, number_format($actualTotal, 2, '.', ''));
-                $sheet->cell('U' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
-                $sheet->cell('V' . $rowIndex, (string)$remainingSessions);
+                    $pacakgeprice =  $totalPrice + $discountPrice;
+                    $tax = $value->tax ?? 0.0; // Tax
+                    $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
+                    $subtotal = abs($invoiceAmount - $tax); // Subtotal
 
-                $rowIndex++;
-            }
+                    $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
+                    $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
+                    $sheet->cell('C' . $rowIndex, '+' . ($value->user->countrycode->country_code ?? '') . ($value->user->mobileno ?? ''));
+                    $sheet->cell('D' . $rowIndex, (string)($value->user->email ?? ''));
+                    $sheet->cell('E' . $rowIndex, (string)($value->address_other_details ?? ''));
+                    $sheet->cell('F' . $rowIndex, (string)($orderItems->item_name ?? ''));
+                    $sheet->cell('G' . $rowIndex, 'Package');
+                    $sheet->cell('H' . $rowIndex, (string)($product->categories[0]->title ?? ''));
+                    $sheet->cell('I' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
+                    $sheet->cell('J' . $rowIndex, (string)($value->expiry_date ?? ''));
+                    $sheet->cell('K' . $rowIndex, (string)($value->serviceProvider->serviceProviderProfile->name ?? ''));
+                    $sheet->cell('L' . $rowIndex, '+' . ($value->serviceProvider->countrycode->country_code ?? '') . ($value->serviceProvider->mobileno ?? ''));
+                    $sheet->cell('M' . $rowIndex, (string)($value->serviceProvider->email ?? ''));
+                    $sheet->cell('N' . $rowIndex, (string)($totalSessions));
+                    $sheet->cell('O' . $rowIndex, (string)($value->created_at ?? ''));
+                    $sheet->cell('P' . $rowIndex, number_format($pacakgeprice, 2, '.', '')); // Package Price
+                    $sheet->cell('Q' . $rowIndex, number_format($discountPrice, 2, '.', '')); // Discount Amount
+                    $sheet->cell('R' . $rowIndex, $value->discount_code == '0' ? 'NA' : (string)$value->discount_code);
+                    $sheet->cell('S' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Invoice Amount
+                    $sheet->cell('T' . $rowIndex, number_format($tax, 2, '.', '')); // Tax
+                    $sheet->cell('U' . $rowIndex, number_format($subtotal, 2, '.', '')); // Subtotal
+                    $sheet->cell('V' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Paid Amount
+                    $sheet->cell('W' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
+                    $sheet->cell('X' . $rowIndex, (string)$activeSessions);
+                    $sheet->cell('Y' . $rowIndex, (string)$remainingSessions);
 
+                    $rowIndex++;
+                }
             });
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
-    public function downloadOrderList($data)
-{
-    return Excel::create('odds', function ($excel) use ($data) {
-        $excel->sheet('mySheet', function ($sheet) use ($data) {
-            // Define the header row
-            $sheet->cell('A1', 'Invoice No');
-            $sheet->cell('B1', 'Customer Name');
-            $sheet->cell('C1', 'Customer Mobile');
-            $sheet->cell('D1', 'Customer Email');
-            $sheet->cell('E1', 'Address');
-            $sheet->cell('F1', 'Item Bought');
-            $sheet->cell('G1', 'Sales Type');
-            $sheet->cell('H1', 'Category');
-            $sheet->cell('I1', 'Trainee');
-            $sheet->cell('J1', 'Expiry Date');
-            $sheet->cell('K1', 'Trainer Name');
-            $sheet->cell('L1', 'Trainer Mobile');
-            $sheet->cell('M1', 'Trainer Email');
-            $sheet->cell('N1', 'Sessions');
-            $sheet->cell('O1', 'Purchase Date');
-            $sheet->cell('P1', 'Package Price');
-            $sheet->cell('Q1', 'Discount Amount');
-            $sheet->cell('R1', 'Coupon Code');
-            $sheet->cell('S1', 'Invoice Amount');
-            $sheet->cell('T1', 'Tax');
-            $sheet->cell('U1', 'Subtotal');
-            $sheet->cell('V1', 'Paid Amount');
-            $sheet->cell('W1', 'Payment Mode');
-            $sheet->cell('X1', 'Remaining Sessions');
-            
-            $rowIndex = 2;
-            foreach ($data as $value) {
-                $orderItems = $value->orderitems[0] ?? null;
-                $product = $orderItems->product ?? null;
-
-                $sessions = is_array($value->sessions) ? $value->sessions : [];
-                $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
-                $remainingSessions = $totalSessions - count($sessions);
-
-
-                $totalPrice = $value->total_price ?? 0.0; // Package Price
-                $discountPrice = $value->discount_price ?? 0.0; // Discount Amount
-
-                $pacakgeprice =  $totalPrice + $discountPrice;
-                $tax = $value->tax ?? 0.0; // Tax
-                $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
-                $subtotal = abs($invoiceAmount - $tax); // Subtotal
-
-                $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
-                $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
-                $sheet->cell('C' . $rowIndex, '+' . ($value->user->countrycode->country_code ?? '') . ($value->user->mobileno ?? ''));
-                $sheet->cell('D' . $rowIndex, (string)($value->user->email ?? ''));
-                $sheet->cell('E' . $rowIndex, (string)($value->address_other_details ?? ''));
-                $sheet->cell('F' . $rowIndex, (string)($orderItems->item_name ?? ''));
-                $sheet->cell('G' . $rowIndex, 'Package');
-                $sheet->cell('H' . $rowIndex, (string)($product->categories[0]->title ?? ''));
-                $sheet->cell('I' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
-                $sheet->cell('J' . $rowIndex, (string)($value->expiry_date ?? ''));
-                $sheet->cell('K' . $rowIndex, (string)($value->serviceProvider->serviceProviderProfile->name ?? ''));
-                $sheet->cell('L' . $rowIndex, '+' . ($value->serviceProvider->countrycode->country_code ?? '') . ($value->serviceProvider->mobileno ?? ''));
-                $sheet->cell('M' . $rowIndex, (string)($value->serviceProvider->email ?? ''));
-                $sheet->cell('N' . $rowIndex, (string)($totalSessions));
-                $sheet->cell('O' . $rowIndex, (string)($value->created_at ?? ''));
-                $sheet->cell('P' . $rowIndex, number_format($pacakgeprice, 2, '.', '')); // Package Price
-                $sheet->cell('Q' . $rowIndex, number_format($discountPrice, 2, '.', '')); // Discount Amount
-                $sheet->cell('R' . $rowIndex, $value->discount_code == '0' ? 'NA' : (string)$value->discount_code);
-                $sheet->cell('S' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Invoice Amount
-                $sheet->cell('T' . $rowIndex, number_format($tax, 2, '.', '')); // Tax
-                $sheet->cell('U' . $rowIndex, number_format($subtotal, 2, '.', '')); // Subtotal
-                $sheet->cell('V' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Paid Amount
-                $sheet->cell('W' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
-                $sheet->cell('X' . $rowIndex, (string)$remainingSessions);
-
-                $rowIndex++;
-            }
-        });
-    })->download('csv', ['Access-Control-Allow-Origin' => '*']);
-}
 
 
 

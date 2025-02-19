@@ -242,7 +242,70 @@ class OrderStoreController extends ApiBaseController
                 
             // }
 
+            // if (isset($cartGroup->promo_code_id)) {
+            //     $promo_code_id = $cartGroup->promo_code_id;
+            //     $promocode = PromoCode::where('status', 'active')
+            //         ->find($promo_code_id);
+
+            //     if (!$promocode) {
+            //         return $this->sendNotOk('Your promo code is invalid', '412');
+            //     }
+
+            //     // Validate promo code validity dates
+            //     $today = Carbon::now()->toDateString();
+            //     if ($promocode->valid_from >= $today) {
+            //         return $this->sendNotOk('Your promo code is invalid', '304');
+            //     }
+            //     if ($today > $promocode->valid_to) {
+            //         return $this->sendNotOk('Promo code has expired', '305');
+            //     }
+
+            //     // Validate promo code usage limit
+            //     $no_of_times = $promocode->no_of_times;
+            //     $used_count = Order::where('user_id', $user->id)
+            //         ->where('discount_code', $promocode->code)
+            //         ->where('order_status_id', '<>', 0)
+            //         ->count();
+
+            //     if ($used_count >= $no_of_times) {
+            //         return $this->sendNotOk('Promo code has already been used', '306');
+            //     }
+
+            //     // Check if the promo code applies to specific products
+            //     $promoProductIds = Cakepromocodeproduct::where('promo_code_id', $promocode->id)
+            //         ->pluck('cake_id')
+            //         ->toArray();
+
+            //     if (!empty($promoProductIds)) {
+            //         // Get all product IDs from the cart
+            //         $cartProductIds = CartNew::where('user_id', $user->id)
+            //             ->pluck('cake_id')
+            //             ->toArray();
+
+            //         // Check if any product in the cart matches the promo code's associated products
+            //         $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
+
+            //         if (empty($matchedProductIds)) {
+            //             return $this->sendNotOk('Your Promo code is invalid', '307');
+            //         }
+            //     }
+
+            //     // Calculate discount
+            //     $discountValue = (new CartController)->getPromocodeDiscount($promo_code_id, $cartTotal, $cartProductIds);
+            //     $discount_value = $discountValue['discount_value'];
+
+            //     if ($discount_value > 0) {
+            //         $calculated_amount = $calculated_amount - $discount_value;
+            //         $discount_id = $discountValue['code'];
+            //     }
+            // }
+
             if (isset($cartGroup->promo_code_id)) {
+                // Check if cake_id is 384, if so, bypass promo code logic
+                // if ($cartGroup->cake_id == 384) {
+                //     return $this->sendOk('Promo code is not applied for this cake.', '200');
+                // }
+
                 $promo_code_id = $cartGroup->promo_code_id;
                 $promocode = PromoCode::where('status', 'active')
                     ->find($promo_code_id);
@@ -256,7 +319,8 @@ class OrderStoreController extends ApiBaseController
                 if ($promocode->valid_from >= $today) {
                     return $this->sendNotOk('Your promo code is invalid', '304');
                 }
-                if ($today > $promocode->valid_to) {
+
+                if ($cart[0]['cake_id'] != 384 && $today > $promocode->valid_to) {
                     return $this->sendNotOk('Promo code has expired', '305');
                 }
 
@@ -299,6 +363,7 @@ class OrderStoreController extends ApiBaseController
                     $discount_id = $discountValue['code'];
                 }
             }
+
 
             
             if ($request->wallet == 'yes') {
@@ -461,12 +526,17 @@ class OrderStoreController extends ApiBaseController
                 }
                 $user->orders()->save($order);
                 $createdOrderId = $order->id;
-                $this->autoAssignTrainer($createdOrderId, $request);
+
+               
                 $product_item = Cake::find($order_item->cake_id);
 
                 if (!$product_item) {
                     continue;
                 }
+
+                // if ($product_item->title === "Free trial (one session)") {
+                //     $this->autoAssignTrainer($createdOrderId, $request);
+                // }
         
                 $orderItemQuantity = $order_item->qty;
                 $ordered_item = new Order_item();
@@ -599,15 +669,15 @@ class OrderStoreController extends ApiBaseController
                         
                         $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
                         
-                        // $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
-                        // $invoice_url = env('APP_URL') . $pdf;
+                        $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
+                        $invoice_url = env('APP_URL') . $pdf;
                         
                         // send notification start.
                         $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
                         $package_name = $order['orderitems'][0]['item_name'];
                         $customer_name = $data['customer']['userprofile']['name'];
                         $invoice_no = $order->order_id;
-                        // $invoice_url_short = TinyUrlHelper::shorten($invoice_url);;
+                        $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
                         $customer_care_email = "customercare@shagfapp.com";
                         
                         if($data['customer']['userprofile']['language'] == 'ar') {
@@ -641,8 +711,8 @@ class OrderStoreController extends ApiBaseController
                         
                         try {
                             $user_id = $order->user_id;
-                            $customer_email = $customer['email'];
-                            $customer_mobile = $customer['mobileno'];
+                            $customer_email = $data['customer']['email'];
+                            $customer_mobile = $data['customer']['mobileno'];
                             $messageAdmin = "New package ($package_name) purchased by user ($user_id, $customer_name, $customer_email, $customer_mobile) is purchased.";
                             $sendDataAdmin['email'] = true;
                             $sendDataAdmin['message'] = $messageAdmin;
@@ -686,7 +756,8 @@ class OrderStoreController extends ApiBaseController
         }
     }
 
-    public function autoAssignTrainer($orderId,Request $request)
+
+    public function autoAssignTrainer1($orderId,Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
         $userprofile = User_profile::where("user_id",$user->id)->first();
@@ -719,16 +790,14 @@ class OrderStoreController extends ApiBaseController
         $userLng = $selectedAddress->longitude;
         $userAge = \Carbon\Carbon::parse($user->dob)->age;
 
+        $todayDate = Carbon::now(); // Current date and time
+        $last30days = Carbon::now()->subDays(30);
 
-        $todayDate = Carbon::today()->subDays(7); // Start from 7 days before today
-        $nextMonthDate = Carbon::today()->addMonth()->subDays(7);
-
-        // Get the current month and year
+        
+        
         $currentMonth = $todayDate->month;
         $currentYear = $todayDate->year;
 
-        // Define the maximum distance outside the loop
-         // Maximum distance to consider (e.g., 50 km)
 
         $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
          ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
@@ -741,6 +810,7 @@ class OrderStoreController extends ApiBaseController
                 'service_provider_profiles.dob',
                 'service_provider_profiles.allow_free_session',
                  'service_provider_profiles.gender',
+                 'service_provider_profiles.radius',
                 DB::raw(
                     '(6371 * ACOS(COS(RADIANS(?)) * COS(RADIANS(service_provider_profiles.latitude)) * COS(RADIANS(service_provider_profiles.longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(service_provider_profiles.latitude)))) AS distance'
                 )
@@ -752,34 +822,45 @@ class OrderStoreController extends ApiBaseController
             ->whereIn('allow_free_session', ['active', null])
             ->get();
 
+
+
+
         if ($trainers->isEmpty()) {
             return response()->json(['message' => 'No trainers available.'], 404);
         }
 
         $bestTrainer = null;
         $highestPercentage = 0;
-
         foreach ($trainers as $trainer) {
             // Monthly slots calculation
-            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
-                ->whereBetween('date', [$todayDate, $nextMonthDate])
-                ->count();
+          $totalSlots = ServiceProviderProfile::where('service_provider_id', $trainer->service_provider_id)
+            ->value('capacity');
 
-            $usedSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
-                ->whereBetween('date', [$todayDate, $nextMonthDate])
-                ->whereIn('status', ['scheduled', 'completed', 'confirmed', 'enroute', 'arrived', 'cancelled', 'rejected'])
-                ->count();
+
+          $usedSlots = Order::where('service_provider_id', $trainer->service_provider_id)
+                    ->whereIn('payment_status_id', [2, 7])
+                    ->whereBetween('created_at', [$last30days, $todayDate])
+                    ->whereDoesntHave('orderitems.cake', function ($query) {
+                        $query->where('title', 'Free trial (one session)');
+                    })
+                    ->count();
 
             $remainingCapacity = $totalSlots - $usedSlots;
+
 
             $trainer->total_capacity = $totalSlots;
             $trainer->used_capacity = $usedSlots;
             $trainer->remaining_capacity = $remainingCapacity;
 
-            $distance = round($trainer->distance ?? 1000);
+          
+            $distance = round($trainer->distance ?? 1000, 2);
+             
             $maxDistance = $trainer->radius;
+
+
             $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
-           
+
+
             // Calculate goal match percentage based on goal matches
             $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
 
@@ -831,15 +912,18 @@ class OrderStoreController extends ApiBaseController
             if ($totalPercentage > $highestPercentage) {
                 $highestPercentage = $totalPercentage;
                 $bestTrainer = $trainer;
-
                 $bestTrainer->location_percentage = $locationPercentage;
                 $bestTrainer->goal_percentage = $goalPercentage;
                 $bestTrainer->age_percentage = $agePercentage;
                 $bestTrainer->capacity_percentage = $capacityPercentage;
+                $bestTrainer->remaining_capacity = $usedSlots;
+                $bestTrainer->distance = $distance;
+
             }
         }
 
         if ($bestTrainer) {
+
 
             $trainerDetails = User::where('id', $bestTrainer->service_provider_id)->first(['status', 'type']);
 
@@ -854,6 +938,199 @@ class OrderStoreController extends ApiBaseController
                 $order->goal_percentage = $bestTrainer->goal_percentage;
                 $order->age_percentage = $bestTrainer->age_percentage;
                 $order->capacity_percentage = $bestTrainer->capacity_percentage;
+                $order->remaining_capacity = $bestTrainer->remaining_capacity;
+                $order->distance = $bestTrainer->distance;
+                $order->save();
+            }
+
+            return response()->json([
+                'message' => 'Trainer assigned successfully!',
+                'order' => $order,
+                'trainer' => $bestTrainer,
+            ], 200);
+        }
+
+        return response()->json(['message' => 'No suitable trainers found.'], 404);
+    }
+
+    public function autoAssignTrainer($orderId,Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $userprofile = User_profile::where("user_id",$user->id)->first();
+        $age = $userprofile->dob;
+
+        $customerGender = $userprofile->gender;
+
+        $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
+
+        // Fetch all addresses for the user
+        $userAddresses = User_address::where('user_id', $user->id)->get();
+
+        if ($userAddresses->isEmpty()) {
+            return response()->json(['message' => 'User has no registered addresses.'], 404);
+        }
+
+        // Use the selected address (from the request) or the first address as default
+        $addressId = $request->get('address_id', $userAddresses->first()->id);
+
+        // Find the selected address
+        $selectedAddress = $userAddresses->firstWhere('id', $addressId);
+
+        if (!$selectedAddress) {
+            return response()->json(['message' => 'Invalid or missing address.'], 400);
+        }
+
+        if (!$selectedAddress) {
+            return response()->json(['message' => 'Invalid address selected.'], 400);
+        }
+
+        $userLat = $selectedAddress->latitude;
+        $userLng = $selectedAddress->longitude;
+        $formattedDob = date('Y-m-d', strtotime($age));
+
+
+        $userAge = \Carbon\Carbon::parse($formattedDob)->age;
+        $todayDate = Carbon::now(); // Current date and time
+        $last30days = Carbon::now()->subDays(30);
+
+        
+        
+        $currentMonth = $todayDate->month;
+        $currentYear = $todayDate->year;
+
+
+        $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
+         ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
+            ->select(
+                'service_provider_profiles.id',
+                'service_provider_profiles.service_provider_id',
+                'service_provider_profiles.name',
+                'service_provider_profiles.latitude',
+                'service_provider_profiles.longitude',
+                'service_provider_profiles.dob',
+                'service_provider_profiles.allow_free_session',
+                 'service_provider_profiles.gender',
+                 'service_provider_profiles.radius',
+                 'service_provider_profiles.min_age',
+                 'service_provider_profiles.max_age',
+                DB::raw(
+                    '(6371 * ACOS(COS(RADIANS(?)) * COS(RADIANS(service_provider_profiles.latitude)) * COS(RADIANS(service_provider_profiles.longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(service_provider_profiles.latitude)))) AS distance'
+                )
+            )
+            ->addBinding([$userLat, $userLng, $userLat], 'select')
+            ->where('users.status', 'active') // Ensure trainer is active
+            ->where('users.type', 7)
+            ->where('service_provider_profiles.gender', $customerGender)
+            ->whereIn('allow_free_session', ['active', null])
+            ->get();
+
+        if ($trainers->isEmpty()) {
+            return response()->json(['message' => 'No trainers available.'], 404);
+        }
+
+        $bestTrainer = null;
+        $highestPercentage = 0;
+        foreach ($trainers as $trainer) {
+            // Monthly slots calculation
+          $totalSlots = ServiceProviderProfile::where('service_provider_id', $trainer->service_provider_id)
+            ->value('capacity');
+
+
+          $usedSlots = Order::where('service_provider_id', $trainer->service_provider_id)
+                    ->whereIn('payment_status_id', [2, 7])
+                    ->whereBetween('created_at', [$last30days, $todayDate])
+                    ->whereDoesntHave('orderitems.cake', function ($query) {
+                        $query->where('title', 'Free trial (one session)');
+                    })
+                    ->count();
+
+            $remainingCapacity = $totalSlots - $usedSlots;
+
+
+            $trainer->total_capacity = $totalSlots;
+            $trainer->used_capacity = $usedSlots;
+            $trainer->remaining_capacity = $remainingCapacity;
+
+          
+            $distance = round($trainer->distance ?? 1000, 2);
+             
+            $maxDistance = $trainer->radius;
+
+
+            $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
+
+
+            // Calculate goal match percentage based on goal matches
+            $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
+
+            $totalGoals = count($userGoals); // Only user goals are considered
+
+            // Correct calculation of matched goals
+            $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
+
+            $goalPercentage = 0;
+            if ($totalGoals > 0) {
+                $goalPercentage = ($matchedGoals * 20) / $totalGoals;
+                $goalPercentage = round($goalPercentage, 2);
+            }
+
+            $trainerAge = $trainer->dob ? \Carbon\Carbon::parse($trainer->dob)->age : 0;
+            $ageDifference = abs($trainerAge - $userAge);
+
+            $agePercentage = 0;
+
+            // Set age percentage to 15% if age difference is small, otherwise 0%
+            $min_age = (int)$trainer->min_age;
+            $max_age = (int)$trainer->max_age;
+            $agePercentage = 0;
+
+            // If valid age range is defined, check if user age falls within it
+            if ($userAge >= $min_age && $userAge <= $max_age) {
+                $agePercentage = 15;
+            } else {
+                $agePercentage = 0;
+            }
+
+            $agePercentage = round($agePercentage, 2);
+
+            $capacityPercentage = 0;
+            if ($totalSlots > 0) {
+                $capacityPercentage = (($remainingCapacity / $totalSlots) * 15);
+            }
+
+            $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
+
+            if ($totalPercentage > $highestPercentage) {
+                $highestPercentage = $totalPercentage;
+                $bestTrainer = $trainer;
+                $bestTrainer->location_percentage = $locationPercentage;
+                $bestTrainer->goal_percentage = $goalPercentage;
+                $bestTrainer->age_percentage = $agePercentage;
+                $bestTrainer->capacity_percentage = $capacityPercentage;
+                $bestTrainer->remaining_capacity = $usedSlots;
+                $bestTrainer->distance = $distance;
+
+            }
+        }
+
+        if ($bestTrainer) {
+
+
+            $trainerDetails = User::where('id', $bestTrainer->service_provider_id)->first(['status', 'type']);
+
+            if ($trainerDetails->status !== 'active' || $trainerDetails->type !== 7) {
+                return response()->json(['message' => 'Selected trainer is not active or not a valid trainer.'], 400);
+            }
+            $order = Order::find($orderId);
+            if ($order) {
+                // Ensure the goal_percentage is being updated properly
+                $order->service_provider_id = $bestTrainer->service_provider_id;
+                $order->location_percentage = $bestTrainer->location_percentage;
+                $order->goal_percentage = $bestTrainer->goal_percentage;
+                $order->age_percentage = $bestTrainer->age_percentage;
+                $order->capacity_percentage = $bestTrainer->capacity_percentage;
+                $order->remaining_capacity = $bestTrainer->remaining_capacity;
+                $order->distance = $bestTrainer->distance;
                 $order->save();
             }
 

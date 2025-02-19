@@ -556,9 +556,19 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->status = 'free';
             $data_old->order_id = null;
             $data_old->address_id = null;
-            $data_old->user_id = null;
+            $data_old->user_id = $data_old->user_id;
+
+            // $data_old->user_id = $data_old->user_id ;
             // $data_new->old = $data_old->reschedule_count + 1;
             $data_old->save();
+
+            $order = $data_old->order; // Get the associated order
+
+            if ($order) {
+                // Update the service_provider_id in the Order table to reflect the new trainer
+                $order->service_provider_id = $request->trainer_id;
+                $order->save(); // Save the order with the updated trainer ID
+            }
             
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
             
@@ -673,9 +683,9 @@ class ServiceProviderSlotController extends ApiBaseController
                     );
                 } else {
                     // Set English package name
-                    $package_name = $data['order']['orderitems'][0]['product']['title'];
-                    $expiry_date = $data['order']['expiry_date'];
-                    $purchase_date = $data['order']['date_of_purchase'];
+                    $package_name = $data['order']['orderitems'][0]['product']['title'] ?? '';
+                    $expiry_date = $data['order']['expiry_date'] ?? '';
+                    $purchase_date = $data['order']['date_of_purchase'] ?? '';
 
                     // Fetch the English message dynamically
                     $message = getTranslation(
@@ -732,7 +742,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 // Check if customer language is Arabic or English
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     // Set Arabic package name (new date-time)
-                    $package_name = $new_date_time;
+                    $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
                     $expiry_date = $data['order']['expiry_date'];
                     $purchase_date = $data['order']['date_of_purchase'];
 
@@ -781,6 +791,10 @@ class ServiceProviderSlotController extends ApiBaseController
                         $message
                     );
                 } else {
+
+                    $package_name = $data['order']['orderitems'][0]['product']['title'];
+                    $expiry_date = $data['order']['expiry_date'];
+                    $purchase_date = $data['order']['date_of_purchase'];
                     // Fetch the English message dynamically
                     $message = getTranslation(
                         'trainer_assigned',  // Translation key for English message
@@ -1745,10 +1759,23 @@ class ServiceProviderSlotController extends ApiBaseController
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
             });
         }
+        
         if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
+           $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+
+        if (isset($request->s_customer_country_code_id)) {
+            $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+            });
+        }
+
+        if (isset($request->s_customer_mobile)) {
             $query->whereHas('order.user', function ($q) use ($request) {
                 $q->where('mobileno', $request->s_customer_mobile);
-                $q->where('country_code_id', $request->s_customer_country_code_id);
             });
         }
         
@@ -1769,6 +1796,223 @@ class ServiceProviderSlotController extends ApiBaseController
         if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
             $query->whereHas('serviceProvider', function ($q) use ($request) {
                 $q->where('country_code_id', $request->s_trainer_country_code_id);
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+        }
+
+        if (isset($request->s_trainer_country_code_id)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+            });
+        }
+        if (isset($request->s_trainer_mobile)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+        }
+        
+        if (isset($request->s_trainer_email)) {
+            $query->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('email', 'LIKE', "%{$request->s_trainer_email}%");
+            });
+        }
+        if (isset($request->s_trainer_id)) {
+            $query->where('service_provider_id', $request->s_trainer_id);
+        }
+        
+        if (isset($request->s_invoice_no)) {
+            $query->whereHas('order', function ($q) use ($request) {
+                $q->where('order_id', $request->s_invoice_no);
+            });
+        }
+        
+        if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
+            $query->whereHas('order', function ($q) use ($request) {
+                $q->whereBetween('date_of_purchase', [$request->s_invoice_date_from, $request->s_invoice_date_to]);
+            });
+        }
+        
+        if (isset($request->s_created_date_from) && isset($request->s_created_date_to)) {
+            $query->whereBetween('updated_at', [$request->s_created_date_from, $request->s_created_date_to]);
+        }
+        
+        if (isset($request->s_scheduled_date_from) && isset($request->s_scheduled_date_to)) {
+            $query->whereBetween('date', [$request->s_scheduled_date_from, $request->s_scheduled_date_to]);
+        }
+        
+        if (isset($request->s_slot_id)) {
+            $query->where('id', $request->s_slot_id);
+        }
+        
+        if (isset($request->s_status) ) {
+            $query->orderBy('service_provider_slots.updated_at', 'DESC')
+            ->where('status',$request->s_status)
+            ->orderBy('service_provider_slots.id', 'DESC'); 
+        }
+        
+        if (isset($request->s_sort)) {
+            if($request->s_sort == 'sort_1') {
+                $query->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'ASC');
+                });
+            } else if($request->s_sort == 'sort_2') {
+                 $query->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'DESC');
+                });
+            } else if($request->s_sort == 'sort_3') {
+                $query->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'ASC');
+                });
+            } else if($request->s_sort == 'sort_4') {
+               $query->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'DESC');
+                });
+            } else if($request->s_sort == 'sort_5') {
+                $query->orderBy('rating', 'ASC');
+            } else if($request->s_sort == 'sort_6') {
+                $query->orderBy('rating', 'DESC');
+            } else if($request->s_sort == 'sort_7') {
+                $query->orderBy('date', 'ASC')->orderBy('time', 'ASC');
+            } else if($request->s_sort == 'sort_8') {
+                $query->orderBy('date', 'DESC')->orderBy('time', 'DESC');
+            } 
+            
+        }
+
+        if (isset($request->s_invoice_no)) {
+            if($request->s_invoice_no == 'sort_asc') {
+                $query->orderBy('order_id', 'ASC');
+            }
+            else if($request->s_invoice_no == 'sort_dsc') {
+                $query->orderBy('order_id', 'DESC');
+            }
+        }
+
+        if (isset($request->expiry_date)) {
+            if($request->expiry_date == 'sort_asc') {
+                $query->orderBy('expiry_date', 'ASC');
+            }
+            else if($request->expiry_date == 'sort_dsc') {
+                $query->orderBy('expiry_date', 'DESC');
+            }
+        }
+
+        if (isset($request->trainee_name)) {
+            if($request->trainee_name == 'sort_asc') {
+                $query->orderBy('name', 'ASC');
+            }
+            else if($request->trainee_name == 'sort_dsc') {
+                $query->orderBy('name', 'DESC');
+            }
+        }
+
+        if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems.product.categories', function ($query) use ($sortDirection) {
+                $query->orderBy('title', $sortDirection);
+            });
+        }
+
+        if (isset($request->address)) {
+            if($request->address == 'sort_asc') {
+                $query->orderBy('address_other_details', 'ASC');
+            }
+            else if($request->address == 'sort_dsc') {
+                $query->orderBy('address_other_details', 'DESC');
+            }
+        }
+        
+        if($request->export == 'yes') {
+            $orders = $query->get();
+            return $this->downloadSessionsList($orders);
+        }
+        // $sql = $query->toSql();
+        // $bindings = $query->getBindings();
+        // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
+       $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+
+        if($data) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No Session available', '302');
+        }
+    }
+
+    public function activesession(Request $request) 
+    {
+        $query = ServiceProviderSlot::with(
+                'order', 
+                'order.orderitems', 
+                'order.orderstatus', 
+                'order.user.userprofile', 
+                'order.user.countrycode', 
+                'order.paymentStatus', 
+                'order.orderitems.product', 
+                'order.orderitems.product.categories', 
+                'serviceProvider', 
+                'serviceProvider.serviceProviderProfile',
+                'order.sessions',
+                'userAddress'
+            )
+            ->whereIn('status', ['scheduled','enroute','arrived'])
+            ->whereDate('date', '>=', now()); // Filter sessions with schedule date >= today
+
+
+         if (isset($request->s_customer_name)) {
+            $query->whereHas('order.user.userprofile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+            });
+        }
+        
+        if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
+           $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+
+        if (isset($request->s_customer_country_code_id)) {
+            $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+            });
+        }
+
+        if (isset($request->s_customer_mobile)) {
+            $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+        
+        if (isset($request->s_customer_email)) {
+            $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('email', $request->s_customer_email);
+            });
+        }
+        if (isset($request->s_customer_id)) {
+            $query->where('user_id', $request->s_customer_id);
+        }
+        
+        if (isset($request->s_trainer_name)) {
+            $query->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
+            });
+        }
+        if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+        }
+
+        if (isset($request->s_trainer_country_code_id)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+            });
+        }
+        if (isset($request->s_trainer_mobile)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
                 $q->where('mobileno', $request->s_trainer_mobile);
             });
         }
@@ -1807,18 +2051,27 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
         if (isset($request->s_status)) {
-            $query->where('status', $request->s_status);
+            $query->orderBy('service_provider_slots.updated_at', 'DESC')
+            ->orderBy('service_provider_slots.id', 'DESC'); 
         }
         
         if (isset($request->s_sort)) {
             if($request->s_sort == 'sort_1') {
-                $query->orderBy('order.date_of_purchase', 'ASC');
+                $query->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'ASC');
+                });
             } else if($request->s_sort == 'sort_2') {
-                $query->orderBy('order.date_of_purchase', 'DESC');
+                 $query->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'DESC');
+                });
             } else if($request->s_sort == 'sort_3') {
-                $query->orderBy('order.expiry_date', 'ASC');
+                $query->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'ASC');
+                });
             } else if($request->s_sort == 'sort_4') {
-                $query->orderBy('order.expiry_date', 'DESC');
+               $query->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'DESC');
+                });
             } else if($request->s_sort == 'sort_5') {
                 $query->orderBy('rating', 'ASC');
             } else if($request->s_sort == 'sort_6') {
@@ -1830,23 +2083,265 @@ class ServiceProviderSlotController extends ApiBaseController
             } 
             
         }
-        
-        if($request->export == 'yes') {
+
+        if (isset($request->s_invoice_no)) {
+            if($request->s_invoice_no == 'sort_asc') {
+                $query->orderBy('order_id', 'ASC');
+            }
+            else if($request->s_invoice_no == 'sort_dsc') {
+                $query->orderBy('order_id', 'DESC');
+            }
+        }
+
+        if (isset($request->expiry_date)) {
+            if($request->expiry_date == 'sort_asc') {
+                $query->orderBy('expiry_date', 'ASC');
+            }
+            else if($request->expiry_date == 'sort_dsc') {
+                $query->orderBy('expiry_date', 'DESC');
+            }
+        }
+
+        if (isset($request->trainee_name)) {
+            if($request->trainee_name == 'sort_asc') {
+                $query->orderBy('name', 'ASC');
+            }
+            else if($request->trainee_name == 'sort_dsc') {
+                $query->orderBy('name', 'DESC');
+            }
+        }
+
+        if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems.product.categories', function ($query) use ($sortDirection) {
+                $query->orderBy('title', $sortDirection);
+            });
+        }
+
+        if (isset($request->address)) {
+            if($request->address == 'sort_asc') {
+                $query->orderBy('address_other_details', 'ASC');
+            }
+            else if($request->address == 'sort_dsc') {
+                $query->orderBy('address_other_details', 'DESC');
+            }
+        }
+
+        if ($request->export == 'yes') {
             $orders = $query->get();
             return $this->downloadSessionsList($orders);
         }
-        // $sql = $query->toSql();
-        // $bindings = $query->getBindings();
-        // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
-        $data = $query->paginate(50)->toArray();
 
-        if($data) {
+        $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+        if ($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');
         }
     }
-    
+
+    public function inactivesession(Request $request) 
+    {
+        $query = ServiceProviderSlot::with(
+                'order', 
+                'order.orderitems', 
+                'order.orderstatus', 
+                'order.user.userprofile', 
+                'order.user.countrycode', 
+                'order.paymentStatus', 
+                'order.orderitems.product', 
+                'order.orderitems.product.categories', 
+                'serviceProvider', 
+                'serviceProvider.serviceProviderProfile',
+                'order.sessions',
+                'userAddress'
+            )
+           ->whereNotIn('status', ['scheduled', 'free']);
+
+         if (isset($request->s_customer_name)) {
+            $query->whereHas('order.user.userprofile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+            });
+        }
+        
+        if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
+           $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+
+        if (isset($request->s_customer_country_code_id)) {
+            $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+            });
+        }
+
+        if (isset($request->s_customer_mobile)) {
+            $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+        
+        if (isset($request->s_customer_email)) {
+            $query->whereHas('order.user', function ($q) use ($request) {
+                $q->where('email', $request->s_customer_email);
+            });
+        }
+        if (isset($request->s_customer_id)) {
+            $query->where('user_id', $request->s_customer_id);
+        }
+        
+        if (isset($request->s_trainer_name)) {
+            $query->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
+            });
+        }
+        if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+        }
+
+        if (isset($request->s_trainer_country_code_id)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+            });
+        }
+        if (isset($request->s_trainer_mobile)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+        }
+        
+        if (isset($request->s_trainer_email)) {
+            $query->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('email', 'LIKE', "%{$request->s_trainer_email}%");
+            });
+        }
+        if (isset($request->s_trainer_id)) {
+            $query->where('service_provider_id', $request->s_trainer_id);
+        }
+        
+        if (isset($request->s_invoice_no)) {
+            $query->whereHas('order', function ($q) use ($request) {
+                $q->where('order_id', $request->s_invoice_no);
+            });
+        }
+        
+        if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
+            $query->whereHas('order', function ($q) use ($request) {
+                $q->whereBetween('date_of_purchase', [$request->s_invoice_date_from, $request->s_invoice_date_to]);
+            });
+        }
+        
+        if (isset($request->s_created_date_from) && isset($request->s_created_date_to)) {
+            $query->whereBetween('updated_at', [$request->s_created_date_from, $request->s_created_date_to]);
+        }
+        
+        if (isset($request->s_scheduled_date_from) && isset($request->s_scheduled_date_to)) {
+            $query->whereBetween('date', [$request->s_scheduled_date_from, $request->s_scheduled_date_to]);
+        }
+        
+        if (isset($request->s_slot_id)) {
+            $query->where('id', $request->s_slot_id);
+        }
+        
+        if (isset($request->s_status)) {
+            $query->orderBy('service_provider_slots.updated_at', 'DESC')
+            ->orderBy('service_provider_slots.id', 'DESC'); 
+        }
+        
+        if (isset($request->s_sort)) {
+            if($request->s_sort == 'sort_1') {
+                $query->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'ASC');
+                });
+            } else if($request->s_sort == 'sort_2') {
+                 $query->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'DESC');
+                });
+            } else if($request->s_sort == 'sort_3') {
+                $query->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'ASC');
+                });
+            } else if($request->s_sort == 'sort_4') {
+               $query->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'DESC');
+                });
+            } else if($request->s_sort == 'sort_5') {
+                $query->orderBy('rating', 'ASC');
+            } else if($request->s_sort == 'sort_6') {
+                $query->orderBy('rating', 'DESC');
+            } else if($request->s_sort == 'sort_7') {
+                $query->orderBy('date', 'ASC')->orderBy('time', 'ASC');
+            } else if($request->s_sort == 'sort_8') {
+                $query->orderBy('date', 'DESC')->orderBy('time', 'DESC');
+            } 
+            
+        }
+
+        if (isset($request->s_invoice_no)) {
+            if($request->s_invoice_no == 'sort_asc') {
+                $query->orderBy('order_id', 'ASC');
+            }
+            else if($request->s_invoice_no == 'sort_dsc') {
+                $query->orderBy('order_id', 'DESC');
+            }
+        }
+
+        if (isset($request->expiry_date)) {
+            if($request->expiry_date == 'sort_asc') {
+                $query->orderBy('expiry_date', 'ASC');
+            }
+            else if($request->expiry_date == 'sort_dsc') {
+                $query->orderBy('expiry_date', 'DESC');
+            }
+        }
+
+        if (isset($request->trainee_name)) {
+            if($request->trainee_name == 'sort_asc') {
+                $query->orderBy('name', 'ASC');
+            }
+            else if($request->trainee_name == 'sort_dsc') {
+                $query->orderBy('name', 'DESC');
+            }
+        }
+
+        if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->whereHas('orderitems.product.categories', function ($query) use ($sortDirection) {
+                $query->orderBy('title', $sortDirection);
+            });
+        }
+
+        if (isset($request->address)) {
+            if($request->address == 'sort_asc') {
+                $query->orderBy('address_other_details', 'ASC');
+            }
+            else if($request->address == 'sort_dsc') {
+                $query->orderBy('address_other_details', 'DESC');
+            }
+        }
+
+        if ($request->export == 'yes') {
+            $orders = $query->get();
+            return $this->downloadSessionsList($orders);
+        }
+
+        $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+        if ($data) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No Session available', '302');
+        }
+    }
+
     public function downloadSessionsList($data)
     {
         
@@ -3054,6 +3549,14 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->user_id = $data_old->user_id ;
 
             $data_old->save();
+
+            $order = $data_old->order; // Get the associated order
+
+            if ($order) {
+                // Update the service_provider_id in the Order table to reflect the new trainer
+                $order->service_provider_id = $request->trainer_id;
+                $order->save(); // Save the order with the updated trainer ID
+            }
            
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
            
@@ -3615,6 +4118,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $user = User_profile::where('user_id', $request->customer_id)->first();
 
         $data = ServiceProviderSlot::where('id', $request->slot_id)->first();
+        $order = Order::where('id', $request->order_id)->first();
        
         $data->service_provider_id = $data->service_provider_id;
         $data->order_id = $request->order_id;
@@ -3623,6 +4127,10 @@ class ServiceProviderSlotController extends ApiBaseController
         // $data->subscription = $user->id;
 
         $data->status = "scheduled";
+
+        $order->service_provider_id = $data->service_provider_id; 
+        $order->save();
+
         if ($data->save()) {
             return $this->sendOk($data, 'Sessions added successfully', '302');
         }

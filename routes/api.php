@@ -30,8 +30,7 @@ Route::prefix('customer')->group(function() {
     Route::post('promotional-message','CustomerController@promotionalMessage');
     //get all promotioanl message
     Route::get('promotional-messages','CustomerController@getPromotionalMessages');
-
-
+    Route::post('reset-password','CustomerController@resetPassword');
     // Init
     Route::get('settings', 'SettingsController@commonSettings');
     Route::get('languages', 'LanguagesTranslationController@downloadLanguages');
@@ -123,7 +122,7 @@ Route::prefix('customer')->group(function() {
         Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@listCakesByCategoryAndStore');
         Route::get('product-details/{id}/{cart_id}', 'ProductItemController@productDetails');
         
-        
+
         // Checkout
         Route::post('add-address', 'UserAddressController@addAddress');
         Route::get('my-address', 'UserAddressController@listAllAddress');
@@ -422,7 +421,6 @@ Route::get('addProductTOFavorite/{id}', 'CakeController@addProductTOFavorite');
 Route::get('removeProductFromFavorite/{id}', 'CakeController@removeProductFromFavorite');
 Route::get('checkFavorite/{id}', 'CakeController@checkFavorite');
 
-
 Route::post('store-return', 'OrderReturnController@store');
 Route::get('return-history/{id}', 'OrderReturnController@getReturnHistory');
 Route::get('return-list', 'OrderReturnController@ReturnLists');
@@ -442,6 +440,8 @@ Route::prefix('admin')->group( function () {
     
     // slots
     Route::get('bookings', 'ServiceProviderSlotController@adminBookingsList');
+    Route::get('activesession', 'ServiceProviderSlotController@activesession');
+    Route::get('inactivesession', 'ServiceProviderSlotController@inactivesession');
     Route::get('packages/{user_id}', 'OrderController@adminPackagesCustomer');
     Route::get('slots/{trainer_id}', 'ServiceProviderSlotController@adminTrainerSlots');
     Route::post('reschedule-session', 'ServiceProviderSlotController@adminRescheduleSession');
@@ -500,6 +500,7 @@ Route::prefix('admin')->group( function () {
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
     Route::post('allowfreesession/{service_provider_id}', 'ServiceProviderController@allowfreesession');
+    Route::post('downloadTrainerList', 'ServiceProviderController@downloadTrainerList');
     Route::post('delete-service-provider/{id}', 'ServiceProviderController@adminDeleteServiceProvider');
     Route::get('service-provider/slots/{id}', 'ServiceProviderSlotController@adminServiceProviderSlots');
      Route::get('adminServiceProvidersubscription/slots/{id}', 'ServiceProviderSlotController@adminServiceProvidersubscription');
@@ -604,6 +605,8 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('addonStatusUpdate/{id}', 'CakeController@addonStatusUpdate');
     Route::get('cakeList', 'CakeController@cakeList');
     Route::get('FullProductList', 'CakeController@FullProductList');
+    Route::get('activeProductList', 'CakeController@activeProductList');
+    Route::get('inactiveProductList', 'CakeController@inactiveProductList');
     Route::post('FullProductListFilter', 'CakeController@FullProductListFilter');
     Route::post('uploadAndUpdatePackagesList', 'CakeController@uploadAndUpdatePackagesList');
 
