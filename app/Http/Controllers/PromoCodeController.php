@@ -169,10 +169,39 @@ class PromoCodeController extends ApiBaseController
      * @param  \App\PromoCode  $promoCode
      * @return \Illuminate\Http\Response
      */
-    public function PromoCodeShow(PromoCode $promoCode)
+    public function PromoCodeShow(PromoCode $promoCode, Request $request)
     {
-        $promocodes = PromoCode::orderBy('id', 'DESC')->paginate(30)->toArray();
-        return  $this->sendOk($promocodes,'promocodes fetched Successfully','304'); 
+        $query = PromoCode::query();
+        if (isset($request->promo_code)) {
+            $query->where('code', 'LIKE', "%{$request->promo_code}%");
+        }
+        if (isset($request->sort_by_promo_code)) {
+            if ($request->sort_by_promo_code === 'sort_asc') {
+                $query->orderBy('code', 'ASC');
+            } elseif ($request->sort_by_promo_code === 'sort_dsc') {
+                $query->orderBy('code', 'DESC');
+            }
+        }
+        if (isset($request->description)) {
+            if ($request->description === 'sort_asc') {
+                $query->orderBy('type', 'ASC');
+            } elseif ($request->description === 'sort_dsc') {
+                $query->orderBy('type', 'DESC');
+            }
+        }
+        if (isset($request->created_on_date)) {
+            if($request->created_on_date)
+            {
+                $query->where('created_at', $request->created_on_date);
+            }
+            if ($request->created_on_date === 'sort_asc') {
+                $query->orderBy('created_at', 'ASC');
+            } elseif ($request->created_on_date === 'sort_dsc') {
+                $query->orderBy('created_at', 'DESC');
+            }
+        }
+        $promoCodes = $query->orderBy('id', 'DESC')->paginate(30);
+        return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
     }
 
     /**
