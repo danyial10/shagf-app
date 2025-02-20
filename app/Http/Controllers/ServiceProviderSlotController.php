@@ -1751,7 +1751,7 @@ class ServiceProviderSlotController extends ApiBaseController
     
     public function adminBookingsList(Request $request) {
         $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions','userAddress')
-            ->where('status', '<>', 'free');
+            ->where('service_provider_slots.status', '<>', 'free');
 
         
         if (isset($request->s_customer_name)) {
@@ -1824,6 +1824,115 @@ class ServiceProviderSlotController extends ApiBaseController
             $query->whereHas('order', function ($q) use ($request) {
                 $q->where('order_id', $request->s_invoice_no);
             });
+        }
+        if (isset($request->sort_by_invoice_no) && in_array($request->sort_by_invoice_no, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_invoice_no === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderBy('orders.order_id', $sortDirection)
+                ->select('orders.*');
+        }
+        if (isset($request->sort_by_invoice_date) && in_array($request->sort_by_invoice_date, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_invoice_date === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderBy('orders.created_at', $sortDirection)
+                ->select('orders.*');
+        }
+        if (isset($request->sort_by_updated_at) && in_array($request->sort_by_updated_at, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_updated_at === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderBy('orders.updated_at', $sortDirection)
+                ->select('orders.*');
+        }
+        if (isset($request->sort_by_address) && in_array($request->sort_by_address, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_address === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderBy('orders.address_other_details', $sortDirection)
+                ->select('orders.*');
+        }
+        if (isset($request->sort_by_expiry_date) && in_array($request->sort_by_expiry_date, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_expiry_date === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderBy('orders.expiry_date', $sortDirection)
+                ->select('orders.*');
+        }
+        if (isset($request->sort_by_customer) && in_array($request->sort_by_customer, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_customer === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('users', 'users.id', '=', 'orders.user_id')
+                ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+        if (isset($request->sort_by_trainee) && in_array($request->sort_by_trainee, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_trainee === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('users', 'users.id', '=', 'orders.user_id')
+                ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+        if (isset($request->sort_by_trainer) && in_array($request->sort_by_trainer, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_trainer === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('users', 'users.id', '=', 'service_provider_slots.service_provider_id')
+                ->join('service_provider_profiles', 'service_provider_profiles.service_provider_id', '=', 'users.id')
+                ->orderBy('service_provider_profiles.name', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+
+//        if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
+//            $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
+//
+//            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+//                 ->join('order_items', 'orders.id', '=', 'order_items.order_id')
+//                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+//                ->join('product_product_categories', 'cakes.id', '=', 'product_product_categories.cake_id')
+//                ->join('cake_categories', 'product_product_categories.cake_category_id', '=', 'cake_categories.id')
+//                ->orderBy('cake_categories.title', $sortDirection)
+//                ->select('orders.*')
+//                ->distinct();
+//        }
+        if (isset($request->sort_by_session_is)) {
+            if ($request->sort_by_session_is == 'sort_asc') {
+                $query->orderBy('id', 'asc');
+            } elseif ($request->sort_by_session_is == 'sort_dsc') {
+                $query->orderBy('id', 'desc');
+            }
+        }
+        if (isset($request->sort_by_eta)) {
+            if ($request->sort_by_eta == 'sort_asc') {
+                $query->orderBy('eta', 'asc');
+            } elseif ($request->sort_by_eta == 'sort_dsc') {
+                $query->orderBy('eta', 'desc');
+            }
+        }
+        if (isset($request->sort_by_rating)) {
+            if ($request->sort_by_rating == 'sort_asc') {
+                $query->orderBy('rating', 'asc');
+            } elseif ($request->sort_by_rating == 'sort_dsc') {
+                $query->orderBy('rating', 'desc');
+            }
+        }
+        if (isset($request->sort_by_comments)) {
+            if ($request->sort_by_comments == 'sort_asc') {
+                $query->orderBy('comments', 'asc');
+            } elseif ($request->sort_by_comments == 'sort_dsc') {
+                $query->orderBy('comments', 'desc');
+            }
+        }
+        if (isset($request->sort_by_note)) {
+            if ($request->sort_by_note == 'sort_asc') {
+                $query->orderBy('note', 'asc');
+            } elseif ($request->sort_by_note == 'sort_dsc') {
+                $query->orderBy('note', 'desc');
+            }
+        }
+        if (isset($request->sort_by_status)) {
+            if ($request->sort_by_status == 'sort_asc') {
+                $query->orderBy('status', 'asc');
+            } elseif ($request->sort_by_status == 'sort_dsc') {
+                $query->orderBy('status', 'desc');
+            }
         }
         
         if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
@@ -1909,11 +2018,27 @@ class ServiceProviderSlotController extends ApiBaseController
         if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
 
-            $query->whereHas('orderitems.product.categories', function ($query) use ($sortDirection) {
+            $query->whereHas('order.orderitems.product.categories', function ($query) use ($sortDirection) {
                 $query->orderBy('title', $sortDirection);
             });
         }
+        if (isset($request->sort_by_package_name) && in_array($request->sort_by_package_name, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_package_name === 'sort_asc') ? 'ASC' : 'DESC';
 
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->orderBy('order_items.item_name', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+        if (isset($request->sort_by_sessions) && in_array($request->sort_by_sessions, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_sessions === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->orderBy('cakes.sessions', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
         if (isset($request->address)) {
             if($request->address == 'sort_asc') {
                 $query->orderBy('address_other_details', 'ASC');
