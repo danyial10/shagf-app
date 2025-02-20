@@ -456,6 +456,7 @@ Route::prefix('admin')->group( function () {
     Route::get('translations', 'LanguagesTranslationController@adminTranslationsList');
     Route::get('translations-pages', 'LanguagesTranslationController@adminTranslationsPages');
     Route::post('update-translations-page', 'LanguagesTranslationController@adminUpdateTranslationsPage');
+    Route::post('add-translations-page', 'LanguagesTranslationController@adminAddTranslationsPage');
 
     // SMS Customization
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');
