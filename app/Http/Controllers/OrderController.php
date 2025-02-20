@@ -1286,9 +1286,31 @@ class OrderController extends ApiBaseController
         if (isset($request->s_customer_name)) {
             $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
         }
+         
         if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
-            $mobile = $request->s_customer_country_code_id.$request->s_customer_mobile;
-            $query->where('mobile', $mobile);
+            $query->whereHas('user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+                 $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+
+
+        if (isset($request->s_customer_country_code_id)) {
+            $query->whereHas('user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+            });
+        }
+
+        if (isset($request->s_customer_mobile)) {
+            $query->whereHas('user', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+
+         if (isset($request->s_customer_id)) {
+            $query->whereHas('user', function ($q) use ($request) {
+                $q->where('id', $request->s_customer_id);
+            });
         }
         
         if (isset($request->s_customer_email)) {
@@ -1309,9 +1331,14 @@ class OrderController extends ApiBaseController
                 $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
             });
         }
-        if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
+        if (isset($request->s_trainer_country_code_id)) {
             $query->whereHas('serviceProvider', function ($q) use ($request) {
                 $q->where('country_code_id', $request->s_trainer_country_code_id);
+            });
+        }
+
+        if ( isset($request->s_trainer_mobile)) {
+            $query->whereHas('serviceProvider', function ($q) use ($request) {
                 $q->where('mobileno', $request->s_trainer_mobile);
             });
         }
@@ -1326,7 +1353,10 @@ class OrderController extends ApiBaseController
         }
         
         if (isset($request->s_invoice_no)) {
-//            $query->where('order_id', $request->s_invoice_no);
+            if($request->s_invoice_no)
+            {
+                $query->where('order_id', $request->s_invoice_no);
+            }
             if($request->s_invoice_no == 'sort_asc') {
                 $query->orderBy('order_id', 'ASC');
             }
@@ -1526,6 +1556,7 @@ class OrderController extends ApiBaseController
         return $this->sendOk($orders, 'Orders fetched Successfully', '304');
 
     }
+
     
 
     public function downloadOrderList($data)

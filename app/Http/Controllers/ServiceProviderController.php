@@ -206,13 +206,16 @@ class ServiceProviderController extends ApiBaseController
                 $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
             });
         }
-        if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
+        if (isset($request->s_trainer_country_code_id)) {
             $query->where('country_code_id', $request->s_trainer_country_code_id);
+        }
+
+        if (isset($request->s_trainer_mobile)) {
             $query->where('mobileno', $request->s_trainer_mobile);
         }
         
         if (isset($request->s_trainer_email)) {
-            $query->where('email', 'LIKE', "%{$request->s_trainer_email}%");
+            $query->where('email',$request->s_trainer_email);
         }
         if (isset($request->s_trainer_id)) {
             $query->where('id', $request->s_trainer_id);
@@ -343,6 +346,8 @@ class ServiceProviderController extends ApiBaseController
             'longitude' => 'required',
             'latitude' => 'required',
             'radius' => 'required',
+            'min_age' => 'required',
+            'max_age' => 'required',
             'capacity' => 'required|integer|min:1|max:1000',
             'goals'   => 'required|array|min:1', // Validate goals as an optional array
         ]);
@@ -378,6 +383,8 @@ class ServiceProviderController extends ApiBaseController
             'longitude' => $request->get('longitude'),
             'capacity' => $request->get('capacity'),
             'radius' => $request->get('radius'),
+            'min_age' => $request->get('min_age'),
+            'max_age' => $request->get('max_age'),
             'allow_free_session' => "active",
         ]);
 
@@ -744,7 +751,7 @@ class ServiceProviderController extends ApiBaseController
         $delivered_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'confirmed')
+            ->whereIn('status', ['confirmed','completed'])
             ->whereHas('order', $freeTrialFilter)
             ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
@@ -782,7 +789,7 @@ class ServiceProviderController extends ApiBaseController
         $delivered_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->where('status', 'confirmed')
+            ->whereIn('status', ['confirmed','completed'])
             ->whereHas('order', $paidSessionFilter)
             ->whereBetween('created_at', [$endDate, $startDate])
             ->count();
@@ -827,7 +834,9 @@ class ServiceProviderController extends ApiBaseController
 
         // Write trainer details
         fputcsv($stream, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
-        fputcsv($stream, ['', 'Date From:', now()->toDateString(), 'Date To:', now()->subDays(30)->toDateString()]);
+
+        fputcsv($stream, ['', 'Date From:', now()->subDays(30)->toDateString(), 'Date To:', now()->toDateString()]);
+
         fputcsv($stream, []); // Blank line
 
         // Column headers
@@ -869,7 +878,7 @@ class ServiceProviderController extends ApiBaseController
         if (isset($service_provider->serviceProviderProfile->email)) {
             $email = $service_provider->serviceProviderProfile->email;
             $name = $service_provider->serviceProviderProfile->name ?? 'N/A';
-            Mail::to($email)->send(new TrainerReportMail(storage_path('app/public/' . $fileName), $fileName, $email, $name));
+            // Mail::to($email)->send(new TrainerReportMail(storage_path('app/public/' . $fileName), $fileName, $email, $name));
         }
 
         // Return file download response
@@ -891,6 +900,8 @@ class ServiceProviderController extends ApiBaseController
             'gender' => 'required',
             'longitude' => 'required',
             'radius' => 'required',
+            'min_age' => 'required',
+            'max_age' => 'required',
             'latitude' => 'required',
             'capacity' => 'required|integer|min:1|max:1000',
             'goals' => 'required|array|min:1',
@@ -943,6 +954,8 @@ class ServiceProviderController extends ApiBaseController
             'longitude' => $request->get('longitude'),
             'capacity' => $request->get('capacity'),
             'radius' => $request->get('radius'),
+            'min_age' => $request->get('min_age'),
+            'max_age' => $request->get('max_age'),
             'allow_free_session' => "active",
         ]);
 
@@ -1166,6 +1179,7 @@ class ServiceProviderController extends ApiBaseController
             if($request->device=="android") {
                 $deviceExist = Device_token::where('user_id', $id)
                 ->where('device','android')
+                ->where('user_type','trainer')
                 ->first();
 
                 if($deviceExist) {
