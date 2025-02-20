@@ -140,6 +140,17 @@ class LanguagesTranslationController extends ApiBaseController
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
+        $existingRecord = LanguagesTranslation::where('page_id', $request->page_id)
+            ->where('page_name', $request->page_name)
+            ->where('label', $request->label)
+            ->first();
+
+        if ($existingRecord) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Label already exists for this page_id and page_name'
+            ], 400);
+        }
         $data = new LanguagesTranslation();
         $data->page_id = $request->page_id;
         $data->page_name = $request->page_name;
@@ -149,7 +160,11 @@ class LanguagesTranslationController extends ApiBaseController
         $data->language = "en";
         $data->component = "customer-mobile-app";
         $data->save();
-        return $this->sendResponse($data, 'Page Translations added successfully.');
+        return response()->json([
+        'status' => "ok",
+        'message' => 'Page Translations added successfully.',
+    ], 200);
+
     }
     
     public function updateTranslations() {
