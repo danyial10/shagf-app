@@ -674,6 +674,14 @@ class OrderStoreController extends ApiBaseController
                         
                         // send notification start.
                         $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+
+                        if (empty($sendData['customer_tokens'])) {
+                            // If customer tokens are not found, log the message and skip sending notification
+                            Log::warning('Customer tokens not found for user ID ' . $data['customer']['id']);
+                            return $this->sendOk($data, 'Package Subscribe, but no customer tokens found for notification.', '302');
+                        }
+
+
                         $package_name = $order['orderitems'][0]['item_name'];
                         $customer_name = $data['customer']['userprofile']['name'];
                         $invoice_no = $order->order_id;
