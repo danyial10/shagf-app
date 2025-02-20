@@ -794,7 +794,6 @@ class UserAccountController extends ApiBaseController
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
             });
         }
-<<<<<<< HEAD
         if (isset($request->s_sort_by_name) && in_array($request->s_sort_by_name, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = $request->s_sort_by_name === 'sort_asc' ? 'ASC' : 'DESC';
 
@@ -830,13 +829,12 @@ class UserAccountController extends ApiBaseController
 
 
         if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
-=======
+        }
 
         if (isset($request->s_customer_country_code_id)) {
->>>>>>> 63c2fec1ae42c27ce73ccef8194796a9d83e03f8
+
             $query->where('country_code_id', $request->s_customer_country_code_id);
         }
-<<<<<<< HEAD
 
         if (isset($request->package_bought) && in_array($request->package_bought, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = $request->package_bought === 'sort_asc' ? 'ASC' : 'DESC';
@@ -870,13 +868,11 @@ class UserAccountController extends ApiBaseController
             ])->orderBy('active_sessions_count', $sortDirection);
         }
 
-=======
          if (isset($request->s_customer_mobile)) {
              $query->where('mobileno', $request->s_customer_mobile);
         }
 
-        
->>>>>>> 63c2fec1ae42c27ce73ccef8194796a9d83e03f8
+    
         if (isset($request->s_customer_email)) {
             $query->where('email', $request->s_customer_email);
         }
