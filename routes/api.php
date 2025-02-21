@@ -153,6 +153,7 @@ Route::prefix('customer')->group(function() {
         Route::get('profile', 'UserProfileController@getProfileDetails');
         Route::post('notificationUpdatecustomer', 'UserAccountController@notificationUpdatecustomer');
         Route::post('update-name', 'CustomerController@updateName');
+        Route::post('update-file', 'CustomerController@uploadfile');
         Route::post('update-email', 'CustomerController@updateEmail');
         Route::post('update-gender', 'CustomerController@updateGender');
         Route::post('update-dob', 'CustomerController@updateDob');
