@@ -534,9 +534,9 @@ class OrderStoreController extends ApiBaseController
                     continue;
                 }
 
-                if ($product_item->title === "Free trial (one session)") {
-                    $this->autoAssignTrainer($createdOrderId, $request,$addess_id);
-                }
+                // if ($product_item->title === "Free trial (one session)") {
+                //     $this->autoAssignTrainer($createdOrderId, $request,$addess_id);
+                // }
         
                 $orderItemQuantity = $order_item->qty;
                 $ordered_item = new Order_item();
