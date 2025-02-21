@@ -2489,7 +2489,7 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Subscription available', '302');
         }
     }
-    public function adminServiceProviderAddSlot(Request $request) {
+    public function adminServiceProviderAddSlot1(Request $request) {
         $validator = Validator::make($request->all(), [
             'trainer_id' => 'required|integer',
              'date_from' => [
@@ -2537,7 +2537,102 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Session available', '302');
         }
     }
-    
+     
+    public function adminServiceProviderAddSlot(Request $request) 
+    {
+        // Validate input
+        $validator = Validator::make($request->all(), [
+            'trainer_id' => 'required|integer',
+            'date_from' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            'working_days' => 'required|array',
+            'first_shift_start_time' => ['required', 'date_format:H:i'],
+            'first_shift_end_time' => ['required', 'date_format:H:i', 'after:first_shift_start_time'],
+            'second_shift_start_time' => ['required', 'date_format:H:i'],
+            'second_shift_end_time' => ['required', 'date_format:H:i'],
+            'slot_duration' => 'required|integer|min:1'
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Skip validation if second shift is empty (00:00 - 00:00)
+        if (!($request->second_shift_start_time == "00:00" && $request->second_shift_end_time == "00:00")) {
+            $firstShiftEnd = Carbon::parse($request->first_shift_end_time);
+            $secondShiftStart = Carbon::parse($request->second_shift_start_time);
+            $secondShiftEnd = Carbon::parse($request->second_shift_end_time);
+
+            // Ensure second shift starts after the first shift ends
+            if ($secondShiftStart->lessThanOrEqualTo($firstShiftEnd)) {
+                return $this->sendError('Validation Failed', ['message' => 'First shift must be completed before applying the second shift.']);
+            }
+
+            // Ensure second shift end time is after start time
+            if ($secondShiftEnd->lessThanOrEqualTo($secondShiftStart)) {
+                return $this->sendError('Validation Failed', ['second_shift_end_time' => ['The second shift end time must be after second shift start time.']]);
+            }
+        }
+
+        $workingDays = $request->working_days;
+        $slotDuration = $request->slot_duration;
+        $period = CarbonPeriod::create($request->date_from, $request->date_to);
+        $slotsAdded = false;
+
+        // Define shifts while ignoring empty second shift
+        $shifts = [
+            [
+                'start_time' => $request->first_shift_start_time,
+                'end_time' => $request->first_shift_end_time
+            ]
+        ];
+
+        if (!($request->second_shift_start_time == "00:00" && $request->second_shift_end_time == "00:00")) {
+            $shifts[] = [
+                'start_time' => $request->second_shift_start_time,
+                'end_time' => $request->second_shift_end_time
+            ];
+        }
+
+        // Iterate through the selected date range
+        foreach ($period as $date) {
+            if (in_array($date->format('l'), $workingDays)) {
+                foreach ($shifts as $shift) {
+                    $time = Carbon::parse($shift['start_time']);
+                    $endTime = Carbon::parse($shift['end_time']);
+
+                    while ($time->lessThan($endTime)) {
+                        // Check if slot already exists
+                        $slotExist = ServiceProviderSlot::where([
+                            ['service_provider_id', '=', $request->trainer_id],
+                            ['date', '=', $date->format('Y-m-d')],
+                            ['time', '=', $time->format('H:i')]
+                        ])->exists();
+
+                        if (!$slotExist) {
+                            $data = new ServiceProviderSlot;
+                            $data->service_provider_id = $request->trainer_id;
+                            $data->date = $date->format('Y-m-d');
+                            $data->time = $time->format('H:i');
+                            $data->status = "free";
+                            $data->save();
+                            $slotsAdded = true;
+                        }
+
+                        $time->addMinutes($slotDuration);
+                    }
+                }
+            }
+        }
+
+        return $slotsAdded 
+            ? $this->sendOk('true', 'Slots added Successfully', '302') 
+            : $this->sendNotOk('No new slots added', '302');
+    }
+
+
+
+
     public function adminUpdateSessionStatus(Request $request) {
         $validator = Validator::make($request->all(), [
             'session_id' => 'required|integer',
