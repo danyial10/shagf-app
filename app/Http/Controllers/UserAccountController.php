@@ -376,6 +376,103 @@ class UserAccountController extends ApiBaseController
         }
     }
 
+    public function userLogin2(Request $request) {
+        Log::info('request login', [$request->all()]);
+
+        $validator = Validator::make($request->all(), [
+            'mobileno' => 'required',
+        ]);
+
+        $lang = $request->language ?? 'en';
+
+        if ($validator->fails()) {
+            $error1 = $this->getTranslations('page3', 'error1', $lang);
+            return $this->sendError($error1, $validator->messages());
+        }
+
+        if ($request->mode == 'email') {
+            $identifier = $request->email;
+            $user = User::where('email', $identifier)
+                ->where('type', 6)
+                ->where('status', '!=', 'deleted')
+                ->first();
+        } else {
+            $mobileno = ltrim($request->mobileno, $request->mobileno[0] === "0" ? "0" : "");
+            $user = User::where('mobileno', $mobileno)
+                ->where('country_code_id', $request->country_code_id)
+                ->where('type', 6)
+                ->where('status', '!=', 'deleted')
+                ->first();
+        }
+
+        if (!$user) {
+            return $this->sendNotOk($this->getTranslations('page2', 'berror2', $lang) ?? 'Customer not found', '309');
+        }
+
+        if ($user->status == "active") {
+            $country_codes_details = Country_code::where('id', $user->country_code_id)->first();
+            $smsProvider = $country_codes_details->smsProvider ?? null;
+
+            $mobile = $user->mobileno;
+            $country_code = $country_codes_details->country_code;
+
+            // Sending OTP Based on SMS Provider
+            try {
+                switch ($smsProvider) {
+                    case (\App\SettingsSmsProvider::MSG91):
+                        $response = (new \App\Helpers\Msg91)->sendOtp($mobile, $country_code);
+                        break;
+                    case (\App\SettingsSmsProvider::XPRESS_SMS):
+                        $response = (new \App\Helpers\XpressSms)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::TWILIO):
+                        $response = (new \App\Helpers\Twilio)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::TEXT_LOCAL):
+                        $response = (new \App\Helpers\TextLocalMessaging)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::CONNECT_BIND):
+                        $response = (new \App\Helpers\ConnectBind)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::I_SMART):
+                        $response = (new \App\Helpers\ISmart)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::BROADNET):
+                        $response = (new \App\Helpers\Broadnet)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::MSHASTRA):
+                        $response = (new \App\Helpers\MShastra)->sendOtp($country_code, $mobile);
+                        Log::info('mshastra response', [$response]);
+                        break;
+                    default:
+                        return $this->sendNotOk('Invalid SMS Provider', '1005');
+                }
+            } catch (\Exception $e) {
+                Log::error("OTP Sending Failed: " . $e->getMessage());
+                return $this->sendNotOk('OTP service error', '1007');
+            }
+
+             if (!isset($response['otp']) || empty($response['otp'])) {
+                return $this->sendOk($response,'OTP has sent.', '200');
+            }
+
+           
+
+            Log::info("OTP Sent Successfully");
+
+            return response()->json([
+                'status' => 'ok',
+                'statuscode' => '402',
+                'message' => 'User logged in successfully',
+                'otp' => $response['otp'],  // Fixed undefined variable
+                'data' => $user
+            ]);
+        }
+
+        return $this->sendNotOk('Account Disabled', '308');
+    }
+
+
     public function loginresendotp(Request $request)
     {
         Log::info('resend otp request', [$request->all()]);
