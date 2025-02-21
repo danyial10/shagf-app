@@ -386,7 +386,7 @@ class ServiceProviderController extends ApiBaseController
             'radius' => 'required',
             'min_age' => 'required',
             'max_age' => 'required',
-            'capacity' => 'required|integer|min:1|max:1000',
+            'capacity' => 'integer|min:1|max:1000',
             'goals'   => 'required|array|min:1', // Validate goals as an optional array
         ]);
 
@@ -941,7 +941,7 @@ class ServiceProviderController extends ApiBaseController
             'min_age' => 'required',
             'max_age' => 'required',
             'latitude' => 'required',
-            'capacity' => 'required|integer|min:1|max:1000',
+            'capacity' => 'integer|min:1|max:1000',
             'goals' => 'required|array|min:1',
         ]);
 
