@@ -247,7 +247,7 @@ class UserAccountController extends ApiBaseController
 		
     }
 
-    public function userLogin(Request $request) {
+    public function userLogin2(Request $request) {
         Log::info('request login', [$request->all()]);
 
         $validator = Validator::make($request->all(), [
@@ -376,7 +376,7 @@ class UserAccountController extends ApiBaseController
         }
     }
 
-    public function userLogin2(Request $request) {
+    public function userLogin(Request $request) {
         Log::info('request login', [$request->all()]);
 
         $validator = Validator::make($request->all(), [
@@ -506,10 +506,6 @@ class UserAccountController extends ApiBaseController
         }
 
 
-
-        
-
-            
             $smsProvider = $country_codes_details->smsProvider;
             //Log::info('$smsProvider', [$smsProvider]);
 
@@ -568,12 +564,12 @@ class UserAccountController extends ApiBaseController
         }
 
         $country_code = $request->country_code_id;
-        $mobile = (int)$request->mobileno;
-        
+        $mobile = (int) $request->mobileno;
+
         if ($request->country_code_id == 3 && strlen($mobile) > 9) {
             $mobile = ltrim($mobile, '1');
         }
-        
+
         $otp = $request->otp_sms;
         $country_codes_details = Country_code::find($country_code);
 
@@ -582,21 +578,28 @@ class UserAccountController extends ApiBaseController
         }
 
         $smsProvider = $country_codes_details->smsProvider;
+        $otpVerified = false;
 
         if ($mobile == '8606478885' && $otp == '1234') {
             // Skip OTP verification for this test number
+            $otpVerified = true;
         } else {
             if ($smsProvider == SettingsSmsProvider::MSG91) {
                 $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobile, $country_code, $otp);
-
-                if ($otp_exist['status'] == "smserror") {
-                    return $this->sendNotOk('Invalid OTP', '303');
-                }
+                $otpVerified = ($otp_exist['status'] !== "smserror");
             } else {
-                $otpLog = Otp_log::where('phone', $country_codes_details->country_code . $mobile)->latest()->first();
-                dd($otpLog);
+                $otpLog = Otp_log::where('phone', $country_codes_details->country_code . $mobile)
+                    ->where('otp', $otp)
+                    ->latest()
+                    ->first();
 
+                $otpVerified = !is_null($otpLog);
             }
+        }
+
+        // If OTP is incorrect, stop the process and return error
+        if (!$otpVerified) {
+            return $this->sendNotOk('Invalid OTP', '303');
         }
 
         $user = User::where('mobileno', $mobile)
@@ -643,14 +646,11 @@ class UserAccountController extends ApiBaseController
             $device_token = (new DeviceTokenController)->getDeviceToken($request->get('token'), $user->id);
         }
 
-        // Fetch user profile details
-        $userProfile = $user->userprofile;
-
-       return response()->json([
-        'status' => 'ok',
-        'statuscode' => '200',
-        'message' => 'OTP verified successfully',
-        'data' => [
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => '200',
+            'message' => 'OTP verified successfully',
+            'data' => [
                 'id' => $user->id,
                 'mobileno' => $user->mobileno,
                 'email' => $user->email,
@@ -660,35 +660,33 @@ class UserAccountController extends ApiBaseController
                 'registration_step' => $user->registration_step,
                 'type' => $user->type,
                 'user_profile' => [
-                    'id' => optional($user->userprofile)->id,
-                    'user_id' => optional($user->userprofile)->user_id,
-                    'name' => optional($user->userprofile)->name,
-                    'email' => optional($user->userprofile)->email,
-                    'gender' => optional($user->userprofile)->email,
-                    'dob' => optional($user->userprofile)->dob,
-                    'address' => optional($user->userprofile)->address,
-                    'city' => optional($user->userprofile)->city,
-                    'state' => optional($user->userprofile)->state,
-                    'country_code_id' => optional($user->userprofile)->country_code_id,
-                    'language' => optional($user->userprofile)->language,
-                    'phone_notify' => optional($user->userprofile)->phone_notify,
-                    'email_notify' => optional($user->userprofile)->email_notify,
-                    'push_notify' => optional($user->userprofile)->push_notify,
-                    'govt_id' => optional($user->userprofile)->govt_id,
-                    'image' => optional($user->userprofile)->image,
-                    'referral_code' => optional($user->userprofile)->referral_code,
-                    'loyality_card' => optional($user->userprofile)->loyality_card,
-                    'latitude' => optional($user->userprofile)->latitude,
-                    'longitude' => optional($user->userprofile)->longitude,
-                ],
-        ],
+                        'id' => optional($user->userprofile)->id,
+                        'user_id' => optional($user->userprofile)->user_id,
+                        'name' => optional($user->userprofile)->name,
+                        'email' => optional($user->userprofile)->email,
+                        'gender' => optional($user->userprofile)->email,
+                        'dob' => optional($user->userprofile)->dob,
+                        'address' => optional($user->userprofile)->address,
+                        'city' => optional($user->userprofile)->city,
+                        'state' => optional($user->userprofile)->state,
+                        'country_code_id' => optional($user->userprofile)->country_code_id,
+                        'language' => optional($user->userprofile)->language,
+                        'phone_notify' => optional($user->userprofile)->phone_notify,
+                        'email_notify' => optional($user->userprofile)->email_notify,
+                        'push_notify' => optional($user->userprofile)->push_notify,
+                        'govt_id' => optional($user->userprofile)->govt_id,
+                        'image' => optional($user->userprofile)->image,
+                        'referral_code' => optional($user->userprofile)->referral_code,
+                        'loyality_card' => optional($user->userprofile)->loyality_card,
+                        'latitude' => optional($user->userprofile)->latitude,
+                        'longitude' => optional($user->userprofile)->longitude,
+                    ],
+            ],
             'token' => $token,
             'qb_token' => $qbToken,
             'qb_id' => isset($qbID->uuid) ? $qbID->uuid : null,
         ]);
-
     }
-    
 
     /**
      * Show the form for creating a new resource.
