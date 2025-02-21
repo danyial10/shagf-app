@@ -57,6 +57,8 @@ Route::prefix('customer')->group(function() {
     
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
+    Route::post('/verify-login', 'UserAccountController@verifylogin');
+    Route::post('/loginresend-otp', 'UserAccountController@loginresendotp');
     
     Route::get('banners/{type}/{layout}', 'BannerController@banners');
     
