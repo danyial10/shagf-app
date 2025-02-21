@@ -836,6 +836,22 @@ class UserAccountController extends ApiBaseController
             $query->where('country_code_id', $request->s_customer_country_code_id);
         }
 
+        if (isset($request->s_customer_mobile)) {
+
+            $query->where('mobileno', $request->s_customer_mobile);
+        }
+
+        if (isset($request->s_status)) {
+
+            $query->where('status', $request->s_status);
+        }
+
+        if (isset($request->s_customer_mobile)) {
+
+            $query->where('mobileno', $request->s_customer_mobile);
+        }
+
+
         if (isset($request->package_bought) && in_array($request->package_bought, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = $request->package_bought === 'sort_asc' ? 'ASC' : 'DESC';
 
@@ -895,6 +911,7 @@ class UserAccountController extends ApiBaseController
         
         if (isset($request->s_created_date) && isset($request->s_created_date_to)) {
             $query->whereBetween('created_at', [$request->s_created_date, $request->s_created_date_to]);
+            $query->orderBy('created_at', 'ASC');
         }
         if (isset($request->customer_status)) {
             if($request->customer_status == 'sort_asc') {
