@@ -25,6 +25,11 @@ Route::post('check-ios-version',  'CommonController@checkIosVersion');
 Route::get('settings/symptoms', 'SymptomController@index');
 
 Route::prefix('customer')->group(function() {
+
+    //adhoc sms,email,notification
+    Route::post('promotional-message','CustomerController@promotionalMessage');
+    //get all promotioanl message
+    Route::get('promotional-messages','CustomerController@getPromotionalMessages');
     Route::post('reset-password','CustomerController@resetPassword');
     // Init
     Route::get('settings', 'SettingsController@commonSettings');
@@ -435,6 +440,8 @@ Route::prefix('admin')->group( function () {
     
     // slots
     Route::get('bookings', 'ServiceProviderSlotController@adminBookingsList');
+    Route::get('activesession', 'ServiceProviderSlotController@activesession');
+    Route::get('inactivesession', 'ServiceProviderSlotController@inactivesession');
     Route::get('packages/{user_id}', 'OrderController@adminPackagesCustomer');
     Route::get('slots/{trainer_id}', 'ServiceProviderSlotController@adminTrainerSlots');
     Route::post('reschedule-session', 'ServiceProviderSlotController@adminRescheduleSession');
@@ -598,6 +605,8 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('addonStatusUpdate/{id}', 'CakeController@addonStatusUpdate');
     Route::get('cakeList', 'CakeController@cakeList');
     Route::get('FullProductList', 'CakeController@FullProductList');
+    Route::get('activeProductList', 'CakeController@activeProductList');
+    Route::get('inactiveProductList', 'CakeController@inactiveProductList');
     Route::post('FullProductListFilter', 'CakeController@FullProductListFilter');
     Route::post('uploadAndUpdatePackagesList', 'CakeController@uploadAndUpdatePackagesList');
 

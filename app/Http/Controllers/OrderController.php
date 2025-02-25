@@ -1288,8 +1288,10 @@ class OrderController extends ApiBaseController
         }
          
         if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
-            $mobile = $request->s_customer_country_code_id.$request->s_customer_mobile;
-            $query->where('mobile', $mobile);
+            $query->whereHas('user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+                 $q->where('mobileno', $request->s_customer_mobile);
+            });
         }
 
 
@@ -1554,6 +1556,7 @@ class OrderController extends ApiBaseController
         return $this->sendOk($orders, 'Orders fetched Successfully', '304');
 
     }
+
     
 
     public function downloadOrderList($data)
