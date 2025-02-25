@@ -286,6 +286,7 @@ class CustomerController extends ApiBaseController
         $filter = $validated['filter'];
         $customerIds = $validated['customer_ids'] ?? [];
         $notificationTypes = $validated['notification_types'];
+        $update_id = $request->input('id'); 
 
         if ($type === 'all') {
             if ($filter === 'all') {
@@ -346,9 +347,12 @@ class CustomerController extends ApiBaseController
         foreach ($users as $user) {
             $customerVariables = [
                 '{name}' => $user->type == "7"
-                    ? (string) (optional($user->serviceProviderProfile)->name ?? '')
-                    : (string) (optional($user->userprofile)->name ?? ''),
-                '{customer_dob}' => (string) optional($user->userprofile)->dob ?? '',
+                        ? (string) (optional($user->serviceProviderProfile)->name ?? '')
+                       : (string) (optional($user->userprofile)->name ?? ''),
+                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
+                '{dob}' => $user->type == "7"
+                      ? (string) (optional($user->serviceProviderProfile)->dob ?? '')
+                      : (string) (optional($user->userprofile)->dob ?? ''),
                 '{customer_care_email}' => 'customercare@shagfapp.com',
                 '{customer_care_phone}' => '+966 55 130 9323',
             ];
@@ -356,7 +360,10 @@ class CustomerController extends ApiBaseController
                 '{name}' => $user->type == "7"
                     ? (string) (optional($user->serviceProviderProfile)->name ?? '')
                     : (string) (optional($user->userprofile)->name ?? ''),
-                '{trainer_phone}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
+                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
+                '{dob}' => $user->type == "7"
+                        ? (string) (optional($user->serviceProviderProfile)->dob ?? '')
+                        : (string) (optional($user->userprofile)->dob ?? ''),
                 '{customer_care_email}' => 'customercare@shagfapp.com',
                 '{customer_care_phone}' => '+966 55 130 9323',
             ];
@@ -467,20 +474,47 @@ class CustomerController extends ApiBaseController
 
             }
         }
-
+        
+    
+        if ($update_id) {
+            $existingMessageUpdate = PromotionalMessage::find($update_id);
+    
+            if (!$existingMessageUpdate) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Promotional message not found.'
+                ], 404);
+            }
+    
+            // Update the record
+            $existingMessageUpdate->update([
+                'title' => $title,
+                'description' => $description
+            ]);
+    
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Promotional message updated successfully.',
+                'data' => $existingMessageUpdate
+            ], 200);
+        }
+    
+        // Check if title & description already exist (to prevent duplicate entries)
         $existingMessage = PromotionalMessage::where('title', $title)
             ->where('description', $description)
             ->first();
+    
         if ($existingMessage) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'A promotional message with the same title and description already exists.'
             ], 409);
         }
-            $promotionalMessage = new PromotionalMessage();
-            $promotionalMessage->title = $title;
-            $promotionalMessage->description = $description;
-            $promotionalMessage->save();
+    // If no existing record, insert a new one
+    $promotionalMessage = new PromotionalMessage();
+    $promotionalMessage->title = $title;
+    $promotionalMessage->description = $description;
+    $promotionalMessage->save();
 
         return response()->json([
             'title' => $validated['title'],
@@ -493,7 +527,7 @@ class CustomerController extends ApiBaseController
     public function getPromotionalMessages()
     {
 
-        $messages = PromotionalMessage::select('title', 'description')->get();
+        $messages = PromotionalMessage::select('title', 'description','id')->get();
 
         // Return response as JSON
         return response()->json([
