@@ -393,7 +393,7 @@ class CustomerController extends ApiBaseController
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
                         $sendData['subject'] = $title;
-                        (new CommonController())->SendNotification($sendData);
+                        (new CommonController())->SendPromotionalNotification($sendData);
                         break;
                     default:
                         return response()->json([
