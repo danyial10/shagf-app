@@ -148,7 +148,7 @@ class LanguagesTranslationController extends ApiBaseController
         if ($existingRecord) {
             return response()->json([
                 'success' => false,
-                'message' => 'This Variable Already Exists'
+                'message' => 'This Variable is Already Exists'
             ], 400);
         }
         $data = new LanguagesTranslation();
