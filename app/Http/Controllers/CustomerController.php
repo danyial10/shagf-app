@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Mail;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use Validator;
 use Illuminate\Support\Facades\Log;
-use DB;
+use App\Helpers\PlaceholderHelper;
 
 class CustomerController extends ApiBaseController
 {
@@ -47,23 +47,9 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-        // $user->userprofile()->update([
-        //    "email" => isset($request->email) ? $request->email : $request->name
-        // ]);
-
-        $emailValue = $request->email ?? $request->name;
-
-        // Update the User table
-        $user->email = $emailValue;
-        $user->save();
-
-        // Update the user_profile table
-        $userProfile = $user->userprofile;
-        if ($userProfile) {
-            $userProfile->email = $emailValue;
-            $userProfile->save();
-        }
-
+        $user->userprofile()->update([
+           "email" => isset($request->email) ? $request->email : $request->name
+        ]);
         return  $this->sendResponse('Email updated successfully', '200');
 
     }
@@ -280,9 +266,9 @@ class CustomerController extends ApiBaseController
 
     }
 
+
     public function promotionalMessage(Request $request)
     {
-    // Validate the incoming request
         $validated = $request->validate([
             'title' => 'required|string',
             'description' => 'required|string',
@@ -300,6 +286,7 @@ class CustomerController extends ApiBaseController
         $filter = $validated['filter'];
         $customerIds = $validated['customer_ids'] ?? [];
         $notificationTypes = $validated['notification_types'];
+        $update_id = $request->input('id'); 
 
         if ($type === 'all') {
             if ($filter === 'all') {
@@ -358,6 +345,33 @@ class CustomerController extends ApiBaseController
 
         // Logic for sending push notification
         foreach ($users as $user) {
+            $customerVariables = [
+                '{name}' => $user->type == "7"
+                        ? (string) (optional($user->serviceProviderProfile)->name ?? '')
+                       : (string) (optional($user->userprofile)->name ?? ''),
+                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
+                '{dob}' => $user->type == "7"
+                      ? (string) (optional($user->serviceProviderProfile)->dob ?? '')
+                      : (string) (optional($user->userprofile)->dob ?? ''),
+                '{customer_care_email}' => 'customercare@shagfapp.com',
+                '{customer_care_phone}' => '+966 55 130 9323',
+            ];
+            $trainerVariables = [
+                '{name}' => $user->type == "7"
+                    ? (string) (optional($user->serviceProviderProfile)->name ?? '')
+                    : (string) (optional($user->userprofile)->name ?? ''),
+                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
+                '{dob}' => $user->type == "7"
+                        ? (string) (optional($user->serviceProviderProfile)->dob ?? '')
+                        : (string) (optional($user->userprofile)->dob ?? ''),
+                '{customer_care_email}' => 'customercare@shagfapp.com',
+                '{customer_care_phone}' => '+966 55 130 9323',
+            ];
+            $customerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $customerVariables);
+            $trainerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $trainerVariables);
+
+            log::info("customize message",[$customerCustomizeMessage]);
+            log::info("trainer message",[$trainerCustomizeMessage]);
             if (in_array('push', $notificationTypes)) {
                 switch ($user->type) {
                     case 7:
@@ -367,7 +381,7 @@ class CustomerController extends ApiBaseController
                         $sendData['push'] = true;
                         $sendData['mobile']=$user->mobileno;
                         $sendData['customer'] = $user;
-                        $sendData['message'] = $description;
+                        $sendData['message'] = $trainerCustomizeMessage;
                         $sendData['subject'] = $title;
                         (new CommonController())->SendTrainerNotification($sendData);
                         break;
@@ -377,9 +391,9 @@ class CustomerController extends ApiBaseController
                         $sendData['email'] = "";
                         $sendData['push'] = 'active';
                         $sendData['customer'] = $user;
-                        $sendData['message'] = $description;
+                        $sendData['message'] = $customerCustomizeMessage;
                         $sendData['subject'] = $title;
-                        (new CommonController())->SendNotification($sendData);
+                        (new CommonController())->SendPromotionalNotification($sendData);
                         break;
                     default:
                         return response()->json([
@@ -390,63 +404,130 @@ class CustomerController extends ApiBaseController
             }
 
             if (in_array('sms', $notificationTypes)) {
+                switch ($user->type) {
+                    case 7: // Trainer
+                        $countryCode = optional($user->countrycode)->country_code ?? '';
+                        $mobile = $user->mobileno ?? '';
+                        $message = $trainerCustomizeMessage;
+                        $mshastra = new \App\Helpers\MShastra();
+                        // Send the SMS
+                        $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $message, 0);
+                        // Log response
+                        if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
+                            Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+                        } else {
+                            Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+                        }
+                        break;
 
-                $countryCode = $user->countrycode->country_code;
-                $mobile = $user->mobileno;
-                $message = $description;
+                    case 6: // Customer
+                        $countryCode = optional($user->countrycode)->country_code ?? '';
+                        $mobile = $user->mobileno ?? '';
+                        $customerName = optional($user->userprofile)->name ?? 'Customer';
+                        $message =$customerCustomizeMessage;
+                        $mshastra = new \App\Helpers\MShastra();
+                        // Send the SMS
+                        $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $message, 0);
+                        // Log response
+                        if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
+                            Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+                        } else {
+                            Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+                        }
+                        break;
 
-                $mshastra = new \App\Helpers\MShastra();
-
-                // Send the SMS
-                $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $message, 0);
-
-                // Log or handle the response if needed
-                if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
-                    Log::info("SMS sent successfully to {$mobile}", $smsResponse);
-                } else {
-                    Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+                    default:
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => 'Invalid User Type',
+                        ], 409);
                 }
             }
 
             if (in_array('email', $notificationTypes)) {
-
-                $email = $user->email;
-                $message = $description;
-
-                // Send email
-                Mail::to($email)->send(new PromotionaMessagelMail($message,$email));
+                $trainerData = optional($user->serviceProviderProfile)?? 'Trainer';
+                switch ($user->type) {
+                    case 7:
+                        $email =$trainerData->email;
+                        $message = $trainerCustomizeMessage;
+                        if (!$email) {
+                            return;
+                        }
+                        // Send email
+                        Mail::to($email)->send(new PromotionaMessagelMail($message,$email));
+                        break;
+                    case 6:
+                        $email = $user->email;
+                        $message = $customerCustomizeMessage;
+                        if (!$email) {
+                            return;
+                        }
+                        // Send email
+                        Mail::to($email)->send(new PromotionaMessagelMail($message,$email));
+                        break;
+                    default:
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => 'Invalid User Type',
+                        ], 409);
+                }
 
             }
         }
-
+        
+    
+        if ($update_id) {
+            $existingMessageUpdate = PromotionalMessage::find($update_id);
+    
+            if (!$existingMessageUpdate) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Promotional message not found.'
+                ], 404);
+            }
+    
+            // Update the record
+            $existingMessageUpdate->update([
+                'title' => $title,
+                'description' => $description
+            ]);
+    
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Promotional message updated successfully.',
+                'data' => $existingMessageUpdate
+            ], 200);
+        }
+    
+        // Check if title & description already exist (to prevent duplicate entries)
         $existingMessage = PromotionalMessage::where('title', $title)
             ->where('description', $description)
             ->first();
-
+    
         if ($existingMessage) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'A promotional message with the same title and description already exists.'
             ], 409);
         }
+    // If no existing record, insert a new one
+    $promotionalMessage = new PromotionalMessage();
+    $promotionalMessage->title = $title;
+    $promotionalMessage->description = $description;
+    $promotionalMessage->save();
 
-        $promotionalMessage = new PromotionalMessage();
-        $promotionalMessage->title = $title;
-        $promotionalMessage->description = $description;
-        $promotionalMessage->save();
-
-//        return response()->json([
-//            'title' => $validated['title'],
-//            'description' => $validated['description'],
-//            'users' => $users,
-//            'notification_types' => $notificationTypes,
-//        ], 200);
+        return response()->json([
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'users' => $users,
+            'notification_types' => $notificationTypes,
+        ], 200);
     }
 
     public function getPromotionalMessages()
     {
 
-        $messages = PromotionalMessage::select('title', 'description')->get();
+        $messages = PromotionalMessage::select('title', 'description','id')->get();
 
         // Return response as JSON
         return response()->json([
@@ -473,6 +554,7 @@ class CustomerController extends ApiBaseController
         $user->save();
 
         return response()->json(['message' => 'Password reset successfully']);
+
 
     }
 
