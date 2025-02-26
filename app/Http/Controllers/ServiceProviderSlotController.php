@@ -2481,7 +2481,6 @@ class ServiceProviderSlotController extends ApiBaseController
         $today = Carbon::today()->format('Y-m-d');
         $query = ServiceProviderSlot::where('service_provider_id', $service_provider_id)
             ->whereIn('status', ['free', 'scheduled'])
-            ->where('date', '>=', $today)
             ->orderBy('date')
             ->orderBy('time');
 
@@ -2495,11 +2494,17 @@ class ServiceProviderSlotController extends ApiBaseController
 
         if ($request->type == "active") {
             $query->where('date', '>=', $today); // Active slots (today and future)
+             $data = $query->get();
         } elseif ($request->type == "inactive") {
-            $query->where('date', '<', $today); // Inactive slots (past only)
+            $query->where('date', '<=', $today); // Inactive slots (past only)
+             $data = $query->get();
+        }
+        else
+        {
+             $data = $query->get();
         }
 
-        $data = $query->get();
+       
 
         if (!$data->isEmpty()) {
             return $this->sendOk($data, 'Slots fetched successfully', '302');
