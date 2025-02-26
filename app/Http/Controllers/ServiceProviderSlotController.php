@@ -1751,7 +1751,7 @@ class ServiceProviderSlotController extends ApiBaseController
     
     public function adminBookingsList(Request $request) {
         $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions','userAddress')
-            ->where('status', '<>', 'free');
+            ->where('service_provider_slots.status', '<>', 'free');
 
         
         if (isset($request->s_customer_name)) {
@@ -1825,7 +1825,207 @@ class ServiceProviderSlotController extends ApiBaseController
                 $q->where('order_id', $request->s_invoice_no);
             });
         }
+        if (isset($request->sort_by_invoice_no) && in_array($request->sort_by_invoice_no, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_invoice_no === 'sort_asc') ? 'ASC' : 'DESC';
         
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderByRaw("CASE WHEN orders.order_id IS NULL THEN 1 ELSE 0 END, orders.order_id $sortDirection")
+                ->select('service_provider_slots.*');
+        }
+        
+        
+        if (isset($request->sort_by_invoice_date) && in_array($request->sort_by_invoice_date, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_invoice_date === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderBy('orders.created_at', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+        if (isset($request->sort_by_created_date) && in_array($request->sort_by_created_date, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_created_date === 'sort_asc') ? 'ASC' : 'DESC';
+        
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                  ->orderByRaw("
+                      CASE 
+                          WHEN orders.updated_at IS NULL THEN 2 
+                          ELSE 1 
+                      END, 
+                      DATE(orders.updated_at) $sortDirection
+                  ")
+                  ->select('service_provider_slots.*'); // Ensure correct selection
+        }
+        
+        if (isset($request->sort_by_address) && in_array($request->sort_by_address, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_address === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderBy('orders.address_other_details', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+        if (isset($request->sort_by_expiry_date) && in_array($request->sort_by_expiry_date, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_expiry_date === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderBy('orders.expiry_date', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+        if (isset($request->sort_by_customer) && in_array($request->sort_by_customer, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_customer === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('users', 'users.id', '=', 'orders.user_id')
+                ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+        if (isset($request->sort_by_trainee) && in_array($request->sort_by_trainee, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_trainee === 'sort_asc') ? 'ASC' : 'DESC';
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('users', 'users.id', '=', 'orders.user_id')
+                ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+        if (isset($request->sort_by_trainer) && in_array($request->sort_by_trainer, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_trainer === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('users', 'users.id', '=', 'service_provider_slots.service_provider_id')
+                ->join('service_provider_profiles', 'service_provider_profiles.service_provider_id', '=', 'users.id')
+                ->orderBy('service_provider_profiles.name', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+
+        if (isset($request->sort_by_category) && in_array($request->sort_by_category, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_category === 'sort_asc') ? 'ASC' : 'DESC';
+        
+            $query->join('order_items', 'order_items.order_id', '=', 'service_provider_slots.order_id') // Correcting join reference
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id') 
+                ->join('product_product_categories', 'cakes.id', '=', 'product_product_categories.cake_id') 
+                ->join('cake_categories', 'product_product_categories.cake_category_id', '=', 'cake_categories.id') 
+                ->orderByRaw("
+                    CASE 
+                        WHEN cake_categories.title IS NULL THEN 1 
+                        ELSE 0 
+                    END, 
+                    cake_categories.title $sortDirection
+                ")
+                ->select('service_provider_slots.*');
+        }
+        
+        
+
+        if (isset($request->sort_by_session_id)) {
+            if ($request->sort_by_session_id == 'sort_asc') {
+                $query->orderBy('id', 'asc');
+            } elseif ($request->sort_by_session_id == 'sort_dsc') {
+                $query->orderBy('id', 'desc');
+            }
+        }
+      
+        if (isset($request->sort_by_eta)) {
+            $sortDirection = $request->sort_by_eta == 'sort_asc' ? 'ASC' : 'DESC';
+        
+            $query->orderByRaw("
+                CASE 
+                    WHEN eta IS NULL OR TRIM(eta) = '' THEN 2 
+                    ELSE 1 
+                END, 
+                STR_TO_DATE(eta, '%h:%i %p') $sortDirection
+            ");
+        }
+        
+    
+        if (isset($request->sort_by_scheduled_date)) {
+            $sortDirection = $request->sort_by_scheduled_date == 'sort_asc' ? 'ASC' : 'DESC';
+            $query->orderByRaw("date IS NULL, date $sortDirection");
+        }
+       
+        if (isset($request->sort_by_comments)) {
+            $sortDirection = $request->sort_by_comments == 'sort_asc' ? 'ASC' : 'DESC';
+        
+            $query->orderByRaw("
+                CASE 
+                    WHEN TRIM(comments) = '' OR comments IS NULL THEN 2 
+                    ELSE 1 
+                END, 
+                comments $sortDirection
+            ")
+            ->select('service_provider_slots.*');
+        }
+        
+        if (isset($request->sort_by_rating)) {
+            $sortDirection = $request->sort_by_rating == 'sort_asc' ? 'ASC' : 'DESC';
+        
+            $query->orderByRaw("
+                CASE 
+                    WHEN TRIM(rating) = '' OR rating IS NULL THEN 2 
+                    ELSE 1 
+                END, 
+                rating $sortDirection
+            ");
+        }
+        
+        
+        
+        if (isset($request->sort_by_note)) {
+            $sortDirection = $request->sort_by_note == 'sort_asc' ? 'ASC' : 'DESC';
+            $query->orderByRaw("note IS NULL, note $sortDirection");
+        }
+        
+        if (isset($request->sort_by_package_name) && in_array($request->sort_by_package_name, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_package_name === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->orderBy('order_items.item_name', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+        if (isset($request->sort_by_sessions) && in_array($request->sort_by_sessions, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_sessions === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->orderBy('cakes.sessions', $sortDirection)
+                ->select('service_provider_slots.*');
+        }
+
+        if (isset($request->sort_by_se) && in_array($request->sort_by_se, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_se === 'sort_asc') ? 'ASC' : 'DESC';
+        
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->select(
+                    'service_provider_slots.*',
+                    'cakes.sessions',
+                    DB::raw('SUM(CASE WHEN service_provider_slots.status IN ("enroute", "arrived", "scheduled") THEN 1 ELSE 0 END) as active_order_count'),
+                    DB::raw('(cakes.sessions - SUM(CASE WHEN orders.status IN ("enroute", "arrived", "scheduled") THEN 1 ELSE 0 END)) as remaining_sessions')
+                )
+                ->groupBy(
+                    'service_provider_slots.id', 
+                    'cakes.sessions', 
+                    'service_provider_slots.order_id', 
+                    'cakes.id'
+                ) // Ensure all non-aggregated columns are grouped
+                ->orderBy('remaining_sessions', $sortDirection);
+        }
+        if (isset($request->sort_by_remaning_session) && in_array($request->sort_by_remaning_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_remaning_session === 'sort_asc') ? 'ASC' : 'DESC';
+        
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->leftJoin('service_provider_slots as filtered_slots', function ($join) {
+                    $join->on('filtered_slots.order_id', '=', 'orders.id')
+                        ->whereIn('filtered_slots.status', ['enroute', 'arrived', 'scheduled']);
+                })
+                ->selectRaw('service_provider_slots.*, cakes.sessions - COUNT(filtered_slots.id) AS remaining_sessions')
+                ->groupBy('service_provider_slots.id', 'cakes.sessions')
+                ->orderByRaw('remaining_sessions ' . $sortDirection);
+        }
+
+        if (isset($request->sort_by_status)) {
+            $sortDirection = $request->sort_by_status == 'sort_asc' ? 'asc' : 'desc';
+            $query->orderBy('service_provider_slots.status', $sortDirection);
+        }
+
         if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
             $query->whereHas('order', function ($q) use ($request) {
                 $q->whereBetween('date_of_purchase', [$request->s_invoice_date_from, $request->s_invoice_date_to]);
@@ -1905,15 +2105,6 @@ class ServiceProviderSlotController extends ApiBaseController
                 $query->orderBy('name', 'DESC');
             }
         }
-
-        if (isset($request->category) && in_array($request->category, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = ($request->category === 'sort_asc') ? 'ASC' : 'DESC';
-
-            $query->whereHas('orderitems.product.categories', function ($query) use ($sortDirection) {
-                $query->orderBy('title', $sortDirection);
-            });
-        }
-
         if (isset($request->address)) {
             if($request->address == 'sort_asc') {
                 $query->orderBy('address_other_details', 'ASC');
@@ -2440,7 +2631,7 @@ class ServiceProviderSlotController extends ApiBaseController
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
     
-    public function adminServiceProviderSlots(Request $request, $service_provider_id) {
+    public function adminServiceProviderSlots1(Request $request, $service_provider_id) {
 
         $query = ServiceProviderSlot::
                 where('service_provider_id', $service_provider_id)
@@ -2451,9 +2642,24 @@ class ServiceProviderSlotController extends ApiBaseController
         if ($request->date_from && $request->date_to) {
             $query->whereBetween('date', [$request->date_from, $request->date_to]);
         }
-        
-        $data = $query->get();
 
+        if($request->type == "active")
+        {
+            $query->where('date', '>=', today());
+             $data = $query->get();
+
+        }
+        if($request->type == "inactive")
+        {
+
+            $query->where('date', '<=',today());
+             $data = $query->get();
+             dd($data);
+        }
+        else
+        {
+            $data = $query->get();
+        }
 
         if($data) {
             return $this->sendOk($data, 'Slots fetched Successfully', '302');
@@ -2461,6 +2667,44 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Slots available', '302');
         }
     }
+
+    public function adminServiceProviderSlots(Request $request, $service_provider_id) {
+        $today = Carbon::today()->format('Y-m-d');
+        $query = ServiceProviderSlot::where('service_provider_id', $service_provider_id)
+            ->whereIn('status', ['free', 'scheduled'])
+            ->orderBy('date')
+            ->orderBy('time');
+
+
+        if ($request->date_from && $request->date_to) {
+            $query->whereBetween('date', [
+                Carbon::parse($request->date_from)->format('Y-m-d'),
+                Carbon::parse($request->date_to)->format('Y-m-d')
+            ]);
+        }
+
+        if ($request->type == "active") {
+            $query->where('date', '>=', $today); // Active slots (today and future)
+             $data = $query->get();
+        } elseif ($request->type == "inactive") {
+            $query->where('date', '<', $today); // Inactive slots (past only)
+             $data = $query->get();
+        }
+        else
+        {
+             $data = $query->get();
+        }
+
+       
+
+        if (!$data->isEmpty()) {
+            return $this->sendOk($data, 'Slots fetched successfully', '302');
+        } else {
+            return $this->sendNotOk('No slots available', '302');
+        }
+    }
+
+
     public function adminServiceProvidersubscription(Request $request, $service_provider_id) {
 
         $query = Subscription::
@@ -2489,7 +2733,7 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Subscription available', '302');
         }
     }
-    public function adminServiceProviderAddSlot(Request $request) {
+    public function adminServiceProviderAddSlot1(Request $request) {
         $validator = Validator::make($request->all(), [
             'trainer_id' => 'required|integer',
              'date_from' => [
@@ -2537,7 +2781,318 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Session available', '302');
         }
     }
-    
+     
+    public function adminServiceProviderAddSlot2(Request $request) 
+    {
+        // Validate input
+        $validator = Validator::make($request->all(), [
+            'trainer_id' => 'required|integer',
+            'date_from' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            'working_days' => 'required|array',
+            'first_shift_start_time' => ['required', 'date_format:H:i'],
+            'first_shift_end_time' => ['required', 'date_format:H:i', 'after:first_shift_start_time'],
+            'second_shift_start_time' => ['required', 'date_format:H:i'],
+            'second_shift_end_time' => ['required', 'date_format:H:i'],
+            'slot_duration' => 'required|integer|min:1'
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Skip validation if second shift is empty (00:00 - 00:00)
+        if (!($request->second_shift_start_time == "00:00" && $request->second_shift_end_time == "00:00")) {
+            $firstShiftEnd = Carbon::parse($request->first_shift_end_time);
+            $secondShiftStart = Carbon::parse($request->second_shift_start_time);
+            $secondShiftEnd = Carbon::parse($request->second_shift_end_time);
+
+            // Ensure second shift starts after the first shift ends
+            if ($secondShiftStart->lessThanOrEqualTo($firstShiftEnd)) {
+                return $this->sendError('Validation Failed', ['message' => 'First shift must be completed before applying the second shift.']);
+            }
+
+            // Ensure second shift end time is after start time
+            if ($secondShiftEnd->lessThanOrEqualTo($secondShiftStart)) {
+                return $this->sendError('Validation Failed', ['second_shift_end_time' => ['The second shift end time must be after second shift start time.']]);
+            }
+        }
+
+        $workingDays = $request->working_days;
+        $slotDuration = $request->slot_duration;
+        $period = CarbonPeriod::create($request->date_from, $request->date_to);
+        $slotsAdded = false;
+
+        // Define shifts while ignoring empty second shift
+        $shifts = [
+            [
+                'start_time' => $request->first_shift_start_time,
+                'end_time' => $request->first_shift_end_time
+            ]
+        ];
+
+        if (!($request->second_shift_start_time == "00:00" && $request->second_shift_end_time == "00:00")) {
+            $shifts[] = [
+                'start_time' => $request->second_shift_start_time,
+                'end_time' => $request->second_shift_end_time
+            ];
+        }
+
+        // Iterate through the selected date range
+        foreach ($period as $date) {
+            if (in_array($date->format('l'), $workingDays)) {
+                foreach ($shifts as $shift) {
+                    $time = Carbon::parse($shift['start_time']);
+                    $endTime = Carbon::parse($shift['end_time']);
+
+                    while ($time->lessThan($endTime)) {
+                        // Check if slot already exists
+                        $slotExist = ServiceProviderSlot::where([
+                            ['service_provider_id', '=', $request->trainer_id],
+                            ['date', '=', $date->format('Y-m-d')],
+                            ['time', '=', $time->format('H:i')]
+                        ])->exists();
+
+                        if (!$slotExist) {
+                            $data = new ServiceProviderSlot;
+                            $data->service_provider_id = $request->trainer_id;
+                            $data->date = $date->format('Y-m-d');
+                            $data->time = $time->format('H:i');
+                            $data->status = "free";
+                            $data->save();
+                            $slotsAdded = true;
+                        }
+
+                        $time->addMinutes($slotDuration);
+                    }
+                }
+            }
+        }
+
+        return $slotsAdded 
+            ? $this->sendOk('true', 'Slots added Successfully', '302') 
+            : $this->sendNotOk('No new slots added', '302');
+    }
+
+    public function adminServiceProviderAddSlot3(Request $request) 
+    {
+        // Validate input
+        $validator = Validator::make($request->all(), [
+            'trainer_id' => 'required|integer',
+            'date_from' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+           'working_days' => 'required|array',
+            'first_shift_start_time' => ['required', 'date_format:H:i'],
+            'first_shift_end_time' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
+                if (!empty($request->first_shift_start_time)) {
+                    $start = Carbon::createFromFormat('H:i', $request->first_shift_start_time);
+                    $end = Carbon::createFromFormat('H:i', $value);
+                    if ($end->lessThanOrEqualTo($start)) {
+                        $fail('The first shift end time must be after first shift start time.');
+                    }
+                }
+            }],
+            'second_shift_start_time' => ['nullable', 'date_format:H:i'],
+            'second_shift_end_time' => ['nullable', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
+                if (!empty($request->second_shift_start_time)) {
+                    $start = Carbon::createFromFormat('H:i', $request->second_shift_start_time);
+                    $end = Carbon::createFromFormat('H:i', $value);
+                    if ($end->lessThanOrEqualTo($start)) {
+                        $fail('The second shift end time must be after second shift start time.');
+                    }
+                }
+            }],
+            'slot_gap' => 'nullable|integer|min:0',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Convert shift times to array
+        $shifts = [];
+
+        if (!empty($request->first_shift_start_time) && !empty($request->first_shift_end_time)) {
+            $shifts[] = [
+                'start_time' => $request->first_shift_start_time,
+                'end_time' => $request->first_shift_end_time
+            ];
+        }
+
+        if (!empty($request->second_shift_start_time) && !empty($request->second_shift_end_time)) {
+            $shifts[] = [
+                'start_time' => $request->second_shift_start_time,
+                'end_time' => $request->second_shift_end_time
+            ];
+        }
+
+        // If no valid shifts are provided, return an error
+        if (empty($shifts)) {
+            return $this->sendNotOk('No shift times provided', '400');
+        }
+
+        // Default slot duration and gap
+        $slotDuration = 60; // Default slot duration (can be modified)
+        $slotGap = $request->slot_gap ?? 0;
+        $workingDays = $request->working_days;
+        $period = CarbonPeriod::create($request->date_from, $request->date_to);
+        $slotsAdded = false;
+
+        // Iterate through the selected date range
+        foreach ($period as $date) {
+            if (in_array($date->format('l'), $workingDays)) {
+                foreach ($shifts as $shift) {
+                    $time = Carbon::parse($shift['start_time']);
+                    $endTime = Carbon::parse($shift['end_time']);
+
+                    while ($time->lessThan($endTime)) {
+                        // Check if slot already exists
+                        $slotExist = ServiceProviderSlot::where([
+                            ['service_provider_id', '=', $request->trainer_id],
+                            ['date', '=', $date->format('Y-m-d')],
+                            ['time', '=', $time->format('H:i')]
+                        ])->exists();
+
+                        if (!$slotExist) {
+                            $data = new ServiceProviderSlot;
+                            $data->service_provider_id = $request->trainer_id;
+                            $data->date = $date->format('Y-m-d');
+                            $data->time = $time->format('H:i');
+                            $data->status = "free";
+                            $data->save();
+                            $slotsAdded = true;
+                        }
+
+                        // Move to the next slot, considering the gap time
+                        $time->addMinutes($slotDuration + $slotGap);
+                    }
+                }
+            }
+        }
+
+        return $slotsAdded 
+            ? $this->sendOk('true', 'Slots added Successfully', '302') 
+            : $this->sendNotOk('No new slots added', '302');
+    }
+
+    public function adminServiceProviderAddSlot(Request $request) 
+    {
+        // Validate input
+        $validator = Validator::make($request->all(), [
+            'trainer_id' => 'required|integer',
+            'date_from' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            'working_days' => 'required|array',
+            'first_shift_start_time' => ['required', 'date_format:H:i'],
+            'first_shift_end_time' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
+                if (!empty($request->first_shift_start_time)) {
+                    $start = Carbon::createFromFormat('H:i', $request->first_shift_start_time);
+                    $end = Carbon::createFromFormat('H:i', $value);
+                    if ($end->lessThanOrEqualTo($start)) {
+                        $fail('The first shift end time must be after first shift start time.');
+                    }
+                }
+            }],
+            'second_shift_start_time' => ['nullable', 'date_format:H:i'],
+            'second_shift_end_time' => ['nullable', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
+                if (!empty($request->second_shift_start_time)) {
+                    $start = Carbon::createFromFormat('H:i', $request->second_shift_start_time);
+                    $end = Carbon::createFromFormat('H:i', $value);
+                    if ($end->lessThanOrEqualTo($start)) {
+                        $fail('The second shift end time must be after second shift start time.');
+                    }
+                }
+            }],
+            'slot_gap' => 'nullable|integer|min:0',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Convert shift times to array
+        $shifts = [];
+        if (!empty($request->first_shift_start_time) && !empty($request->first_shift_end_time)) {
+            $shifts[] = [
+                'start_time' => $request->first_shift_start_time,
+                'end_time' => $request->first_shift_end_time
+            ];
+        }
+
+        if (!empty($request->second_shift_start_time) && !empty($request->second_shift_end_time)) {
+            $shifts[] = [
+                'start_time' => $request->second_shift_start_time,
+                'end_time' => $request->second_shift_end_time
+            ];
+        }
+
+        // If no valid shifts are provided, return an error
+        if (empty($shifts)) {
+            return $this->sendNotOk('No shift times provided', '400');
+        }
+
+        // Default slot duration and gap
+        $slotDuration = 60; // Default slot duration (can be modified)
+        $slotGap = $request->slot_gap ?? 0;
+        $workingDays = $request->working_days;
+        $period = CarbonPeriod::create($request->date_from, $request->date_to);
+
+        // Check if at least one working day is available in the date range
+        $validDaysExist = false;
+        foreach ($period as $date) {
+            if (in_array($date->format('l'), $workingDays)) {
+                $validDaysExist = true;
+                break;
+            }
+        }
+
+        if (!$validDaysExist) {
+            return $this->sendNotOk('Your Selected working days are not available in your selected dates', '400');
+        }
+
+        $slotsAdded = false;
+
+        // Iterate through the selected date range
+        foreach ($period as $date) {
+            if (in_array($date->format('l'), $workingDays)) {
+                foreach ($shifts as $shift) {
+                    $time = Carbon::parse($shift['start_time']);
+                    $endTime = Carbon::parse($shift['end_time']);
+
+                    while ($time->lessThan($endTime)) {
+                        // Check if slot already exists
+                        $slotExist = ServiceProviderSlot::where([
+                            ['service_provider_id', '=', $request->trainer_id],
+                            ['date', '=', $date->format('Y-m-d')],
+                            ['time', '=', $time->format('H:i')]
+                        ])->exists();
+
+                        if ($slotExist) {
+                            return $this->sendNotOk("Slot already exists for date " . $date->format('Y-m-d'), '400');
+                        }
+
+                        // Add new slot
+                        $data = new ServiceProviderSlot;
+                        $data->service_provider_id = $request->trainer_id;
+                        $data->date = $date->format('Y-m-d');
+                        $data->time = $time->format('H:i');
+                        $data->status = "free";
+                        $data->save();
+                        $slotsAdded = true;
+
+                        // Move to the next slot, considering the gap time
+                        $time->addMinutes($slotDuration + $slotGap);
+                    }
+                }
+            }
+        }
+
+        return $slotsAdded 
+            ? $this->sendOk('true', 'Slots added successfully', '302') 
+            : $this->sendNotOk('Slots already exists', '302');
+    }
+
+
     public function adminUpdateSessionStatus(Request $request) {
         $validator = Validator::make($request->all(), [
             'session_id' => 'required|integer',
