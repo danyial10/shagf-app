@@ -181,6 +181,11 @@ class BannerController extends ApiBaseController
         $banner->layout = $request->layout;
         $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
         $banner->global_banner = $request->global_banner;
+        // $banner->from_date = $request->from_date;
+        // $banner->to_date = $request->to_date;
+
+        $banner->from_date = $request->from_date ?: now();  // Set current date-time if null
+        $banner->to_date = $request->to_date ?: now();
         if($request->type=="food"){
             $banner->destination_id = "0";
             $banner->destination_type = "nil";
@@ -293,6 +298,14 @@ class BannerController extends ApiBaseController
         {
             $banner->layout = $request->layout;
         }
+        if(isset($request->from_date))
+        {
+            $banner->from_date = $request->from_date;
+        }
+        if(isset($request->to_date))
+        {
+            $banner->to_date = $request->to_date;
+        }
         if(isset($request->country_code_id))
         {
             $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
@@ -401,10 +414,10 @@ class BannerController extends ApiBaseController
 
     }
 
-    public function banners($type,$layout)
+    public function banners1($type,$layout)
     {
         // return $layout;
-        $banners    =   Banner::select('id','type','image','destination_id','destination_type','layout')
+        $banners    =   Banner::select('id','type','image','destination_id','destination_type','layout','from_date','to_date')
         ->where('type', $type)
         ->where('layout', $layout)
         // ->where('layout', '==', $layout)
@@ -418,4 +431,42 @@ class BannerController extends ApiBaseController
 
         return $this->sendOk($banners, 'Banners retrieved successfully.','301');
     }
+    public function banners2($type, $layout)
+    {
+        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date')
+            ->where('type', $type)
+            ->where('layout', $layout)
+            ->where('status', 'active')
+            ->where(function ($query) {
+                $query->whereDate('to_date', '>=', today()) 
+                      ->orWhereNull('to_date'); 
+            })
+            ->get();
+        if ($banners->isEmpty()) {
+            return $this->sendNotOk('No Banners added', '3054');
+        }
+
+        return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
+    }
+
+    public function banners($type, $layout)
+    {
+        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date')
+            ->where('type', $type)
+            ->where('layout', $layout)
+            ->where('status', 'active')
+            ->where(function ($query) {
+                $query->where('to_date', '>=', now()) 
+                      ->orWhereNull('to_date'); 
+            })
+            ->get();
+
+        if ($banners->isEmpty()) {
+            return $this->sendNotOk('No Banners added', '3054');
+        }
+
+        return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
+    }
+
+
 }
