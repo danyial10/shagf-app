@@ -58,9 +58,14 @@ class Cake_category extends Model
     }
 
 
-    public function getProducts()
+    public function getProducts1()
     {
         return $this->belongsToMany('App\Cake', 'product_product_categories', 'cake_category_id', 'cake_id')->select('cakes.id', 'title', 'image', 'description', 'cakes.cake_category_id', 'is_popular', 'price', 'available_from', 'available_to', 'from_time', 'from_time_section', 'to_time', 'to_time_section', 'slug');
+    }
+
+    public function getProducts()
+    {
+        return $this->belongsToMany('App\Cake', 'product_product_categories', 'cake_category_id', 'cake_id')->select('cakes.id', 'title', 'cakes.cake_category_id', 'is_popular', 'price', 'available_from', 'slug');
     }
 
     public function getActiveProducts()

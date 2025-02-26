@@ -137,6 +137,10 @@ class User extends Authenticatable
     {
         return $this->hasManyThrough(Order_item::class, Order::class, 'user_id', 'order_id');
     }
+    public function userType()
+    {
+        return $this->belongsTo(UserType::class, 'type');
+    }
     public function userProfiles()
     {
         return $this->hasOne(UserProfile::class);
