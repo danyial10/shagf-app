@@ -4,7 +4,6 @@
     <title>Email </title>
 </head>
 <body>
-<h1> {{$message}} </h1>
-<p>We are glad to have you with us.</p>
+{{ is_object($message) ? json_encode($message) : $message }}
 </body>
 </html>

@@ -6,6 +6,8 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Support\Facades\Log;
+
 
 class PromotionaMessagelMail extends Mailable
 {
@@ -39,6 +41,6 @@ class PromotionaMessagelMail extends Mailable
 
         return $this->from($from_address, $from_name)
             ->to($to_mail)
-            ->view('mail.promotional-message', compact('message'));
+            ->view('mail.promotional-message',  ['message' => (string) $this->message]);
     }
 }
