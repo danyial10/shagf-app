@@ -199,13 +199,38 @@ class ServiceProviderController extends ApiBaseController
     public function adminServiceProviders(Request $request)
     {
         $query = User::with('serviceProviderProfile')
-                ->where('type', 7);
+                ->where('users.type', 7);
             
         if (isset($request->s_trainer_name)) {
             $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
             });
         }
+
+        if (isset($request->s_sort_by_name) && in_array($request->s_sort_by_name, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->s_sort_by_name === 'sort_asc' ? 'ASC' : 'DESC';
+
+            $query->join('service_provider_profiles', 'users.id', '=', 'service_provider_profiles.service_provider_id')
+                ->orderBy('service_provider_profiles.name', $sortDirection)
+            ->select('users.*', 'service_provider_profiles.name');
+        }
+
+        if (isset($request->date_created_on) && in_array($request->date_created_on, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->date_created_on === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('service_provider_profiles', 'users.id', '=', 'service_provider_profiles.service_provider_id')
+                ->orderBy('service_provider_profiles.created_at', $sortDirection)
+                ->select('users.*');
+        }
+
+        if (isset($request->free_session) && in_array($request->free_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->free_session === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('service_provider_profiles', 'users.id', '=', 'service_provider_profiles.service_provider_id')
+                ->orderBy('service_provider_profiles.allow_free_session', $sortDirection)
+                ->select('users.*');
+        }
+
         if (isset($request->s_trainer_country_code_id)) {
             $query->where('country_code_id', $request->s_trainer_country_code_id);
         }
@@ -218,9 +243,22 @@ class ServiceProviderController extends ApiBaseController
             $query->where('email',$request->s_trainer_email);
         }
         if (isset($request->s_trainer_id)) {
-            $query->where('id', $request->s_trainer_id);
+            if (is_numeric($request->s_trainer_id)) {
+                $query->where('id', $request->s_trainer_id);
+            } elseif ($request->s_trainer_id === 'sort_asc') {
+                $query->orderBy('id', 'ASC');
+            } elseif ($request->s_trainer_id === 'sort_dsc') {
+                $query->orderBy('id', 'DESC');
+            }
         }
-            
+        if (isset($request->status) && $request->status === 'sort_asc') {
+            $query->orderBy('status', 'ASC');
+        } elseif (isset($request->status) && $request->status === 'sort_dsc') {
+            $query->orderBy('status', 'DESC');
+        }
+
+
+
         $data = $query
             ->latest()
             ->paginate(15);
@@ -348,7 +386,7 @@ class ServiceProviderController extends ApiBaseController
             'radius' => 'required',
             'min_age' => 'required',
             'max_age' => 'required',
-            'capacity' => 'required|integer|min:1|max:1000',
+            'capacity' => 'integer|min:1|max:1000',
             'goals'   => 'required|array|min:1', // Validate goals as an optional array
         ]);
 
@@ -903,7 +941,6 @@ class ServiceProviderController extends ApiBaseController
             'min_age' => 'required',
             'max_age' => 'required',
             'latitude' => 'required',
-            'capacity' => 'required|integer|min:1|max:1000',
             'goals' => 'required|array|min:1',
         ]);
 
