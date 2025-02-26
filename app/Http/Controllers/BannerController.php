@@ -456,8 +456,8 @@ class BannerController extends ApiBaseController
             ->where('layout', $layout)
             ->where('status', 'active')
             ->where(function ($query) {
-                $query->where('to_date', '>=', now()->setTime(11, 0, 0)) // Today after 1 PM
-                      ->orWhereNull('to_date'); // Include banners without to_date
+                $query->where('to_date', '>=', now()) 
+                      ->orWhereNull('to_date'); 
             })
             ->get();
 
