@@ -76,7 +76,7 @@ class CustomerController extends ApiBaseController
 
             // Validate the file input
             $request->validate([
-                'file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048', // Max 2MB
+                'file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120', // Max 5MB
             ]);
 
             // Get the file
