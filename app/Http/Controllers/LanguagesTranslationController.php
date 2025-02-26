@@ -6,6 +6,7 @@ use App\LanguagesTranslation;
 
 use Illuminate\Http\Request;
 use Validator;
+use Illuminate\Support\Facades\Log;
 
 class LanguagesTranslationController extends ApiBaseController
 {
@@ -127,7 +128,44 @@ class LanguagesTranslationController extends ApiBaseController
              
         return $this->sendOk($data, 'Translations fetched','301');
     }
-    
+    public function adminAddTranslationsPage(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'page_id' => 'required|string',
+            'page_name' => 'required|string',
+            'label' => 'required|string',
+            'translation' => 'required|string',
+            'translation_ar' => 'required|string'
+        ]);
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        $existingRecord = LanguagesTranslation::where('page_id', $request->page_id)
+            ->where('page_name', $request->page_name)
+            ->where('label', $request->label)
+            ->first();
+
+        if ($existingRecord) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Label already exists for this page_id and page_name'
+            ], 400);
+        }
+        $data = new LanguagesTranslation();
+        $data->page_id = $request->page_id;
+        $data->page_name = $request->page_name;
+        $data->label = $request->label;
+        $data->translation = $request->translation;
+        $data->translation_ar = $request->translation_ar;
+        $data->language = "en";
+        $data->component = "customer-mobile-app";
+        $data->save();
+        return response()->json([
+        'status' => "ok",
+        'message' => 'Page Translations added successfully.',
+    ], 200);
+
+    }
     
     public function updateTranslations() {
     // Retrieve all English rows
