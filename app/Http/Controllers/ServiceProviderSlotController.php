@@ -2496,7 +2496,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $query->where('date', '>=', $today); // Active slots (today and future)
              $data = $query->get();
         } elseif ($request->type == "inactive") {
-            $query->where('date', '<=', $today); // Inactive slots (past only)
+            $query->where('date', '<', $today); // Inactive slots (past only)
              $data = $query->get();
         }
         else
