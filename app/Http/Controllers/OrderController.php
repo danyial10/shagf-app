@@ -1599,7 +1599,8 @@ class OrderController extends ApiBaseController
                     // $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
 
                     $product = $orderItems->product ?? null;
-                    $totalSessions = is_numeric($product->sessions ?? 0) ? (int) $product->sessions : 0;
+                    $totalSessions = ($product && is_numeric($product->sessions)) ? (int) $product->sessions : 0;
+
                     $remainingSessions = $totalSessions - $activeSessions;
 
 
