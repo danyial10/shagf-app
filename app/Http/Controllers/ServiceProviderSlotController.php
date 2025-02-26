@@ -2733,7 +2733,7 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Subscription available', '302');
         }
     }
-    public function adminServiceProviderAddSlot(Request $request) {
+    public function adminServiceProviderAddSlot1(Request $request) {
         $validator = Validator::make($request->all(), [
             'trainer_id' => 'required|integer',
              'date_from' => [
@@ -2975,7 +2975,7 @@ class ServiceProviderSlotController extends ApiBaseController
             : $this->sendNotOk('No new slots added', '302');
     }
 
-    public function adminServiceProviderAddSlot4(Request $request) 
+    public function adminServiceProviderAddSlot(Request $request) 
     {
         // Validate input
         $validator = Validator::make($request->all(), [
