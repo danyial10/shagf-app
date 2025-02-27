@@ -53,6 +53,41 @@ class CustomerController extends ApiBaseController
         return  $this->sendResponse('Email updated successfully', '200');
 
     }
+
+    public function uploadfile(Request $request)
+    {
+        try {
+            /** @var User $user */
+            $user = JWTAuth::parseToken()->toUser();
+
+            // Validate the file input
+            $request->validate([
+                'file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120', // Max 5MB
+            ]);
+
+            // Get the file
+            $file = $request->file('file');
+
+            // Generate unique file name and remove spaces
+            $filename = time() . '_' . preg_replace('/\s+/', '_', $file->getClientOriginalName());
+
+            // Move file to public/uploads
+            $file->move(public_path('uploads'), $filename);
+
+            // Save file path in the database
+            $user->userprofile()->update([
+                'file' => 'uploads/' . $filename // Save relative path
+            ]);
+
+            return $this->sendResponse('File uploaded successfully', 200, [
+                'file_path' => asset('uploads/' . $filename) // Return full URL
+            ]);
+        } catch (\Exception $e) {
+            return $this->sendResponse('File upload failed: ' . $e->getMessage(), 500);
+        }
+    }
+
+    
     public function updateGender(Request $request)
     {
         /** @var User $user */
