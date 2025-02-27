@@ -86,7 +86,6 @@ class CustomerController extends ApiBaseController
             return $this->sendResponse('File upload failed: ' . $e->getMessage(), 500);
         }
     }
-
     
     public function updateGender(Request $request)
     {
@@ -172,6 +171,19 @@ class CustomerController extends ApiBaseController
 
     }
 
+    public function updateMobile1(Request $request)
+    {
+        /** @var User $user */
+        $user = JWTAuth::parseToken()->toUser();
+        $user->update([
+           "mobileno" => $request->mobileno,
+           "country_code_id" => $request->country_code_id
+        ]);
+        return  $this->sendResponse('MobileNumber updated successfully', '200');
+
+    }
+
+    
     public function updateMobileVerify(Request $request)
     {
         $validator = Validator::make($request->all(), [
