@@ -11,6 +11,7 @@ use App\Otp_log;
 use App\PromotionalMessage;
 use App\SettingsSmsProvider;
 use App\User;
+use App\User_files;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -54,7 +55,7 @@ class CustomerController extends ApiBaseController
 
     }
 
-    public function uploadfile(Request $request)
+    public function uploadfile1(Request $request)
     {
         try {
             /** @var User $user */
@@ -86,7 +87,135 @@ class CustomerController extends ApiBaseController
             return $this->sendResponse('File upload failed: ' . $e->getMessage(), 500);
         }
     }
-    
+
+    public function uploadfile2(Request $request)
+    {
+        try {
+            $user = JWTAuth::parseToken()->authenticate();
+            if (!$user) {
+                return response()->json(['error' => 'Unauthorized'], 401);
+            }
+
+            // Validate multiple file uploads
+            $request->validate([
+                'files' => 'required|array', // Ensure 'files' is an array
+                'files.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120' // Validate each file
+            ]);
+
+            if (!$request->hasFile('files')) {
+                return response()->json(['error' => 'No files uploaded'], 400);
+            }
+
+            \DB::beginTransaction();
+
+            $uploadedFiles = [];
+
+            foreach ($request->file('files') as $file) {
+                $filename = time() . '_' . preg_replace('/\s+/', '_', $file->getClientOriginalName());
+
+                if (!file_exists(public_path('uploads'))) {
+                    mkdir(public_path('uploads'), 0777, true);
+                }
+
+                if (!$file->move(public_path('uploads'), $filename)) {
+                    throw new \Exception('Failed to move file.');
+                }
+
+                $filePath = 'uploads/' . $filename;
+
+                // Save file record in database
+                $newFile = new User_files();
+                $newFile->user_id = $user->id;
+                $newFile->file = $filePath; // Store file path in database
+                $newFile->save();
+
+                $uploadedFiles[] = $filePath;
+            }
+
+            \DB::commit();
+
+             return  $this->sendResponse('File Upload successfully', '200');
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            \Log::error('File upload error: ' . $e->getMessage());
+            return response()->json(['error' => 'File upload failed: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function uploadfile(Request $request)
+    {
+        try {
+            $user = JWTAuth::parseToken()->authenticate();
+            if (!$user) {
+                return response()->json(['error' => 'Unauthorized'], 401);
+            }
+
+            // Count how many files the user has uploaded today
+            $uploadedToday = User_files::where('user_id', $user->id)
+                ->whereDate('created_at', now()->toDateString()) // Only count today's uploads
+                ->count();
+
+            if ($uploadedToday >= 4) {
+                return response()->json(['error' => 'Daily upload limit of 4 files reached'], 403);
+            }
+
+            // Check if request contains files
+            if (!$request->hasFile('files')) {
+                return response()->json(['error' => 'No files uploaded'], 400);
+            }
+
+            // Count how many files are being uploaded
+            $filesToUpload = count($request->file('files'));
+            $remainingUploads = 4 - $uploadedToday;
+
+            if ($filesToUpload > $remainingUploads) {
+                return response()->json([
+                    'error' => "You can only upload $remainingUploads more file(s) today."
+                ], 403);
+            }
+
+            // Validate file types and size
+            $request->validate([
+                'files' => 'array', // Ensure 'files' is an array
+                'files.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120' // Validate each file
+            ]);
+
+            \DB::beginTransaction();
+
+            $uploadedFiles = [];
+
+            foreach ($request->file('files') as $file) {
+                $filename = time() . '_' . preg_replace('/\s+/', '_', $file->getClientOriginalName());
+
+                if (!file_exists(public_path('uploads'))) {
+                    mkdir(public_path('uploads'), 0777, true);
+                }
+
+                if (!$file->move(public_path('uploads'), $filename)) {
+                    throw new \Exception('Failed to move file.');
+                }
+
+                $filePath = 'uploads/' . $filename;
+
+                // Save file record in database
+                $newFile = new User_files();
+                $newFile->user_id = $user->id;
+                $newFile->file = $filePath; // Store file path in database
+                $newFile->save();
+
+                $uploadedFiles[] = $filePath;
+            }
+
+            \DB::commit();
+
+            return $this->sendResponse('File Upload successful', 200);
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            \Log::error('File upload error: ' . $e->getMessage());
+            return response()->json(['error' => 'File upload failed: ' . $e->getMessage()], 500);
+        }
+    }
+
     public function updateGender(Request $request)
     {
         /** @var User $user */
