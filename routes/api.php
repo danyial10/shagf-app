@@ -154,6 +154,7 @@ Route::prefix('customer')->group(function() {
         Route::post('notificationUpdatecustomer', 'UserAccountController@notificationUpdatecustomer');
         Route::post('update-name', 'CustomerController@updateName');
         Route::post('upload-file', 'CustomerController@uploadfile');
+        Route::post('remove-file/{id}', 'CustomerController@removefile');
         Route::post('update-email', 'CustomerController@updateEmail');
         Route::post('update-gender', 'CustomerController@updateGender');
         Route::post('update-dob', 'CustomerController@updateDob');
