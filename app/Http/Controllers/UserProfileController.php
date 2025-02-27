@@ -60,7 +60,7 @@ class UserProfileController extends OtpLogController
         // ->get();
 
 
-        $userdetails = User::with('userprofile', 'userprofile.city', 'userprofile.nationality','userfiles')
+        $userdetails = User::with('userprofile', 'userprofile.city', 'userprofile.nationality')
             ->where('id',$userid)
             ->where('status', 'active')
             ->get(); // fields from Product_category table
