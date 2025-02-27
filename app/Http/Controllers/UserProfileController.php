@@ -31,48 +31,47 @@ class UserProfileController extends OtpLogController
      *
      * @return \Illuminate\Http\Response
      */
-    public function getProfileDetails()
+
+
+    public function getProfileDetails(Request $request)
     {
         try {
-
-            if (! $user= JWTAuth::parseToken()->authenticate()) {
-                return $this->sendNotOk('user_not_found', '302'); 
+            if (!$user = JWTAuth::parseToken()->authenticate()) {
+                return $this->sendNotOk('user_not_found', '302');
             }
-    
         } catch (Tymon\JWTAuth\Exceptions\TokenExpiredException $e) {
-            return $this->sendNotOk('token_expired', '302'); 
-            
-    
+            return $this->sendNotOk('token_expired', '302');
         } catch (Tymon\JWTAuth\Exceptions\TokenInvalidException $e) {
-            return $this->sendNotOk('token_invalid', '302'); 
-            
-    
+            return $this->sendNotOk('token_invalid', '302');
         } catch (Tymon\JWTAuth\Exceptions\JWTException $e) {
-            return $this->sendNotOk('token_absent', '302'); 
-            
-    
-        }
-    
-        
-         $userid=$user->id;
-        // $userdetails = $user->with('userprofile','user_address')
-        // ->where('id', $userid)
-        // ->get();
-
-
-        $userdetails = User::with('userprofile', 'userprofile.city', 'userprofile.nationality','userfiles')
-            ->where('id',$userid)
-            ->where('status', 'active')
-            ->get(); // fields from Product_category table
-            
-        
-        if($userdetails->isEmpty())
-        {
-            return $this->sendNotOk('Please logout and login again', '302'); 
+            return $this->sendNotOk('token_absent', '302');
         }
 
-        return $this->sendOk($userdetails->toArray(), 'User profile retrieved successfully.','301');
+        $userid = $user->id;
+
+        $userdetails = User::with([
+            'userprofile',
+            'userprofile.city',
+            'userprofile.nationality',
+            'userfilemedical' => function ($query) {
+                $query->where('image_type', 'medical');
+            },
+            'userfilebody' => function ($query) {
+                $query->where('image_type', 'body');
+            }
+        ])
+        ->where('id', $userid)
+        ->where('status', 'active')
+        ->first(); // Using `first()` to return a single user instead of a collection
+
+        if (!$userdetails) {
+            return $this->sendNotOk('Please logout and login again', '302');
+        }
+
+        return $this->sendOk($userdetails->toArray(), 'User profile retrieved successfully.', '301');
     }
+
+
 
     /**
      * Show the form for creating a new resource.
