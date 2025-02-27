@@ -63,38 +63,37 @@ class CustomerController extends ApiBaseController
                 return response()->json(['error' => 'Unauthorized'], 401);
             }
 
-            // Count how many files the user has uploaded today
-            $uploadedToday = User_files::where('user_id', $user->id)
-                ->whereDate('created_at', now()->toDateString()) // Only count today's uploads
+            // Validate request parameters
+            $request->validate([
+                'image_type' => 'nullable|in:medical,body',
+                'files' => 'required|array|min:1|max:4',
+                'files.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120' // Max file size 5MB
+            ]);
+
+            $userType = $request->image_type;
+
+            // Count how many files are already uploaded for this user type
+            $uploadedForType = User_files::where('user_id', $user->id)
+                ->where('image_type', $userType)
                 ->count();
 
-            if ($uploadedToday >= 4) {
-                return response()->json(['error' => 'Daily upload limit of 4 files reached'], 403);
-            }
-
-            // Check if request contains files
-            if (!$request->hasFile('files')) {
-                return response()->json(['error' => 'No files uploaded'], 400);
-            }
-
-            // Count how many files are being uploaded
-            $filesToUpload = count($request->file('files'));
-            $remainingUploads = 4 - $uploadedToday;
-
-            if ($filesToUpload > $remainingUploads) {
+            if ($uploadedForType >= 4) {
                 return response()->json([
-                    'error' => "You can only upload $remainingUploads more file(s) today."
+                    'error' => "You have already uploaded 4 files for '$userType'. Remove the old Files"
                 ], 403);
             }
 
-            // Validate file types and size
-            $request->validate([
-                'files' => 'array', // Ensure 'files' is an array
-                'files.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120' // Validate each file
-            ]);
+            // Check remaining slots for this user type
+            $remainingUploads = 4 - $uploadedForType;
+            $filesToUpload = count($request->file('files'));
+
+            if ($filesToUpload > $remainingUploads) {
+                return response()->json([
+                    'error' => "You can only upload $remainingUploads more file(s) for '$userType'."
+                ], 403);
+            }
 
             \DB::beginTransaction();
-
             $uploadedFiles = [];
 
             foreach ($request->file('files') as $file) {
@@ -113,7 +112,8 @@ class CustomerController extends ApiBaseController
                 // Save file record in database
                 $newFile = new User_files();
                 $newFile->user_id = $user->id;
-                $newFile->file = $filePath; // Store file path in database
+                $newFile->file = $filePath;
+                $newFile->image_type = $userType; // Store user type with file
                 $newFile->save();
 
                 $uploadedFiles[] = $filePath;
@@ -122,10 +122,40 @@ class CustomerController extends ApiBaseController
             \DB::commit();
 
             return $this->sendResponse('File Upload successful', 200);
+
         } catch (\Exception $e) {
             \DB::rollBack();
             \Log::error('File upload error: ' . $e->getMessage());
             return response()->json(['error' => 'File upload failed: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function removefile(Request $request, $id)
+    {
+        try {
+            $user = JWTAuth::parseToken()->authenticate();
+
+            // Find the file record
+            $userFile = User_files::where('user_id', $user->id)->findOrFail($id);
+
+            // Get the file path
+            $filePath = public_path($userFile->file);
+
+            // Check if the file exists and delete it from the directory
+            if (file_exists($filePath)) {
+                if (!unlink($filePath)) {
+                    throw new \Exception('Failed to delete file from directory.');
+                }
+            }
+
+            // Remove the record from the database
+            $userFile->delete();
+
+            return $this->sendResponse('File Remove successful', 200);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['error' => 'File not found'], 404);
+        } catch (\Exception $e) {
+            return response()->json(['error' => 'Failed to remove file: ' . $e->getMessage()], 500);
         }
     }
 
