@@ -145,5 +145,10 @@ class User extends Authenticatable
     {
         return $this->hasOne(UserProfile::class);
     }
+    public function userfiles()
+    {
+        return $this->hasMany(User_files::class, 'user_id', 'id');
+    }
+
 
 }
