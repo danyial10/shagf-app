@@ -60,22 +60,18 @@ class CustomerController extends ApiBaseController
     {
         $user = JWTAuth::parseToken()->authenticate();
        
-        // Start a database transaction to ensure consistency
         DB::beginTransaction();
         try {
-            // Update email in `users` table
-            $user->email = $request->email;
-            $user->save(); // Save the changes to the database
+                $user->email = $request->email;
+                $user->save(); 
+                if ($user->userprofile) {
+                    $user->userprofile->update([
+                        "email" => $request->email
+                    ]);
+                }
 
-            // Update email in `userprofile` table (if user has a profile)
-            if ($user->userprofile) {
-                $user->userprofile->update([
-                    "email" => $request->email
-                ]);
-            }
-
-            DB::commit(); // Commit the transaction if all updates succeed
-             return  $this->sendResponse('Email updated successfully', '200');
+                DB::commit(); // Commit the transaction if all updates succeed
+            return  $this->sendResponse('Email updated successfully', '200');
         } catch (\Exception $e) {
             DB::rollBack(); // Roll back in case of any error
             return $this->sendResponse('Failed to update email', '500');
