@@ -172,6 +172,10 @@ Route::prefix('customer')->group(function() {
         
         // settings / language
         Route::post('set-language', 'CustomerController@setLanguage');
+
+        //
+
+        Route::post('addNewProductPackagecustomer', 'CakeController@addNewProductPackagecustomer');
         
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
