@@ -20,6 +20,7 @@ use Tymon\JWTAuth\Facades\JWTAuth;
 use Validator;
 use Illuminate\Support\Facades\Log;
 use App\Helpers\PlaceholderHelper;
+use DB;
 
 class CustomerController extends ApiBaseController
 {
@@ -44,7 +45,7 @@ class CustomerController extends ApiBaseController
         return  $this->sendResponse($bsuccess2, '200');
 
     }
-    public function updateEmail(Request $request)
+    public function updateEmail1(Request $request)
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
@@ -54,6 +55,29 @@ class CustomerController extends ApiBaseController
         return  $this->sendResponse('Email updated successfully', '200');
 
     }
+
+    public function updateEmail(Request $request)
+    {
+        $user = JWTAuth::parseToken()->authenticate();
+       
+        DB::beginTransaction();
+        try {
+                $user->email = $request->email;
+                $user->save(); 
+                if ($user->userprofile) {
+                    $user->userprofile->update([
+                        "email" => $request->email
+                    ]);
+                }
+
+                DB::commit(); // Commit the transaction if all updates succeed
+            return  $this->sendResponse('Email updated successfully', '200');
+        } catch (\Exception $e) {
+            DB::rollBack(); // Roll back in case of any error
+            return $this->sendResponse('Failed to update email', '500');
+        }
+    }
+
 
     public function uploadfile(Request $request)
     {
