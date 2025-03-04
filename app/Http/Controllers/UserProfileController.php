@@ -68,7 +68,15 @@ class UserProfileController extends OtpLogController
             return $this->sendNotOk('Please logout and login again', '302');
         }
 
-        return $this->sendOk($userdetails->toArray(), 'User profile retrieved successfully.', '301');
+        // return $this->sendOk($userdetails->toArray(), 'User profile retrieved successfully.', '301');
+        return response()->json([
+            "status" => "ok",
+            "statuscode" => "301",
+            "message" => "User profile retrieved successfully.",
+            "data" => [
+                $userdetails->toArray() // Wrap inside an array
+            ]
+        ]);
     }
 
 
