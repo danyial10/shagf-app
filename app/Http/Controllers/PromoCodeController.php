@@ -699,7 +699,7 @@ class PromoCodeController extends ApiBaseController
                         $cartGroup->save();
                     }
                 } else {
-                    $couponCodeMessage = $this->getTranslations($page_id = 'page43', $label = 'CouponCodeNotValidforSelectedPackage', $lang);
+                    $couponCodeMessage = $this->getTranslations($page_id = 'page43', $label = 'notValid', $lang);
                     return  $this->sendNotOk($couponCodeMessage, '304');
                 }
             } else {
