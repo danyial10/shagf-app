@@ -4898,10 +4898,10 @@ class ServiceProviderSlotController extends ApiBaseController
             }
         }
         
-        if($data->status == 'completed') {
-            $error2 = $this->getTranslations($page_id = 'page32', $label = 'error2', $lang);
-            return $this->sendNotOk($error2 ?? 'You cant update completed session', '302');
-        }
+        // if($data->status == 'completed') {
+        //     $error2 = $this->getTranslations($page_id = 'page32', $label = 'error2', $lang);
+        //     return $this->sendNotOk($error2 ?? 'You cant update completed session', '302');
+        // }
         
         Log::info('time now ' . Carbon::now()->format('Y-m-d'));
         if($data->date > Carbon::now()->format('Y-m-d')) {
