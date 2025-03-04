@@ -680,6 +680,13 @@ class PromoCodeController extends ApiBaseController
                 $cartProductIds = CartNew::where('user_id', $user->id)
                     ->pluck('cake_id')
                     ->toArray();
+
+                    $noMatch = empty(array_intersect($cartProductIds, $promoProductIds));
+
+                    if ($noMatch) {
+                        $invalidPromoCodeMessage = $this->getTranslations($page_id = 'page43', $label = 'bsuccess14', $lang);
+                        return  $this->sendNotOk($invalidPromoCodeMessage, '304');
+                    }
         
                 // Check if ALL cake_ids in the cart exist in the promoProductIds array
                 $allMatched = empty(array_diff($cartProductIds, $promoProductIds));
@@ -692,9 +699,8 @@ class PromoCodeController extends ApiBaseController
                         $cartGroup->save();
                     }
                 } else {
-                    $couponCodeMessage = $this->getTranslations($page_id = 'page44', $label = 'invalidCouponCode', $lang);
+                    $couponCodeMessage = $this->getTranslations($page_id = 'page43', $label = 'CouponCodeNotValidforSelectedPackage', $lang);
                     return  $this->sendNotOk($couponCodeMessage, '304');
-                    // return $this->sendNotOk('The coupon code is not valid for one of your packages', '304');
                 }
             } else {
                 return $this->sendNotOk('Invalid promo code', '304');
