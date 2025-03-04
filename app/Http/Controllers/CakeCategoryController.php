@@ -1570,7 +1570,7 @@ class CakeCategoryController extends ApiBaseController
             $berror3 = $this->getTranslations($page_id = 'page12', $label = 'berror3', $lang) ?? 'No Products Under this category';
             return  $this->sendNotOk($berror3, '305');
         }
-        return  $this->sendOk($cakes, 'packages fetched Successfully', '304');
+        return  $this->sendOk($cakes, 'packages vvv test', '304');
     }
 
     public function listCakesByCategoryAndStore(Request $request, $id, $branchId)
@@ -1679,102 +1679,76 @@ class CakeCategoryController extends ApiBaseController
             
             // ->where('gender', isset($user_gender) ?  $user_gender : 'male')
             ->orderBy('weight', 'desc')
-            ->paginate(10)
-            ->toArray();
+            ->paginate(10);
+            log::info("test cakes",[ $cakes]);
+            // ->toArray();
 
 
 
-        if (empty($cakes['data'])) {
-            $berror3 = $this->getTranslations($page_id = 'page12', $label = 'berror3', $lang) ?? 'No Products Under this category';
-            return  $this->sendNotOk($berror3, '305');
-        }
+            if (empty($cakes->items())) {
+                
+                // log::info("inside test cakes");
+                // $berror3 = $this->getTranslations($page_id = 'page12', $label = 'berror3', $lang) ?? 'No Products Under this category';
+                // return $this->sendNotOk($berror3, '305');
 
-       // $cakes = array_map(function ($cake) {
-       //      $price = $cake['addons'][0]['price'] ?? 0; 
-       //      $sorting_order = $cake['categories'][0]['sorting_order'] ?? null;
-       //      $category_title = $cake['categories'][0]['title'] ?? null;
-       //      $category_titlear = $cake['categories'][0]['title_ar'] ?? null;
-            
-       //      return [
-       //          'id' => $cake['id'],
-       //          'title' => $cake['title'],
-       //          'title_ar' => $cake['title_ar'],
-       //          'image' => $cake['image'],
-       //          'price' => $price,
-       //          'sessions' => $cake['sessions'],
-       //          'validity_days' => $cake['validity_days'],
-       //          'weight' => $cake['weight'],
-       //          'gender' => $cake['gender'],
-       //          'buddies' => $cake['buddies'],
-       //          'free' => $cake['free'],
-       //          'package_type' => $cake['type'],
-       //          'global_menu' => $cake['global_menu'],
-       //          'status' => $cake['status'],
-       //          'brand_id' => $cake['brand_id'],
-       //          'slug' => $cake['slug'],
-       //          'sorting_order' => $sorting_order,
-       //          'cake_category_id' => $cake['cake_category_id'],
-       //          'type' => $cake['type'],
-       //          'vat' => $cake['vat'],
-       //          'mrp' => $cake['mrp'],
-       //          'categories' => $category,
-       //      ];
-       //  }, $cakes['data']);
-
-
-        $cakes = array_map(function ($cake) {
-            $price = $cake['addons'][0]['price'] ?? 0; 
-            $sorting_order = $cake['categories'][0]['sorting_order'] ?? null;
-            $category_title = $cake['categories'][0]['title'] ?? null;
-            $category_titlear = $cake['categories'][0]['title_ar'] ?? null;
-
-            $categories = array_map(function($category) {
-                return [
-                    'id' => $category['id'] ?? null,
-                    'title' => $category['title'] ?? null,
-                    'title_ar' => $category['title_ar'] ?? null,
-                    'sorting_order' => $category['sorting_order'] ?? null
-                ];
-            }, $cake['categories'] ?? []);
-
-            return [
-                'id' => $cake['id'],
-                'title' => $cake['title'],
-                'title_ar' => $cake['title_ar'],
-                'image' => $cake['image'],
-                'price' => $price,
-                'sessions' => $cake['sessions'],
-                'validity_days' => $cake['validity_days'],
-                'weight' => $cake['weight'],
-                'gender' => $cake['gender'],
-                'buddies' => $cake['buddies'],
-                'free' => $cake['free'],
-                'package_type' => $cake['type'],
-                'global_menu' => $cake['global_menu'],
-                'status' => $cake['status'],
-                'brand_id' => $cake['brand_id'],
-                'slug' => $cake['slug'],
-                'sorting_order' => $sorting_order,
-                'cake_category_id' => $cake['cake_category_id'],
-                'type' => $cake['type'],
-                'vat' => $cake['vat'],
-                'mrp' => $cake['mrp'],
-                'categories' => $categories, // Include all categories here
-            ];
-        }, $cakes['data']);
-
+                $berror3 = $this->getTranslations($page_id = 'page12', $label = 'berror3', $lang) ?? 'No Products Under this category';
+                return $this->sendNotOk1($berror3, '200');
+            }
         
-
-        return response()->json([
-            'status' => 'ok',
-            'statuscode' => '304',
-            'message' => 'packages fetched Successfully',
-            'data' => [
-                'data' => $cakes
-            ]
-        ]);
-
-    }
+            $cakesData = $cakes->getCollection()->map(function ($cake) {
+                return [
+                    'id' => $cake->id,
+                    'title' => $cake->title,
+                    'title_ar' => $cake->title_ar,
+                    'image' => $cake->image,
+                    'price' => optional($cake->addons->first())->price ?? 0,
+                    'sessions' => $cake->sessions,
+                    'validity_days' => $cake->validity_days,
+                    'weight' => $cake->weight,
+                    'gender' => $cake->gender,
+                    'buddies' => $cake->buddies,
+                    'free' => $cake->free,
+                    'package_type' => $cake->type,
+                    'global_menu' => $cake->global_menu,
+                    'status' => $cake->status,
+                    'brand_id' => $cake->brand_id,
+                    'slug' => $cake->slug,
+                    'sorting_order' => optional($cake->categories->first())->sorting_order,
+                    'cake_category_id' => $cake->cake_category_id,
+                    'type' => $cake->type,
+                    'vat' => $cake->vat,
+                    'mrp' => $cake->mrp,
+                    'categories' => $cake->categories->map(function ($category) {
+                        return [
+                            'id' => $category->id ?? null,
+                            'title' => $category->title ?? null,
+                            'title_ar' => $category->title_ar ?? null,
+                            'sorting_order' => $category->sorting_order ?? null,
+                        ];
+                    }),
+                ];
+            });
+        
+            return response()->json([
+                'status' => 'ok',
+                'statuscode' => 200,
+                'message' => 'Packages fetched Successfully',
+                'data' => [
+                    'current_page' => $cakes->currentPage(),
+                    'data' => $cakesData, 
+                    'first_page_url' => $cakes->url(1),
+                    'from' => $cakes->firstItem(),
+                    'last_page' => $cakes->lastPage(),
+                    'last_page_url' => $cakes->url($cakes->lastPage()),
+                    'next_page_url' => $cakes->nextPageUrl(),
+                    'path' => request()->url(), 
+                    'per_page' => $cakes->perPage(),
+                    'prev_page_url' => $cakes->previousPageUrl(),
+                    'to' => $cakes->lastItem(),
+                    'total' => $cakes->total(),
+                ]
+            ]);
+        }
 
 
 }
