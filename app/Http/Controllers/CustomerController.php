@@ -182,11 +182,13 @@ class CustomerController extends ApiBaseController
 
             return $this->sendResponse('File Remove successful', 200);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json(['error' => 'File not found'], 404);
+            return $this->sendResponse('File Not Found', 404);
         } catch (\Exception $e) {
             return response()->json(['error' => 'Failed to remove file: ' . $e->getMessage()], 500);
         }
     }
+
+
 
     public function updateGender(Request $request)
     {
