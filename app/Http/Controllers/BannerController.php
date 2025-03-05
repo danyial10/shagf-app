@@ -181,6 +181,7 @@ class BannerController extends ApiBaseController
         $banner->layout = $request->layout;
         $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
         $banner->global_banner = $request->global_banner;
+        $banner->always = $request->always;
         // $banner->from_date = $request->from_date;
         // $banner->to_date = $request->to_date;
 
@@ -305,6 +306,10 @@ class BannerController extends ApiBaseController
         if(isset($request->to_date))
         {
             $banner->to_date = $request->to_date;
+        }
+        if(isset($request->always))
+        {
+            $banner->always = $request->always;
         }
         if(isset($request->country_code_id))
         {
@@ -456,10 +461,14 @@ class BannerController extends ApiBaseController
             ->where('layout', $layout)
             ->where('status', 'active')
             ->where(function ($query) {
-                $query->where('to_date', '>=', now()) 
-                      ->orWhereNull('to_date'); 
+                $query->where('always', true) // When 'always' is true, skip date conditions
+                      ->orWhere(function ($q) { 
+                          $q->where('to_date', '>=', now()) 
+                            ->orWhereNull('to_date'); 
+                      });
             })
             ->get();
+
 
         if ($banners->isEmpty()) {
             return $this->sendNotOk('No Banners added', '3054');
