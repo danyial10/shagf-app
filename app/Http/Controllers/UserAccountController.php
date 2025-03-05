@@ -9,6 +9,7 @@ use App\Otp_log;
 use App\SettingsModule;
 use App\SettingsSmsProvider;
 use App\User_profile;
+use App\UserType;
 use App\Admin;
 use App\Http\Requests;
 use App\User;
@@ -2846,5 +2847,79 @@ public function userArea($user_id){
                     'data'    => $user,
         ]);
     }
+
+
+    public function Viewuserrole()
+    {   
+       
+        $user = UserType::get();
+        return  $this->sendOk($user,'user fetched Successfully','309');  
+    }
+
+    public function saverole(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name'    => 'required|max:255|string', // Name is required
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Check if the email or mobile number already exists
+        $existingUser = UserType::where('name', $request->name)->first();
+
+        if ($existingUser) {
+            if ($existingUser->name === $request->name) {
+                return $this->sendNotOk('The Role has already exists.', '304');
+            }
+        }
+
+        // Proceed to add the user if no match is found
+        $user = new UserType();
+        $user->name = $request->name;
+        $user->status = $request->status;
+        $user->save();
+        return $this->sendResponse('Role added successfully', 200);
+    }
+
+    public function editrole(Request $request,$id)
+    {           
+        $validator = Validator::make($request->all(), [
+           
+            'name'                      => 'max:255|string',
+            'status'        => 'in:active,inactive',
+           
+        ]);
+
+        if($validator->fails())
+        {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        } 
+
+       $user = UserType::find($id);
+       if (!$user) {
+        return  $this->sendNotOk('Invalid Role id','301');
+        }
+
+        if(isset($request->name))
+        {
+            $user->name = $request->name;
+        }
+
+        if(isset($request->status))
+        {
+            $user->status = $request->status;
+        }
+
+        
+        $user->save();
+        
+       
+        return  $this->sendResponse('Role details updated Successfully','200');  
+        
+
+    }
+
 
 }

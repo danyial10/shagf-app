@@ -694,6 +694,9 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('deviceInfo/{id}', 'DeviceInformationController@deviceInfo');
     Route::get('userView/{id}', 'UserAccountController@userView');
+    Route::get('Viewuserrole', 'UserAccountController@Viewuserrole');
+    Route::post('saverole', 'UserAccountController@saverole');
+    Route::post('editrole/{id}', 'UserAccountController@editrole');
     Route::get('userDestroy/{id}', 'UserAccountController@userDestroy');
 
     Route::post('userEdit/{id}', 'UserAccountController@userEdit');
