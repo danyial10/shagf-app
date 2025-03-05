@@ -143,6 +143,7 @@ class CustomerController extends ApiBaseController
                 $newFile->user_id = $user->id;
                 $newFile->file = $filePath;
                 $newFile->image_type = $userType; // Store user type with file
+                $newFile->type = $file->getClientOriginalExtension(); 
                 $newFile->save();
 
                 $uploadedFiles[] = $filePath;
