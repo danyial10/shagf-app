@@ -456,7 +456,7 @@ class BannerController extends ApiBaseController
 
     public function banners($type, $layout)
     {
-        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date')
+        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date','always')
             ->where('type', $type)
             ->where('layout', $layout)
             ->where('status', 'active')
