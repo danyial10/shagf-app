@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Cakepromocodeproduct;
 use App\CartGroup;
 use App\Cake;
 use App\CartAddon;
@@ -181,17 +182,17 @@ class CartController extends ApiBaseController
                             'service_provider_id' => $request->trainer_code
                         ]);
                     }
-                    
-                     $cart = CartNew::create([
-                            'user_id' => $userId,
-                            'cake_id' => $product['product_id'],
-                            'qty' => isset($product['qty']) ? $product['qty'] : 1,
-                            'cart_group_id' => $cartGroup->id
-                        ]);
+
+                    $cart = CartNew::create([
+                        'user_id' => $userId,
+                        'cake_id' => $product['product_id'],
+                        'qty' => isset($product['qty']) ? $product['qty'] : 1,
+                        'cart_group_id' => $cartGroup->id
+                    ]);
 
                 }
-                
-    
+
+
                 if (isset($product['addons']) && is_array($product['addons'])) {
                     foreach ($product['addons'] as $addon) {
                         CartAddon::updateOrCreate([
@@ -256,15 +257,14 @@ class CartController extends ApiBaseController
                     
                 }
             }
-    
+
             if ($request->filled('promo_code_id')) {
                 CartGroup::updateOrCreate([
                     'user_id' => $userId,
                     'promo_code_id' => $request->promo_code_id,
                 ]);
             }
-            
-            
+
             DB::commit();
             $berror2 = $this->getTranslations($page_id = 'page12', $label = 'berror2', $lang);
             return $this->sendOk([], $berror2, '302');
@@ -276,6 +276,224 @@ class CartController extends ApiBaseController
             return $this->sendNotOk($e . 'Something went wrong', '500');
         }
         
+    }
+
+    public function cartSummary1(Request $request) 
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $user_language = $user->userprofile->language;
+        
+        if($user->status != "active") {
+            return $this->sendNotOk('Please logout and login again', '500');
+        }
+        $user_id = $user->id;
+        $cartGroup = CartGroup::where('user_id', $user_id)->first();
+        if(!$cartGroup) {
+            return $this->sendNotOk('Nothing in Cart', '500');
+        }
+        $store_id = $cartGroup->store_id;
+        $type = $request->type;
+        
+        $branch = Branch::with(['city', 'city.country'])->find($store_id);
+        
+        $cart = CartNew::with(['cake', 'cartAddons' => function($query){
+            $query->join('product_addons', 'cart_addons.product_addon_id', 'product_addons.id')
+            ->select(
+                'product_addons.id',
+                'product_addons.cake_id',
+                'product_addons.price',
+                'product_addons.common_addon_id',
+                'product_addons.status',
+                'product_addons.code',
+                'product_addons.mrp',
+                'product_addons.store_id',
+                'cart_addons.product_addon_id',
+                'cart_addons.quantity',
+                'cart_addons.cart_id as cart_id'
+            )
+            ->where('product_addons.deleted_at', null)
+            ->where('product_addons.status', 'active')
+            ->with([
+                'addon_details' => function ($q) {
+                    $q->select('id', 'title');
+                }
+            ]);
+        }, 'itemsList'])
+            ->where('cart.user_id', $user_id)
+            ->get();
+
+        if ($cart->isEmpty()) {
+            return $this->sendNotOk("Nothing in cart", 403);
+        }
+
+        $cartTotal = 0;
+        $discount = 0;
+        $total = 0;
+        $cart_product_ids = array();
+
+        foreach($cart as $cartItem){
+            $cart_product_ids[] = $cartItem->cake_id;
+            $cartIndividualTotal = 0;
+            $cartIndividualTotal += $cartItem->cake->price;
+            foreach($cartItem->cartAddons as $cartAddon){
+                $totalCartAddonPrice = $cartAddon->quantity * $cartAddon->price;
+                $cartIndividualTotal += $totalCartAddonPrice;
+            }
+            foreach($cartItem->itemsList as $cartItemsList){
+                    foreach($cartItemsList->cartItemAttributes as $cartItemAttribute){
+                        if($cartItemAttribute->productItemAttributeValues){
+                            $cartItemAttributeValue = $cartItemAttribute->productItemAttributeValues;
+                            //foreach($cartItemAttributeValue as $value){
+                                $totalCartItemAttributePrice = $cartItemAttribute->quantity * $cartItemAttributeValue->price;
+                                $cartIndividualTotal += $totalCartItemAttributePrice;
+                            //}
+                        }
+                    }
+                }
+            $cartItem->total = $cartIndividualTotal * $cartItem->qty;
+            $cartTotal += $cartItem->total;
+        }
+
+        $cart = array();
+        $cart[] = array(
+            "label" => $user_language == 'ar' ? "المجموع الجزئي" : "Sub Total",
+            "value" => $cartTotal,
+            "type" => "add"
+        );
+        
+        $total = $cartTotal;
+        $deliveryModule = false;
+        
+        if($deliveryModule && $request->address_id && in_array($type, ['delivery', 'global-delivery'])) {
+            $user_address = User_address::find($request->address_id);
+            $delivery_km_min = Settings::where('attribute_name','delivery_km_min')->first();
+            $delivery_km_buffer = Settings::where('attribute_name','delivery_km_buffer')->first();
+            if($user_address) {
+                $base_charge = $branch->city->country->delivery_base_charge;
+                $distance = round($this->distance($user_address->latitude, $user_address->longitude, $branch->latitude, $branch->longitude, "K"));
+                $distance = $distance + $delivery_km_buffer->attribute_value;
+                $additional_charge = $distance > $delivery_km_min->attribute_value ? $branch->city->country->delivery_km_charge : 0;
+                $delivery_charge = $base_charge + $additional_charge;
+                
+                $cart[] = array(
+                    "label" => "Delivery Charge ( ~" . ($distance > 0 ? $distance : $delivery_km_buffer->attribute_value) . " Km)",
+                    "value" => $delivery_charge,
+                    "type" => "add"
+                );
+                
+                $total = $cartTotal + $delivery_charge;
+            }
+            
+        }
+        
+        if($branch->city->country->packing_charge_global >0 && in_array($type, ['global-takeaway', 'global-delivery'])) {
+            $cart[] = array(
+                "label" => "Packing Charge",
+                "value" => $branch->city->country->packing_charge_global,
+                "type" => "add"
+            );
+            
+            $total = $total + $branch->city->country->packing_charge_global;
+        }
+        
+        // $cart[] = array(
+        //     "label" => "Value Plus Card",
+        //     "value" => 0,
+        //     "type" => "deduct"
+        // );
+        
+        $cartGroup = CartGroup::where('user_id', $user->id)->whereNotNull('promo_code_id')->first();
+        $matchedCount = 0;
+        if($cartGroup){
+                $promoProductIds = Cakepromocodeproduct::where('promo_code_id', $cartGroup->promo_code_id)
+                    ->pluck('cake_id')
+                    ->toArray();
+                if ($promoProductIds) {
+                    $cartProductIds = CartNew::where('user_id', $user->id)
+                        ->pluck('cake_id')
+                        ->toArray();
+                    $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
+                    $matchedCount = count($matchedProductIds);
+            }
+        }
+        $couponLabel = "";
+        $totalDiscount = 0;
+
+        if ($cartGroup && $matchedCount > 0) {
+            foreach ($matchedProductIds as $cakeId) {
+                $discountValue = $this->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal, $cakeId);
+                Log::info('Coupon Applied', [$discountValue, $cakeId]);
+
+                if (!empty($discountValue) && isset($discountValue['discount_value']) && $discountValue['discount_value'] > 0) {
+                    if ($user_language == 'ar') {
+                        $couponLabel = "الكوبون (" . $discountValue['code'] . ")";
+                    } else {
+                        $couponLabel = "Coupon (" . $discountValue['code'] . ")";
+                    }
+
+                    $discount = $discountValue['discount_value'];
+                    $totalDiscount += $discount;
+                }
+            }
+            if ($totalDiscount > 0) {
+                $cart[] = array(
+                    "module" => "coupon",
+                    "label" => $couponLabel,
+                    "value" => $totalDiscount,
+                    "type" => "deduct"
+                );
+            }
+        }
+
+        $total -= $totalDiscount;
+        
+        $uaePromotionModule = Settings::where('attribute_name','uae_promotion')->first();
+        
+        if($request->source != 'mobile-web' && $request->source != 'desktop-web') {
+            $source = 'mobileApp';
+        } else {
+            $source = 'web';
+        }
+        
+        if(in_array($type, ['global-takeaway', 'global-delivery']) && $uaePromotionModule->attribute_value == 'yes' && $source == 'mobileApp') {
+            $promotion = $total * .15;
+            $cart[] = array(
+                "module" => "coupon",
+                "label" => "Coupon (15% OFF)",
+                "value" => number_format((float)$promotion, 2, '.', ''),
+                "type" => "deduct"
+            );
+            
+            $total = $total - $promotion;
+        }
+        
+        if($branch->city->country->tax_included == 'no') {
+            $tax = ($total * $branch->city->country->tax_percentage) / 100;
+            $tax = number_format($tax, 2);
+            $total = $total + $tax;
+        } else {
+            $tax = ($total * $branch->city->country->tax_percentage) / (100 + $branch->city->country->tax_percentage) ;
+            $cart[0]['value'] = round($total - $tax, 2);
+        }
+        
+        
+        $cart[] = array(
+            "label" => $user_language == 'ar' ? "الضريبة" : "VAT",
+            "value" => $tax ? round($tax,2) : 0,
+            "type" => "add"
+        );
+        
+        
+        
+        $cart[] = array(
+            "label" => $user_language == 'ar' ? "الاجمالي المستحق" : "Total",
+            "value" => number_format($total, 2),
+            "type" => ""
+        );
+        
+        
+        
+        return $this->sendOk($cart, 'Added  to cart Successfully', '302');
     }
 
     public function cartSummary(Request $request) 
@@ -403,30 +621,51 @@ class CartController extends ApiBaseController
         // );
         
         $cartGroup = CartGroup::where('user_id', $user->id)->whereNotNull('promo_code_id')->first();
-        if($cartGroup) {
-            
-            $discountValue = $this->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal, $cart_product_ids);
-            Log::info('coupon applied', [$discountValue]);
-            if($discountValue['discount_value'] > 0) {
-                if($user_language == 'ar') {
-                    $couponLabel = "الكوبون (" . $discountValue['code'] . ")";
-                } else {
-                    $couponLabel = "Coupon (" . $discountValue['code'] . ")";
+        $totalDiscount = 0;
+        $couponLabel = "";
+        
+        if ($cartGroup) {
+            $promoProductIds = Cakepromocodeproduct::where('promo_code_id', $cartGroup->promo_code_id)
+                ->pluck('cake_id')
+                ->toArray();
+    
+            $cartProductIds = CartNew::where('user_id', $user->id)
+                ->pluck('cake_id')
+                ->toArray();
+
+            $allMatched = empty(array_diff($cartProductIds, $promoProductIds));
+        
+            if ($allMatched) {
+                foreach ($cartProductIds as $cakeId) {
+                    $discountValue = $this->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal, $cakeId);
+                    Log::info('Coupon Applied', [$discountValue, $cakeId]);
+        
+                    if (!empty($discountValue) && isset($discountValue['discount_value']) && $discountValue['discount_value'] > 0) {
+                        if ($user_language == 'ar') {
+                            $couponLabel = "الكوبون (" . $discountValue['code'] . ")";
+                        } else {
+                            $couponLabel = "Coupon (" . $discountValue['code'] . ")";
+                        }
+        
+                        $discount = $discountValue['discount_value'];
+                        $totalDiscount += $discount;
+                    }
                 }
-                
-                $discount = $discountValue['discount_value'];
-                
-                $cart[] = array(
-                    "module" => "coupon",
-                    "label" => $couponLabel,
-                    "value" => $discount,
-                    "type" => "deduct"
-                );
+            } else {
+                $totalDiscount = 0;
             }
-            
+        }
+    
+        if ($totalDiscount > 0) {
+            $cart[] = array(
+                "module" => "coupon",
+                "label" => $couponLabel,
+                "value" => $totalDiscount,
+                "type" => "deduct"
+            );
         }
         
-        $total = $total - $discount;
+        $total -= $totalDiscount;
         
         $uaePromotionModule = Settings::where('attribute_name','uae_promotion')->first();
         
@@ -476,6 +715,7 @@ class CartController extends ApiBaseController
         
         return $this->sendOk($cart, 'Added  to cart Successfully', '302');
     }
+
 
     //Add item to cart a single products and its addon
     public function addToCartOld(Request $request)

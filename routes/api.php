@@ -25,6 +25,11 @@ Route::post('check-ios-version',  'CommonController@checkIosVersion');
 Route::get('settings/symptoms', 'SymptomController@index');
 
 Route::prefix('customer')->group(function() {
+
+    //adhoc sms,email,notification
+    Route::post('promotional-message','CustomerController@promotionalMessage');
+    //get all promotioanl message
+    Route::get('promotional-messages','CustomerController@getPromotionalMessages');
     Route::post('reset-password','CustomerController@resetPassword');
     // Init
     Route::get('settings', 'SettingsController@commonSettings');
@@ -52,6 +57,8 @@ Route::prefix('customer')->group(function() {
     
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
+    Route::post('/verify-login', 'UserAccountController@verifylogin');
+    Route::post('/loginresend-otp', 'UserAccountController@loginresendotp');
     
     Route::get('banners/{type}/{layout}', 'BannerController@banners');
     
@@ -148,6 +155,8 @@ Route::prefix('customer')->group(function() {
         Route::get('profile', 'UserProfileController@getProfileDetails');
         Route::post('notificationUpdatecustomer', 'UserAccountController@notificationUpdatecustomer');
         Route::post('update-name', 'CustomerController@updateName');
+        Route::post('upload-file', 'CustomerController@uploadfile');
+        Route::post('remove-file/{id}', 'CustomerController@removefile');
         Route::post('update-email', 'CustomerController@updateEmail');
         Route::post('update-gender', 'CustomerController@updateGender');
         Route::post('update-dob', 'CustomerController@updateDob');
@@ -451,6 +460,7 @@ Route::prefix('admin')->group( function () {
     Route::get('translations', 'LanguagesTranslationController@adminTranslationsList');
     Route::get('translations-pages', 'LanguagesTranslationController@adminTranslationsPages');
     Route::post('update-translations-page', 'LanguagesTranslationController@adminUpdateTranslationsPage');
+    Route::post('add-translations-page', 'LanguagesTranslationController@adminAddTranslationsPage');
 
     // SMS Customization
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');

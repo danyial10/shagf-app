@@ -69,7 +69,7 @@ class UserAccountController extends ApiBaseController
 
 
 
-    public function userLogin1(Request $request){
+    public function userLogin(Request $request){
         Log::info('request login', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'password'  => 'required',
@@ -129,8 +129,6 @@ class UserAccountController extends ApiBaseController
 
             return  $this->sendNotOk($berror2,'309');
            }
-
-
         if($user->type != '6'){
             return  $this->sendNotOk('No permission','304');  
         }
@@ -246,136 +244,6 @@ class UserAccountController extends ApiBaseController
 
 		
     }
-
-    public function userLogin(Request $request) {
-    Log::info('request login', [$request->all()]);
-
-    $validator = Validator::make($request->all(), [
-        'password' => 'required',
-    ]);
-
-    $lang = $request->language ?? 'en';
-
-    if ($validator->fails()) {
-        $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);
-        return $this->sendError($error1, $validator->messages());
-    }
-
-    if ($request->mode == 'email') {
-        $identifier = $request->email;
-        $user = User::where('email', $identifier)
-            ->where('type', 6)
-            ->where('status', '!=', 'deleted')
-            ->first();
-
-        $credentials = [
-            'email' => $identifier,
-            'password' => $request->password,
-        ];
-
-    } else {
-        $mobileno = ltrim($request->mobileno, $request->mobileno[0] === "0" ? "0" : "");
-        $user = User::where('mobileno', $mobileno)
-            ->where('country_code_id', $request->country_code_id)
-            ->where('type', 6)
-            ->where('status', '!=', 'deleted')
-            ->first();
-
-        $credentials = [
-            'mobileno' => $mobileno,
-            'password' => md5($request->password),
-        ];
-    }
-
-    if (!$user) {
-        $notFoundMessage = $this->getTranslations($page_id = 'page2', $label = 'berror2', $lang) ?? 'Customer not found';
-        return $this->sendNotOk($notFoundMessage, '309');
-    }
-
-    if ($token = JWTAuth::attempt($credentials)) {
-        // Retrieve the authenticated user
-        $user = Auth::user();
-
-        // Check if the user's status is 'unverified'
-        if ($user->status === 'unverified') {
-            // Prepare the response data
-            $data = [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'mobileno' => $user->mobileno,
-                'status' => $user->status,
-                'registration_step' => $user->registration_step,
-            ];
-
-            return $this->oksend($data,'User is unverified. Please contact customer care.','200');
-            // Return the response with the token
-           
-        } 
-    }
-     else {
-        // If authentication fails, return an error response
-         return $this->sendNotOk('Mobile number or password is wrong','304');
-    }
-
-    if ($user->status == 'inactive') {
-        return $this->sendNotOk('You can log in after approving the credentials', '305');
-    }
-
-    if ($user->status == 'deleted') {
-        return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '305');
-    }
-
-    $credentials['type'] = 6;
-    Log::info('jwt cred array', [$credentials]);
-
-    $token = null;
-    try {
-        $token = JWTAuth::attempt($credentials);
-        if (!$token) {
-            $credentials = [
-                'mobileno' => $mobileno,
-                'password' => $request->password,
-            ];
-            $token = JWTAuth::attempt($credentials);
-        }
-
-
-
-        if (!$token) {
-            $berror3 = $this->getTranslations($page_id = 'page2', $label = 'berror3', $lang);
-            return $this->sendNotOk($berror3, '302');
-        }
-    } catch (JWTAuthException $e) {
-        return $this->sendNotOk('Failed to create a token', '303');
-    }
-
-    if ($token) {
-
-         if ($request->get('token')) {
-            $result = (new DeviceTokenController)->getDeviceToken($request->get('token'), $user->id);
-        }
-
-        $user->load('userProfile');
-        $user->userProfile->language = $request->language;
-        $user->userProfile->save();
-
-
-        $user['qbToken'] = null;
-        $user['qbID'] = null;
-
-        Log::info('qblox login user', [$user]);
-
-        return response()->json([
-            'status' => 'ok',
-            'statuscode' => '402',
-            'message' => 'User logged in successfully',
-            'token' => $token,
-            'data' => $user
-        ]);
-    }
-}
-
 
     /**
      * Show the form for creating a new resource.
@@ -786,39 +654,142 @@ class UserAccountController extends ApiBaseController
     public function usersLists(Request $request)
     {
         $query = User::with('userprofile', 'countrycode', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
-            ->where('type', '6')
-            ->orderBy('created_at', 'desc')
-            ->where('status', '!=', 'registration-pending');
-            
+              ->where('type', '6');
+
         
         if (isset($request->s_customer_name)) {
             $query->whereHas('userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
             });
         }
+        if (isset($request->s_sort_by_name) && in_array($request->s_sort_by_name, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->s_sort_by_name === 'sort_asc' ? 'ASC' : 'DESC';
+
+            $query->join('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('users.*', 'user_profiles.name');
+        }
+        if (isset($request->address) && in_array($request->address, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->address === 'sort_asc' ? 'ASC' : 'DESC';
+
+            $query->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+                ->orderByRaw("user_profiles.address IS NULL, user_profiles.address $sortDirection")
+                ->select('users.*');
+        }
+
+        if (isset($request->city) && in_array($request->city, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->city === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->join('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+                ->join('cities', 'user_profiles.city_id', '=', 'cities.id')
+                ->orderBy('cities.title', $sortDirection)
+                ->orderByRaw("cities.title IS NULL, cities.title $sortDirection")
+                ->select('users.*'); // Ensure users.* is selected
+        }
+        if (isset($request->nationality) && in_array($request->nationality, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->nationality === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+                ->leftJoin('country_codes', 'user_profiles.country_code_id', '=', 'country_codes.id')
+                ->orderByRaw("country_codes.country_name IS NULL, country_codes.country_name $sortDirection")
+                ->select('users.*'); // Ensure only users.* is selected
+        }
+
+
+        if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
+        }
 
         if (isset($request->s_customer_country_code_id)) {
+
             $query->where('country_code_id', $request->s_customer_country_code_id);
         }
+
+        if (isset($request->s_customer_mobile)) {
+
+            $query->where('mobileno', $request->s_customer_mobile);
+        }
+
+        if (isset($request->s_status)) {
+
+            $query->where('status', $request->s_status);
+        }
+
+        if (isset($request->s_customer_mobile)) {
+
+            $query->where('mobileno', $request->s_customer_mobile);
+        }
+
+
+        if (isset($request->package_bought) && in_array($request->package_bought, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->package_bought === 'sort_asc' ? 'ASC' : 'DESC';
+
+            $query->withCount('orders')->orderBy('orders_count', $sortDirection);
+        }
+
+        if (isset($request->free_session) && in_array($request->free_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->free_session === 'sort_asc' ? 'ASC' : 'DESC';
+
+            $query->withCount([
+                'orders as orders_count' => function ($query) {
+                    $query->where('payment_option', 'free');
+                },
+                'countPurchasedProduct as purchased_product_count' => function ($query) {
+                    $query->where('order_status_id', '>', 0)
+                        ->whereHas('orderitems', function ($query) {
+                            $query->where('product_id', 384);
+                        });
+                }
+            ])->orderBy('purchased_product_count', $sortDirection);
+        }
+
+        if (isset($request->taken_session) && in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->taken_session === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $query->withCount([
+                'sessions as active_sessions_count' => function ($q) {
+                    $q->where('status', '<>', 'cancelled');
+                }
+            ])->orderBy('active_sessions_count', $sortDirection);
+        }
+
          if (isset($request->s_customer_mobile)) {
              $query->where('mobileno', $request->s_customer_mobile);
         }
 
-        
+    
         if (isset($request->s_customer_email)) {
             $query->where('email', $request->s_customer_email);
         }
-        if (isset($request->s_customer_id)) {
+        if (isset($request->s_customer_id) && is_numeric($request->s_customer_id)) {
             $query->where('id', $request->s_customer_id);
+        }
+
+        if (isset($request->s_customer_id) && in_array($request->s_customer_id, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->s_customer_id == 'sort_asc') ? 'asc' : 'desc';
+            $query->orderBy('id', $sortDirection);
+        }
+        if (isset($request->created_at)) {
+            if($request->created_at == 'sort_asc') {
+                $query->orderBy('created_at', 'ASC');
+            }
+            else if($request->created_at == 'sort_dsc') {
+                $query->orderBy('created_at', 'DESC');
+            }
         }
         
         if (isset($request->s_created_date) && isset($request->s_created_date_to)) {
             $query->whereBetween('created_at', [$request->s_created_date, $request->s_created_date_to]);
+            $query->orderBy('created_at', 'ASC');
         }
-        
-        if (isset($request->s_status)) {
-            $query->where('status', $request->s_status);
+        if (isset($request->customer_status)) {
+            if($request->customer_status == 'sort_asc') {
+                $query->orderBy('status', 'ASC');
+            }
+            else if($request->customer_status == 'sort_dsc') {
+                $query->orderBy('status', 'DESC');
+            }
         }
+
         
         if($request->export == 'yes') {
             $data = $query->get();
@@ -830,6 +801,7 @@ class UserAccountController extends ApiBaseController
         
         $data = $query
             ->orderBy('id', 'DESC')
+//            ->where('status', '!=', 'registration-pending')
             ->paginate(20);
       
         // Calculate totalAmountSpent and totalFreePackages for each user
@@ -1031,37 +1003,6 @@ class UserAccountController extends ApiBaseController
        }
 
        $user->status = $request->status;
-       $saved = $user->save();
-
-       if ($saved) {
-           return  $this->sendOk($user,'user status Updated Successfully','309');  
-       }
-
-      return  $this->sendNotOk('We Cannot Process Your Request','308');  
-
-   }
-
-   public function usersunverifiedUpdate(Request $request, $id)
-   {   
-       $validator = Validator::make($request->all(), [
-          
-           
-           'status'        => 'in:verified,unverified',
-          
-           
-       ]);
-
-       if($validator->fails())
-       {
-           return  $this->sendError('Validation Failed',$validator->messages());
-       }  
-        $user = User::find($id);
-        if(!$user){
-           return  $this->sendNotOk('Invalid ID','304');
-       }
-
-       $user->status = $request->status;
-       $user->registration_step = 2;
        $saved = $user->save();
 
        if ($saved) {
@@ -2275,23 +2216,23 @@ public function userArea($user_id){
         //     $unverified_user->delete();
         // }
 
-        // $existingUser = User::where('mobileno', $request->mobileno)->first();
+        $existingUser = User::where('mobileno', $request->mobileno)->first();
 
-        // if ($existingUser) {
-        //     if ($existingUser->status === 'active') {
-        //         return $this->sendNotOk('The Customer has already exists.', '304');
-        //     }
-        //     else if ($existingUser->status === 'deleted') {
-        //         return $this->sendNotOk('The Customer has already exists. Please contact customer care for recovery', '304');
-        //     } 
-        //      else if ($existingUser->status === 'unverified') {
-        //         return $this->sendNotOk('Your account has been unverified. Please contact customer care for recovery', '304');
-        //     } 
-        //     else
-        //     {
-        //         return $this->sendNotOk('The Customer has already exists. Please Contact cutsomer care', '304');
-        //     }
-        // }
+        if ($existingUser) {
+            if ($existingUser->status === 'active') {
+                return $this->sendNotOk('The Customer has already exists.', '304');
+            }
+            else if ($existingUser->status === 'deleted') {
+                return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '304');
+            } 
+             else if ($existingUser->status === 'unverified') {
+                return $this->sendNotOk('Your account has been unverified. Please contact customer care for recovery', '304');
+            } 
+            else
+            {
+                return $this->sendNotOk('The Customer has already exists. Please Contact cutsomer care', '304');
+            }
+        }
 
         // $userExist = User::where(function($query) use ($request, $mobileno) {
         //     $query->where('email', $request->email)
@@ -2319,32 +2260,7 @@ public function userArea($user_id){
             }
         }
 
-        $existingUser = User::whereIn('mobileno', [$request->mobileno])
-                    ->orWhereIn('email', [$request->email])
-                    ->first();;
-
-        if ($existingUser) {
-            if ($existingUser->status === 'active') {
-                return $this->sendNotOk('Your account has already exists.Please Login', '304');
-            }
-
-            if ($existingUser->mobileno === $request->mobileno) {
-                return $this->sendNotOk('This mobileno has already exists.Please Login', '304');
-            }
-           
-            if ($existingUser->email === $request->email) {
-
-                return $this->sendNotOk('This email has already associated with any other account.', '304');
-            }
-            if(($existingUser->email === $request->email) && ($existingUser->mobileno === $request->mobileno))
-            {
-                return $this->sendNotOk('This email and phone number already exists.Please Login', '304');
-            }
-             else {
-                return $this->sendNotOk('The Customer has already exists but is disabled.', '304');
-            }
-        }
-
+        
         
         $user= new User;
         $user->mobileno=$mobileno;
@@ -2363,9 +2279,6 @@ public function userArea($user_id){
         $profile->latitude = $request->latitude;
         $profile->address=$request->address;
         $profile->map_link=$request->map_link;
-        $profile->push_notify= "active";
-        $profile->email_notify= "active";
-        $profile->phone_notify= "active";
         $profile->referral_code= $this->generateRandomString(6);
         $saved = $user->userprofile()->save($profile);
         if($saved)
@@ -2436,7 +2349,7 @@ public function userArea($user_id){
                     break;
             }
 
-            // $msg = $this->generateOtpNewRegister($mobileno,$country_codes_details->country_code,$user);
+            //$msg = $this->generateOtpNewRegister($mobileno,$country_codes_details->country_code,$user);
            // dd( $msg);
 //           if($msg['status']=="nocredit")
 //           {
@@ -2467,7 +2380,6 @@ public function userArea($user_id){
                 // $otplog->save();
 
                 // $mail_sent = Mail::send(new RegisterOtp($user->email, $six_digit_random_number));
-                // dd($mail_sent);
                     //Log::info("mail sent", [$mail_sent]);
                 } catch (\Exception $e) {
                     Log::info("mail sent", [$e->getMessage()]);  
@@ -2809,9 +2721,6 @@ public function userArea($user_id){
         $profile->city_id=$request->city_id;
         $profile->country_code_id= $request->country_code_id;
         $profile->govt_id= $request->govt_id;
-        $profile->push_notify= "active";
-        $profile->email_notify= "active";
-        $profile->email_notify= "active";
         $profile->save();
         //$user->userprofile()->save($profile);
         

@@ -1594,13 +1594,13 @@ class OrderController extends ApiBaseController
                 foreach ($data as $value) {
                     $orderItems = $value->orderitems[0] ?? null;
                     $product = $orderItems->product ?? null;
-//                    $sessions = is_array($value->sessions) ? $value->sessions : [];
+                    //$sessions = is_array($value->sessions) ? $value->sessions : [];
                     $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->count();
+
                     $scheduleSession = ServiceProviderSlot::where('order_id', $value->id)
                         ->whereIn('status', ['scheduled', 'enroute', 'arrived', 'confirmed', 'completed','rejected'])->count();
                     $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
                     $remainingSessions = $totalSessions - $scheduleSession;
-
 
                     $totalPrice = $value->total_price ?? 0.0; // Package Price
                     $discountPrice = $value->discount_price ?? 0.0; // Discount Amount
@@ -3986,7 +3986,7 @@ class OrderController extends ApiBaseController
     }
     
     return $this->sendOk($order, 'Trainer updated Successfully', '304');
-}
+    }
 
     public function adminUpdateExpiry(Request $request) {
         $validator = Validator::make($request->all(), [
