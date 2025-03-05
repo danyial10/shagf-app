@@ -94,6 +94,7 @@ class CustomerController extends ApiBaseController
                 'files.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120' // Max file size 5MB
             ]);
 
+            $lang = $user->userprofile->language;
             $userType = $request->image_type;
 
             // Count how many files are already uploaded for this user type
@@ -102,9 +103,9 @@ class CustomerController extends ApiBaseController
                 ->count();
 
             if ($uploadedForType >= 4) {
-                return response()->json([
-                    'error' => "You have already uploaded 4 files for '$userType'. Remove the old Files"
-                ], 403);
+
+                $bsuccess18 = $this->getTranslations($page_id = 'page43', $label = 'bsuccess18', $lang);
+                return  $this->sendResponse($bsuccess18, '200');
             }
 
             // Check remaining slots for this user type
@@ -112,9 +113,13 @@ class CustomerController extends ApiBaseController
             $filesToUpload = count($request->file('files'));
 
             if ($filesToUpload > $remainingUploads) {
-                return response()->json([
-                    'error' => "You can only upload $remainingUploads more file(s) for '$userType'."
-                ], 403);
+
+                $bsuccess19 = $this->getTranslations($page_id = 'page43', $label = 'bsuccess19', $lang);
+           
+                $bsuccess19 = str_replace(['{remaining}', '{type}'], [$remainingUploads, $userType], $bsuccess19);
+
+                return $this->sendResponse($bsuccess19, 200);
+
             }
 
             \DB::beginTransaction();
