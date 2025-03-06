@@ -461,7 +461,7 @@ class BannerController extends ApiBaseController
             ->where('layout', $layout)
             ->where('status', 'active')
             ->where(function ($query) {
-                $query->where('always', true) // When 'always' is true, skip date conditions
+                $query->where('always', "active_time") // When 'always' is true, skip date conditions
                       ->orWhere(function ($q) { 
                           $q->where('to_date', '>=', now()) 
                             ->orWhereNull('to_date'); 
