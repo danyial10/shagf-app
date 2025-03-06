@@ -2963,4 +2963,39 @@ public function userArea($user_id){
         return $this->sendOk($userPermissions, 'Permissions fetched Successfully', '200');  
     }
 
+    public function updatePermission(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'section'    => 'required|array', // Ensure section is an array
+            'edit'       => 'required|array', // Ensure edit is an array
+            'view'       => 'required|array', // Ensure view is an array
+            'user_type'  => 'required|string', // User type is required
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        foreach ($request->section as $index => $sectionName) {
+            $permissionData = [
+                'view' => $request->view[$index] ?? false, 
+                'edit' => $request->edit[$index] ?? false
+            ];
+
+            // Check if the record exists
+            $userPermission = Userpermission::where('section', $sectionName)
+                                            ->where('user_type', $request->user_type)
+                                            ->first();
+
+            if ($userPermission) {
+                // Update existing record
+                $userPermission->permission = json_encode($permissionData);
+                $userPermission->save();
+            } 
+        }
+
+        return $this->sendResponse('Permissions updated successfully', 200);
+    }
+
+
 }
