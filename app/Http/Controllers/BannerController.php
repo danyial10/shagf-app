@@ -7,6 +7,7 @@ use Validator;
 use App\Banner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use DB;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 class BannerController extends ApiBaseController
 {
@@ -457,28 +458,27 @@ class BannerController extends ApiBaseController
 
 
     public function banners($type, $layout)
-{
-    $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always')
-        ->where('type', $type)
-        ->where('layout', $layout)
-        ->where('status', 'active')
-        ->where(function ($query) {
-            $query->where('always', 'inactive_time') // Show all banners when always is inactive
-                  ->orWhere(function ($q) {
-                      $q->where('always', 'active_time') // Apply date filtering only for active_time
-                        ->whereDate('from_date', '>=','to_date'); // Now() should be inside the date range
-                  });
-        })
-        ->get();
+    {
+        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always')
+            ->where('type', $type)
+            ->where('layout', $layout)
+            ->where('status', 'active')
+            ->where(function ($query) {
+                $query->where('always', 'inactive_time') // Show all banners when always is inactive
+                      ->orWhere(function ($q) {
+                          $q->where('always', 'active_time')
+                            ->where('from_date', '<=', now()) 
+                            ->whereRaw("DATE(to_date) >= ?", [now()->format('Y-m-d')]); // Compare only date, ignoring time
+                      });
+            })
+            ->get();
 
-    if ($banners->isEmpty()) {
-        return $this->sendNotOk('No Banners added', '3054');
+        if ($banners->isEmpty()) {
+            return $this->sendNotOk('No Banners added', '3054');
+        }
+
+        return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
     }
-
-    return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
-}
-
-
 
 
 
