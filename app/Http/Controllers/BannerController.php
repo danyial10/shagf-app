@@ -456,19 +456,21 @@ class BannerController extends ApiBaseController
 
     public function banners($type, $layout)
     {
-        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date','always')
+        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always')
             ->where('type', $type)
             ->where('layout', $layout)
             ->where('status', 'active')
             ->where(function ($query) {
-                $query->where('always', "active_time") // When 'always' is true, skip date conditions
-                      ->orWhere(function ($q) { 
-                          $q->where('to_date', '>=', now()) 
-                            ->orWhereNull('to_date'); 
+                $query->where('always', 'inactive_time') // Show all data when always is inactive
+                      ->orWhere(function ($q) {
+                          $q->where('always', 'active_time') // Apply date filtering only when always is active
+                            ->where(function ($subQuery) {
+                                $subQuery->where('to_date', '<=', now()) 
+                                         ->orWhereNull('to_date');
+                            });
                       });
             })
             ->get();
-
 
         if ($banners->isEmpty()) {
             return $this->sendNotOk('No Banners added', '3054');
@@ -476,6 +478,9 @@ class BannerController extends ApiBaseController
 
         return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
     }
+
+
+
 
 
 }
