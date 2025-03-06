@@ -109,8 +109,9 @@ class CustomerController extends ApiBaseController
 
             if ($uploadedForType >= 4) {
 
+
                 $bsuccess20 = $this->getTranslations($page_id = 'page43', $label = 'bsuccess20', $lang);
-                return  $this->sendResponse($bsuccess20, '200');
+                return  $this->sendNotOk($bsuccess20, '204');
             }
 
             // Check remaining slots for this user type
