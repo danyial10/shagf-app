@@ -88,11 +88,16 @@ class CustomerController extends ApiBaseController
             }
 
             // Validate request parameters
-            $request->validate([
+            $validator = \Validator::make($request->all(), [
                 'image_type' => 'nullable|in:medical,body',
                 'files' => 'required|array|min:1|max:4',
                 'files.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120' // Max file size 5MB
             ]);
+
+            if ($validator->fails()) {
+                return $this->sendError('Validation Failed', $validator->messages());
+            }
+
 
             $lang = $user->userprofile->language;
             $userType = $request->image_type;
@@ -104,8 +109,8 @@ class CustomerController extends ApiBaseController
 
             if ($uploadedForType >= 4) {
 
-                $bsuccess18 = $this->getTranslations($page_id = 'page43', $label = 'bsuccess18', $lang);
-                return  $this->sendResponse($bsuccess18, '200');
+                $bsuccess20 = $this->getTranslations($page_id = 'page43', $label = 'bsuccess20', $lang);
+                return  $this->sendResponse($bsuccess20, '200');
             }
 
             // Check remaining slots for this user type
