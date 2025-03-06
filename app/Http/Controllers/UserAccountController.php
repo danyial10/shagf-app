@@ -2950,8 +2950,17 @@ public function userArea($user_id){
         return $this->sendResponse('Permissions added successfully', 200);
     }
 
+    public function viewPermission()
+    {   
+        $userPermissions = Userpermission::get();
 
+        // Decode the permission field for each record
+        $userPermissions->transform(function ($permission) {
+            $permission->permission = json_decode($permission->permission);
+            return $permission;
+        });
 
-
+        return $this->sendOk($userPermissions, 'Permissions fetched Successfully', '200');  
+    }
 
 }
