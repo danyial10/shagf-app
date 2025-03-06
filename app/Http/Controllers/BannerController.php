@@ -461,13 +461,17 @@ class BannerController extends ApiBaseController
             ->where('layout', $layout)
             ->where('status', 'active')
             ->where(function ($query) {
-                $query->where(function ($q) {
-                    $q->where('always', 'active_time') // If 'always' is active, apply date filtering
-                      ->where(function ($subQuery) {
-                          $subQuery->where('to_date', '>=', now()) 
-                                   ->orWhereNull('to_date');
+                $query->where('always', 'inactive_time') // Show all banners when always is inactive
+                      ->orWhere(function ($q) {
+                          $q->where('always', 'active_time') // Apply date filtering only for active_time
+                            ->where(function ($subQuery) {
+                                $subQuery->where('from_date', '<=', now()) // Ensure banner has started
+                                         ->where(function ($dateQuery) {
+                                             $dateQuery->where('to_date', '>=', now()) 
+                                                       ->orWhereNull('to_date'); // Ensure it is valid or ongoing
+                                         });
+                            });
                       });
-                })->orWhere('always', 'inactive_time'); // If 'always' is inactive, show all without filtering
             })
             ->get();
 
@@ -477,6 +481,7 @@ class BannerController extends ApiBaseController
 
         return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
     }
+
 
 
 
