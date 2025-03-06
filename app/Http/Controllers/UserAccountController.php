@@ -10,6 +10,7 @@ use App\SettingsModule;
 use App\SettingsSmsProvider;
 use App\User_profile;
 use App\UserType;
+use App\Userpermission;
 use App\Admin;
 use App\Http\Requests;
 use App\User;
@@ -2920,6 +2921,37 @@ public function userArea($user_id){
         
 
     }
+
+    public function savePermission(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'section'    => 'required|array', // Ensure section is an array
+            'edit'       => 'required|array', // Ensure edit is an array
+            'view'       => 'required|array', // Ensure view is an array
+            'user_type'  => 'required|string', // User type is required
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Loop through sections and save each one separately
+        foreach ($request->section as $index => $sectionName) {
+            $userPermission = new Userpermission();
+            $userPermission->section = $sectionName;
+            $userPermission->user_type = $request->user_type;
+            $userPermission->permission = json_encode([
+                'view' => $request->view[$index] ?? false, 
+                'edit' => $request->edit[$index] ?? false
+            ]);
+            $userPermission->save();
+        }
+
+        return $this->sendResponse('Permissions added successfully', 200);
+    }
+
+
+
 
 
 }
