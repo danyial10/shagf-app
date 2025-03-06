@@ -467,6 +467,15 @@ class BannerController extends ApiBaseController
                             ->where(function ($subQuery) {
                                 $subQuery->where('to_date', '<=', now()) 
                                          ->orWhereNull('to_date');
+                $query->where('always', 'inactive_time') // Show all banners when always is inactive
+                      ->orWhere(function ($q) {
+                          $q->where('always', 'active_time') // Apply date filtering only for active_time
+                            ->where(function ($subQuery) {
+                                $subQuery->where('from_date', '<=', now()) // Ensure banner has started
+                                         ->where(function ($dateQuery) {
+                                             $dateQuery->where('to_date', '>=', now()) 
+                                                       ->orWhereNull('to_date'); // Ensure it is valid or ongoing
+                                         });
                             });
                       });
             })
