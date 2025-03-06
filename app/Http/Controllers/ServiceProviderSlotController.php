@@ -41,8 +41,7 @@ class ServiceProviderSlotController extends ApiBaseController
     
     public function getSessions($order_id) {
         $data = ServiceProviderSlot::where('order_id', $order_id)
-            ->where('status', '<>', 'free')
-            ->where('status', '<>', 'cancelled')
+            ->where('status', 'completed')
             ->get();
 
         if($data->isNotEmpty()) {
