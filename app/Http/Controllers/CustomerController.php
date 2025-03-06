@@ -88,11 +88,16 @@ class CustomerController extends ApiBaseController
             }
 
             // Validate request parameters
-            $request->validate([
+            $validator = \Validator::make($request->all(), [
                 'image_type' => 'nullable|in:medical,body',
                 'files' => 'required|array|min:1|max:4',
                 'files.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120' // Max file size 5MB
             ]);
+
+            if ($validator->fails()) {
+                return $this->sendError('Validation Failed', $validator->messages());
+            }
+
 
             $lang = $user->userprofile->language;
             $userType = $request->image_type;
@@ -104,8 +109,9 @@ class CustomerController extends ApiBaseController
 
             if ($uploadedForType >= 4) {
 
-                $bsuccess18 = $this->getTranslations($page_id = 'page43', $label = 'bsuccess18', $lang);
-                return  $this->sendResponse($bsuccess18, '200');
+
+                $bsuccess20 = $this->getTranslations($page_id = 'page43', $label = 'bsuccess20', $lang);
+                return  $this->sendNotOk($bsuccess20, '204');
             }
 
             // Check remaining slots for this user type
@@ -143,6 +149,7 @@ class CustomerController extends ApiBaseController
                 $newFile->user_id = $user->id;
                 $newFile->file = $filePath;
                 $newFile->image_type = $userType; // Store user type with file
+                $newFile->type = $file->getClientOriginalExtension(); 
                 $newFile->save();
 
                 $uploadedFiles[] = $filePath;
@@ -182,11 +189,13 @@ class CustomerController extends ApiBaseController
 
             return $this->sendResponse('File Remove successful', 200);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json(['error' => 'File not found'], 404);
+            return $this->sendResponse('File Not Found', 404);
         } catch (\Exception $e) {
             return response()->json(['error' => 'Failed to remove file: ' . $e->getMessage()], 500);
         }
     }
+
+
 
     public function updateGender(Request $request)
     {
