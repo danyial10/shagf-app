@@ -454,28 +454,20 @@ class BannerController extends ApiBaseController
         return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
     }
 
-    public function banners($type, $layout)
+     public function banners($type, $layout)
     {
         $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always')
             ->where('type', $type)
             ->where('layout', $layout)
             ->where('status', 'active')
             ->where(function ($query) {
-                $query->where('always', 'inactive_time') // Show all data when always is inactive
-                      ->orWhere(function ($q) {
-                          $q->where('always', 'active_time') // Apply date filtering only when always is active
-                            ->where(function ($subQuery) {
-                                $subQuery->where('to_date', '<=', now()) 
-                                         ->orWhereNull('to_date');
                 $query->where('always', 'inactive_time') // Show all banners when always is inactive
                       ->orWhere(function ($q) {
                           $q->where('always', 'active_time') // Apply date filtering only for active_time
-                            ->where(function ($subQuery) {
-                                $subQuery->where('from_date', '<=', now()) // Ensure banner has started
-                                         ->where(function ($dateQuery) {
-                                             $dateQuery->where('to_date', '>=', now()) 
-                                                       ->orWhereNull('to_date'); // Ensure it is valid or ongoing
-                                         });
+                            ->where('from_date', '<=', now()) // Ensure banner has started
+                            ->where(function ($dateQuery) {
+                                $dateQuery->where('to_date', '>=', now())
+                                          ->orWhereNull('to_date'); // Ensure it is valid or ongoing
                             });
                       });
             })
@@ -487,9 +479,6 @@ class BannerController extends ApiBaseController
 
         return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
     }
-
-
-
 
 
 }
