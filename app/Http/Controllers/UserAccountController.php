@@ -985,8 +985,8 @@ class UserAccountController extends ApiBaseController
            }
 
     */
-   public function usersStatusUpdate(Request $request, $id)
-   {   
+    public function usersStatusUpdate(Request $request, $id)
+    {   
        $validator = Validator::make($request->all(), [
           
            
@@ -995,25 +995,34 @@ class UserAccountController extends ApiBaseController
            
        ]);
 
-       if($validator->fails())
-       {
+        if($validator->fails())
+        {
            return  $this->sendError('Validation Failed',$validator->messages());
-       }  
+        }  
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
         $user = User::find($id);
         if(!$user){
-           return  $this->sendNotOk('Invalid ID','304');
-       }
+            return  $this->sendNotOk('Invalid ID','304');
+        }
 
-       $user->status = $request->status;
-       $saved = $user->save();
+        if($loginuser->type==1){
+            $user->status = $request->status;
+            $saved = $user->save();
 
-       if ($saved) {
-           return  $this->sendOk($user,'user status Updated Successfully','309');  
-       }
+            if ($saved) {
+               return  $this->sendOk($user,'user status Updated Successfully','309');  
+            }
 
-      return  $this->sendNotOk('We Cannot Process Your Request','308');  
+            return  $this->sendNotOk('We Cannot Process Your Request','308');
+        }
+        else
+        {
+            return  $this->sendNotOk('Unauthorized User','309');  
+        }  
 
-   }
+    }
 
    
 
@@ -1024,14 +1033,14 @@ class UserAccountController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
+        
+        $userProfile = User_profile::where('user_id',$id)->first();
+
+        if(!$userProfile){
+            return  $this->sendNotOk('Invalid ID','304');
+        }
         if($loginuser->type== 1)
         {
-            $userProfile = User_profile::where('user_id',$id)->first();
-
-            if(!$userProfile){
-               return  $this->sendNotOk('Invalid ID','304');
-            }
-
             if(isset($request->phone_notify)){
               $userProfile->phone_notify = $request->phone_notify;
             }
