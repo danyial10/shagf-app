@@ -58,7 +58,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function getSessions($order_id) {
+    public function getSessions2($order_id) {
         $user = JWTAuth::parseToken()->authenticate();
         $lang = $user->userprofile->language;
 
@@ -84,6 +84,45 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk($sessionmesg, '204');
         }
     }
+
+    public function getSessions(Request $request, $order_id) {
+        $user = JWTAuth::parseToken()->authenticate();
+        $lang = $user->userprofile->language;
+
+        // Get the 'alert' variable from the frontend request (default to 'inactive' if not provided)
+        $alert = $request->input('alert', 'inactive'); 
+
+        // Check if the order exists
+        $order = Order::where('id', $order_id)->first();
+
+        if (!$order) {
+            $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
+            return $this->sendNotOk($sessionmesg, '204');
+        }
+
+        // If alert is "active" AND service provider is NOT assigned, return "Trainer Not Assigned" message
+        if ($alert === "active" && empty($order->service_provider_id)) {
+            $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
+            return $this->sendNotOk($trainerNotAssignedMsg, '204');
+        }
+
+        // Fetch sessions excluding 'free' and 'cancelled' statuses
+        $data = ServiceProviderSlot::where('order_id', $order_id)
+            ->whereNotIn('status', ['free', 'cancelled'])
+            ->get();
+
+        if ($data->isNotEmpty()) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
+            return $this->sendNotOk($sessionmesg, '204');
+        }
+    }
+
+
+
+
+
 
     
     public function getSessionDetails($session_id) {
