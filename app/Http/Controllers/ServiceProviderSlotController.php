@@ -44,8 +44,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $user = JWTAuth::parseToken()->authenticate();
         $lang = $user->userprofile->language;
         $data = ServiceProviderSlot::where('order_id', $order_id)
-            ->where('status', '<>', 'free')
-            ->where('status', '<>', 'cancelled')
+            ->where('status', 'completed')
             ->get();
 
 
