@@ -923,7 +923,7 @@ class OrderController extends ApiBaseController
             ->get();
         if ($user_orders->isEmpty()) {
             $berror1 = $this->getTranslations($page_id = 'page16', $label = 'berror1', $lang);
-            return $this->sendNotOk($berror1, '301');
+            return $this->sendOk([],$berror1, '200');
         }
         return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
 
@@ -962,7 +962,7 @@ class OrderController extends ApiBaseController
             ->get();
         if ($user_orders->isEmpty()) {
             $berror1 = $this->getTranslations($page_id = 'page16', $label = 'berror1', $lang);
-            return $this->sendNotOk($berror1, '301');
+            return $this->sendOk([],$berror1, '200');
         }
         return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
 
