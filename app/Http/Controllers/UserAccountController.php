@@ -1015,47 +1015,56 @@ class UserAccountController extends ApiBaseController
 
    }
 
+   
+
    public function notificationUpdate(Request $request, $id)
    {   
        
         // $user = User::find($id);
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        if($loginuser->type== 1)
+        {
+            $userProfile = User_profile::where('user_id',$id)->first();
+
+            if(!$userProfile){
+               return  $this->sendNotOk('Invalid ID','304');
+            }
+
+            if(isset($request->phone_notify)){
+              $userProfile->phone_notify = $request->phone_notify;
+            }
+            else
+            {
+               $userProfile->phone_notify = $userProfile->phone_notify; 
+            }
+            if(isset($request->email_notify)){
+              $userProfile->email_notify = $request->email_notify;
+            }
+            else
+            {
+                $userProfile->email_notify = $userProfile->email_notify;
+            }
+            if(isset($request->push_notify)){
+              $userProfile->push_notify = $request->push_notify;
+            }
+            else
+            {
+                $userProfile->push_notify = $userProfile->push_notify;
+            }
        
-        $userProfile = User_profile::where('user_id',$id)->first();
+           $userProfile = $userProfile->save();
 
-        if(!$userProfile){
-           return  $this->sendNotOk('Invalid ID','304');
-       }
-
-        if(isset($request->phone_notify)){
-          $userProfile->phone_notify = $request->phone_notify;
+            if ($userProfile) {
+               return  $this->sendOk($userProfile,'Notification Updated Successfully','309');  
+            }
+            return  $this->sendNotOk('We Cannot Process Your Request','308');  
         }
         else
         {
-           $userProfile->phone_notify = $userProfile->phone_notify; 
+            return  $this->sendNotOk('Unauthorized User','309');  
         }
-        if(isset($request->email_notify)){
-          $userProfile->email_notify = $request->email_notify;
-        }
-        else
-        {
-            $userProfile->email_notify = $userProfile->email_notify;
-        }
-        if(isset($request->push_notify)){
-          $userProfile->push_notify = $request->push_notify;
-        }
-        else
-        {
-            $userProfile->push_notify = $userProfile->push_notify;
-        }
-       
-       
-       $userProfile = $userProfile->save();
-
-       if ($userProfile) {
-           return  $this->sendOk($userProfile,'Notification Updated Successfully','309');  
-       }
-
-      return  $this->sendNotOk('We Cannot Process Your Request','308');  
 
    }
 
@@ -1259,11 +1268,13 @@ class UserAccountController extends ApiBaseController
           
 
      */
+
+
     public function userEdit(Request $request,$id)
     {           
         $validator = Validator::make($request->all(), [
            
-            'name' 						=> 'max:255|string',
+            'name'                      => 'max:255|string',
             'email'=> 'email',
             'status'        => 'in:active,inactive',
             'dob' =>'date',
@@ -1275,110 +1286,115 @@ class UserAccountController extends ApiBaseController
             return  $this->sendError('Validation Failed',$validator->messages());
         } 
 
-       $user = User::find($id);
-       if (!$user) {
-        return  $this->sendNotOk('Invalid User id','301');
-        }
-        if(isset($request->status)){
-            $user->status = $request->status;
-            $user->save();
-        }
-        
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-       $userprofile = $user->userprofile;
-       if(!$userprofile){
-        return  $this->sendNotOk('Invalid User ','304');
-       }
+        $user = User::find($id);
+        if (!$user) {
+            return  $this->sendNotOk('Invalid User id','301');
+        }
+        if($loginuser->type== 1)
+        {
+            if(isset($request->status)){
+                $user->status = $request->status;
+                $user->save();
+            }
+        
+            $userprofile = $user->userprofile;
+            if(!$userprofile){
+                return  $this->sendNotOk('Invalid User ','304');
+            }
       
        
-        if(isset($request->name)){
-          $userprofile->name = $request->name;
-        }
-        if(isset($request->email)){
-            $userprofile->email = $request->email;
-          }
-        if(isset($request->dob)){
-         $formatted_dob  = date('y-m-d', strtotime($request->dob));
-            $userprofile->dob = $formatted_dob;
-          }
-        if(isset($request->loyality_card)){
-            $userprofile->loyality_card = $request->loyality_card;
-        }
-        if(isset($request->map_link)){
-            $userprofile->map_link = $request->map_link;
-        }
-        if(isset($request->address)){
-            $userprofile->address = $request->address;
-        }
+            if(isset($request->name)){
+              $userprofile->name = $request->name;
+            }
+            if(isset($request->email)){
+                $userprofile->email = $request->email;
+              }
+            if(isset($request->dob)){
+             $formatted_dob  = date('y-m-d', strtotime($request->dob));
+                $userprofile->dob = $formatted_dob;
+              }
+            if(isset($request->loyality_card)){
+                $userprofile->loyality_card = $request->loyality_card;
+            }
+            if(isset($request->map_link)){
+                $userprofile->map_link = $request->map_link;
+            }
+            if(isset($request->address)){
+                $userprofile->address = $request->address;
+            }
 
-       if (isset($request->phone_notify)) {
-            $userprofile->phone_notify = $request->phone_notify;
-        } else {
-            $userprofile->phone_notify = 'inactive';
-        }
+           if (isset($request->phone_notify)) {
+                $userprofile->phone_notify = $request->phone_notify;
+            } else {
+                $userprofile->phone_notify = 'inactive';
+            }
 
-        if (isset($request->email_notify)) {
-            $userprofile->email_notify = $request->email_notify;
-        } else {
-            $userprofile->email_notify = 'inactive';
-        }
+            if (isset($request->email_notify)) {
+                $userprofile->email_notify = $request->email_notify;
+            } else {
+                $userprofile->email_notify = 'inactive';
+            }
 
-        if (isset($request->push_notify)) {
-            $userprofile->push_notify = $request->push_notify;
-        } else {
-            $userprofile->push_notify = 'inactive';
-        }
-       
-         $saved = $userprofile->save();
+            if (isset($request->push_notify)) {
+                $userprofile->push_notify = $request->push_notify;
+            } else {
+                $userprofile->push_notify = 'inactive';
+            }
+           
+             $saved = $userprofile->save();
 
-       
-            $useraddress = $request->user_address;
+           
+                $useraddress = $request->user_address;
 
-            if(isset($request->user_address)){
-                foreach($useraddress as $Key=>$value){
-                    $address_id = $value['id'];
-                    $useraddress = User_address::find($address_id);
+                if(isset($request->user_address)){
+                    foreach($useraddress as $Key=>$value){
+                        $address_id = $value['id'];
+                        $useraddress = User_address::find($address_id);
 
-                    if(isset($value['name'])){
-                        $useraddress->name = $value['name'];
-                    }
-                    if(isset($value['flat_name'])){
-                        $useraddress->flat_name = $value['flat_name'];
+                        if(isset($value['name'])){
+                            $useraddress->name = $value['name'];
+                        }
+                        if(isset($value['flat_name'])){
+                            $useraddress->flat_name = $value['flat_name'];
 
-                    }
-                    if(isset($value['address'])){
-                        $useraddress->address = $value['address'];
+                        }
+                        if(isset($value['address'])){
+                            $useraddress->address = $value['address'];
 
-                    }
+                        }
 
-                    if(isset($value['address_line_2'])){
-                        $useraddress->address_line_2 = $value['address_line_2'];
-                    }
+                        if(isset($value['address_line_2'])){
+                            $useraddress->address_line_2 = $value['address_line_2'];
+                        }
 
-                    if(isset($value['city'])){
-                        $useraddress->city = $value['city'];
-                    }
-                    if(isset($value['pin'])){
-                        $useraddress->pin = $value['pin'];
-                    }
-                    if(isset($value['mobile'])){
-                        $useraddress->mobile = $value['mobile'];
+                        if(isset($value['city'])){
+                            $useraddress->city = $value['city'];
+                        }
+                        if(isset($value['pin'])){
+                            $useraddress->pin = $value['pin'];
+                        }
+                        if(isset($value['mobile'])){
+                            $useraddress->mobile = $value['mobile'];
+                        }
+                        
+                         
+                        $useraddress->save();
                     }
                     
-                     
-                    $useraddress->save();
-                }
-                
-           }
-        if(!$saved){
-            return  $this->sendNotOk('Something went Wrong','301');
-        }
-       
+               }
+            if(!$saved){
+                return  $this->sendNotOk('Something went Wrong','301');
+            }
         
-       
-       
             return  $this->sendResponse('User details updated Successfully','304');  
-        
+        }
+        else
+        {
+            return  $this->sendResponse('Unauthorized user','301');
+        }
+            
 
     }
 
