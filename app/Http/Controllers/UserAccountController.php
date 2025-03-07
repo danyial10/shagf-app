@@ -1013,6 +1013,36 @@ class UserAccountController extends ApiBaseController
 
    }
 
+   public function usersunverifiedUpdate(Request $request, $id)
+   {   
+       $validator = Validator::make($request->all(), [
+          
+           
+           'status'        => 'in:verified,unverified',
+          
+           
+       ]);
+
+       if($validator->fails())
+       {
+           return  $this->sendError('Validation Failed',$validator->messages());
+       }  
+        $user = User::find($id);
+        if(!$user){
+           return  $this->sendNotOk('Invalid ID','304');
+       }
+
+       $user->status = $request->status;
+       $saved = $user->save();
+
+       if ($saved) {
+           return  $this->sendOk($user,'user status Updated Successfully','309');  
+       }
+
+      return  $this->sendNotOk('We Cannot Process Your Request','308');  
+
+   }
+
    public function notificationUpdate(Request $request, $id)
    {   
        
