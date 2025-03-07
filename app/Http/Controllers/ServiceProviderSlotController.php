@@ -100,7 +100,7 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk($sessionmesg, '204');
         }
 
-        // If alert is "active" AND service provider is NOT assigned, return "Trainer Not Assigned" message
+        // Show "Trainer Not Assigned" only if alert is "active" and service provider is missing
         if ($alert === "active" && empty($order->service_provider_id)) {
             $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
             return $this->sendNotOk($trainerNotAssignedMsg, '204');
@@ -111,13 +111,20 @@ class ServiceProviderSlotController extends ApiBaseController
             ->whereNotIn('status', ['free', 'cancelled'])
             ->get();
 
-        if ($data->isNotEmpty()) {
+        // If alert is "inactive", do NOT show the session message
+        if ($alert === "inactive") {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
-        } else {
+        }
+
+        // If no sessions exist, show session message
+        if ($data->isEmpty()) {
             $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
             return $this->sendNotOk($sessionmesg, '204');
         }
+
+        return $this->sendOk($data, 'Sessions fetched Successfully', '302');
     }
+
 
 
 
