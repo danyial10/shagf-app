@@ -157,7 +157,7 @@ class ServiceProviderSlotController extends ApiBaseController
         if($data->isNotEmpty()) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
-            return $this->sendNotOk('No Session available', '302');
+            return $this->sendOk([],'No Session available', '200');
         }
     }
     
