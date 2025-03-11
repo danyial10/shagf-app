@@ -2947,35 +2947,7 @@ public function userArea($user_id){
 
     }
 
-    public function savePermission(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'section'    => 'required|array', // Ensure section is an array
-            'edit'       => 'required|array', // Ensure edit is an array
-            'view'       => 'required|array', // Ensure view is an array
-            'user_type'  => 'required|string', // User type is required
-        ]);
-
-        if ($validator->fails()) {
-            return $this->sendError('Validation Failed', $validator->messages());
-        }
-
-        // Loop through sections and save each one separately
-        foreach ($request->section as $index => $sectionName) {
-            $userPermission = new Userpermission();
-            $userPermission->section = $sectionName;
-            $userPermission->user_type = $request->user_type;
-            $userPermission->permission = json_encode([
-                'view' => $request->view[$index] ?? false, 
-                'edit' => $request->edit[$index] ?? false
-            ]);
-            $userPermission->save();
-        }
-
-        return $this->sendResponse('Permissions added successfully', 200);
-    }
-
-    public function viewPermission()
+    public function viewPermission1()
     {   
         $userPermissions = Userpermission::get();
 
@@ -2988,13 +2960,45 @@ public function userArea($user_id){
         return $this->sendOk($userPermissions, 'Permissions fetched Successfully', '200');  
     }
 
-    public function updatePermission(Request $request)
+    public function viewPermission(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'section'    => 'required|array', // Ensure section is an array
-            'edit'       => 'required|array', // Ensure edit is an array
-            'view'       => 'required|array', // Ensure view is an array
-            'user_type'  => 'required|string', // User type is required
+            'user_type' => 'required|string'
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $permissions = Userpermission::where('user_type', $request->user_type)->get();
+
+        $formattedPermissions = [];
+        foreach ($permissions as $permission) {
+            $formattedPermissions[$permission->id] = [
+                'section' => $permission->section,
+                'permission' => json_decode($permission->permission, true)
+            ];
+        }
+
+        return response()->json([
+            "status" => "ok",
+            "statuscode" => 200,
+            "message" => "Permissions fetched Successfully",
+            "data" => [
+                "user_type" => $request->user_type,
+                "permissions" => $formattedPermissions
+            ]
+        ]);
+    }
+
+
+    public function savePermission(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'section'   => 'required|array', 
+            'edit'      => 'required|array', 
+            'view'      => 'required|array', 
+            'user_type' => 'required|string', 
         ]);
 
         if ($validator->fails()) {
@@ -3002,10 +3006,10 @@ public function userArea($user_id){
         }
 
         foreach ($request->section as $index => $sectionName) {
-            $permissionData = [
+            $permissionData = json_encode([
                 'view' => $request->view[$index] ?? false, 
                 'edit' => $request->edit[$index] ?? false
-            ];
+            ]);
 
             // Check if the record exists
             $userPermission = Userpermission::where('section', $sectionName)
@@ -3014,13 +3018,19 @@ public function userArea($user_id){
 
             if ($userPermission) {
                 // Update existing record
-                $userPermission->permission = json_encode($permissionData);
+                $userPermission->permission = $permissionData;
                 $userPermission->save();
-            } 
+            } else {
+                // Create a new record
+                $userPermission = new Userpermission();
+                $userPermission->section = $sectionName;
+                $userPermission->user_type = $request->user_type;
+                $userPermission->permission = $permissionData;
+                $userPermission->save();
+            }
         }
 
         return $this->sendResponse('Permissions updated successfully', 200);
     }
-
 
 }
