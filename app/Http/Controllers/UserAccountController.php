@@ -1029,7 +1029,7 @@ class UserAccountController extends ApiBaseController
        $validator = Validator::make($request->all(), [
           
            
-           'status'        => 'in:active','unverified',
+           'status'        => 'in:verified','unverified',
           
            
        ]);
