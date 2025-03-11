@@ -135,15 +135,64 @@ class UserAccountController extends ApiBaseController
             return  $this->sendNotOk('No permission','304');  
         }
 
-        if ($user->status == 'unverified') {
-            $token = JWTAuth::attempt($credentials);
 
-            if ($token) {
-                return $this->sendOk($user, 'User is unverified', '304');
-            } else {
-                return $this->sendNotOk('Mobile number or password does not match.', '302');
-            }
-        }
+// Verify the user status
+if ($user->status == 'unverified') {
+    // Authenticate the user
+    if (!$token = JWTAuth::attempt($credentials)) {
+        return $this->sendNotOk('Mobile number or password does not match.', '302');
+    }
+
+    $country_codes_details=Country_code::find($request->country_code_id);
+    $country_code = $country_codes_details->country_code;
+    // Get SMS provider details
+    $smsProvider = $country_codes_details->smsProvider;
+    $mobileWithCode = $country_code . $user->mobile;
+    $response = null; // Default response
+
+    // Send OTP based on the SMS provider
+    switch ($smsProvider) {
+        case (\App\SettingsSmsProvider::MSG91):
+            $response = (new \App\Helpers\Msg91)->sendOtp($user->mobileno, $country_code);
+            break;
+        case (\App\SettingsSmsProvider::XPRESS_SMS):
+            $response = (new \App\Helpers\XpressSms)->sendOtp($mobileWithCode);
+            break;
+        case (\App\SettingsSmsProvider::TWILIO):
+            $response = (new \App\Helpers\Twilio)->sendOtp($mobileWithCode);
+            break;
+        case (\App\SettingsSmsProvider::TEXT_LOCAL):
+            $response = (new \App\Helpers\TextLocalMessaging)->sendOtp($mobileWithCode);
+            break;
+        case (\App\SettingsSmsProvider::CONNECT_BIND):
+            $response = (new \App\Helpers\ConnectBind)->sendOtp($mobileWithCode);
+            break;
+        case (\App\SettingsSmsProvider::I_SMART):
+            $response = (new \App\Helpers\ISmart)->sendOtp($mobileWithCode);
+            break;
+        case (\App\SettingsSmsProvider::BROADNET):
+            $response = (new \App\Helpers\Broadnet)->sendOtp($mobileWithCode);
+            break;
+        case (\App\SettingsSmsProvider::MSHASTRA):
+            $response = (new \App\Helpers\MShastra)->sendOtp($country_code, $user->mobileno);
+            Log::info('MShastra response', [$response]);
+            break;
+    }
+
+    // Check if OTP was sent successfully
+    if ($response) {
+       
+        return $this->sendOk([
+            'user' => $user,
+            'token' => $token,
+            'otp_status' => 'OTP sent successfully'
+        ], 'User is unverified. OTP has been sent.', '304');
+    } else {
+        return $this->sendNotOk('Failed to send OTP.', '305');
+    }
+}
+
+
 
         
        // return $credentials;
