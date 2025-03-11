@@ -1029,12 +1029,8 @@ class UserAccountController extends ApiBaseController
    public function usersunverifiedUpdate(Request $request, $id)
    {   
        $validator = Validator::make($request->all(), [
-          
-           
-           'status'        => 'in:verified','unverified',
-          
-           
-       ]);
+        'status' => 'required|in:verified,unverified', // ✅ Fixed the validation rule
+        ]);
 
        if($validator->fails())
        {
@@ -1046,6 +1042,7 @@ class UserAccountController extends ApiBaseController
        }
 
        $user->status = $request->status;
+      
        $saved = $user->save();
 
        if ($saved) {
