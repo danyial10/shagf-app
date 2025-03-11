@@ -1024,32 +1024,38 @@ class UserAccountController extends ApiBaseController
    }
 
 
-   public function usersunverifiedUpdate(Request $request, $id)
-   {   
-       $validator = Validator::make($request->all(), [
-        'status' => 'required|in:verified,unverified', // ✅ Fixed the validation rule
+    public function usersunverifiedUpdate(Request $request, $id)
+    {   
+        $validator = Validator::make($request->all(), [
+            'status' => 'required|in:verified,unverified',
         ]);
 
-       if($validator->fails())
-       {
-           return  $this->sendError('Validation Failed',$validator->messages());
-       }  
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
         $user = User::find($id);
-        if(!$user){
-           return  $this->sendNotOk('Invalid ID','304');
-       }
+        if (!$user) {
+            return $this->sendNotOk('Invalid ID', '304');
+        }
 
-       $user->status = $request->status;
-      
-       $saved = $user->save();
+        $user->status = $request->status;
 
-       if ($saved) {
-           return  $this->sendOk($user,'user status Updated Successfully','309');  
-       }
+        if ($request->status == 'verified') {
+            $user->registration_step = 2;
+        } else {
+            $user->registration_step = 1;
+        }
 
-      return  $this->sendNotOk('We Cannot Process Your Request','308');  
+        $saved = $user->save();
 
-   }
+        if ($saved) {
+            return $this->sendOk($user, 'User status updated successfully', '309');  
+        }
+
+        return $this->sendNotOk('We cannot process your request', '308');  
+    }   
+
 
 
    public function notificationUpdate(Request $request, $id)
