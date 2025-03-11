@@ -139,14 +139,9 @@ class UserAccountController extends ApiBaseController
 
         if($user->status == 'unverified')
         {
-            return response()->json([
-            
-                'status' => 'ok',
-                'statuscode'    => '402',
-                'message' => 'user is unverified',
-                'data'    => $user
-           
-            ]);
+
+            return  $this->sendOk($user,'User is unverified','305');
+        
         }
         
 
