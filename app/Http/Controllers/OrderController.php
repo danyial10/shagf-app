@@ -65,6 +65,135 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class OrderController extends ApiBaseController
 {
+
+    public function sellingPackage(Request $request)
+    {
+        Log::info("Selling Package");
+    
+        // Validate the request
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|exists:users,id',
+            'package_id' => 'required|exists:cakes,id',
+            'user_address_id' => 'required|exists:user_addresses,id',
+            // 'discount' => 'nullable|numeric|min:0',
+            // 'vat_percentage' => 'nullable|numeric|min:0',
+            // 'send_via' => 'required|in:email,sms'
+        ]);
+    
+        if ($validator->fails()) {
+            return response()->json(['error' => $validator->messages()], 400);
+        }
+    
+        DB::beginTransaction();
+        try {
+            $payment_option = $request->payment_option;
+            $customer = User::find($request->user_id);
+    
+            $store = Branch::with(['city', 'city.country'])->find($request->store);
+            $default_address = user_address::with('country')->where('id', $request->user_address_id)->first();
+    
+            if (!$store) {
+                return $this->sendNotOk('Invalid Store', 54);
+            }
+    
+            if ($store->status != 'active') {
+                return $this->sendNotOk('Store is closed. Please try again', 500);
+            }
+    
+            // Calculate total amount
+            // $discount = $request->discount ?? 0;
+            // $vatPercentage = $request->vat_percentage ?? 0;
+            // $vatAmount = ($package->price * $vatPercentage) / 100;
+            // $totalAmount = $package->price;
+    
+            $dt = Carbon::now();
+            $date_of_purchase = $dt->toDateString();
+            $current_timestamp = Carbon::now()->timestamp;
+            $created_at = Carbon::now()->setTimezone($store->city->country->time_zone);
+            $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
+    
+            Log::info("Product before fetch", [$request->package_id]);
+            $product_item = Cake::find($request->package_id);
+            $product_addon = ProductAddon::where('cake_id', $product_item->id)->first();
+    
+            if (!$product_item) {
+                Log::error("Product not found for package_id: " . $request->package_id);
+                return response()->json([
+                    'status' => 'not ok',
+                    'message' => 'Package not found.'
+                ], 404);
+            }
+    
+            Log::info("Product fetched", [$product_item]);
+    
+            // Create the order
+            $order = new Order();
+            $order->user_id = $customer->id;
+            $order->order_id = $generated_order_id;
+            $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
+            $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
+            $order->total_price = $product_addon->price;
+            $order->actual_total = $product_addon->price;
+            $order->date_of_purchase = $date_of_purchase;
+            $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
+            $order->address_other_details = $default_address->address ?? "";
+            $order->store_id = $store->id;
+            $order->store_name = $store->title;
+            $order->outlet_code = $store->outlet_code;
+            $order->expiry_date = Carbon::now()->addDays($product_item->validity_days);
+            $order->created_at = $created_at;
+            $order->save();
+    
+            // Create the order item
+            $ordered_item = new Order_item();
+            $ordered_item->item_name = $product_item->title;
+            $ordered_item->code = $product_item->code;
+            $ordered_item->product_id = $product_item->id;
+            $ordered_item->description = $product_item->description;
+            $ordered_item->price = $product_item->price;
+            $ordered_item->image = $product_item->image;
+            $order_item_save = $order->orderItems()->save($ordered_item);
+    
+            if (!$order_item_save) {
+                return $this->sendNotOk('Something went wrong', '30');
+            }
+    
+            DB::commit();
+            if (isset($order)) {
+            if ($payment_option == "cod") {
+                return $this->sendOk($order, 'Order Added Successfully', '301');
+            }  else if ($payment_option == "online-payment") {
+                return $this->sendOk($order, 'asasasully', '301');
+            }
+        }
+    
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error("Error in sellingPackage: " . $e->getMessage());
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+    private function generatePaymentLink($orderId, $totalAmount)
+    {
+        // Integrate with MyFatoorah to generate payment link
+        $myFatoorah = new MyFatoorahService();
+        $paymentLink = $myFatoorah->generatePaymentLink($orderId, $totalAmount);
+
+        return $paymentLink;
+    }
+
+    private function sendPaymentLink($customer, $paymentLink, $sendVia)
+    {
+        if ($sendVia === 'email') {
+            // Send email
+            Mail::to($customer->email)->send(new PaymentLinkMail($paymentLink));
+        } else {
+            // Send SMS
+            $smsService = new SMSService();
+            $smsService->sendSMS($customer->phone, "Your payment link: $paymentLink");
+        }
+    }
+
     public function downloadExcel(Request $request,$date_check)
     {
 
@@ -4013,7 +4142,7 @@ class OrderController extends ApiBaseController
             $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
             
             $customer_name = $order->user->userprofile->name;
-            $trainer_name =$order->serviceProvider->serviceProviderProfile->name;
+            // $trainer_name =$order->serviceProvider->serviceProviderProfile->name;
             $customer_care_email = "customercare@shagfapp.com";
             $package_name = $order->orderitems[0]->item_name;
             $invoice_date = $order->date_of_purchase;

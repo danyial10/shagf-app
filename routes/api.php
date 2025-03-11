@@ -431,6 +431,8 @@ Route::get('return-list', 'OrderReturnController@ReturnLists');
 Route::post('change-return-status/{id}', 'OrderReturnController@changeReturnStatus');
 
 Route::prefix('admin')->group( function () {
+    //selling package through admin panel
+    Route::post('selling-package','OrderController@sellingPackage');
     // sales
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
     Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive');
