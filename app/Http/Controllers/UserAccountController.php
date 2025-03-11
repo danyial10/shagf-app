@@ -2537,13 +2537,16 @@ public function userArea($user_id){
             ->latest()
             ->first();
         }
+
+        $token = null;
+        $token = JWTAuth::fromUser($user);
         
         if(!$user){
             return $this->sendNotOk('Invalid User','303');
         }
         
         if($user->status == 'active'){
-            return $this->sendNotOk('Already verified','303');
+            return $this->sendOk([],'Already verified','303');
         }
         
         if($user->registration_step > 1){
@@ -2628,8 +2631,7 @@ public function userArea($user_id){
             if($user->save()) {
                 // Config::set('jwt.user', 'App\User'); 
                 // Config::set('auth.providers.users.model', \App\User::class);
-                $token = null;
-                $token = JWTAuth::fromUser($user);
+              
                 if($request->get('token'))
                 {
 
