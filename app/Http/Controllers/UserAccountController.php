@@ -625,10 +625,10 @@ class UserAccountController extends ApiBaseController
            
           
             }
-    }
+        }
 
-    return $this->sendNotOk('Invalid OTP','304');
-}
+        return $this->sendNotOk('Invalid OTP','304');
+    }
     /**
      * Display a listing of the resource. - Users
      *
@@ -1026,8 +1026,8 @@ class UserAccountController extends ApiBaseController
 
    
 
-   public function notificationUpdate(Request $request, $id)
-   {   
+    public function notificationUpdate(Request $request, $id)
+    {   
        
         // $user = User::find($id);
 
@@ -1063,7 +1063,7 @@ class UserAccountController extends ApiBaseController
                 $userProfile->push_notify = $userProfile->push_notify;
             }
        
-           $userProfile = $userProfile->save();
+            $userProfile = $userProfile->save();
 
             if ($userProfile) {
                return  $this->sendOk($userProfile,'Notification Updated Successfully','309');  
@@ -1075,10 +1075,10 @@ class UserAccountController extends ApiBaseController
             return  $this->sendNotOk('Unauthorized User','309');  
         }
 
-   }
+    }
 
-   public function notificationUpdatecustomer(Request $request)
-   {   
+    public function notificationUpdatecustomer(Request $request)
+    {   
        
         // $user = User::find($id);
         $user= JWTAuth::parseToken()->authenticate();
@@ -1119,7 +1119,7 @@ class UserAccountController extends ApiBaseController
 
       return  $this->sendNotOk('We Cannot Process Your Request','308');  
 
-   }
+    }
 
     /*
     *display user
@@ -1131,8 +1131,8 @@ class UserAccountController extends ApiBaseController
     *
 
     */
-   public function userView($id)
-   {   
+    public function userView($id)
+    {   
        
       
         $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal')
@@ -1163,7 +1163,7 @@ class UserAccountController extends ApiBaseController
            return  $this->sendOk($user,'user fetched Successfully','309');  
         
 
-   }
+    }
 
    /*
     *delete user

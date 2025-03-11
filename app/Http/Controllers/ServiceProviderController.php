@@ -964,57 +964,66 @@ class ServiceProviderController extends ApiBaseController
             }
         }
 
-        $service_provider = User::findOrFail($id);
-        $service_provider->mobileno = $request->get('mobileno');
-        $service_provider->email = $request->get('email');
-        $service_provider->country_code_id = $request->get('country_code_id');
-        $service_provider->type = 7;
-        $service_provider->password = bcrypt(md5($request->password));
-        $service_provider->status = $request->status;
-        $service_provider->save();
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-        $service_provider->serviceProviderProfile()->update([
-            'name' => $request->get('name'),
-            'name_ar' => $request->get('name_ar'),
-            'email' => $request->get('email'),
-            'designation' => '',
-            'description' => $request->get('description'),
-            'type' => $request->get('type'),
-            'gender' => $request->get('gender'),
-            'photo' => $request->get('image'),
-            'govt_id' => $request->get('govt_id'),
-            'dob' => $request->get('dob'),
-            'country_code_id' => $request->get('nationality_id'),
-            'address' => $request->get('address'),
-            'category' => $request->get('category'),
-            'latitude' => $request->get('latitude'),
-            'longitude' => $request->get('longitude'),
-            'capacity' => $request->get('capacity'),
-            'radius' => $request->get('radius'),
-            'min_age' => $request->get('min_age'),
-            'max_age' => $request->get('max_age'),
-            'allow_free_session' => "active",
-        ]);
+        if($loginuser->type== 1)
+        {
+            $service_provider = User::findOrFail($id);
+            $service_provider->mobileno = $request->get('mobileno');
+            $service_provider->email = $request->get('email');
+            $service_provider->country_code_id = $request->get('country_code_id');
+            $service_provider->type = 7;
+            $service_provider->password = bcrypt(md5($request->password));
+            $service_provider->status = $request->status;
+            $service_provider->save();
 
-        // Update goals
-        $goals = $request->get('goals'); // Get goals from request
-        if (is_array($goals)) {
-            // Remove existing goals
-            ServiceProviderGoal::where('service_provider_id', $service_provider->id)->delete();
+            $service_provider->serviceProviderProfile()->update([
+                'name' => $request->get('name'),
+                'name_ar' => $request->get('name_ar'),
+                'email' => $request->get('email'),
+                'designation' => '',
+                'description' => $request->get('description'),
+                'type' => $request->get('type'),
+                'gender' => $request->get('gender'),
+                'photo' => $request->get('image'),
+                'govt_id' => $request->get('govt_id'),
+                'dob' => $request->get('dob'),
+                'country_code_id' => $request->get('nationality_id'),
+                'address' => $request->get('address'),
+                'category' => $request->get('category'),
+                'latitude' => $request->get('latitude'),
+                'longitude' => $request->get('longitude'),
+                'capacity' => $request->get('capacity'),
+                'radius' => $request->get('radius'),
+                'min_age' => $request->get('min_age'),
+                'max_age' => $request->get('max_age'),
+                'allow_free_session' => "active",
+            ]);
 
-            // Add new goals
-            foreach ($goals as $goal) {
-                $userGoal = new ServiceProviderGoal();
-                $userGoal->goal_id = $goal;
-                $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
-                $userGoal->save();
+            // Update goals
+            $goals = $request->get('goals'); // Get goals from request
+            if (is_array($goals)) {
+                // Remove existing goals
+                ServiceProviderGoal::where('service_provider_id', $service_provider->id)->delete();
+
+                // Add new goals
+                foreach ($goals as $goal) {
+                    $userGoal = new ServiceProviderGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
+                    $userGoal->save();
+                }
             }
-        }
 
-        if (!$service_provider) {
-            return $this->sendNotOk('Service provider not updated', '305');
+            if (!$service_provider) {
+                return $this->sendNotOk('Service provider not updated', '305');
+            }
+            return $this->sendOk($service_provider, 'Service provider updated successfully', '304');
         }
-        return $this->sendOk($service_provider, 'Service provider updated successfully', '304');
+        else
+        {
+            return  $this->sendNotOk('Unauthorized User','309');  
+        }
     }
 
 
@@ -1031,15 +1040,26 @@ class ServiceProviderController extends ApiBaseController
         // Find the user
         $user = User::findOrFail($id);
 
-        // Ensure the service provider profile exists
-        $user->status = $user->status === 'active' ? 'inactive' : 'active';
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-        // Save the updated user status
-        if ($user->save()) {
-            return $this->sendOk($user, 'Status Updated Successfully', '309');
+        if($loginuser->type== 1)
+        {
+
+            // Ensure the service provider profile exists
+            $user->status = $user->status === 'active' ? 'inactive' : 'active';
+
+            // Save the updated user status
+            if ($user->save()) {
+                return $this->sendOk($user, 'Status Updated Successfully', '309');
+            }
+
+            return $this->sendNotOk('We Cannot Process Your Request', '308');
+
         }
-
-        return $this->sendNotOk('We Cannot Process Your Request', '308');
+        else
+        {
+            return  $this->sendNotOk('Unauthorized User','309');  
+        }
     }
 
     public function allowfreesession(Request $request, $service_provider_id)
@@ -1053,13 +1073,23 @@ class ServiceProviderController extends ApiBaseController
         }
         $tariner = ServiceProviderProfile::where('service_provider_id',$service_provider_id)->first();
 
-        $tariner->allow_free_session = $request->allow_free_session;
- 
-        if ($tariner->save()) {
-            return $this->sendOk($tariner, 'Allow Free Session Updated Successfully', '309');
-        }
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-        return $this->sendNotOk('We Cannot Process Your Request', '308');
+        if($loginuser->type== 1)
+        {
+
+            $tariner->allow_free_session = $request->allow_free_session;
+     
+            if ($tariner->save()) {
+                return $this->sendOk($tariner, 'Allow Free Session Updated Successfully', '309');
+            }
+
+            return $this->sendNotOk('We Cannot Process Your Request', '308');
+        }
+        else
+        {
+            return  $this->sendNotOk('Unauthorized User','309');  
+        }
     }
     
     public function adminDeleteServiceProvider($id)
