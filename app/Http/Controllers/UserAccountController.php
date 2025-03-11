@@ -128,28 +128,24 @@ class UserAccountController extends ApiBaseController
 
         if(!$user)
         {
-
             $berror2 = $this->getTranslations($page_id = 'page2', $label = 'berror2', $lang);
-
             return  $this->sendNotOk($berror2,'309');
         }
         if($user->type != '6'){
             return  $this->sendNotOk('No permission','304');  
         }
 
-        if($user->status == 'unverified')
-        {
-            return response()->json([
-            
-                'status' => 'ok',
-                'statuscode'    => '402',
-                'message' => 'user is unverified',
-                'data'    => $user
-           
-            ]);
-        }
-        
+        if ($user->status == 'unverified') {
+            $token = JWTAuth::attempt($credentials);
 
+            if ($token) {
+                return $this->sendOk($user, 'User is unverified', '304');
+            } else {
+                return $this->sendNotOk('Mobile number or password does not match.', '302');
+            }
+        }
+
+        
        // return $credentials;
        
 
