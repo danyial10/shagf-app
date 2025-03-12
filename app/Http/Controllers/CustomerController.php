@@ -89,17 +89,21 @@ class CustomerController extends ApiBaseController
 
             // Validate request parameters
             $validator = \Validator::make($request->all(), [
-                'image_type' => 'nullable|in:medical,body',
                 'files' => 'required|array|min:1|max:4',
                 'files.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120' // Max file size 5MB
             ]);
 
+            $lang = $user->userprofile->language;
+
             if ($validator->fails()) {
-                return $this->sendError('Validation Failed', $validator->messages());
+                // return $this->sendNotOk('File extension not allow', "404");
+
+                $file_extension = $this->getTranslations($page_id = 'page43', $label = 'File_extension', $lang);
+                return  $this->sendNotOk($file_extension, '200');
             }
 
 
-            $lang = $user->userprofile->language;
+           
             $userType = $request->image_type;
 
             // Count how many files are already uploaded for this user type
