@@ -182,7 +182,11 @@ class UserAccountController extends ApiBaseController
             if ($response) {
                
                 return $this->sendOk([
-                    'user' => $user,
+                    'id' => $user->id,
+                    'mobileno' => $user->mobileno,
+                    'country_code_id' => $user->country_code_id,
+                    'registration_step' => $user->registration_step,
+                    'status' => $user->status,
                     'otp_status' => 'OTP sent successfully'
                 ], 'User is unverified. OTP has been sent.', '304');
             } else {
@@ -2596,7 +2600,9 @@ public function userArea($user_id){
     public function registerStep1(Request $request){
         Log::info('register step 1 request', [$request->all()]);
         $validator = Validator::make($request->all(), [
-            'otp_sms' 	=> 'required'
+            'otp_sms' 	=> 'required',
+            'country_code_id'   => 'required',
+            'mobileno'   => 'required',
         ]);
         
         $lang = $request->language ?? 'en';
@@ -2613,11 +2619,13 @@ public function userArea($user_id){
             $user= User::
             where('mobileno', $request->mobileno)
             ->where('country_code_id', $request->country_code_id)
+            ->where('type',6)
             ->latest()
             ->first();
         } else {
             $user= User::
             where('email', $request->email)
+            ->where('type',6)
             ->latest()
             ->first();
         }
@@ -2671,18 +2679,18 @@ public function userArea($user_id){
                     return $this->sendNotOk('SMS OTP Expired', '303');
                 }
                 
-                if(isset($request->email)) {
-                    $otpLog_email = Otp_log::where('phone', $request->email)->latest()->first();
+                // if(isset($request->email)) {
+                //     $otpLog_email = Otp_log::where('phone', $request->email)->latest()->first();
                     
         
-                    if ($otpLog_email->otp != $otp_email) {
-                        return $this->sendNotOk('Invalid Email OTP', '303');
-                    }
+                //     if ($otpLog_email->otp != $otp_email) {
+                //         return $this->sendNotOk('Invalid Email OTP', '303');
+                //     }
         
-                    if ($otpLog_email->expire_at < Carbon::now()) {
-                        return $this->sendNotOk('Email OTP Expired', '303');
-                    }
-                }
+                //     if ($otpLog_email->expire_at < Carbon::now()) {
+                //         return $this->sendNotOk('Email OTP Expired', '303');
+                //     }
+                // }
             }
         }
         
