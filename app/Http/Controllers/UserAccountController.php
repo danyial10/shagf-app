@@ -25,6 +25,7 @@ use App\UserGoal;
 use App\Mail\RegisterOtp;
 use App\Device_token;
 use App\ServiceProviderSlot;
+use App\Usermanagment;
 
 use DB;
 use Auth;
@@ -3031,6 +3032,34 @@ public function userArea($user_id){
         }
 
         return $this->sendResponse('Permissions updated successfully', 200);
+    }
+
+    public function saveuser(Request $request)
+    {
+         $validator = Validator::make($request->all(), [
+            'name'    => 'required|max:255|string', // Name is required
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+
+        // Proceed to add the user if no match is found
+        $user = new Usermanagment();
+        $user->name = $request->name;
+        $user->email = $request->email;
+        $user->dob = $request->dob;
+        $user->mobileno = $request->mobileno;
+        $user->country_code_id = $request->country_code_id;
+        $user->description = $request->description;
+        $user->user_type = $request->user_type;
+        $user->nationality = $request->nationality;
+        $user->gender = $request->gender;
+        $user->status = $request->status;
+        $user->password = bcrypt($request->status);
+        $user->save();
+        return $this->sendResponse('User added successfully', 200);
     }
 
 }

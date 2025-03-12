@@ -701,6 +701,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('viewPermission', 'UserAccountController@viewPermission');
     Route::post('updatePermission', 'UserAccountController@updatePermission');
     Route::get('userDestroy/{id}', 'UserAccountController@userDestroy');
+    Route::post('saveuser', 'UserAccountController@saveuser');
 
     Route::post('userEdit/{id}', 'UserAccountController@userEdit');
     Route::post('customeradd', 'UserAccountController@customeradd');
