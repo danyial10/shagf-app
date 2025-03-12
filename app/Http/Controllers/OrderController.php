@@ -62,10 +62,12 @@ use App\Helpers\StripePayment;
 use App\Helpers\RazorpaySdk;
 use App\Helpers\NetworkPayment;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use App\Helpers\MShastra;
+use App\Mail\PaymentLinkEmail;
+use Illuminate\Support\Facades\Mail;
 
 class OrderController extends ApiBaseController
 {
-
     public function sellingPackage(Request $request)
     {
         Log::info("Selling Package");
@@ -75,9 +77,8 @@ class OrderController extends ApiBaseController
             'user_id' => 'required|exists:users,id',
             'package_id' => 'required|exists:cakes,id',
             'user_address_id' => 'required|exists:user_addresses,id',
-            // 'discount' => 'nullable|numeric|min:0',
-            // 'vat_percentage' => 'nullable|numeric|min:0',
-            // 'send_via' => 'required|in:email,sms'
+            'payment_option' => 'required|in:cod,online-payment',
+            'send_via' => 'nullable|in:email,sms', // Optional, defaults to 'sms'
         ]);
     
         if ($validator->fails()) {
@@ -88,6 +89,10 @@ class OrderController extends ApiBaseController
         try {
             $payment_option = $request->payment_option;
             $customer = User::find($request->user_id);
+            if (!$customer) {
+                Log::error("Customer not found for user_id: " . $request->user_id);
+                return response()->json(['error' => 'Customer not found.'], 404);
+            }
     
             $store = Branch::with(['city', 'city.country'])->find($request->store);
             $default_address = user_address::with('country')->where('id', $request->user_address_id)->first();
@@ -101,11 +106,6 @@ class OrderController extends ApiBaseController
             }
     
             // Calculate total amount
-            // $discount = $request->discount ?? 0;
-            // $vatPercentage = $request->vat_percentage ?? 0;
-            // $vatAmount = ($package->price * $vatPercentage) / 100;
-            // $totalAmount = $package->price;
-    
             $dt = Carbon::now();
             $date_of_purchase = $dt->toDateString();
             $current_timestamp = Carbon::now()->timestamp;
@@ -159,39 +159,114 @@ class OrderController extends ApiBaseController
             }
     
             DB::commit();
-            if (isset($order)) {
+    
             if ($payment_option == "cod") {
                 return $this->sendOk($order, 'Order Added Successfully', '301');
-            }  else if ($payment_option == "online-payment") {
-                return $this->sendOk($order, 'asasasully', '301');
+            } elseif ($payment_option == "online-payment") {
+                $send_via = $request->input('send_via', 'sms'); // Default to 'sms' if not provided
+                log::info("aslam",[$send_via]);
+                return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
             }
-        }
-    
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error("Error in sellingPackage: " . $e->getMessage());
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }
-    private function generatePaymentLink($orderId, $totalAmount)
+    
+    private function handleOnlinePayment($payment_option, $store, $customer, $order, $send_via = 'sms')
     {
-        // Integrate with MyFatoorah to generate payment link
-        $myFatoorah = new MyFatoorahService();
-        $paymentLink = $myFatoorah->generatePaymentLink($orderId, $totalAmount);
-
-        return $paymentLink;
-    }
-
-    private function sendPaymentLink($customer, $paymentLink, $sendVia)
-    {
-        if ($sendVia === 'email') {
-            // Send email
-            Mail::to($customer->email)->send(new PaymentLinkMail($paymentLink));
-        } else {
-            // Send SMS
-            $smsService = new SMSService();
-            $smsService->sendSMS($customer->phone, "Your payment link: $paymentLink");
+        if ($payment_option == "online-payment" && $store->payment_gateway_id == 8) {
+            $paymentLink = $this->generatePaymentLink($order);
+    
+            if ($send_via == 'email') {
+                $this->sendPaymentLinkViaEmail($customer, $paymentLink);
+            } elseif ($send_via == 'sms') {
+                $this->sendPaymentLinkViaSms($customer, $paymentLink);
+            } else {
+                Log::error("Invalid send_via option: {$send_via}");
+                throw new \Exception("Invalid send_via option. Use 'email' or 'sms'.");
+            }
+    
+            $this->logPaymentLink($paymentLink);
+            return $this->sendPaymentPendingResponse($paymentLink);
         }
+    }
+    
+    private function generatePaymentLink($order)
+    {
+        return env("APP_URL", 'https://default-url.com') . 'myfatoorah?order_id=' . $order->id;
+    }
+    
+    private function sendPaymentLinkViaSms($customer, $paymentLink)
+    {
+        $customerName = optional($customer->userprofile)->name ?? 'Customer';
+        $smsMessage = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}";
+    
+        $countryCode = optional($customer->countrycode)->country_code ?? '';
+        $mobile = $customer->mobileno ?? '';
+    
+        Log::info('Sending SMS to customer', ['mobile' => $mobile, 'countryCode' => $countryCode, 'customerName' => $customerName]);
+        Log::info('SMS Message', ['message' => $smsMessage]);
+    
+        $mshastra = new MShastra();
+        $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $smsMessage, 0);
+    
+        $this->logSmsResponse($smsResponse, $mobile);
+    }
+    
+    private function sendPaymentLinkViaEmail($customer, $paymentLink)
+    {
+        $customerEmail = $customer->email ?? '';
+        $customerName = optional($customer->userprofile)->name ?? 'Customer';
+    
+        if (empty($customerEmail)) {
+            Log::error("Customer email is missing. Cannot send payment link via email.");
+            throw new \Exception("Customer email is missing.");
+        }
+    
+        $Subject = "Complete Your Payment";
+        $message = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}";
+    
+        Log::info('Sending email to customer', ['email' => $customerEmail, 'customerName' => $customerName]);
+        Log::info('Email Body', ['body' => $message]);
+    
+        // Use your email service to send the email
+        $emailSent = Mail::to($customerEmail)->send(new PaymentLinkEmail($customerEmail, $message));
+    
+        if ($emailSent) {
+            Log::info("Email sent successfully to {$customerEmail}");
+        } else {
+            Log::error("Failed to send email to {$customerEmail}");
+        }
+    }
+    
+    private function logSmsResponse($smsResponse, $mobile)
+    {
+        if (isset($smsResponse['sms']['err'])) {
+            if (empty($smsResponse['sms']['err'])) {
+                Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+            } else {
+                Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+            }
+        } else {
+            Log::error("Invalid SMS response format for {$mobile}", $smsResponse);
+        }
+    }
+    
+    private function logPaymentLink($paymentLink)
+    {
+        Log::info('OrderStoreController - payment URL myfatoorah', ['url' => $paymentLink]);
+    }
+    
+    private function sendPaymentPendingResponse($paymentLink)
+    {
+        return $this->sendStatus(
+            'pending',
+            $paymentLink,
+            'Order Added Successfully, Payment pending',
+            '308'
+        );
     }
 
     public function downloadExcel(Request $request,$date_check)
