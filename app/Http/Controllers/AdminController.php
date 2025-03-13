@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 use Hash;
 use App\Admin;
+use App\Usermanagment;
 use Auth;
 use Illuminate\Http\Request;
 use App\Country_code;
@@ -82,7 +83,7 @@ class AdminController extends ApiBaseController
              return  $this->sendError('Validation Failed',$validator->messages());
 
 		 }
-		 $user = User::where('mobileno', $mobileno)->where('password',$password)->first();
+		 $user = User::where('mobileno', $mobileno)->where('password',$password)->where('role','role')->first();
 
 
 		 if(!$user){

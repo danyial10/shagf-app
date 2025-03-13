@@ -168,50 +168,60 @@ class BannerController extends ApiBaseController
         {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
-        $banner = new Banner;
-        $banner->type = $request->type;
-        // if ($request->has('image'))  {
-        //     $file = $request->file('image');
-        //     $fileName = time() . '.' . $file->getClientOriginalExtension();
-        //     $request->file('image')->storeAs("public/images/banners/", $fileName);
-        //     $banner->image = "images/banners/$fileName";
-        // }
-        $banner->image = "images/banners/" . $request->image;
-        $banner->status = $request->status;
-        $banner->layout = $request->layout;
-        $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
-        $banner->global_banner = $request->global_banner;
-        // $banner->from_date = $request->from_date;
-        // $banner->to_date = $request->to_date;
 
-        $banner->from_date = $request->from_date ?: now();  // Set current date-time if null
-        $banner->to_date = $request->to_date ?: now();
-        if($request->type=="food"){
-            $banner->destination_id = "0";
-            $banner->destination_type = "nil";
-        }else{
-            $banner->destination_type=$request->destination_type;
-                if($request->destination_type=="specific"){
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-                    $banner->destination_id = $request->destination_id;
-                }else if($request->destination_type=="category"){
-                  $banner->destination_id = $request->destination_id;
-                }else if($request->destination_type=="external"){
-                  $banner->destination_id = $request->destination_id;
-                }
-                else{
-                    $banner->destination_id = "0";
-                }
+        if($loginuser->type== 1)
+        {
+            $banner = new Banner;
+            $banner->type = $request->type;
+            // if ($request->has('image'))  {
+            //     $file = $request->file('image');
+            //     $fileName = time() . '.' . $file->getClientOriginalExtension();
+            //     $request->file('image')->storeAs("public/images/banners/", $fileName);
+            //     $banner->image = "images/banners/$fileName";
+            // }
+            $banner->image = "images/banners/" . $request->image;
+            $banner->status = $request->status;
+            $banner->layout = $request->layout;
+            $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
+            $banner->global_banner = $request->global_banner;
+            // $banner->from_date = $request->from_date;
+            // $banner->to_date = $request->to_date;
+
+            $banner->from_date = $request->from_date ?: now();  // Set current date-time if null
+            $banner->to_date = $request->to_date ?: now();
+            if($request->type=="food"){
+                $banner->destination_id = "0";
+                $banner->destination_type = "nil";
+            }else{
+                $banner->destination_type=$request->destination_type;
+                    if($request->destination_type=="specific"){
+
+                        $banner->destination_id = $request->destination_id;
+                    }else if($request->destination_type=="category"){
+                      $banner->destination_id = $request->destination_id;
+                    }else if($request->destination_type=="external"){
+                      $banner->destination_id = $request->destination_id;
+                    }
+                    else{
+                        $banner->destination_id = "0";
+                    }
+            }
+            $saved = $banner->save();
+
+
+
+            if ($saved) {
+                return  $this->sendOk($banner,'banner Added Successfully','304');
+            }
+
+           return  $this->sendNotOk('We Cannot Process Your Request','308');
         }
-        $saved = $banner->save();
-
-
-
-        if ($saved) {
-            return  $this->sendOk($banner,'banner Added Successfully','304');
+        else
+        {
+            return  $this->sendNotOk('Unauthorized User','309'); 
         }
-
-       return  $this->sendNotOk('We Cannot Process Your Request','308');
 
     }
 

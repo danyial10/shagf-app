@@ -394,74 +394,84 @@ class ServiceProviderController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
 
-        $service_provider = new User();
-        $service_provider->mobileno = $request->get('mobileno');
-        $service_provider->email = $request->get('email');
-        $service_provider->country_code_id = $request->get('country_code_id');
-        $service_provider->type = 7;
-        $service_provider->password = bcrypt(md5($request->password));
-        $service_provider->status = 'active';
-        $service_provider->save();
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-        $service_provider->serviceProviderProfile()->create([
-            'name' => $request->get('name'),
-            'name_ar' => $request->get('name_ar'),
-            'email' => $request->get('email'),
-            'designation' => '',
-            'description' => $request->get('description'),
-            'type' => $request->get('type'),
-            'gender' => $request->get('gender'),
-            'photo' => $request->get('image'),
-            'govt_id' => $request->get('govt_id'),
-            'dob' => $request->get('dob'),
-            'country_code_id' => $request->get('nationality_id'),
-            'address' => $request->get('address'),
-            'category' => $request->get('category'),
-            'latitude' => $request->get('latitude'),
-            'longitude' => $request->get('longitude'),
-            'capacity' => $request->get('capacity'),
-            'radius' => $request->get('radius'),
-            'min_age' => $request->get('min_age'),
-            'max_age' => $request->get('max_age'),
-            'allow_free_session' => "active",
-        ]);
+        if($loginuser->type== 1)
+        {
 
-        $quickBloxActive = SettingsModule::query()
-            ->where('name', 'quickblox')
-            ->where('status', 'active')->first();
+            $service_provider = new User();
+            $service_provider->mobileno = $request->get('mobileno');
+            $service_provider->email = $request->get('email');
+            $service_provider->country_code_id = $request->get('country_code_id');
+            $service_provider->type = 7;
+            $service_provider->password = bcrypt(md5($request->password));
+            $service_provider->status = 'active';
+            $service_provider->save();
 
-        if ($quickBloxActive) {
-            try {
-                $data = (new QuickBlox())->createUser($service_provider);
-                $qbloxId = $data['user_response']['user']['id'] ?? null;
+            $service_provider->serviceProviderProfile()->create([
+                'name' => $request->get('name'),
+                'name_ar' => $request->get('name_ar'),
+                'email' => $request->get('email'),
+                'designation' => '',
+                'description' => $request->get('description'),
+                'type' => $request->get('type'),
+                'gender' => $request->get('gender'),
+                'photo' => $request->get('image'),
+                'govt_id' => $request->get('govt_id'),
+                'dob' => $request->get('dob'),
+                'country_code_id' => $request->get('nationality_id'),
+                'address' => $request->get('address'),
+                'category' => $request->get('category'),
+                'latitude' => $request->get('latitude'),
+                'longitude' => $request->get('longitude'),
+                'capacity' => $request->get('capacity'),
+                'radius' => $request->get('radius'),
+                'min_age' => $request->get('min_age'),
+                'max_age' => $request->get('max_age'),
+                'allow_free_session' => "active",
+            ]);
 
-                $service_provider->userExternals()->create([
-                    "uuid" => $qbloxId,
-                    "vendor" => "qblox",
-                ]);
+            $quickBloxActive = SettingsModule::query()
+                ->where('name', 'quickblox')
+                ->where('status', 'active')->first();
 
-            } catch (\Exception $e) {
-                Log::info("quickblox error" . $e->getMessage(), [$e]);
-                logger()->error($e->getMessage(), ["exception" => $e]);
+            if ($quickBloxActive) {
+                try {
+                    $data = (new QuickBlox())->createUser($service_provider);
+                    $qbloxId = $data['user_response']['user']['id'] ?? null;
+
+                    $service_provider->userExternals()->create([
+                        "uuid" => $qbloxId,
+                        "vendor" => "qblox",
+                    ]);
+
+                } catch (\Exception $e) {
+                    Log::info("quickblox error" . $e->getMessage(), [$e]);
+                    logger()->error($e->getMessage(), ["exception" => $e]);
+                }
             }
-        }
 
-        // Add goals for the service provider
-        $goals = $request->get('goals'); // Get goals from request
-        if (is_array($goals)) {
-            foreach ($goals as $goal) {
-                $userGoal = new ServiceProviderGoal();
-                $userGoal->goal_id = $goal;
-                $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
-                $userGoal->save();
+            // Add goals for the service provider
+            $goals = $request->get('goals'); // Get goals from request
+            if (is_array($goals)) {
+                foreach ($goals as $goal) {
+                    $userGoal = new ServiceProviderGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
+                    $userGoal->save();
+                }
             }
-        }
 
-        if (!$service_provider) {
-            return $this->sendNotOk('Service Provider not stored', '305');
-        }
+            if (!$service_provider) {
+                return $this->sendNotOk('Service Provider not stored', '305');
+            }
 
-        return $this->sendOk($service_provider, 'Service Provider stored successfully', '304');
+            return $this->sendOk($service_provider, 'Service Provider stored successfully', '304');
+        }
+        else
+        {
+            return  $this->sendNotOk('Unauthorized User','309');  
+        }
     }
 
 

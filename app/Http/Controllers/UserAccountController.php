@@ -1222,47 +1222,56 @@ class UserAccountController extends ApiBaseController
             }
         }
 
-        // Proceed to add the user if no match is found
-        $user = new User();
-        $user->email = $request->email;
-        $user->status = $request->status;
-        $user->mobileno = $request->mobileno;
-        $user->registration_step = 4;
-        $user->type = 6;
-        $user->password = bcrypt(md5($request->password));
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-        $country_code = $request->country_code_id;
-        $country_codes_details = Country_code::find($country_code);
-        $user->countrycode()->associate($country_codes_details);
+        if($loginuser->type== 1)
+        {
+            // Proceed to add the user if no match is found
+            $user = new User();
+            $user->email = $request->email;
+            $user->status = $request->status;
+            $user->mobileno = $request->mobileno;
+            $user->registration_step = 4;
+            $user->type = 6;
+            $user->password = bcrypt(md5($request->password));
 
-        $user->save();
+            $country_code = $request->country_code_id;
+            $country_codes_details = Country_code::find($country_code);
+            $user->countrycode()->associate($country_codes_details);
 
-        // Create User Profile
-        $userProfile = new User_profile();
-        $userProfile->user_id = $user->id;
-        $userProfile->name = $request->name;
-        $userProfile->email = $user->email;
-        $userProfile->language = $request->language ?? 'en';
-        $userProfile->dob = $request->dob;
-        $userProfile->loyality_card = $request->loyality_card;
-        $userProfile->map_link = $request->map_link;
-        $userProfile->address = $request->address;
-        $userProfile->gender = $request->gender;
-        $userProfile->referral_code = $this->generateRandomString(6);
-        $userProfile->save();
+            $user->save();
 
-        // Save goals
-        $goals = $request->goals;
-        if (is_array($goals)) {
-            foreach ($goals as $goal) {
-                $userGoal = new UserGoal();
-                $userGoal->goal_id = $goal;
-                $userGoal->user_id = $user->id;
-                $userGoal->save();
+            // Create User Profile
+            $userProfile = new User_profile();
+            $userProfile->user_id = $user->id;
+            $userProfile->name = $request->name;
+            $userProfile->email = $user->email;
+            $userProfile->language = $request->language ?? 'en';
+            $userProfile->dob = $request->dob;
+            $userProfile->loyality_card = $request->loyality_card;
+            $userProfile->map_link = $request->map_link;
+            $userProfile->address = $request->address;
+            $userProfile->gender = $request->gender;
+            $userProfile->referral_code = $this->generateRandomString(6);
+            $userProfile->save();
+
+            // Save goals
+            $goals = $request->goals;
+            if (is_array($goals)) {
+                foreach ($goals as $goal) {
+                    $userGoal = new UserGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->user_id = $user->id;
+                    $userGoal->save();
+                }
             }
-        }
 
-        return $this->sendResponse('Customer added successfully', 201);
+            return $this->sendResponse('Customer added successfully', 201);
+        }
+        else
+        {
+            return  $this->sendResponse('Unauthorized user','301');
+        }
     }
 
 
@@ -1297,7 +1306,6 @@ class UserAccountController extends ApiBaseController
         } 
 
         $loginuser = JWTAuth::parseToken()->authenticate();
-
         $user = User::find($id);
         if (!$user) {
             return  $this->sendNotOk('Invalid User id','301');
@@ -2948,19 +2956,6 @@ public function userArea($user_id){
 
     }
 
-    public function viewPermission1()
-    {   
-        $userPermissions = Userpermission::get();
-
-        // Decode the permission field for each record
-        $userPermissions->transform(function ($permission) {
-            $permission->permission = json_decode($permission->permission);
-            return $permission;
-        });
-
-        return $this->sendOk($userPermissions, 'Permissions fetched Successfully', '200');  
-    }
-
     public function viewPermission(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -2999,6 +2994,7 @@ public function userArea($user_id){
             'section'   => 'required|array', 
             'edit'      => 'required|array', 
             'view'      => 'required|array', 
+            'delete'      => 'required|array', 
             'user_type' => 'required|string', 
         ]);
 
@@ -3009,7 +3005,8 @@ public function userArea($user_id){
         foreach ($request->section as $index => $sectionName) {
             $permissionData = json_encode([
                 'view' => $request->view[$index] ?? false, 
-                'edit' => $request->edit[$index] ?? false
+                'edit' => $request->edit[$index] ?? false,
+                'delete' => $request->delete[$index] ?? false
             ]);
 
             // Check if the record exists
@@ -3036,30 +3033,144 @@ public function userArea($user_id){
 
     public function saveuser(Request $request)
     {
-         $validator = Validator::make($request->all(), [
-            'name'    => 'required|max:255|string', // Name is required
+        $validator = Validator::make($request->all(), [
+            'name'          => 'required|max:255|string',
+            'email'         => 'required|email|max:255',
+            'mobileno'      => 'required|max:15',
+            'password'      => 'required|min:6',
+            'country_code_id'      => 'required',
         ]);
 
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
 
+        $existingUser = User::where('email', $request->email)
+                            ->orWhere('mobileno', $request->mobileno)
+                            ->first();
+
+        if ($existingUser) {
+            return $this->sendError('User already exists with this email or mobile number', [], 400);
+        }
 
         // Proceed to add the user if no match is found
-        $user = new Usermanagment();
-        $user->name = $request->name;
+        $user = new User();
         $user->email = $request->email;
-        $user->dob = $request->dob;
         $user->mobileno = $request->mobileno;
         $user->country_code_id = $request->country_code_id;
-        $user->description = $request->description;
-        $user->user_type = $request->user_type;
-        $user->nationality = $request->nationality;
-        $user->gender = $request->gender;
+        $user->type = $request->type;
+        $user->role = "role";
         $user->status = $request->status;
-        $user->password = bcrypt($request->status);
+        $user->password = md5($request->password);
         $user->save();
+        $userProfile = new User_profile();
+        $userProfile->user_id = $user->id;
+        $userProfile->name = $request->name;
+        $userProfile->dob = $request->dob;
+        $userProfile->description = $request->description;
+        $userProfile->nationality = $request->nationality;
+        $userProfile->gender = $request->gender;
+        $userProfile->save();
+
         return $this->sendResponse('User added successfully', 200);
     }
+
+
+    public function viewuser()
+    {   
+        $userview = User::where('role', 'role')
+            ->select('id', 'email', 'mobileno', 'type', 'status','role') 
+            ->with(['userProfile' => function ($query) {
+                $query->select('user_id','name', 'dob', 'gender', 'description','nationality'); 
+            }])
+            ->get();
+
+        return $this->sendOk($userview, 'User fetched successfully', 200);  
+    }   
+
+
+    public function updateuser(Request $request, $id)
+    {           
+        $validator = Validator::make($request->all(), [
+            'name'          => 'required|max:255|string',
+            'email'         => 'required|email|max:255',
+            'mobileno'      => 'required|max:15',
+            'password'      => 'required|min:6',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        } 
+
+        $user = User::find($id);
+
+        if (!$user) {
+            return $this->sendNotOk('Invalid User ID', 301);
+        }
+
+        // Update user table fields
+        if(isset($request->email))
+        {
+            $user->email = $request->email;
+        }
+
+        if(isset($request->mobileno))
+        {
+            $user->mobileno = $request->mobileno;
+        }
+
+        if(isset($request->country_code_id))
+        {
+            $user->country_code_id = $request->country_code_id;
+        }
+
+        if(isset($request->password))
+        {
+            $user->password = md5($request->password);
+        }
+
+        if(isset($request->status))
+        {
+            $user->status = $request->status;
+        }
+
+        if(isset($request->type))
+        {
+            $user->type = $request->type;
+        }
+
+        $user->role = "role";
+
+
+        $user->save();
+
+        $userProfile = User_profile::where('user_id',$user->id)->first();
+
+        if(isset($request->name))
+        {
+            $userProfile->name = $request->name;
+        }
+        if(isset($request->dob))
+        {
+            $userProfile->dob = $request->dob;
+        }
+        if(isset($request->gender))
+        {
+            $userProfile->gender = $request->gender;
+        }
+        if(isset($request->nationality))
+        {
+            $userProfile->nationality = $request->nationality;
+        }
+        if(isset($request->description))
+        {
+            $userProfile->description = $request->description;
+        }
+
+        $userProfile->save();
+
+        return $this->sendResponse('User details updated successfully', 200);
+    }
+
 
 }

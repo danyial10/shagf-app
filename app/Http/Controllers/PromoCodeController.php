@@ -120,47 +120,57 @@ class PromoCodeController extends ApiBaseController
         // Retrieve the current maximum ID and increment by 1
         $newId = PromoCode::max('id') + 1;
 
-        $promocode = new PromoCode;
-        $promocode->id = $newId;  // Manually assign the new ID
-        $promocode->code = $request->code;
-        $promocode->status = $request->status;
-        $promocode->type = $request->type;
-        $promocode->value = $request->value;
-        $promocode->valid_from = date('y-m-d', strtotime($request->valid_from));
-        $promocode->valid_to = date('y-m-d', strtotime($request->valid_to));
-        $promocode->no_of_times = $request->no_of_times;
-        $promocode->minimum_order_amount = $request->minimum_order_amount;
-        $promocode->note1 = $request->note1;
-        $promocode->maximum_discount_amount = $request->maximum_discount_amount;
-        $promocode->first_time_user = $request->first_time_user ? $request->first_time_user : "NO";
-        $promocode->featured = $request->featured ? $request->featured : 'no';
-        $promocode->pdf_file1 = "promocodepdf/" . $request->pdf_file1;
-        
-        if ($promocode->save()) {
-            $promoCodeId = $newId;
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-            // Sync product associations in 'cakepromocodeproduct' table
-            if (isset($request->product_id) && is_array($request->product_id)) {
-                 $cakeIds = $request->product_id;
-                
-                // Insert new associations
-                $data = [];
-                foreach ($cakeIds as $cake_id) {
-                    $data[] = [
-                        'promo_code_id' => $promoCodeId,  // Correctly insert the promo_code_id
-                        'cake_id' => $cake_id
-                    ];
+        if($loginuser->type== 1)
+        {
+
+            $promocode = new PromoCode;
+            $promocode->id = $newId;  // Manually assign the new ID
+            $promocode->code = $request->code;
+            $promocode->status = $request->status;
+            $promocode->type = $request->type;
+            $promocode->value = $request->value;
+            $promocode->valid_from = date('y-m-d', strtotime($request->valid_from));
+            $promocode->valid_to = date('y-m-d', strtotime($request->valid_to));
+            $promocode->no_of_times = $request->no_of_times;
+            $promocode->minimum_order_amount = $request->minimum_order_amount;
+            $promocode->note1 = $request->note1;
+            $promocode->maximum_discount_amount = $request->maximum_discount_amount;
+            $promocode->first_time_user = $request->first_time_user ? $request->first_time_user : "NO";
+            $promocode->featured = $request->featured ? $request->featured : 'no';
+            $promocode->pdf_file1 = "promocodepdf/" . $request->pdf_file1;
+            
+            if ($promocode->save()) {
+                $promoCodeId = $newId;
+
+                // Sync product associations in 'cakepromocodeproduct' table
+                if (isset($request->product_id) && is_array($request->product_id)) {
+                     $cakeIds = $request->product_id;
+                    
+                    // Insert new associations
+                    $data = [];
+                    foreach ($cakeIds as $cake_id) {
+                        $data[] = [
+                            'promo_code_id' => $promoCodeId,  // Correctly insert the promo_code_id
+                            'cake_id' => $cake_id
+                        ];
+                    }
+
+                    // Insert the associations into the 'cakepromocodeproduct' table
+                    DB::table('cakepromocodeproduct')->insert($data);
                 }
 
-                // Insert the associations into the 'cakepromocodeproduct' table
-                DB::table('cakepromocodeproduct')->insert($data);
+                // Load related products and return success response
+                return $this->sendOk($promocode, 'Promocode added Successfully', '304');
             }
 
-            // Load related products and return success response
-            return $this->sendOk($promocode, 'Promocode added Successfully', '304');
+            return $this->sendNotOk('Failed to add Promocode', '400');
         }
-
-        return $this->sendNotOk('Failed to add Promocode', '400');
+        else
+        {
+            return  $this->sendNotOk('Unauthorized User','309');  
+        }
     }
 
     /**
