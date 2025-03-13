@@ -565,6 +565,10 @@ class ServiceProviderSlotController extends ApiBaseController
             'date' => 'required|date|after:' . Carbon::now(),
             'time' => 'required'
         ]);
+
+        $user = JWTAuth::parseToken()->authenticate();
+
+        $lang = $user->userprofile->language;
  
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
@@ -619,7 +623,10 @@ class ServiceProviderSlotController extends ApiBaseController
 
         // Check if reschedule is within 12 hours
         if ($timeDifference < 12) {
-            return $this->sendError('Reschedule not allowed within 12 hours of the session.');
+
+            $reschedule = $this->getTranslations($page_id = 'page43', $label = 'reschedule', $lang);
+            return  $this->sendNotOk($reschedule, '204');
+            // return $this->sendError('Reschedule not allowed within 12 hours of the session.');
         }
 
 
