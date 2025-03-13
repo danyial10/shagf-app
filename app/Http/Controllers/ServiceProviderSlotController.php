@@ -4157,9 +4157,12 @@ class ServiceProviderSlotController extends ApiBaseController
         $validator = Validator::make($request->all(), [
             'session_id' => 'required|integer',
             'trainer_id' => 'required|integer',
-            'date' => 'required|date|after:' . Carbon::now(),
+            // 'date' => 'required|date|after:' . Carbon::now(),
+            'date' => 'required|date',
             'time' => 'required'
         ]);
+
+        
  
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
