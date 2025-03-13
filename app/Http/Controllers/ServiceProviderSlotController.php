@@ -616,9 +616,9 @@ class ServiceProviderSlotController extends ApiBaseController
         $timeDifference = $currentTime->diffInHours($sessionTime);
 
 
-        // Check if reschedule is within 24 hours
-        if ($timeDifference < 24) {
-            return $this->sendError('Reschedule not allowed within 24 hours of the session.');
+        // Check if reschedule is within 12 hours
+        if ($timeDifference < 12) {
+            return $this->sendError('Reschedule not allowed within 12 hours of the session.');
         }
 
 
