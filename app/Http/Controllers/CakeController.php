@@ -16,7 +16,7 @@ use App\UploadedProduct;
 use App\FavoriteProduct;
 use App\Branch;
 use App\ProductStore;
-
+use App\CakeSessionGoal;
 use Carbon\Carbon;
 use Excel;
 use DB;
@@ -1803,7 +1803,7 @@ class CakeController extends ApiBaseController
         return $this->sendNotOk('We Cannot Process Your Request', '308');
     }
   
-    public function addNewProductPackagecustomer(Request $request)
+    public function addNewProductPackagecustomer1(Request $request)
     {
         
          // Log::Debug( $request);
@@ -1828,7 +1828,6 @@ class CakeController extends ApiBaseController
             'type' => 'required',
             'image' => ['required', 'regex:/\.(jpg|jpeg|png|gif)(?:[\?\#].*)?$/i'],
             'description' => 'required',
-            'is_popular' => 'required|in:yes,no',
             'status' => 'required|in:active,inactive',
             //  'price'        => 'required',
 
@@ -1839,195 +1838,140 @@ class CakeController extends ApiBaseController
             'product_addons.*.price' => 'required',
             'product_items.*.item' => 'required',
             'product_items.*.qty' => 'required',
-            'available_days' => 'required',
-
-            "product_addons" => "required_if:type,==,Single",
 
         ], $messages);
 
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
+
+        $user = JWTAuth::parseToken()->authenticate();
         $request->price = 0;
         $request->brand_id = 1;
-        //     $cake_attributes = $request->cake_attributes;
-        //     $id = $request->cake_category_id;
-        //     $cake = new Cake;
-        //     $cake->title = $request->title;
-        //     $cake->image = $request->image;
-        //     $cake->description = $request->description;
-        //     $cake->ingredients = $request->ingredients;
-        //     $cake->status = $request->status;
-
-        //     $cake_category = Cake_category::find($id);
-        //     if(!$cake_category){
-        //         return  $this->sendNotOk('Invalid category','301');
-        //     }
-        //     $saved_cake = $cake_category->cakes()->save($cake);
-        //     if( !$saved_cake){
-        //         return  $this->sendNotOk('We Cannot Process Your Request','308');
-        //     }
-        //     foreach($cake_attributes as $Key=>$value){
-        //         $cake_attribute = new Cake_attribute;
-
-        //         $cake_attribute->qty = $value['qty']." ".$value['unit'];
-
-        //         $cake_attribute->price = $value['price'];
-        //        $saved =  $saved_cake->cake_attributes()->save($cake_attribute);
-        //     }
-
-        //     if ($saved) {
-        //         return  $this->sendOk($cake,'Cake Added Successfully','304');
-        //     }
-
-        //    return  $this->sendNotOk('We Cannot Process Your Request','308');
-
         $slugexist= Cake::select('id')->where('slug','=',$request->slug)->count();
         if($slugexist>0)
         {
            return  $this->sendNotOk('Slug Already exist', '308');
         }
         
-        $country_code_id = $request->country_code_id ? $request->country_code_id : 0;
-
         $package = new Cake;
+        $package->user_id = $user->id;
         $package->title = $request->title;
         $package->title_ar = $request->title_ar;
         $package->slug = $request->slug;
-        // if ($request->has('image'))  {
-        //     $file = $request->file('image');
-        //     $fileName = time() . '.' . $file->getClientOriginalExtension();
-        //     $request->file('image')->storeAs("public/images/cakes/", $fileName);
-        //     $package->image = "images/cakes/$fileName";
-        // }
         $package->image = "images/cakes/" . $request->image;
         $package->description = $request->description;
         $package->description_ar = $request->description_ar;
         $package->status = $request->status;
-        $package->code = $request->code;
         $package->type = $request->type;
-        $package->available_from = $request->available_from;
-        $package->available_to = $request->available_to;
-        $package->from_time = $request->opening_time;
-        $package->to_time = $request->closing_time;
-        $package->from_time_section = $request->opening_time_section;
-        $package->to_time_section = $request->closing_time_section;
-        $package->is_popular = $request->is_popular;
         $package->price = $request->price;
-        $package->cake_category_id = 0;
         $package->brand_id = $request->brand_id;
-        $package->country_code_id = $country_code_id;
         $package->global_menu = $request->global_menu;
         $package->sessions = $request->sessions;
         $package->validity_days = $request->validity_days;
         $package->buddies = $request->buddies;
+        $package->goal = json_encode($request->goal);
         $package->weight = $request->weight ? $request->weight : 0;
         $package->gender = $request->gender ? $request->gender : 'male';
         
         $packageSaved = $package->save();
         if ($packageSaved) {
-
-            if (isset($request->available_days)) {
-                $package->available()->attach($request->available_days);
-            }
-
-            if (isset($request->category_id)) {
-                $categories[] = $request->category_id;
-                $package->categories()->attach($categories);
-            }
-        }
-        if ($packageSaved) {
-            if ($request->type == "Single") {
-                $commonItem = new CommonItem;
-                $commonItem->title = $request->title;
-                if ($package->image) {
-                    $commonItem->image = $package->image;
-                    $commonItem->country_code_id = $country_code_id;
-                }
-                if ($commonItem->save()) {
-                    $productItem = new ProductItem;
-                    $productItem->item_id = $commonItem->id;
-                    $productItem->qty = 1;
-                    $savedProductItem = $package->item_list()->save($productItem);
-                }
-            } else {
-                if ($request->product_items) {
-                    foreach ($request->product_items as $product_item) {
-                        $productItem = new ProductItem;
-                        $productItem->item_id = $product_item['item']['id'];
-                        //return $productItem->item_id;
-                        $productItem->qty = $product_item['qty'];
-                        $savedProductItem = $package->item_list()->save($productItem);
-                        if ($savedProductItem) {
-
-                            if (isset($product_item['attribute'])) {
-
-                                foreach ($product_item['attribute'] as $attribute) {
-                                    $productAttribute = new ProductItemAttribute;
-                                    $productAttribute->common_attribute_id = $attribute['id'];
-
-                                    $savedProductAttribute = $savedProductItem->item_attributes()->save($productAttribute);
-                                    foreach ($attribute['attribute_values'] as $attribute_value) {
-                                        $attributeValue = new ProductItemAttributeValue;
-                                        $attributeValue->common_value_id = $attribute_value['value']['id'];
-
-                                        $attributeValue->price = $attribute_value['price'];
-                                        $savedAttributeValue = $savedProductAttribute->attribute_values()->save($attributeValue);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if ($request->product_addons) {
-                foreach ($request->product_addons as $addon) {
-                    if (isset($addon['id'])) {
-                        $productAddon = new ProductAddon;
-                        $productAddon->common_addon_id = $addon['id'];
-                        $productAddon->price = $addon['price'];
-                        $productAddon->code = $addon['code'];
-                        $productAddon->mrp = $addon['mrp'];
-                        $productAddon->points = $addon['points'];
-                        $addonSaved = $package->addons()->save($productAddon);
-                    } else {
-                        $commonAddon = new CommonAddon;
-                        $commonAddon->title = $addon['title'];
-                        $commonAddon->status = 'active';
-                        $commonAddon->country_code_id = $country_code_id;
-                        if ($commonAddon->save()) {
-                            $productAddon = new ProductAddon;
-                            $productAddon->common_addon_id = $commonAddon->id;
-                            $productAddon->price = $addon['price'];
-                            $productAddon->code = $addon['code'];
-                            $productAddon->mrp = $addon['mrp'];
-                            $productAddon->points = $addon['points'];
-                            $addonSaved = $package->addons()->save($productAddon);
-                        }
-                    }
-                }
-            }
-
-            if (isset($request->imported_product)) {
-                $uploadedProduct = UploadedProduct::find($request->imported_product);
-                $uploadedProduct->status = "linked";
-                $uploadedProduct->save();
-            }
-            
-            ProductStore::updateOrCreate([
-                'branch_id' => 15,
-                'cake_id' => $package->id,
-            ],[
-                'branch_id' => 15,
-                'cake_id' => $package->id,
-                'status' => 'active'
-            ]);
+           
             return $this->sendOk($package, 'Pacakge added Successfully', '304');
         }
 
         return $this->sendNotOk('We Cannot Process Your Request', '308');
     }
+
+    public function addNewProductPackagecustomer(Request $request)
+{
+    $messages = [
+        'product_items.min' => 'The Qty and Price Field is required.',
+        'product_items.required' => 'Please add at least one item.',
+        'product_items.*.qty.required' => 'The Price Field is required.',
+        'product_items.*.item.required' => 'Select an Item.',
+        'image.required' => 'Please upload an Image',
+        'category_id.required' => 'The Food Category Field is required.',
+        'available_days.required' => 'Please select available Weekdays',
+        'product_addons.required_if' => 'Please select product options',
+        'sub_categories.required' => 'Please select at least one Category',
+    ];
+
+    $validator = Validator::make($request->all(), [
+        'title' => 'required|max:255|string',
+        'slug' => 'required|max:255|string',
+        'type' => 'required',
+        'image' => ['required', 'regex:/\.(jpg|jpeg|png|gif)(?:[\?\#].*)?$/i'],
+        'description' => 'required',
+        'status' => 'required|in:active,inactive',
+        'product_addons.*.price' => 'required',
+        'product_items.*.item' => 'required',
+        'product_items.*.qty' => 'required',
+        'sessions' => 'required|integer|min:1', 
+        'goal' => 'required|array|min:1', 
+    ], $messages);
+
+    if ($validator->fails()) {
+        return $this->sendError('Validation Failed', $validator->messages());
+    }
+
+    $user = JWTAuth::parseToken()->authenticate();
+    $request->price = 0;
+    $request->brand_id = 1;
+
+    $slugexist = Cake::where('slug', $request->slug)->exists();
+    if ($slugexist) {
+        return $this->sendNotOk('Slug Already exists', '308');
+    }
+
+    DB::beginTransaction();
+    try {
+        $package = new Cake;
+        $package->user_id = $user->id;
+        $package->title = $request->title;
+        $package->slug = $request->slug;
+        $package->image = "images/cakes/" . $request->image;
+        $package->description = $request->description;
+        $package->status = $request->status;
+        $package->type = $request->type;
+        $package->price = $request->price;
+        $package->brand_id = $request->brand_id;
+        $package->sessions = $request->sessions;
+        $package->goal = json_encode($request->goal);
+        
+        if (!$package->save()) {
+            throw new \Exception("Package creation failed");
+        }
+
+        // Distribute Goals Across Sessions
+        $sessionsCount = $request->sessions;
+        $goals = $request->goal;
+        $goalCount = count($goals);
+
+        $goalIndex = 0;
+        for ($i = 1; $i <= $sessionsCount; $i++) {
+            $sessionGoal = new CakeSessionGoal();
+            $sessionGoal->cake_id = $package->id;
+            $sessionGoal->session_number = $i;
+            $sessionGoal->goal = $goals[$goalIndex];
+
+            if (!$sessionGoal->save()) {
+                throw new \Exception("Session goal saving failed");
+            }
+
+            // Move to the next goal, loop back if needed
+            $goalIndex = ($goalIndex + 1) % $goalCount;
+        }
+
+        DB::commit();
+        return $this->sendOk($package, 'Package added Successfully', '304');
+
+    } catch (\Exception $e) {
+        DB::rollBack();
+        return $this->sendNotOk($e->getMessage(), '308');
+    }
+}
+
 
     public function uploadCsv2(Request $request)
     {
