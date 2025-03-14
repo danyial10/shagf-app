@@ -173,7 +173,7 @@ class PromoCodeController extends ApiBaseController
     {
         $query = PromoCode::query();
         if (isset($request->search_by_promo_code)) {
-            $query->where('code', 'LIKE', "%{$request->promo_code}%");
+            $query->where('code', 'LIKE', "%{$request->search_by_promo_code}%");
         }
         if (isset($request->sort_by_promo_code)) {
             if ($request->sort_by_promo_code === 'sort_asc') {
@@ -191,7 +191,7 @@ class PromoCodeController extends ApiBaseController
         }
         if(isset($request->search_by_created_on_date))
         {
-            $query->where('created_at', $request->search_by_created_on_date);
+            $query->whereDate('created_at', $request->search_by_created_on_date);
         }
         if (isset($request->sort_by_created_on_date)) {
             if ($request->sort_by_created_on_date === 'sort_asc') {
@@ -635,6 +635,7 @@ class PromoCodeController extends ApiBaseController
         }
 
         $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
 
         // Check if the cart contains the product with cake_id 384
         $cartProductIds = CartNew::where('user_id', $user->id)->pluck('cake_id')->toArray();
@@ -669,30 +670,40 @@ class PromoCodeController extends ApiBaseController
 
         // this code is for multiple products
         if (!$promocode->product_id) {
+            // Get all cake_ids associated with the promo code
             $promoProductIds = Cakepromocodeproduct::where('promo_code_id', $promocode->id)
                 ->pluck('cake_id')
                 ->toArray();
-
+        
             if ($promoProductIds) {
-                // Get all cake IDs from the user's cart
+                // Get all cake_ids in the user's cart
                 $cartProductIds = CartNew::where('user_id', $user->id)
                     ->pluck('cake_id')
                     ->toArray();
 
-                // Check if any product in the cart matches the promo code products
-                $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
-                if (!empty($matchedProductIds)) {
+                    $noMatch = empty(array_intersect($cartProductIds, $promoProductIds));
+
+                    if ($noMatch) {
+                        $invalidPromoCodeMessage = $this->getTranslations($page_id = 'page43', $label = 'bsuccess14', $lang);
+                        return  $this->sendNotOk($invalidPromoCodeMessage, '304');
+                    }
+        
+                // Check if ALL cake_ids in the cart exist in the promoProductIds array
+                $allMatched = empty(array_diff($cartProductIds, $promoProductIds));
+        
+                if ($allMatched) {
                     $cartGroup = CartGroup::where('user_id', $user->id)->first();
                     if ($cartGroup) {
                         $cartGroup->promo_code_id = $promocode->id;
-                        $cartGroup->cake_id = reset($matchedProductIds);
+                        $cartGroup->cake_id = reset($cartProductIds);
                         $cartGroup->save();
                     }
+                } else {
+                    $couponCodeMessage = $this->getTranslations($page_id = 'page43', $label = 'notValid', $lang);
+                    return  $this->sendNotOk($couponCodeMessage, '304');
                 }
-
-                if (empty($matchedProductIds)) {
-                    return $this->sendNotOk('Invalid promo code', '304');
-                }
+            } else {
+                return $this->sendNotOk('Invalid promo code', '304');
             }
         }
         // this code is for multiple products

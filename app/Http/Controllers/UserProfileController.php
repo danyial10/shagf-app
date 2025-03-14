@@ -62,13 +62,21 @@ class UserProfileController extends OtpLogController
         ])
         ->where('id', $userid)
         ->where('status', 'active')
-        ->first(); // Using `first()` to return a single user instead of a collection
+        ->get(); // Using `first()` to return a single user instead of a collection
 
         if (!$userdetails) {
             return $this->sendNotOk('Please logout and login again', '302');
         }
 
         return $this->sendOk($userdetails->toArray(), 'User profile retrieved successfully.', '301');
+        // return response()->json([
+        //     "status" => "ok",
+        //     "statuscode" => "301",
+        //     "message" => "User profile retrieved successfully.",
+        //     "data" => [
+        //         $userdetails->toArray() // Wrap inside an array
+        //     ]
+        // ]);
     }
 
 

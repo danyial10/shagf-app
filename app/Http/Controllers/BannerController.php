@@ -7,6 +7,7 @@ use Validator;
 use App\Banner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use DB;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 class BannerController extends ApiBaseController
 {
@@ -181,6 +182,7 @@ class BannerController extends ApiBaseController
         $banner->layout = $request->layout;
         $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
         $banner->global_banner = $request->global_banner;
+        $banner->always = $request->always;
         // $banner->from_date = $request->from_date;
         // $banner->to_date = $request->to_date;
 
@@ -305,6 +307,10 @@ class BannerController extends ApiBaseController
         if(isset($request->to_date))
         {
             $banner->to_date = $request->to_date;
+        }
+        if(isset($request->always))
+        {
+            $banner->always = $request->always;
         }
         if(isset($request->country_code_id))
         {
@@ -449,15 +455,21 @@ class BannerController extends ApiBaseController
         return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
     }
 
+
+
     public function banners($type, $layout)
     {
-        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date')
+        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always')
             ->where('type', $type)
             ->where('layout', $layout)
             ->where('status', 'active')
             ->where(function ($query) {
-                $query->where('to_date', '>=', now()) 
-                      ->orWhereNull('to_date'); 
+                $query->where('always', 'inactive_time') // Show all banners when always is inactive
+                      ->orWhere(function ($q) {
+                          $q->where('always', 'active_time')
+                            ->where('from_date', '<=', now()) 
+                            ->whereRaw("DATE(to_date) >= ?", [now()->format('Y-m-d')]); // Compare only date, ignoring time
+                      });
             })
             ->get();
 
@@ -467,6 +479,7 @@ class BannerController extends ApiBaseController
 
         return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
     }
+
 
 
 }

@@ -39,18 +39,98 @@ class ServiceProviderSlotController extends ApiBaseController
         $this->distanceMatrixService = $distanceMatrixService;
     }
     
-    public function getSessions($order_id) {
+    public function getSessions1($order_id) {
+
+        $user = JWTAuth::parseToken()->authenticate();
+        $lang = $user->userprofile->language;
         $data = ServiceProviderSlot::where('order_id', $order_id)
-            ->where('status', '<>', 'free')
-            ->where('status', '<>', 'cancelled')
+            ->where('status', 'completed')
             ->get();
+
 
         if($data->isNotEmpty()) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
-            return $this->sendNotOk('No Session available', '302');
+
+            $sessionmesg = $this->getTranslations($page_id = 'page43', $label = 'sessionmesg', $lang);
+                return  $this->sendNotOk($sessionmesg, '204');
+
         }
     }
+
+    public function getSessions2($order_id) {
+        $user = JWTAuth::parseToken()->authenticate();
+        $lang = $user->userprofile->language;
+
+        // Check if the order exists
+        $order = Order::where('id', $order_id)->first();
+
+
+        // Check if a service provider is assigned in the Order table
+        if (empty($order->service_provider_id)) {
+            $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
+            return $this->sendNotOk($trainerNotAssignedMsg, '204');
+        }
+
+        // Fetch sessions excluding 'free' and 'cancelled' statuses
+        $data = ServiceProviderSlot::where('order_id', $order_id)
+            ->whereNotIn('status', ['free', 'cancelled'])
+            ->get();
+
+        if ($data->isNotEmpty()) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
+            return $this->sendNotOk($sessionmesg, '204');
+        }
+    }
+
+    public function getSessions(Request $request, $order_id) {
+        $user = JWTAuth::parseToken()->authenticate();
+        $lang = $user->userprofile->language;
+
+        // Get the 'alert' variable from the frontend request (default to 'inactive' if not provided)
+        $alert = $request->input('alert', 'inactive'); 
+
+        // Check if the order exists
+        $order = Order::where('id', $order_id)->first();
+
+        if (!$order) {
+            $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
+            return $this->sendNotOk($sessionmesg, '204');
+        }
+
+        // Show "Trainer Not Assigned" only if alert is "active" and service provider is missing
+        if ($alert === "active" && empty($order->service_provider_id)) {
+            $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
+            return $this->sendNotOk($trainerNotAssignedMsg, '204');
+        }
+
+        // Fetch sessions excluding 'free' and 'cancelled' statuses
+        $data = ServiceProviderSlot::where('order_id', $order_id)
+            ->whereNotIn('status', ['free', 'cancelled'])
+            ->get();
+
+        // If alert is "inactive", do NOT show the session message
+        if ($alert === "inactive") {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        }
+
+        // If no sessions exist, show session message
+        if ($data->isEmpty()) {
+            $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
+            return $this->sendNotOk($sessionmesg, '204');
+        }
+
+        return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+    }
+
+
+
+
+
+
+
     
     public function getSessionDetails($session_id) {
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'userAddress',  'order.orderitems.product','serviceProvider.countryCode' )
@@ -123,7 +203,7 @@ class ServiceProviderSlotController extends ApiBaseController
         if($data->isNotEmpty()) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
-            return $this->sendNotOk('No Session available', '302');
+            return $this->sendOk([],'No Session available', '200');
         }
     }
     
@@ -485,6 +565,10 @@ class ServiceProviderSlotController extends ApiBaseController
             'date' => 'required|date|after:' . Carbon::now(),
             'time' => 'required'
         ]);
+
+        $user = JWTAuth::parseToken()->authenticate();
+
+        $lang = $user->userprofile->language;
  
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
@@ -537,9 +621,12 @@ class ServiceProviderSlotController extends ApiBaseController
         $timeDifference = $currentTime->diffInHours($sessionTime);
 
 
-        // Check if reschedule is within 24 hours
-        if ($timeDifference < 24) {
-            return $this->sendError('Reschedule not allowed within 24 hours of the session.');
+        // Check if reschedule is within 12 hours
+        if ($timeDifference < 12) {
+
+            $reschedule = $this->getTranslations($page_id = 'page43', $label = 'reschedule', $lang);
+            return  $this->sendNotOk($reschedule, '204');
+            // return $this->sendError('Reschedule not allowed within 12 hours of the session.');
         }
 
 
@@ -4071,9 +4158,12 @@ class ServiceProviderSlotController extends ApiBaseController
         $validator = Validator::make($request->all(), [
             'session_id' => 'required|integer',
             'trainer_id' => 'required|integer',
-            'date' => 'required|date|after:' . Carbon::now(),
+            // 'date' => 'required|date|after:' . Carbon::now(),
+            'date' => 'required|date',
             'time' => 'required'
         ]);
+
+        
  
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
@@ -4898,10 +4988,10 @@ class ServiceProviderSlotController extends ApiBaseController
             }
         }
         
-        if($data->status == 'completed') {
-            $error2 = $this->getTranslations($page_id = 'page32', $label = 'error2', $lang);
-            return $this->sendNotOk($error2 ?? 'You cant update completed session', '302');
-        }
+        // if($data->status == 'completed') {
+        //     $error2 = $this->getTranslations($page_id = 'page32', $label = 'error2', $lang);
+        //     return $this->sendNotOk($error2 ?? 'You cant update completed session', '302');
+        // }
         
         Log::info('time now ' . Carbon::now()->format('Y-m-d'));
         if($data->date > Carbon::now()->format('Y-m-d')) {

@@ -923,7 +923,7 @@ class OrderController extends ApiBaseController
             ->get();
         if ($user_orders->isEmpty()) {
             $berror1 = $this->getTranslations($page_id = 'page16', $label = 'berror1', $lang);
-            return $this->sendNotOk($berror1, '301');
+            return $this->sendOk([],$berror1, '200');
         }
         return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
 
@@ -962,7 +962,7 @@ class OrderController extends ApiBaseController
             ->get();
         if ($user_orders->isEmpty()) {
             $berror1 = $this->getTranslations($page_id = 'page16', $label = 'berror1', $lang);
-            return $this->sendNotOk($berror1, '301');
+            return $this->sendOk([],$berror1, '200');
         }
         return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
 
@@ -1593,16 +1593,14 @@ class OrderController extends ApiBaseController
                 $rowIndex = 2;
                 foreach ($data as $value) {
                     $orderItems = $value->orderitems[0] ?? null;
-                    // $product = $orderItems->product ?? null;
+                    $product = $orderItems->product ?? null;
                     //$sessions = is_array($value->sessions) ? $value->sessions : [];
                     $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->count();
-                    // $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
 
-                    $product = $orderItems->product ?? null;
-                    $totalSessions = ($product && is_numeric($product->sessions)) ? (int) $product->sessions : 0;
-
-                    $remainingSessions = $totalSessions - $activeSessions;
-
+                    $scheduleSession = ServiceProviderSlot::where('order_id', $value->id)
+                        ->whereIn('status', ['scheduled', 'enroute', 'arrived', 'confirmed', 'completed','rejected'])->count();
+                    $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
+                    $remainingSessions = $totalSessions - $scheduleSession;
 
                     $totalPrice = $value->total_price ?? 0.0; // Package Price
                     $discountPrice = $value->discount_price ?? 0.0; // Discount Amount

@@ -20,6 +20,7 @@ use Tymon\JWTAuth\Facades\JWTAuth;
 use Validator;
 use Illuminate\Support\Facades\Log;
 use App\Helpers\PlaceholderHelper;
+use DB;
 
 class CustomerController extends ApiBaseController
 {
@@ -44,7 +45,7 @@ class CustomerController extends ApiBaseController
         return  $this->sendResponse($bsuccess2, '200');
 
     }
-    public function updateEmail(Request $request)
+    public function updateEmail1(Request $request)
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
@@ -55,6 +56,29 @@ class CustomerController extends ApiBaseController
 
     }
 
+    public function updateEmail(Request $request)
+    {
+        $user = JWTAuth::parseToken()->authenticate();
+       
+        DB::beginTransaction();
+        try {
+                $user->email = $request->email;
+                $user->save(); 
+                if ($user->userprofile) {
+                    $user->userprofile->update([
+                        "email" => $request->email
+                    ]);
+                }
+
+                DB::commit(); // Commit the transaction if all updates succeed
+            return  $this->sendResponse('Email updated successfully', '200');
+        } catch (\Exception $e) {
+            DB::rollBack(); // Roll back in case of any error
+            return $this->sendResponse('Failed to update email', '500');
+        }
+    }
+
+
     public function uploadfile(Request $request)
     {
         try {
@@ -64,12 +88,22 @@ class CustomerController extends ApiBaseController
             }
 
             // Validate request parameters
-            $request->validate([
-                'image_type' => 'nullable|in:medical,body',
+            $validator = \Validator::make($request->all(), [
                 'files' => 'required|array|min:1|max:4',
                 'files.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120' // Max file size 5MB
             ]);
 
+            $lang = $user->userprofile->language;
+
+            if ($validator->fails()) {
+                // return $this->sendNotOk('File extension not allow', "404");
+
+                $file_extension = $this->getTranslations($page_id = 'page43', $label = 'File_extension', $lang);
+                return  $this->sendNotOk($file_extension, '200');
+            }
+
+
+           
             $userType = $request->image_type;
 
             // Count how many files are already uploaded for this user type
@@ -78,9 +112,10 @@ class CustomerController extends ApiBaseController
                 ->count();
 
             if ($uploadedForType >= 4) {
-                return response()->json([
-                    'error' => "You have already uploaded 4 files for '$userType'. Remove the old Files"
-                ], 403);
+
+
+                $bsuccess20 = $this->getTranslations($page_id = 'page43', $label = 'bsuccess20', $lang);
+                return  $this->sendNotOk($bsuccess20, '204');
             }
 
             // Check remaining slots for this user type
@@ -88,9 +123,13 @@ class CustomerController extends ApiBaseController
             $filesToUpload = count($request->file('files'));
 
             if ($filesToUpload > $remainingUploads) {
-                return response()->json([
-                    'error' => "You can only upload $remainingUploads more file(s) for '$userType'."
-                ], 403);
+
+                $bsuccess19 = $this->getTranslations($page_id = 'page43', $label = 'bsuccess19', $lang);
+           
+                $bsuccess19 = str_replace(['{remaining}', '{type}'], [$remainingUploads, $userType], $bsuccess19);
+
+                return $this->sendResponse($bsuccess19, 200);
+
             }
 
             \DB::beginTransaction();
@@ -114,6 +153,7 @@ class CustomerController extends ApiBaseController
                 $newFile->user_id = $user->id;
                 $newFile->file = $filePath;
                 $newFile->image_type = $userType; // Store user type with file
+                $newFile->type = $file->getClientOriginalExtension(); 
                 $newFile->save();
 
                 $uploadedFiles[] = $filePath;
@@ -153,11 +193,13 @@ class CustomerController extends ApiBaseController
 
             return $this->sendResponse('File Remove successful', 200);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json(['error' => 'File not found'], 404);
+            return $this->sendResponse('File Not Found', 404);
         } catch (\Exception $e) {
             return response()->json(['error' => 'Failed to remove file: ' . $e->getMessage()], 500);
         }
     }
+
+
 
     public function updateGender(Request $request)
     {
