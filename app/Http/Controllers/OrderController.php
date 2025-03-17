@@ -1353,16 +1353,17 @@ class OrderController extends ApiBaseController
         }
         
         if (isset($request->s_invoice_no)) {
-            if($request->s_invoice_no)
-            {
+         
                 $query->where('order_id', $request->s_invoice_no);
             }
-            if($request->s_invoice_no == 'sort_asc') {
-                $query->orderBy('order_id', 'ASC');
-            }
-            else if($request->s_invoice_no == 'sort_dsc') {
-                $query->orderBy('order_id', 'DESC');
-            }
+
+         if (isset($request->invoice_no)) {
+            if($request->invoice_no == 'sort_asc') {
+                    $query->orderBy('order_id', 'ASC');
+                    }
+            else if($request->invoice_no == 'sort_dsc') {
+                        $query->orderBy('order_id', 'DESC');
+                    }
         }
 
         if (isset($request->address)) {
