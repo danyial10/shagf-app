@@ -65,6 +65,7 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use App\Helpers\MShastra;
 use App\Mail\PaymentLinkEmail;
 use Illuminate\Support\Facades\Mail;
+use App\Helpers\TinyUrlHelper;
 
 class OrderController extends ApiBaseController
 {
@@ -127,6 +128,7 @@ class OrderController extends ApiBaseController
             Log::info("Product fetched", [$product_item]);
     
             // Create the order
+          
             $order = new Order();
             $order->user_id = $customer->id;
             $order->order_id = $generated_order_id;
@@ -159,12 +161,10 @@ class OrderController extends ApiBaseController
             }
     
             DB::commit();
-    
             if ($payment_option == "cod") {
-                return $this->sendOk($order, 'Order Added Successfully', '301');
-            } elseif ($payment_option == "online-payment") {
+                return $this->processPackagePurchase($order);
+            }  elseif ($payment_option == "online-payment") {
                 $send_via = $request->input('send_via', 'sms'); // Default to 'sms' if not provided
-                log::info("aslam",[$send_via]);
                 return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
             }
         } catch (\Exception $e) {
@@ -173,6 +173,73 @@ class OrderController extends ApiBaseController
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }
+
+    private function processPackagePurchase($order)
+    {
+        $xmlgenerate = true;
+        if ($xmlgenerate) {
+            $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
+            Log::info("Customer", [$order->order_id]);
+            
+            $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
+            $invoice_url = env('APP_URL') . $pdf;
+            Log::info("Order", [$invoice_url]);
+            
+            // Fetch customer tokens for notifications
+            $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+            Log::info("Customer Tokens", [$sendData['customer_tokens']]);
+            
+            if (empty($sendData['customer_tokens'])) {
+                Log::warning('Customer tokens not found for user ID ' . $data['customer']['id']);
+                return $this->sendOk($data, 'Package subscribed, but no customer tokens found for notification.', '302');
+            }
+            
+            // Prepare notification message
+            $package_name = $order['orderitems'][0]['item_name'];
+            $customer_name = $data['customer']['userprofile']['name'];
+            $invoice_no = $order->order_id;
+            $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
+            $customer_care_email = "customercare@shagfapp.com";
+            
+            $message = ($data['customer']['userprofile']['language'] == 'ar') ?
+                "مرحبًا $customer_name، شكرًا لشرائك مجموعة $package_name. رقم الفاتورة الخاصة بك هو $invoice_no ($invoice_url_short). لأي مساعدة يرجى الاتصال بنا على $customer_care_email." :
+                "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no. For any assistance please contact us at $customer_care_email.";
+            
+            // Prepare notification data
+            $customerProfile = $data['customer']['userprofile'];
+            $sendData['sms'] = $customerProfile['sms_notify'];
+            $sendData['email'] = $customerProfile['email_notify'];
+            $sendData['push'] = $customerProfile['push_notify'];
+            $sendData['customer'] = $data['customer'];
+            $sendData['message'] = $message;
+            $sendData['subject'] = "Shagf - Package Subscribe";
+            
+            if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            }
+            
+            // Send admin notification
+            try {
+                $user_id = $order->user_id;
+                $customer_email = $data['customer']['email'];
+                $customer_mobile = $data['customer']['mobileno'];
+                $messageAdmin = "New package ($package_name) purchased by user ($user_id, $customer_name, $customer_email, $customer_mobile).";
+                
+                $sendDataAdmin['email'] = true;
+                $sendDataAdmin['message'] = $messageAdmin;
+                $sendDataAdmin['subject'] = "New Order";
+                
+                (new CommonController())->SendNotificationAdmin($sendDataAdmin);
+            } catch (\Exception $e) {
+                Log::error('Error sending notification to admin: ' . $e->getMessage());
+            }
+            
+            return $this->sendOk($order, 'Order Added Successfully', '301');
+        } else {
+            return $this->sendNotOk('Something went wrong', '308');
+        }
+    }
+    
     
     private function handleOnlinePayment($payment_option, $store, $customer, $order, $send_via = 'sms')
     {
