@@ -1599,7 +1599,9 @@ class OrderController extends ApiBaseController
 
                     $scheduleSession = ServiceProviderSlot::where('order_id', $value->id)
                         ->whereIn('status', ['scheduled', 'enroute', 'arrived', 'confirmed', 'completed','rejected'])->count();
-                    $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
+                    // $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
+                    $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
+
                     $remainingSessions = $totalSessions - $scheduleSession;
 
                     $totalPrice = $value->total_price ?? 0.0; // Package Price
