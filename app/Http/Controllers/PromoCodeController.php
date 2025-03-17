@@ -183,7 +183,7 @@ class PromoCodeController extends ApiBaseController
     {
         $query = PromoCode::query();
         if (isset($request->search_by_promo_code)) {
-            $query->where('code', 'LIKE', "%{$request->promo_code}%");
+            $query->where('code', 'LIKE', "%{$request->search_by_promo_code}%");
         }
         if (isset($request->sort_by_promo_code)) {
             if ($request->sort_by_promo_code === 'sort_asc') {
@@ -201,7 +201,7 @@ class PromoCodeController extends ApiBaseController
         }
         if(isset($request->search_by_created_on_date))
         {
-            $query->where('created_at', $request->search_by_created_on_date);
+            $query->whereDate('created_at', $request->search_by_created_on_date);
         }
         if (isset($request->sort_by_created_on_date)) {
             if ($request->sort_by_created_on_date === 'sort_asc') {

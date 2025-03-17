@@ -7,6 +7,7 @@ use Validator;
 use App\Banner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use DB;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 class BannerController extends ApiBaseController
 {
@@ -168,6 +169,25 @@ class BannerController extends ApiBaseController
         {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
+<<<<<<< HEAD
+=======
+        $banner = new Banner;
+        $banner->type = $request->type;
+        // if ($request->has('image'))  {
+        //     $file = $request->file('image');
+        //     $fileName = time() . '.' . $file->getClientOriginalExtension();
+        //     $request->file('image')->storeAs("public/images/banners/", $fileName);
+        //     $banner->image = "images/banners/$fileName";
+        // }
+        $banner->image = "images/banners/" . $request->image;
+        $banner->status = $request->status;
+        $banner->layout = $request->layout;
+        $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
+        $banner->global_banner = $request->global_banner;
+        $banner->always = $request->always;
+        // $banner->from_date = $request->from_date;
+        // $banner->to_date = $request->to_date;
+>>>>>>> 83061f46cb013ae8678bf4c953137c5c59d5cd14
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
@@ -290,9 +310,54 @@ class BannerController extends ApiBaseController
         if($loginuser->type== 1)
         {
 
+<<<<<<< HEAD
             if(isset($request->type))
             {
                 $banner->type = $request->type;
+=======
+        if(isset($request->status))
+        {
+            $banner->status = $request->status;
+        }
+        if(isset($request->layout))
+        {
+            $banner->layout = $request->layout;
+        }
+        if(isset($request->from_date))
+        {
+            $banner->from_date = $request->from_date;
+        }
+        if(isset($request->to_date))
+        {
+            $banner->to_date = $request->to_date;
+        }
+        if(isset($request->always))
+        {
+            $banner->always = $request->always;
+        }
+        if(isset($request->country_code_id))
+        {
+            $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
+        }
+        if(isset($request->destination_id)){
+
+            if($request->type=="food"){
+                $banner->destination_id = "0";
+                $banner->destination_type = "nil";
+            }else{
+                $banner->destination_type = $request->destination_type;
+                    if($request->destination_type=="specific"){
+
+
+                        $banner->destination_id = $request->destination_id;
+                    }elseif($request->destination_type=="category"){
+                      $banner->destination_id = $request->destination_id;
+                    }else if($request->destination_type=="external"){
+                  $banner->destination_id = $request->destination_id;
+                } else{
+                        $banner->destination_id = "0";
+                    }
+>>>>>>> 83061f46cb013ae8678bf4c953137c5c59d5cd14
             }
 
             // if ($request->has('image'))  {
@@ -478,15 +543,21 @@ class BannerController extends ApiBaseController
         return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
     }
 
+
+
     public function banners($type, $layout)
     {
-        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date')
+        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always')
             ->where('type', $type)
             ->where('layout', $layout)
             ->where('status', 'active')
             ->where(function ($query) {
-                $query->where('to_date', '>=', now()) 
-                      ->orWhereNull('to_date'); 
+                $query->where('always', 'inactive_time') // Show all banners when always is inactive
+                      ->orWhere(function ($q) {
+                          $q->where('always', 'active_time')
+                            ->where('from_date', '<=', now()) 
+                            ->whereRaw("DATE(to_date) >= ?", [now()->format('Y-m-d')]); // Compare only date, ignoring time
+                      });
             })
             ->get();
 
@@ -496,6 +567,7 @@ class BannerController extends ApiBaseController
 
         return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
     }
+
 
 
 }
