@@ -46,6 +46,7 @@ use App\OrderBuddie;
 use App\OrderParq;
 use App\ServiceProviderSlot;
 use App\Http\Controllers\MyFatoorahController;
+use App\Cakepromocodeproduct;
 
 use Carbon\Carbon;
 use DB;
@@ -81,6 +82,7 @@ class OrderController extends ApiBaseController
             'payment_option' => 'required|in:cod,online-payment',
             'send_via' => 'nullable|in:email,sms', // Optional, defaults to 'sms'
             'store' => 'required|exists:branches,id', 
+            'promo_code_id' => 'nullable|exists:promo_codes,id',
         ]);
     
         if ($validator->fails()) {
@@ -91,6 +93,8 @@ class OrderController extends ApiBaseController
         try {
             $payment_option = $request->payment_option;
             $customer = User::find($request->user_id);
+            $cakeId = $request->package_id;
+            $promoCodeId = $request->promo_code_id;
             if (!$customer) {
                 Log::error("Customer not found for user_id: " . $request->user_id);
                 return response()->json(['error' => 'Customer not found.'], 404);
@@ -107,6 +111,17 @@ class OrderController extends ApiBaseController
                 return $this->sendNotOk('Store is closed. Please try again', 500);
             }
     
+
+            if ($promoCodeId) {
+                $promo_code_id =$request->promo_code_id;
+                log::info("Promo Code",[$promo_code_id]);
+            }
+
+
+         
+
+
+
             // Calculate total amount
             $dt = Carbon::now();
             $date_of_purchase = $dt->toDateString();
@@ -114,19 +129,69 @@ class OrderController extends ApiBaseController
             $created_at = Carbon::now()->setTimezone($store->city->country->time_zone);
             $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
     
-            Log::info("Product before fetch", [$request->package_id]);
-            $product_item = Cake::find($request->package_id);
+            // Log::info("Product before fetch", [$request->package_id]);
+            $product_item = Cake::find($cakeId);
             $product_addon = ProductAddon::where('cake_id', $product_item->id)->first();
+            $total_amount =  $product_addon->price;
     
             if (!$product_item) {
-                Log::error("Product not found for package_id: " . $request->package_id);
+                Log::error("Product not found for package_id: " . $cakeId);
                 return response()->json([
                     'status' => 'not ok',
                     'message' => 'Package not found.'
                 ], 404);
             }
     
-            Log::info("Product fetched", [$product_item]);
+            // Log::info("Product fetched", [$product_item]);
+
+
+            if (isset($promo_code_id)) {
+            
+                if ($cakeId == 384) {
+                    return $this->sendOk($cakeId,'Promo code is not applied for this cake.', '200');
+                }
+                $promocode = PromoCode::where('status', 'active')
+                    ->find($promo_code_id);
+
+                if (!$promocode) {
+                    return $this->sendNotOk('Your promo code is invalid', '412');
+                }
+
+                // Validate promo code validity dates
+                $today = Carbon::now()->toDateString();
+                if ($promocode->valid_from >= $today) {
+                    return $this->sendNotOk('Your promo code is invalid', '304');
+                }
+
+                if ($cakeId != 384 && $today > $promocode->valid_to) {
+                    return $this->sendNotOk('Promo code has expired', '305');
+                }
+
+                // Validate promo code usage limit
+                $no_of_times = $promocode->no_of_times;
+                $used_count = Order::where('user_id', $customer->id)
+                    ->where('discount_code', $promocode->code)
+                    ->where('order_status_id', '<>', 0)
+                    ->count();
+
+                if ($used_count >= $no_of_times) {
+                    return $this->sendNotOk('Promo code has already been used', '306');
+                }
+
+                $isPromoApplicable = Cakepromocodeproduct::where('cake_id', $cakeId)
+                ->where('promo_code_id', $promo_code_id)
+                ->exists();
+            
+               if (!$isPromoApplicable) {
+                return $this->sendNotOk('Promo code is not applicable for this cake', '400');
+                 }
+
+                // Calculate discount
+                $discountValue = $this->getPromocodeDiscount($promo_code_id,$total_amount, $cakeId);
+               
+            }
+
+            log::info("baig",[$discountValue]);
     
             // Create the order
           
@@ -136,7 +201,7 @@ class OrderController extends ApiBaseController
             $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
             $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
             $order->total_price = $product_addon->price;
-            $order->actual_total = $product_addon->price;
+            $order->actual_total = $discountValue;
             $order->date_of_purchase = $date_of_purchase;
             $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
             $order->address_other_details = $default_address->address ?? "";
@@ -175,6 +240,60 @@ class OrderController extends ApiBaseController
         }
     }
 
+
+    private function getPromocodeDiscount($code, $total, $cakeId = null)
+    {
+        // Fetch the active promo code
+        $promocode = PromoCode::where('id', $code)
+            ->where('status', 'active')
+            ->first();
+    
+        // If no promo code is found, return null or an empty array
+        if (!$promocode) {
+            return $this->sendNotOk('Invalid promo code', '400');
+        }
+    
+        // Check if the promo code is valid based on the date range
+        $today = Carbon::now()->toDateString();
+        $isValidFrom = $promocode->valid_from <= $today;
+        $isValidTo = $today <= $promocode->valid_to;
+    
+        // Initialize discount value
+        $discountValue = 0;
+    
+        // Check if the promo code is applicable to a specific product
+        if ($promocode->product_id) {
+            // If the promo code is for a specific product, check if the cakeId matches
+            if ($cakeId && $cakeId == $promocode->product_id) {
+                $discountValue = $this->calculateDiscount($promocode, $total);
+            }
+        } else {
+            // If the promo code is not product-specific, calculate the discount
+            if ($isValidFrom && $isValidTo) {
+                $discountValue = $this->calculateDiscount($promocode, $total);
+            }
+        }
+    
+        // Ensure the discount does not exceed the total amount
+        if ($discountValue > $total) {
+            $discountValue = $total;
+        }
+    
+        // Return the result
+        return $discountValue;
+    }
+    
+
+    private function calculateDiscount($promocode, $total)
+    {
+        if ($promocode->type == "flat") {
+            return $promocode->value;
+        } elseif ($promocode->type == "percentage") {
+            return round(($total * $promocode->value) / 100, 2);
+        }
+    
+        return 0;
+    }
     private function processPackagePurchase($order)
     {
         $xmlgenerate = true;
