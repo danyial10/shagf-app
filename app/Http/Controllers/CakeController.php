@@ -1205,7 +1205,11 @@ class CakeController extends ApiBaseController
     {
         Log::info("cake list type " . $request->type);
         $country_code_id = $request->country_code_id ? $request->country_code_id : 0;
-        $q = Cake::where('status', 'active')
+       
+        $q = Cake::with(['addons' => function ($query) {
+            $query->select('cake_id', 'price'); 
+        }])
+        ->where('status', 'active')
         ->where('country_code_id', $country_code_id);
         if($request->type == 'global') {
             $q->where('global_menu', 'yes');

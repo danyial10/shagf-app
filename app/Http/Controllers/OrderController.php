@@ -80,6 +80,7 @@ class OrderController extends ApiBaseController
             'user_address_id' => 'required|exists:user_addresses,id',
             'payment_option' => 'required|in:cod,online-payment',
             'send_via' => 'nullable|in:email,sms', // Optional, defaults to 'sms'
+            'store' => 'required|exists:branches,id', 
         ]);
     
         if ($validator->fails()) {
@@ -244,6 +245,11 @@ class OrderController extends ApiBaseController
     private function handleOnlinePayment($payment_option, $store, $customer, $order, $send_via = 'sms')
     {
         if ($payment_option == "online-payment" && $store->payment_gateway_id == 8) {
+            // Check if the payment link is still valid
+            if ($order->payment_link_expires_at && Carbon::now()->gt($order->payment_link_expires_at)) {
+                return response()->json(['error' => 'Payment link has expired.'], 400);
+            }
+    
             $paymentLink = $this->generatePaymentLink($order);
     
             if ($send_via == 'email') {
@@ -262,13 +268,23 @@ class OrderController extends ApiBaseController
     
     private function generatePaymentLink($order)
     {
-        return env("APP_URL", 'https://default-url.com') . 'myfatoorah?order_id=' . $order->id;
+         // Generate the payment link
+      $paymentLink = env("APP_URL", 'https://default-url.com') . 'myfatoorah?order_id=' . $order->id;
+
+    // Set the expiration time to 48 hours from now
+      $expiresAt = Carbon::now()->addHours(48);
+
+    // Update the order with the expiration time
+      $order->payment_link_expires_at = $expiresAt;
+      $order->save();
+
+     return $paymentLink;
     }
     
     private function sendPaymentLinkViaSms($customer, $paymentLink)
     {
         $customerName = optional($customer->userprofile)->name ?? 'Customer';
-        $smsMessage = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}";
+        $smsMessage = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
     
         $countryCode = optional($customer->countrycode)->country_code ?? '';
         $mobile = $customer->mobileno ?? '';
@@ -293,7 +309,7 @@ class OrderController extends ApiBaseController
         }
     
         $Subject = "Complete Your Payment";
-        $message = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}";
+        $message = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
     
         Log::info('Sending email to customer', ['email' => $customerEmail, 'customerName' => $customerName]);
         Log::info('Email Body', ['body' => $message]);
@@ -307,7 +323,16 @@ class OrderController extends ApiBaseController
             Log::error("Failed to send email to {$customerEmail}");
         }
     }
-    
+    private function handleExpiredPaymentLink($order)
+    {
+         // Regenerate the payment link if it has expired
+         if ($order->payment_link_expires_at && Carbon::now()->gt($order->payment_link_expires_at)) {
+              $newPaymentLink = $this->generatePaymentLink($order);
+              return response()->json(['message' => 'Payment link has expired. A new link has been generated.', 'new_payment_link' => $newPaymentLink], 200);
+      }
+
+      return response()->json(['error' => 'Payment link is still valid.'], 400);
+    }
     private function logSmsResponse($smsResponse, $mobile)
     {
         if (isset($smsResponse['sms']['err'])) {
