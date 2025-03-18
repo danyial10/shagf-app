@@ -169,8 +169,7 @@ class BannerController extends ApiBaseController
         {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
-<<<<<<< HEAD
-=======
+
         $banner = new Banner;
         $banner->type = $request->type;
         // if ($request->has('image'))  {
@@ -187,7 +186,7 @@ class BannerController extends ApiBaseController
         $banner->always = $request->always;
         // $banner->from_date = $request->from_date;
         // $banner->to_date = $request->to_date;
->>>>>>> 83061f46cb013ae8678bf4c953137c5c59d5cd14
+
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
@@ -310,11 +309,11 @@ class BannerController extends ApiBaseController
         if($loginuser->type== 1)
         {
 
-<<<<<<< HEAD
+
             if(isset($request->type))
             {
                 $banner->type = $request->type;
-=======
+
         if(isset($request->status))
         {
             $banner->status = $request->status;
@@ -357,7 +356,6 @@ class BannerController extends ApiBaseController
                 } else{
                         $banner->destination_id = "0";
                     }
->>>>>>> 83061f46cb013ae8678bf4c953137c5c59d5cd14
             }
 
             // if ($request->has('image'))  {

@@ -1079,13 +1079,6 @@ class UserAccountController extends ApiBaseController
 
     }
 
-<<<<<<< HEAD
-   
-
-    public function notificationUpdate(Request $request, $id)
-    {   
-=======
-
     public function usersunverifiedUpdate(Request $request, $id)
     {   
         $validator = Validator::make($request->all(), [
@@ -1122,7 +1115,6 @@ class UserAccountController extends ApiBaseController
 
    public function notificationUpdate(Request $request, $id)
    {   
->>>>>>> 83061f46cb013ae8678bf4c953137c5c59d5cd14
        
         // $user = User::find($id);
 
@@ -1174,7 +1166,6 @@ class UserAccountController extends ApiBaseController
 
     public function notificationUpdatecustomer(Request $request)
     {   
-       
         // $user = User::find($id);
         $user= JWTAuth::parseToken()->authenticate();
         $userProfile = User_profile::where('user_id',$user->id)->first();
