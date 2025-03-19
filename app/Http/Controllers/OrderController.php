@@ -83,6 +83,7 @@ class OrderController extends ApiBaseController
             'send_via' => 'nullable|in:email,sms', // Optional, defaults to 'sms'
             'store' => 'required|exists:branches,id', 
             'promo_code_id' => 'nullable|exists:promo_codes,id',
+            'payment_status' => 'nullable|in:paid,unpaid',
         ]);
     
         if ($validator->fails()) {
@@ -95,6 +96,7 @@ class OrderController extends ApiBaseController
             $customer = User::find($request->user_id);
             $cakeId = $request->package_id;
             $promoCodeId = $request->promo_code_id;
+            $paymentStatus = $request->payment_status;
             if (!$customer) {
                 Log::error("Customer not found for user_id: " . $request->user_id);
                 return response()->json(['error' => 'Customer not found.'], 404);
@@ -110,17 +112,11 @@ class OrderController extends ApiBaseController
             if ($store->status != 'active') {
                 return $this->sendNotOk('Store is closed. Please try again', 500);
             }
-    
 
             if ($promoCodeId) {
                 $promo_code_id =$request->promo_code_id;
                 log::info("Promo Code",[$promo_code_id]);
             }
-
-
-         
-
-
 
             // Calculate total amount
             $dt = Carbon::now();
@@ -144,7 +140,7 @@ class OrderController extends ApiBaseController
     
             // Log::info("Product fetched", [$product_item]);
 
-
+            $discountValue = 0;
             if (isset($promo_code_id)) {
             
                 if ($cakeId == 384) {
@@ -191,7 +187,7 @@ class OrderController extends ApiBaseController
                
             }
 
-            log::info("baig",[$discountValue]);
+            // log::info("test",[$discountValue]);
     
             // Create the order
           
@@ -201,7 +197,8 @@ class OrderController extends ApiBaseController
             $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
             $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
             $order->total_price = $product_addon->price;
-            $order->actual_total = $discountValue;
+            $order->actual_total = $discountValue ? $discountValue :$product_addon->price;
+            $order->discount_price = $discountValue;
             $order->date_of_purchase = $date_of_purchase;
             $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
             $order->address_other_details = $default_address->address ?? "";
@@ -229,7 +226,11 @@ class OrderController extends ApiBaseController
             DB::commit();
             if ($payment_option == "cod") {
                 return $this->processPackagePurchase($order);
-            }  elseif ($payment_option == "online-payment") {
+            } 
+            elseif ($payment_option == "online-payment" && $paymentStatus == "paid") {
+                return $this->processPackagePurchase($order);
+            }
+            elseif ($payment_option == "online-payment") {
                 $send_via = $request->input('send_via', 'sms'); // Default to 'sms' if not provided
                 return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
             }
