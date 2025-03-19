@@ -1204,7 +1204,7 @@ class UserAccountController extends ApiBaseController
    {   
        
       
-        $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal','userfilemedical','userfilebody')
+        $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal')
         ->find($id);
     //    if ($user) {
     //     // Transform `userGoals` into a simplified structure
