@@ -39,6 +39,7 @@ class MyFatoorahController extends Controller {
     public function index(Request $request) {
         $order = Order::with('user', 'user.countrycode')->where('id', $request->order_id)->first();
         if($order) {
+            $data = null;
             try {
                 $paymentMethodId = 0; // 0 for MyFatoorah invoice or 1 for Knet in test mode
     
