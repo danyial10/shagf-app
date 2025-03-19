@@ -82,7 +82,7 @@ class OrderController extends ApiBaseController
             'payment_option' => 'required|in:cod,online-payment',
             'send_via' => 'nullable|in:email,sms', // Optional, defaults to 'sms'
             'store' => 'required|exists:branches,id', 
-            'promo_code_id' => 'nullable|exists:promo_codes,id',
+            'promo_code' => 'nullable|exists:promo_codes,code',
             'payment_status' => 'nullable|in:paid,unpaid',
         ]);
     
@@ -95,7 +95,7 @@ class OrderController extends ApiBaseController
             $payment_option = $request->payment_option;
             $customer = User::find($request->user_id);
             $cakeId = $request->package_id;
-            $promoCodeId = $request->promo_code_id;
+           
             $paymentStatus = $request->payment_status;
             if (!$customer) {
                 Log::error("Customer not found for user_id: " . $request->user_id);
@@ -113,8 +113,14 @@ class OrderController extends ApiBaseController
                 return $this->sendNotOk('Store is closed. Please try again', 500);
             }
 
+            $promocode = PromoCode::where('code', $request->promo_code)
+            ->where('status', 'active')
+            ->first();
+            $promoCodeId = $promocode->id;
+            log::info("asss", [$promoCodeId]);
+
             if ($promoCodeId) {
-                $promo_code_id =$request->promo_code_id;
+                $promo_code_id =$promoCodeId;
                 log::info("Promo Code",[$promo_code_id]);
             }
 
