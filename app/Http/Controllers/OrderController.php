@@ -3773,6 +3773,19 @@ class OrderController extends ApiBaseController
         // }
         return $this->sendOk($orders, 'Orders fetched Successfully', '304');
     }
+
+    public function custompackages($user_id)
+    {
+        $query = Cake::where('user_id', $user_id)
+        ->with(['addons' => function ($query) {
+            $query->select('product_addons.cake_id', 'product_addons.price');
+        }])
+        ->orderBy('id', 'DESC');
+
+        $orders = $query->paginate(100)->toArray();
+       
+        return $this->sendOk($orders, 'Custom Pacakge fetched Successfully', '200');
+    }
     
     public function adminOrderBuddies($order_id) {
         $data = OrderBuddie::with('countrycode')->where('order_id', $order_id)->get();

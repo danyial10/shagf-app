@@ -451,6 +451,7 @@ Route::prefix('admin')->group( function () {
     Route::get('activesession', 'ServiceProviderSlotController@activesession');
     Route::get('inactivesession', 'ServiceProviderSlotController@inactivesession');
     Route::get('packages/{user_id}', 'OrderController@adminPackagesCustomer');
+    Route::get('custompackages/{user_id}', 'OrderController@custompackages');
     Route::get('slots/{trainer_id}', 'ServiceProviderSlotController@adminTrainerSlots');
     Route::post('reschedule-session', 'ServiceProviderSlotController@adminRescheduleSession');
     Route::get('view-parq/{order_id}', 'OrderController@adminOrderParq');
