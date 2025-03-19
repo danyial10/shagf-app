@@ -4429,7 +4429,7 @@ class OrderController extends ApiBaseController
             $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
             
             $customer_name = $order->user->userprofile->name;
-            // $trainer_name =$order->serviceProvider->serviceProviderProfile->name;
+            $trainer_name =$order->serviceProvider->serviceProviderProfile->name;
             $customer_care_email = "customercare@shagfapp.com";
             $package_name = $order->orderitems[0]->item_name;
             $invoice_date = $order->date_of_purchase;
