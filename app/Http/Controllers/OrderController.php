@@ -46,6 +46,7 @@ use App\OrderBuddie;
 use App\OrderParq;
 use App\ServiceProviderSlot;
 use App\Http\Controllers\MyFatoorahController;
+use App\Cakepromocodeproduct;
 
 use Carbon\Carbon;
 use DB;
@@ -62,9 +63,424 @@ use App\Helpers\StripePayment;
 use App\Helpers\RazorpaySdk;
 use App\Helpers\NetworkPayment;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use App\Helpers\MShastra;
+use App\Mail\PaymentLinkEmail;
+use Illuminate\Support\Facades\Mail;
+use App\Helpers\TinyUrlHelper;
 
 class OrderController extends ApiBaseController
 {
+    public function sellingPackage(Request $request)
+    {
+        Log::info("Selling Package");
+    
+        // Validate the request
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|exists:users,id',
+            'package_id' => 'required|exists:cakes,id',
+            'user_address_id' => 'required|exists:user_addresses,id',
+            'payment_option' => 'required|in:cod,online-payment',
+            'send_via' => 'nullable|in:email,sms', // Optional, defaults to 'sms'
+            'store' => 'required|exists:branches,id', 
+            'promo_code_id' => 'nullable|exists:promo_codes,id',
+            'payment_status' => 'nullable|in:paid,unpaid',
+        ]);
+    
+        if ($validator->fails()) {
+            return response()->json(['error' => $validator->messages()], 400);
+        }
+    
+        DB::beginTransaction();
+        try {
+            $payment_option = $request->payment_option;
+            $customer = User::find($request->user_id);
+            $cakeId = $request->package_id;
+            $promoCodeId = $request->promo_code_id;
+            $paymentStatus = $request->payment_status;
+            if (!$customer) {
+                Log::error("Customer not found for user_id: " . $request->user_id);
+                return response()->json(['error' => 'Customer not found.'], 404);
+            }
+    
+            $store = Branch::with(['city', 'city.country'])->find($request->store);
+            $default_address = user_address::with('country')->where('id', $request->user_address_id)->first();
+    
+            if (!$store) {
+                return $this->sendNotOk('Invalid Store', 54);
+            }
+    
+            if ($store->status != 'active') {
+                return $this->sendNotOk('Store is closed. Please try again', 500);
+            }
+
+            if ($promoCodeId) {
+                $promo_code_id =$request->promo_code_id;
+                log::info("Promo Code",[$promo_code_id]);
+            }
+
+            // Calculate total amount
+            $dt = Carbon::now();
+            $date_of_purchase = $dt->toDateString();
+            $current_timestamp = Carbon::now()->timestamp;
+            $created_at = Carbon::now()->setTimezone($store->city->country->time_zone);
+            $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
+    
+            // Log::info("Product before fetch", [$request->package_id]);
+            $product_item = Cake::find($cakeId);
+            $product_addon = ProductAddon::where('cake_id', $product_item->id)->first();
+            $total_amount =  $product_addon->price;
+    
+            if (!$product_item) {
+                Log::error("Product not found for package_id: " . $cakeId);
+                return response()->json([
+                    'status' => 'not ok',
+                    'message' => 'Package not found.'
+                ], 404);
+            }
+    
+            // Log::info("Product fetched", [$product_item]);
+
+            $discountValue = 0;
+            if (isset($promo_code_id)) {
+            
+                if ($cakeId == 384) {
+                    return $this->sendOk($cakeId,'Promo code is not applied for this cake.', '200');
+                }
+                $promocode = PromoCode::where('status', 'active')
+                    ->find($promo_code_id);
+
+                if (!$promocode) {
+                    return $this->sendNotOk('Your promo code is invalid', '412');
+                }
+
+                // Validate promo code validity dates
+                $today = Carbon::now()->toDateString();
+                if ($promocode->valid_from >= $today) {
+                    return $this->sendNotOk('Your promo code is invalid', '304');
+                }
+
+                if ($cakeId != 384 && $today > $promocode->valid_to) {
+                    return $this->sendNotOk('Promo code has expired', '305');
+                }
+
+                // Validate promo code usage limit
+                $no_of_times = $promocode->no_of_times;
+                $used_count = Order::where('user_id', $customer->id)
+                    ->where('discount_code', $promocode->code)
+                    ->where('order_status_id', '<>', 0)
+                    ->count();
+
+                if ($used_count >= $no_of_times) {
+                    return $this->sendNotOk('Promo code has already been used', '306');
+                }
+
+                $isPromoApplicable = Cakepromocodeproduct::where('cake_id', $cakeId)
+                ->where('promo_code_id', $promo_code_id)
+                ->exists();
+            
+               if (!$isPromoApplicable) {
+                return $this->sendNotOk('Promo code is not applicable for this cake', '400');
+                 }
+
+                // Calculate discount
+                $discountValue = $this->getPromocodeDiscount($promo_code_id,$total_amount, $cakeId);
+               
+            }
+
+            // log::info("test",[$discountValue]);
+    
+            // Create the order
+          
+            $order = new Order();
+            $order->user_id = $customer->id;
+            $order->order_id = $generated_order_id;
+            $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
+            $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
+            $order->total_price = $product_addon->price;
+            $order->actual_total = $discountValue ? $discountValue :$product_addon->price;
+            $order->discount_price = $discountValue;
+            $order->date_of_purchase = $date_of_purchase;
+            $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
+            $order->address_other_details = $default_address->address ?? "";
+            $order->store_id = $store->id;
+            $order->store_name = $store->title;
+            $order->outlet_code = $store->outlet_code;
+            $order->expiry_date = Carbon::now()->addDays($product_item->validity_days);
+            $order->created_at = $created_at;
+            $order->save();
+    
+            // Create the order item
+            $ordered_item = new Order_item();
+            $ordered_item->item_name = $product_item->title;
+            $ordered_item->code = $product_item->code;
+            $ordered_item->product_id = $product_item->id;
+            $ordered_item->description = $product_item->description;
+            $ordered_item->price = $product_item->price;
+            $ordered_item->image = $product_item->image;
+            $order_item_save = $order->orderItems()->save($ordered_item);
+    
+            if (!$order_item_save) {
+                return $this->sendNotOk('Something went wrong', '30');
+            }
+    
+            DB::commit();
+            if ($payment_option == "cod") {
+                return $this->processPackagePurchase($order);
+            } 
+            elseif ($payment_option == "online-payment" && $paymentStatus == "paid") {
+                return $this->processPackagePurchase($order);
+            }
+            elseif ($payment_option == "online-payment") {
+                $send_via = $request->input('send_via', 'sms'); // Default to 'sms' if not provided
+                return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
+            }
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error("Error in sellingPackage: " . $e->getMessage());
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+
+    private function getPromocodeDiscount($code, $total, $cakeId = null)
+    {
+        // Fetch the active promo code
+        $promocode = PromoCode::where('id', $code)
+            ->where('status', 'active')
+            ->first();
+    
+        // If no promo code is found, return null or an empty array
+        if (!$promocode) {
+            return $this->sendNotOk('Invalid promo code', '400');
+        }
+    
+        // Check if the promo code is valid based on the date range
+        $today = Carbon::now()->toDateString();
+        $isValidFrom = $promocode->valid_from <= $today;
+        $isValidTo = $today <= $promocode->valid_to;
+    
+        // Initialize discount value
+        $discountValue = 0;
+    
+        // Check if the promo code is applicable to a specific product
+        if ($promocode->product_id) {
+            // If the promo code is for a specific product, check if the cakeId matches
+            if ($cakeId && $cakeId == $promocode->product_id) {
+                $discountValue = $this->calculateDiscount($promocode, $total);
+            }
+        } else {
+            // If the promo code is not product-specific, calculate the discount
+            if ($isValidFrom && $isValidTo) {
+                $discountValue = $this->calculateDiscount($promocode, $total);
+            }
+        }
+    
+        // Ensure the discount does not exceed the total amount
+        if ($discountValue > $total) {
+            $discountValue = $total;
+        }
+    
+        // Return the result
+        return $discountValue;
+    }
+    
+
+    private function calculateDiscount($promocode, $total)
+    {
+        if ($promocode->type == "flat") {
+            return $promocode->value;
+        } elseif ($promocode->type == "percentage") {
+            return round(($total * $promocode->value) / 100, 2);
+        }
+    
+        return 0;
+    }
+    private function processPackagePurchase($order)
+    {
+        $xmlgenerate = true;
+        if ($xmlgenerate) {
+            $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
+            Log::info("Customer", [$order->order_id]);
+            
+            $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
+            $invoice_url = env('APP_URL') . $pdf;
+            Log::info("Order", [$invoice_url]);
+            
+            // Fetch customer tokens for notifications
+            $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+            Log::info("Customer Tokens", [$sendData['customer_tokens']]);
+            
+            if (empty($sendData['customer_tokens'])) {
+                Log::warning('Customer tokens not found for user ID ' . $data['customer']['id']);
+                return $this->sendOk($data, 'Package subscribed, but no customer tokens found for notification.', '302');
+            }
+            
+            // Prepare notification message
+            $package_name = $order['orderitems'][0]['item_name'];
+            $customer_name = $data['customer']['userprofile']['name'];
+            $invoice_no = $order->order_id;
+            $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
+            $customer_care_email = "customercare@shagfapp.com";
+            
+            $message = ($data['customer']['userprofile']['language'] == 'ar') ?
+                "مرحبًا $customer_name، شكرًا لشرائك مجموعة $package_name. رقم الفاتورة الخاصة بك هو $invoice_no ($invoice_url_short). لأي مساعدة يرجى الاتصال بنا على $customer_care_email." :
+                "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no. For any assistance please contact us at $customer_care_email.";
+            
+            // Prepare notification data
+            $customerProfile = $data['customer']['userprofile'];
+            $sendData['sms'] = $customerProfile['sms_notify'];
+            $sendData['email'] = $customerProfile['email_notify'];
+            $sendData['push'] = $customerProfile['push_notify'];
+            $sendData['customer'] = $data['customer'];
+            $sendData['message'] = $message;
+            $sendData['subject'] = "Shagf - Package Subscribe";
+            
+            if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            }
+            
+            // Send admin notification
+            try {
+                $user_id = $order->user_id;
+                $customer_email = $data['customer']['email'];
+                $customer_mobile = $data['customer']['mobileno'];
+                $messageAdmin = "New package ($package_name) purchased by user ($user_id, $customer_name, $customer_email, $customer_mobile).";
+                
+                $sendDataAdmin['email'] = true;
+                $sendDataAdmin['message'] = $messageAdmin;
+                $sendDataAdmin['subject'] = "New Order";
+                
+                (new CommonController())->SendNotificationAdmin($sendDataAdmin);
+            } catch (\Exception $e) {
+                Log::error('Error sending notification to admin: ' . $e->getMessage());
+            }
+            
+            return $this->sendOk($order, 'Order Added Successfully', '301');
+        } else {
+            return $this->sendNotOk('Something went wrong', '308');
+        }
+    }
+    
+    
+    private function handleOnlinePayment($payment_option, $store, $customer, $order, $send_via = 'sms')
+    {
+        if ($payment_option == "online-payment" && $store->payment_gateway_id == 8) {
+            // Check if the payment link is still valid
+            if ($order->payment_link_expires_at && Carbon::now()->gt($order->payment_link_expires_at)) {
+                return response()->json(['error' => 'Payment link has expired.'], 400);
+            }
+    
+            $paymentLink = $this->generatePaymentLink($order);
+    
+            if ($send_via == 'email') {
+                $this->sendPaymentLinkViaEmail($customer, $paymentLink);
+            } elseif ($send_via == 'sms') {
+                $this->sendPaymentLinkViaSms($customer, $paymentLink);
+            } else {
+                Log::error("Invalid send_via option: {$send_via}");
+                throw new \Exception("Invalid send_via option. Use 'email' or 'sms'.");
+            }
+    
+            $this->logPaymentLink($paymentLink);
+            return $this->sendPaymentPendingResponse($paymentLink);
+        }
+    }
+    
+    private function generatePaymentLink($order)
+    {
+         // Generate the payment link
+      $paymentLink = env("APP_URL", 'https://default-url.com') . 'myfatoorah?order_id=' . $order->id;
+
+    // Set the expiration time to 48 hours from now
+      $expiresAt = Carbon::now()->addHours(48);
+
+    // Update the order with the expiration time
+      $order->payment_link_expires_at = $expiresAt;
+      $order->save();
+
+     return $paymentLink;
+    }
+    
+    private function sendPaymentLinkViaSms($customer, $paymentLink)
+    {
+        $customerName = optional($customer->userprofile)->name ?? 'Customer';
+        $smsMessage = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
+    
+        $countryCode = optional($customer->countrycode)->country_code ?? '';
+        $mobile = $customer->mobileno ?? '';
+    
+        Log::info('Sending SMS to customer', ['mobile' => $mobile, 'countryCode' => $countryCode, 'customerName' => $customerName]);
+        Log::info('SMS Message', ['message' => $smsMessage]);
+    
+        $mshastra = new MShastra();
+        $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $smsMessage, 0);
+    
+        $this->logSmsResponse($smsResponse, $mobile);
+    }
+    
+    private function sendPaymentLinkViaEmail($customer, $paymentLink)
+    {
+        $customerEmail = $customer->email ?? '';
+        $customerName = optional($customer->userprofile)->name ?? 'Customer';
+    
+        if (empty($customerEmail)) {
+            Log::error("Customer email is missing. Cannot send payment link via email.");
+            throw new \Exception("Customer email is missing.");
+        }
+    
+        $Subject = "Complete Your Payment";
+        $message = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
+    
+        Log::info('Sending email to customer', ['email' => $customerEmail, 'customerName' => $customerName]);
+        Log::info('Email Body', ['body' => $message]);
+    
+        // Use your email service to send the email
+        $emailSent = Mail::to($customerEmail)->send(new PaymentLinkEmail($customerEmail, $message));
+    
+        if ($emailSent) {
+            Log::info("Email sent successfully to {$customerEmail}");
+        } else {
+            Log::error("Failed to send email to {$customerEmail}");
+        }
+    }
+    private function handleExpiredPaymentLink($order)
+    {
+         // Regenerate the payment link if it has expired
+         if ($order->payment_link_expires_at && Carbon::now()->gt($order->payment_link_expires_at)) {
+              $newPaymentLink = $this->generatePaymentLink($order);
+              return response()->json(['message' => 'Payment link has expired. A new link has been generated.', 'new_payment_link' => $newPaymentLink], 200);
+      }
+
+      return response()->json(['error' => 'Payment link is still valid.'], 400);
+    }
+    private function logSmsResponse($smsResponse, $mobile)
+    {
+        if (isset($smsResponse['sms']['err'])) {
+            if (empty($smsResponse['sms']['err'])) {
+                Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+            } else {
+                Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+            }
+        } else {
+            Log::error("Invalid SMS response format for {$mobile}", $smsResponse);
+        }
+    }
+    
+    private function logPaymentLink($paymentLink)
+    {
+        Log::info('OrderStoreController - payment URL myfatoorah', ['url' => $paymentLink]);
+    }
+    
+    private function sendPaymentPendingResponse($paymentLink)
+    {
+        return $this->sendStatus(
+            'pending',
+            $paymentLink,
+            'Order Added Successfully, Payment pending',
+            '308'
+        );
+    }
+
     public function downloadExcel(Request $request,$date_check)
     {
 
