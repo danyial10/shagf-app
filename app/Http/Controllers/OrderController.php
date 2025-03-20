@@ -1974,7 +1974,23 @@ class OrderController extends ApiBaseController
 
     }
 
-    
+    public function activesubscrption(Request $request)
+    {
+        $query = Order::whereIn('order_status_id', [1, 2, 3, 4, 5])->where('expiry_date', '>=', Carbon::today());
+       
+        $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+    }
+
+    public function inactivesubscrption(Request $request)
+    {
+        $query = Order::whereIn('order_status_id', [1, 2, 3, 4, 5])->where('expiry_date', '<', Carbon::today());
+       
+        $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+    }
 
     public function downloadOrderList($data)
     {
