@@ -332,7 +332,6 @@ class UserAccountController extends ApiBaseController
             $user = User::where('mobileno', $mobileno)
                 ->where('country_code_id', $request->country_code_id)
                 ->where('type', 6)
-                ->where('status', '!=', 'deleted')
                 ->first();
 
             $credentials = [
@@ -344,6 +343,14 @@ class UserAccountController extends ApiBaseController
         if (!$user) {
             $notFoundMessage = $this->getTranslations($page_id = 'page2', $label = 'berror2', $lang) ?? 'Customer not found';
             return $this->sendNotOk($notFoundMessage, '309');
+        }
+
+         if ($user->status == 'inactive') {
+            return $this->sendNotOk('You can log in after approving the credentials', '305');
+        }
+
+        if ($user->status == 'deleted') {
+            return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '305');
         }
 
         if ($token = JWTAuth::attempt($credentials)) {
@@ -368,13 +375,7 @@ class UserAccountController extends ApiBaseController
             } 
         }
 
-        if ($user->status == 'inactive') {
-            return $this->sendNotOk('You can log in after approving the credentials', '305');
-        }
-
-        if ($user->status == 'deleted') {
-            return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '305');
-        }
+       
 
         $credentials['type'] = 6;
         Log::info('jwt cred array', [$credentials]);
