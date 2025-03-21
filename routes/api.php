@@ -719,6 +719,8 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('pendingorderLists', 'OrderController@pendingorderLists');
     Route::get('paymentfailedorderLists', 'OrderController@paymentfailedorderLists');
     Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
+    Route::get('activesubscrption', 'OrderController@activesubscrption');
+    Route::get('inactivesubscrption', 'OrderController@inactivesubscrption');
     Route::get('cancelledorderLists', 'OrderController@cancelledorderLists');
     Route::get('pastorderLists', 'OrderController@pastorderLists');
 
