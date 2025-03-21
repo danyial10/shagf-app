@@ -2005,7 +2005,7 @@ class OrderController extends ApiBaseController
     public function inactivesubscrption(Request $request)
     {
         $query = Order::whereHas('serviceProviderSlots', function ($query) {
-            $query->whereNotIn('status', ['scheduled', 'free'])
+            $query->whereNotIn('status', ['scheduled', 'free']);
         })
         ->with([
             'orderitems',
