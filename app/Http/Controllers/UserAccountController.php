@@ -378,7 +378,7 @@ class UserAccountController extends ApiBaseController
         $credentials['type'] = 6;
         Log::info('jwt cred array', [$credentials]);
 
-        if($request->logintype=='pass'){
+        if(!empty($request->password)){
             $token = null;
             try {
                 $token = JWTAuth::attempt($credentials);
@@ -426,7 +426,7 @@ class UserAccountController extends ApiBaseController
             }
         }
 
-         if ($request->logintype == 'otp') {
+        else {
             $country_codes_details = Country_code::where('id', $user->country_code_id)->first();
             $smsProvider = $country_codes_details->smsProvider ?? null;
             $country_code = $country_codes_details->country_code;
