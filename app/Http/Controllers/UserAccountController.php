@@ -350,7 +350,9 @@ class UserAccountController extends ApiBaseController
         }
 
         if ($user->status == 'deleted') {
-            return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '305');
+            $error7 = $this->getTranslations($page_id = 'page3', $label = 'error7', $lang);
+
+            return $this->sendNotOk($error7, '305');
         }
 
         if ($token = JWTAuth::attempt($credentials)) {
