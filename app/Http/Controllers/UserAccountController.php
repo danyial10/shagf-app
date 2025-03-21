@@ -311,7 +311,7 @@ class UserAccountController extends ApiBaseController
         $lang = $request->language ?? 'en';
 
         if ($validator->fails()) {
-            $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);
+            $error1 = $this->getTranslations($page_id = 'page3', $label = 'error6', $lang);
             return $this->sendError($error1, $validator->messages());
         }
 
