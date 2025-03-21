@@ -305,6 +305,7 @@ class UserAccountController extends ApiBaseController
 
         $validator = Validator::make($request->all(), [
             'mobileno' => 'required',
+            "country_code_id"=>'required'
         ]);
 
         $lang = $request->language ?? 'en';
