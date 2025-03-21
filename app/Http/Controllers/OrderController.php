@@ -1979,49 +1979,58 @@ class OrderController extends ApiBaseController
     public function activesubscrption(Request $request)
     {
         $query = Order::whereHas('serviceProviderSlots', function ($query) {
-        $query->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-              ->whereDate('date', '>=', now()); // Apply date condition inside the relationship filter
-                })
-                ->with([
-                    'orderitems',
-                    'orderstatus',
-                    'user.userprofile',
-                    'user.countrycode',
-                    'paymentStatus',
-                    'orderitems.product',
-                    'orderitems.product.categories',
-                    'serviceProvider',
-                    'serviceProvider.serviceProviderProfile',
-                    'paymentDetails',
-                    'sessions',
-                    'serviceProviderSlots'
-                ]);
+                $query->whereIn('status', ['scheduled', 'enroute', 'arrived', 'free']);
+            })
+            ->whereHas('orderitems.product', function ($query) {
+                $query->where('cakes.title', '!=', 'Free trial (one session)'); // Exclude "Free trial (one session)"
+            })
+            ->whereDate('expiry_date', '>=', now()) // Ensure expiry date is today or in the future
+            ->with([
+                'orderitems',
+                'orderstatus',
+                'user.userprofile',
+                'user.countrycode',
+                'paymentStatus',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'serviceProvider',
+                'serviceProvider.serviceProviderProfile',
+                'paymentDetails',
+                'sessions',
+                'serviceProviderSlots'
+            ]);
 
         $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
         return $this->sendOk($orders, 'Orders fetched Successfully', '304');
     }
 
+
+
     public function inactivesubscrption(Request $request)
     {
-        $query = Order::whereHas('serviceProviderSlots', function ($query) {
-            $query->whereNotIn('status', ['scheduled', 'free']);
-        })
-        ->with([
-            'orderitems',
-            'orderstatus',
-            'user.userprofile',
-            'user.countrycode',
-            'paymentStatus',
-            'orderitems.product',
-            'orderitems.product.categories',
-            'serviceProvider',
-            'serviceProvider.serviceProviderProfile',
-            'paymentDetails',
-            'sessions',
-            'serviceProviderSlots'
-        ]);
-       
+       $query = Order::whereHas('serviceProviderSlots', function ($query) {
+                $query->whereNotIn('status', ['scheduled','free']);
+            })
+            ->whereHas('orderitems.product', function ($query) {
+                $query->where('cakes.title', '!=', 'Free trial (one session)'); // Exclude "Free trial (one session)"
+            })
+            ->whereDate('expiry_date', '<=', now()) // Ensure expiry date is today or in the future
+            ->with([
+                'orderitems',
+                'orderstatus',
+                'user.userprofile',
+                'user.countrycode',
+                'paymentStatus',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'serviceProvider',
+                'serviceProvider.serviceProviderProfile',
+                'paymentDetails',
+                'sessions',
+                'serviceProviderSlots'
+            ]);
+
         $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
         return $this->sendOk($orders, 'Orders fetched Successfully', '304');
