@@ -1698,6 +1698,8 @@ class OrderController extends ApiBaseController
     {
         $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails','sessions')
             ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
+
+        
             
         if (isset($request->s_customer_name)) {
             $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -1974,7 +1976,56 @@ class OrderController extends ApiBaseController
 
     }
 
-    
+    public function activesubscrption(Request $request)
+    {
+        $query = Order::whereHas('serviceProviderSlots', function ($query) {
+        $query->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+              ->whereDate('date', '>=', now()); // Apply date condition inside the relationship filter
+                })
+                ->with([
+                    'orderitems',
+                    'orderstatus',
+                    'user.userprofile',
+                    'user.countrycode',
+                    'paymentStatus',
+                    'orderitems.product',
+                    'orderitems.product.categories',
+                    'serviceProvider',
+                    'serviceProvider.serviceProviderProfile',
+                    'paymentDetails',
+                    'sessions',
+                    'serviceProviderSlots'
+                ]);
+
+        $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+    }
+
+    public function inactivesubscrption(Request $request)
+    {
+        $query = Order::whereHas('serviceProviderSlots', function ($query) {
+            $query->whereNotIn('status', ['scheduled', 'free']);
+        })
+        ->with([
+            'orderitems',
+            'orderstatus',
+            'user.userprofile',
+            'user.countrycode',
+            'paymentStatus',
+            'orderitems.product',
+            'orderitems.product.categories',
+            'serviceProvider',
+            'serviceProvider.serviceProviderProfile',
+            'paymentDetails',
+            'sessions',
+            'serviceProviderSlots'
+        ]);
+       
+        $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+    }
 
     public function downloadOrderList($data)
     {

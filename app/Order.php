@@ -110,6 +110,10 @@ class Order extends Model
     {
         return $this->belongsTo(ServiceProviderSlot::class, 'service_provider_id');
     }
+    public function serviceProviderSlots()
+{
+    return $this->hasMany(ServiceProviderSlot::class, 'order_id', 'id'); // Adjust foreign key if needed
+}
 
     public function cakes()
     {
