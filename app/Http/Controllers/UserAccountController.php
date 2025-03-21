@@ -69,6 +69,8 @@ class UserAccountController extends ApiBaseController
 
 
 
+   // old login function by replcaing only this function change relpace old userlogin1 to userlogin and below userlogin1 in new
+
     public function userLogin1(Request $request){
         Log::info('request login', [$request->all()]);
         $validator = Validator::make($request->all(), [
@@ -298,6 +300,9 @@ class UserAccountController extends ApiBaseController
 
 		
     }
+
+
+    // new code login start here 
 
     public function userLogin(Request $request) 
     {
@@ -700,6 +705,8 @@ class UserAccountController extends ApiBaseController
             'qb_id' => isset($qbID->uuid) ? $qbID->uuid : null,
         ]);
     }
+
+    // new code end here 
 
     /**
      * Show the form for creating a new resource.
