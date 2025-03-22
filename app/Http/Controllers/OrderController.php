@@ -85,7 +85,7 @@ class OrderController extends ApiBaseController
             'promo_code' => 'nullable|exists:promo_codes,code',
             'payment_status' => 'nullable|in:paid,unpaid',
             'discount_value' => 'nullable|numeric|min:0',
-             'price_after_discount' => 'nullable|numeric|min:0',
+            'price_after_discount' => 'nullable|numeric|min:0',
         ]);
     
         if ($validator->fails()) {
@@ -145,7 +145,7 @@ class OrderController extends ApiBaseController
             $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
             $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
             $order->total_price = $product_addon->price;
-            $order->actual_total = $discount_value ? $discount_value :$product_addon->price;
+            $order->actual_total = $price_after_discount ? $price_after_discount :$product_addon->price;
             $order->discount_price = $discount_value;
             $order->date_of_purchase = $date_of_purchase;
             $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
@@ -178,7 +178,7 @@ class OrderController extends ApiBaseController
             elseif ($payment_option == "online-payment" && $paymentStatus == "paid") {
                 return $this->processPackagePurchase($order);
             }
-            elseif ($payment_option == "online-payment") {
+            elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
                 $send_via = $request->input('send_via', 'sms'); // Default to 'sms' if not provided
                 return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
             }
