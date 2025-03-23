@@ -175,7 +175,7 @@ class OrderController extends ApiBaseController
             if ($payment_option == "cod") {
                 return $this->processPackagePurchase($order);
             } 
-            elseif ($payment_option == "online-payment" && $paymentStatus == "paid") {
+            elseif ($payment_option == "cod" && $paymentStatus == "paid") {
                 return $this->processPackagePurchase($order);
             }
             elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
@@ -337,7 +337,9 @@ class OrderController extends ApiBaseController
     private function generatePaymentLink($order)
     {
          // Generate the payment link
-      $paymentLink = env("APP_URL", 'https://default-url.com') . 'myfatoorah?order_id=' . $order->id;
+
+         log::info("payment fatoorah",[ $order->id]);
+      $paymentLink = env("APP_URL", 'NULL') . 'myfatoorah?order_id=' . $order->id;
 
     // Set the expiration time to 48 hours from now
       $expiresAt = Carbon::now()->addHours(48);
