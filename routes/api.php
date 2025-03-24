@@ -54,6 +54,8 @@ Route::prefix('customer')->group(function() {
     Route::post('register-step-3', 'UserAccountController@registerStep3');
     Route::post('forgot-password', 'UserAccountController@forgotPassword');
     Route::post('update-password', 'UserAccountController@PasswordChange');
+
+    Route::post('/update-device-token', 'UserAccountController@updateDeviceToken');
     
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
