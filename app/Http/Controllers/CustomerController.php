@@ -698,6 +698,7 @@ class CustomerController extends ApiBaseController
     }
     public function resetPassword(Request $request)
     {
+
         $validator = Validator::make($request->all(), [
             'customer_id' => 'required|integer',
             'new_password' => 'required|string|min:8',
@@ -706,15 +707,27 @@ class CustomerController extends ApiBaseController
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->errors());
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
         $user = User::find($request->customer_id);
+
 
         if (!$user) {
             return response()->json(['message' => 'User not found'], 404);
         }
-        $user->password = bcrypt(md5($request->new_password));
-        $user->save();
 
-        return response()->json(['message' => 'Password reset successfully']);
+        if($loginuser->type== 1)
+        {
+            $user->password = bcrypt(md5($request->new_password));
+            $user->save();
+             return  $this->sendResponse('Password reset successfully','200');
+
+            // return response()->json(['message' => 'Password reset successfully']);
+        }
+        else
+        {
+            return  $this->sendResponse('Unauthorized user','301');
+        }
 
 
     }

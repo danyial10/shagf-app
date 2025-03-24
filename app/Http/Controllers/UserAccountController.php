@@ -848,20 +848,29 @@ class UserAccountController extends ApiBaseController
         }
 
         
-        if($request->export == 'yes') {
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        if ($request->export == 'yes') {
+            if ($loginuser->type != 1) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Unauthorized access.'
+                ], 404);
+            }
+
             $data = $query->get();
             $data->each(function ($data) {
                 $data->totalAmountSpent = $data->calculateTotalAmountSpent();
             });
+
             return $this->downloadCustomersList($data);
         }
+
         
         $data = $query
             ->orderBy('id', 'DESC')
-//            ->where('status', '!=', 'registration-pending')
             ->paginate(20);
       
-        // Calculate totalAmountSpent and totalFreePackages for each user
         $data->each(function ($data) {
             $data->totalAmountSpent = $data->calculateTotalAmountSpent();
         });
@@ -1079,6 +1088,45 @@ class UserAccountController extends ApiBaseController
 
     }
 
+    public function statusUpdateuser(Request $request, $id)
+    {   
+       $validator = Validator::make($request->all(), [
+          
+           
+           'status'        => 'in:active,inactive',
+          
+           
+       ]);
+
+        if($validator->fails())
+        {
+           return  $this->sendError('Validation Failed',$validator->messages());
+        }  
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $user = User::find($id);
+        if(!$user){
+            return  $this->sendNotOk('Invalid ID','304');
+        }
+
+        if($loginuser->type==1){
+            $user->status = $request->status;
+            $saved = $user->save();
+
+            if ($saved) {
+               return  $this->sendOk($user,'user status Updated Successfully','309');  
+            }
+
+            return  $this->sendNotOk('We Cannot Process Your Request','308');
+        }
+        else
+        {
+            return  $this->sendNotOk('Unauthorized User','309');  
+        }  
+
+    }
+
     public function usersunverifiedUpdate(Request $request, $id)
     {   
         $validator = Validator::make($request->all(), [
@@ -1094,6 +1142,8 @@ class UserAccountController extends ApiBaseController
             return $this->sendNotOk('Invalid ID', '304');
         }
 
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
         $user->status = $request->status;
 
         if ($request->status == 'verified') {
@@ -1101,11 +1151,17 @@ class UserAccountController extends ApiBaseController
         } else {
             $user->registration_step = 1;
         }
+        if($loginuser->type== 1)
+        {
+            $saved = $user->save();
 
-        $saved = $user->save();
-
-        if ($saved) {
-            return $this->sendOk($user, 'User status updated successfully', '309');  
+            if ($saved) {
+                return $this->sendOk($user, 'User status updated successfully', '309');  
+            }
+        }
+        else
+        {
+            return  $this->sendResponse('Unauthorized user','301');
         }
 
         return $this->sendNotOk('We cannot process your request', '308');  
@@ -2978,7 +3034,7 @@ public function userArea($user_id){
     public function Viewuserrole()
     {   
        
-        $user = UserType::get();
+        $user = UserType::whereNotIn('name', ['super admin', 'admin','customer','service provider'])->get();
         return  $this->sendOk($user,'user fetched Successfully','309');  
     }
 
@@ -3045,6 +3101,17 @@ public function userArea($user_id){
         return  $this->sendResponse('Role details updated Successfully','200');  
         
 
+    }
+
+    public function userdetail($id)
+    {
+        $user = User::with('userProfile')->find($id);
+
+        if (!$user) {
+            return $this->sendNotOk('User Type not found', '404');
+        }
+
+        return $this->sendOk($user, 'User fetched successfully', '200');
     }
 
     public function viewPermission(Request $request)
@@ -3170,6 +3237,7 @@ public function userArea($user_id){
     public function viewuser()
     {   
         $userview = User::where('role', 'role')
+                    ->where('type', '!=', 1)
             ->select('id', 'email', 'mobileno', 'type', 'status','role') 
             ->with(['userProfile' => function ($query) {
                 $query->select('user_id','name', 'dob', 'gender', 'description','nationality'); 
@@ -3178,7 +3246,6 @@ public function userArea($user_id){
 
         return $this->sendOk($userview, 'User fetched successfully', 200);  
     }   
-
 
     public function updateuser(Request $request, $id)
     {           

@@ -704,6 +704,8 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('saveuser', 'UserAccountController@saveuser');
     Route::post('updateuser/{id}', 'UserAccountController@updateuser');
     Route::get('viewuser', 'UserAccountController@viewuser');
+    Route::get('userdetail/{id}', 'UserAccountController@userdetail');
+    Route::post('statusUpdateuser/{id}', 'UserAccountController@statusUpdateuser');
 
     Route::post('userEdit/{id}', 'UserAccountController@userEdit');
     Route::post('customeradd', 'UserAccountController@customeradd');

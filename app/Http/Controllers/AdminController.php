@@ -93,7 +93,7 @@ class AdminController extends ApiBaseController
 			return  $this->sendNotOk('Invalid Credintials','307');
 		 }
 		 if($user->status == 'inactive'){
-			return  $this->sendNotOk('You can login after approving the credintials','305');
+			return  $this->sendNotOk('User status is inactive','305');
 		 }
 
 

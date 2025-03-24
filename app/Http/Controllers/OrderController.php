@@ -1544,10 +1544,21 @@ class OrderController extends ApiBaseController
             
         }
         
-        if($request->export == 'yes') {
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        if ($request->export == 'yes') {
+            if ($loginuser->type != 1) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Unauthorized access.'
+                ], 404);
+            }
+
             $orders = $query->get();
             return $this->downloadOrderList($orders);
         }
+
+
        
        $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
