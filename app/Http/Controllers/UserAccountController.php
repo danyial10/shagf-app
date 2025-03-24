@@ -3252,6 +3252,51 @@ public function userArea($user_id){
                     'data'    => $user,
         ]);
     }
+
+
+    public function updateDeviceToken(Request $request)
+    {
+        // Validate the request
+        $validator = Validator::make($request->all(), [
+            'device' => 'required|string|in:android,ios',
+            'token' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'error',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        $user = JWTAuth::parseToken()->toUser();
+
+        try {
+            // Update or create the device token
+            $deviceToken = Device_token::updateOrCreate(
+                [
+                    'user_id' => $user->id,
+                    'device' => $request->device
+                ],
+                [
+                    'token' => $request->token
+                ]
+            );
+
+            return response()->json([
+                'status' => 'success',
+                'data' => $deviceToken
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to update device token',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
     
     public function registerStep3(Request $request){
         Log::info("register goal request", [$request->all()]);
