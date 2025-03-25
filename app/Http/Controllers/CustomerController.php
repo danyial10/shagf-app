@@ -676,7 +676,7 @@ class CustomerController extends ApiBaseController
     
             return response()->json([
                 'status' => 'success',
-                'message' => 'Promotional message updated successfully.',
+                'message' => 'message sent successfully',
                 'data' => $existingMessageUpdate
             ], 200);
         }
