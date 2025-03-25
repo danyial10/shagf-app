@@ -474,7 +474,7 @@ class CustomerController extends ApiBaseController
             if ($filter === 'all') {
                 $users = User::whereHas('userType', function ($query) {
                     $query->whereIn('type', [6, 7]);
-                })->get();
+                })->limit(100)->get();
             } elseif ($filter === 'selected') {
                 $users = User::whereHas('userType', function ($query) {
                     $query->whereIn('type', [6, 7]);
@@ -528,13 +528,13 @@ class CustomerController extends ApiBaseController
         // Logic for sending push notification
         foreach ($users as $user) {
             $customerVariables = [
-                '{name}' => $user->type == "7"
-                        ? (string) (optional($user->serviceProviderProfile)->name ?? '')
-                       : (string) (optional($user->userprofile)->name ?? ''),
+                '{name}' => $user->type == "6"
+                        ? (string) (optional($user->userprofile)->name ?? '')
+                       : (string) (optional($user->serviceProviderProfile)->name ?? ''),
                 '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
-                '{dob}' => $user->type == "7"
-                      ? (string) (optional($user->serviceProviderProfile)->dob ?? '')
-                      : (string) (optional($user->userprofile)->dob ?? ''),
+                '{dob}' => $user->type == "6"
+                      ? (string) (optional($user->userprofile)->dob ?? '')
+                      : (string) (optional($user->serviceProviderProfile)->dob ?? ''),
                 '{customer_care_email}' => 'customercare@shagfapp.com',
                 '{customer_care_phone}' => '+966 55 130 9323',
             ];
