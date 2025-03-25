@@ -37,6 +37,7 @@ class MyFatoorahController extends Controller {
      * @return \Illuminate\Http\Response
      */
     public function index(Request $request) {
+
         $order = Order::with('user', 'user.countrycode')->where('id', $request->order_id)->first();
         if($order) {
             $data = null;
@@ -51,8 +52,6 @@ class MyFatoorahController extends Controller {
                 Log::error('myfatoorah rerror ' . $e->getMessage());
             }
             // return $response;
-            log::info('myfatoorah getInvoiceURL',[$data['invoiceURL']]);
-            Log::info('myfatoorah getInvoiceURL',[$data['invoiceURL']]);
             if (!isset($data['invoiceURL'])) {
                 return response()->json(['error' => 'Invoice URL is missing'], 400);
             }
@@ -73,7 +72,7 @@ class MyFatoorahController extends Controller {
         $callbackURL = URL::secure('myfatoorah/callback');
         
         return [
-            'CustomerName'       => $order->name,
+            'CustomerName'       => $order->user->userprofile->name,
             'InvoiceValue'       => $order->total_price,
             'DisplayCurrencyIso' => 'SAR',
             'CustomerEmail'      => $order->user->email,
