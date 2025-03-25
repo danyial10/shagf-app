@@ -851,7 +851,7 @@ class UserAccountController extends ApiBaseController
         $loginuser = JWTAuth::parseToken()->authenticate();
 
         if ($request->export == 'yes') {
-            if ($loginuser->type != 1) {
+            if (($loginuser->type != 1) || ($loginuser->type != 2)){
                 return response()->json([
                     'status' => false,
                     'message' => 'Unauthorized access.'
@@ -1127,6 +1127,18 @@ class UserAccountController extends ApiBaseController
 
     }
 
+    public function deleteuser($id)
+    {   
+        
+        $user = User::find($id);
+         if(!$user){
+            return  $this->sendNotOk('Invalid ID','304');
+        }
+        if($user->delete()){
+            return  $this->sendResponse('user deleted Successfully','309');  
+        }
+    }
+
     public function usersunverifiedUpdate(Request $request, $id)
     {   
         $validator = Validator::make($request->all(), [
@@ -1151,7 +1163,7 @@ class UserAccountController extends ApiBaseController
         } else {
             $user->registration_step = 1;
         }
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
             $saved = $user->save();
 
@@ -1182,7 +1194,7 @@ class UserAccountController extends ApiBaseController
         if(!$userProfile){
             return  $this->sendNotOk('Invalid ID','304');
         }
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
             if(isset($request->phone_notify)){
               $userProfile->phone_notify = $request->phone_notify;
@@ -1365,7 +1377,7 @@ class UserAccountController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
             // Proceed to add the user if no match is found
             $user = new User();
@@ -1451,7 +1463,7 @@ class UserAccountController extends ApiBaseController
         if (!$user) {
             return  $this->sendNotOk('Invalid User id','301');
         }
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
             if(isset($request->status)){
                 $user->status = $request->status;
@@ -3105,6 +3117,7 @@ public function userArea($user_id){
 
     public function userdetail($id)
     {
+        
         $user = User::with('userProfile')->find($id);
 
         if (!$user) {

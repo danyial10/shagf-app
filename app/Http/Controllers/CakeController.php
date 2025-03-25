@@ -570,7 +570,7 @@ class CakeController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
 
             $cake->status = $cake->status === 'active' ? 'inactive' : 'active';
@@ -1396,7 +1396,7 @@ class CakeController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
 
             $package = new Cake;
@@ -1601,7 +1601,7 @@ class CakeController extends ApiBaseController
         
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
             $country_code_id = $request->country_code_id ? $request->country_code_id : 0;
 

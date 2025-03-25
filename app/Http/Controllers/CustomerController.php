@@ -33,7 +33,7 @@ class CustomerController extends ApiBaseController
             $user->email = $request->name;
             $user->save();
             
-            $bsuccess1 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess1', $lang);
+            $bsuccess1 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess2', $lang);
             return  $this->sendResponse($bsuccess1, '200');
         }
         
@@ -716,7 +716,7 @@ class CustomerController extends ApiBaseController
             return response()->json(['message' => 'User not found'], 404);
         }
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
             $user->password = bcrypt(md5($request->new_password));
             $user->save();

@@ -1547,7 +1547,7 @@ class OrderController extends ApiBaseController
         $loginuser = JWTAuth::parseToken()->authenticate();
 
         if ($request->export == 'yes') {
-            if ($loginuser->type != 1) {
+            if (($loginuser->type != 1) || ($loginuser->type != 2)){
                 return response()->json([
                     'status' => false,
                     'message' => 'Unauthorized access.'
@@ -3917,7 +3917,7 @@ class OrderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
         
             $order->service_provider_id = $request->trainer_id;
@@ -4032,7 +4032,7 @@ class OrderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
             if($request->expiry_date < Carbon::today()) {
                 $order->order_status_id = 3;

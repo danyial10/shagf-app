@@ -396,7 +396,7 @@ class ServiceProviderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
 
             $service_provider = new User();
@@ -976,7 +976,7 @@ class ServiceProviderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
             $service_provider = User::findOrFail($id);
             $service_provider->mobileno = $request->get('mobileno');
@@ -1052,7 +1052,7 @@ class ServiceProviderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
 
             // Ensure the service provider profile exists
@@ -1085,7 +1085,7 @@ class ServiceProviderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
 
             $tariner->allow_free_session = $request->allow_free_session;

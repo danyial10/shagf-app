@@ -862,6 +862,11 @@ class CakeCategoryController extends ApiBaseController
             return  $this->sendError('Validation Failed', $validator->messages());
         }
 
+         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        if (($loginuser->type != 1) || ($loginuser->type != 2)) {
+            return $this->sendNotOk('Unauthorized User', '309');
+        }
         
 
         $cake_category = new Cake_category;
@@ -940,6 +945,12 @@ class CakeCategoryController extends ApiBaseController
      */
     public function cakeCategoriesUpdate(Request $request, $id)
     {
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        if (($loginuser->type != 1) || ($loginuser->type != 2)) {
+            return $this->sendNotOk('Unauthorized User', '309');
+        }
         // return $request->all();
         $validator = Validator::make($request->all(), [
 

@@ -2204,7 +2204,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $loginuser = JWTAuth::parseToken()->authenticate();
 
         if ($request->export == 'yes') {
-            if ($loginuser->type != 1) {
+            if (($loginuser->type != 1) ||  ($loginuser->type != 2)) {
                 return response()->json([
                     'status' => false,
                     'message' => 'Unauthorized access.'
@@ -3206,7 +3206,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type == 1)
+        if(($loginuser->type == 1) || ($loginuser->type == 2))
         {
             if($request->status == 'completed')
                 $data->completed_on = Carbon::now();
@@ -4198,7 +4198,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if($loginuser->type== 1)
+        if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
 
             Log::info('reschedule data old', [$data_old]);
