@@ -51,6 +51,11 @@ class MyFatoorahController extends Controller {
                 Log::error('myfatoorah rerror ' . $e->getMessage());
             }
             // return $response;
+            log::info('myfatoorah getInvoiceURL',[$data['invoiceURL']]);
+            Log::info('myfatoorah getInvoiceURL',[$data['invoiceURL']]);
+            if (!isset($data['invoiceURL'])) {
+                return response()->json(['error' => 'Invoice URL is missing'], 400);
+            }
             return redirect()->away($data['invoiceURL']);
         } else {
             return 'invalid order_id';
