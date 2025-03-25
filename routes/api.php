@@ -54,6 +54,8 @@ Route::prefix('customer')->group(function() {
     Route::post('register-step-3', 'UserAccountController@registerStep3');
     Route::post('forgot-password', 'UserAccountController@forgotPassword');
     Route::post('update-password', 'UserAccountController@PasswordChange');
+
+    Route::post('/update-device-token', 'UserAccountController@updateDeviceToken');
     
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
@@ -433,6 +435,8 @@ Route::post('change-return-status/{id}', 'OrderReturnController@changeReturnStat
 Route::prefix('admin')->group( function () {
     //selling package through admin panel
     Route::post('selling-package','OrderController@sellingPackage');
+    Route::post('/selling-package-apply-promo-selling', 'OrderController@SellingPackageApplyPromoCode');
+
     // sales
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
     Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive');
