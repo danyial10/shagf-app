@@ -27,8 +27,8 @@ class CustomerController extends ApiBaseController
     public function updateName(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language;
-        
+        $lang = $request->language ?? 'en';
+
         if (filter_var($request->name, FILTER_VALIDATE_EMAIL)){ 
             $user->email = $request->name;
             $user->save();
@@ -62,7 +62,8 @@ class CustomerController extends ApiBaseController
 
     public function updateEmail(Request $request)
     {
-        $user = JWTAuth::parseToken()->authenticate();
+        $user = JWTAuth::parseToken()->toUser();
+         $lang = $request->language ?? 'en';
        
         DB::beginTransaction();
         try {
@@ -75,7 +76,8 @@ class CustomerController extends ApiBaseController
                 }
 
                 DB::commit(); // Commit the transaction if all updates succeed
-            return  $this->sendResponse('Email updated successfully', '200');
+            $bsuccess1 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess1', $lang);
+            return  $this->sendResponse($bsuccess1, '200');
         } catch (\Exception $e) {
             DB::rollBack(); // Roll back in case of any error
             return $this->sendResponse('Failed to update email', '500');
@@ -209,7 +211,10 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language;
+
+        // $lang = $user->userprofile->language;
+
+        $lang = $request->language ?? 'en';
         $user->userprofile()->update([
            "gender" => $request->gender
         ]);
@@ -223,7 +228,7 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language;
+         $lang = $request->language ?? 'en';
         $user->userprofile()->update([
            "dob" => $request->dob
         ]);
@@ -243,10 +248,15 @@ class CustomerController extends ApiBaseController
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
-        
+        $user = JWTAuth::parseToken()->toUser();
+        $lang = $request->language ?? 'en';
         $mobile_exist = User::where('mobileno', $request->mobileno)->where('country_code_id', $request->country_code_id)->first();
         if($mobile_exist)
-            return $this->sendNotOk('Mobile number is already in use', '302');
+        {
+            $error9 = $this->getTranslations($page_id = 'page3', $label = 'error9', $lang);
+            return  $this->sendNotOk($error9, '302');
+            // return $this->sendNotOk('Mobile number is already in use', '302');
+        }
 
         $country_codes_details = Country_code::find($request->country_code_id);
         // Log::info('country_codes_details', [$country_codes_details]);
@@ -396,7 +406,7 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-         $lang = $user->userprofile->language;
+        $lang = $request->language ?? 'en';
         $user->userprofile()->update([
            "city_id" => $request->city_id
         ]);
@@ -411,7 +421,7 @@ class CustomerController extends ApiBaseController
         Log::info("update nationality", [$request->all()]);
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language;
+         $lang = $request->language ?? 'en';
         $user->userprofile()->update([
            "country_code_id" => $request->country_code_id
         ]);
@@ -426,7 +436,7 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language;
+         $lang = $request->language ?? 'en';
         $user->userprofile()->update([
            "govt_id" => $request->govt_id
         ]);
@@ -474,7 +484,7 @@ class CustomerController extends ApiBaseController
             if ($filter === 'all') {
                 $users = User::whereHas('userType', function ($query) {
                     $query->whereIn('type', [6, 7]);
-                })->get();
+                })->limit(100)->get();
             } elseif ($filter === 'selected') {
                 $users = User::whereHas('userType', function ($query) {
                     $query->whereIn('type', [6, 7]);
@@ -528,32 +538,80 @@ class CustomerController extends ApiBaseController
         // Logic for sending push notification
         foreach ($users as $user) {
             $customerVariables = [
-                '{name}' => $user->type == "7"
-                        ? (string) (optional($user->serviceProviderProfile)->name ?? '')
-                       : (string) (optional($user->userprofile)->name ?? ''),
+                '{name}' => $user->type == "6"
+                        ? (string) (optional($user->userprofile)->name ?? '')
+                       : (string) (optional($user->serviceProviderProfile)->name ?? ''),
                 '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
-                '{dob}' => $user->type == "7"
-                      ? (string) (optional($user->serviceProviderProfile)->dob ?? '')
-                      : (string) (optional($user->userprofile)->dob ?? ''),
+
+                '{dob}' => $user->type == "6"
+                      ? (string) (optional($user->userprofile)->dob ?? '')
+                      : (string) (optional($user->serviceProviderProfile)->dob ?? ''),
+                '{package_name}' => $user->type == "6"
+                      ? (string) (optional($user->orders->first()->orderitems->first())->item_name ?? '')
+                       : "",
+              '{package_expiry_date}' => $user->type == "6"
+                    ? (string) (optional($user->orders->first())->expiry_date ?? '')
+                     : "",
+              '{package_start_date}' => $user->type == "6"
+                    ? (string) (optional($user->orders->first())->created_at ?? '')
+                     : "",
+
+            '{session_schedule_date}' => (string) (optional($user->sessions->first())->date ?? ''),
+           '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed' 
+             ? (string) (optional($user->sessions->first())->date ?? '') 
+             : '',
+
+
                 '{customer_care_email}' => 'customercare@shagfapp.com',
                 '{customer_care_phone}' => '+966 55 130 9323',
             ];
-            $trainerVariables = [
-                '{name}' => $user->type == "7"
-                    ? (string) (optional($user->serviceProviderProfile)->name ?? '')
-                    : (string) (optional($user->userprofile)->name ?? ''),
+            // $trainerVariables = [
+            //     '{name}' => $user->type == "7"
+            //         ? (string) (optional($user->serviceProviderProfile)->name ?? '')
+            //         : (string) (optional($user->userprofile)->name ?? ''),
+            //     '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
+            //     '{dob}' => $user->type == "7"
+            //             ? (string) (optional($user->serviceProviderProfile)->dob ?? '')
+            //             : (string) (optional($user->userprofile)->dob ?? ''),
+            //     '{customer_care_email}' => 'customercare@shagfapp.com',
+            //     '{customer_care_phone}' => '+966 55 130 9323',
+            // ];
+
+            $customizeTitle = [
+                '{name}' => $user->type == "6"
+                        ? (string) (optional($user->userprofile)->name ?? '')
+                       : (string) (optional($user->serviceProviderProfile)->name ?? ''),
                 '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
-                '{dob}' => $user->type == "7"
-                        ? (string) (optional($user->serviceProviderProfile)->dob ?? '')
-                        : (string) (optional($user->userprofile)->dob ?? ''),
+
+                '{dob}' => $user->type == "6"
+                      ? (string) (optional($user->userprofile)->dob ?? '')
+                      : (string) (optional($user->serviceProviderProfile)->dob ?? ''),
+                '{package_name}' => $user->type == "6"
+                      ? (string) (optional($user->orders->first()->orderitems->first())->item_name ?? '')
+                       : "",
+              '{package_expiry_date}' => $user->type == "6"
+                    ? (string) (optional($user->orders->first())->expiry_date ?? '')
+                     : "",
+              '{package_start_date}' => $user->type == "6"
+                    ? (string) (optional($user->orders->first())->created_at ?? '')
+                     : "",
+
+            '{session_schedule_date}' => (string) (optional($user->sessions->first())->date ?? ''),
+           '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed' 
+             ? (string) (optional($user->sessions->first())->date ?? '') 
+             : '',
+
+
                 '{customer_care_email}' => 'customercare@shagfapp.com',
                 '{customer_care_phone}' => '+966 55 130 9323',
             ];
             $customerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $customerVariables);
-            $trainerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $trainerVariables);
+            $customizeTitleMessage = PlaceholderHelper::replacePlaceholders($title, $customizeTitle);
+            // $trainerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $trainerVariables);
 
             log::info("customize message",[$customerCustomizeMessage]);
-            log::info("trainer message",[$trainerCustomizeMessage]);
+            log::info("customize title",[$customizeTitleMessage]);
+            // log::info("trainer message",[$trainerCustomizeMessage]);
             if (in_array('push', $notificationTypes)) {
                 switch ($user->type) {
                     case 7:
@@ -563,8 +621,8 @@ class CustomerController extends ApiBaseController
                         $sendData['push'] = true;
                         $sendData['mobile']=$user->mobileno;
                         $sendData['customer'] = $user;
-                        $sendData['message'] = $trainerCustomizeMessage;
-                        $sendData['subject'] = $title;
+                        $sendData['message'] = $customerCustomizeMessage;
+                        $sendData['subject'] = $customizeTitleMessage;
                         (new CommonController())->SendTrainerNotification($sendData);
                         break;
                     case 6:
@@ -574,7 +632,7 @@ class CustomerController extends ApiBaseController
                         $sendData['push'] = 'active';
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
-                        $sendData['subject'] = $title;
+                        $sendData['subject'] = $customizeTitleMessage;
                         (new CommonController())->SendPromotionalNotification($sendData);
                         break;
                     default:
@@ -590,7 +648,7 @@ class CustomerController extends ApiBaseController
                     case 7: // Trainer
                         $countryCode = optional($user->countrycode)->country_code ?? '';
                         $mobile = $user->mobileno ?? '';
-                        $message = $trainerCustomizeMessage;
+                        $message = $customerCustomizeMessage;
                         $mshastra = new \App\Helpers\MShastra();
                         // Send the SMS
                         $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $message, 0);
@@ -631,7 +689,7 @@ class CustomerController extends ApiBaseController
                 switch ($user->type) {
                     case 7:
                         $email =$trainerData->email;
-                        $message = $trainerCustomizeMessage;
+                        $message = $customerCustomizeMessage;
                         if (!$email) {
                             return;
                         }
@@ -674,14 +732,14 @@ class CustomerController extends ApiBaseController
                 'description' => $description
             ]);
     
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Promotional message updated successfully.',
-                'data' => $existingMessageUpdate
-            ], 200);
+            // return response()->json([
+            //     'status' => 'success',
+            //     'message' => 'message sent successfully',
+            //     'data' => $existingMessageUpdate
+            // ], 200);
         }
     
-        // Check if title & description already exist (to prevent duplicate entries)
+        // Check if title & description already exist
         $existingMessage = PromotionalMessage::where('title', $title)
             ->where('description', $description)
             ->first();
