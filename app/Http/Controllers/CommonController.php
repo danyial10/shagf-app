@@ -2707,7 +2707,7 @@ if ($data['push'] === 'active') {
 
        //  }
 
-        if ($data['push'] === 'active') {
+      if ($data['push'] === 'active') {
     // Firebase setup
     $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
     $notification = Notification::create($data['subject'], $data['message']);
@@ -2746,29 +2746,61 @@ if ($data['push'] === 'active') {
     if ($androidToken) {
         logger('Sending notification to Android device', ['token' => $androidToken]);
 
-        $message = CloudMessage::withTarget('token', $androidToken)
-            ->withNotification($notification);
-        // Send the message
-        log::info("Sent message to",[$message]);
-        $messaging->send($message);
+        try {
+            $message = CloudMessage::withTarget('token', $androidToken)
+                ->withNotification($notification);
+            
+            $messaging->send($message);
+            logger('Successfully sent notification to Android device', ['token' => $androidToken]);
+        } catch (\Kreait\Firebase\Exception\Messaging\NotFound $e) {
+            logger('Android token not found or invalid', [
+                'token' => $androidToken,
+                'error' => $e->getMessage()
+            ]);
+            // Optionally remove the invalid token from your database
+            DB::table('device_tokens')
+                ->where('token', $androidToken)
+                ->delete();
+        } catch (\Exception $e) {
+            logger('Error sending to Android device', [
+                'token' => $androidToken,
+                'error' => $e->getMessage()
+            ]);
+        }
     }
 
     // Send notification to iOS device (if the iOS token is available)
     if ($iosToken) {
         logger('Sending notification to iOS device', ['token' => $iosToken]);
 
-        $message = CloudMessage::withTarget('token', $iosToken)
-            ->withNotification($notification);
-        // Send the message
-        log::info("Sent message to",[$message]);
-        $messaging->send($message);
+        try {
+            $message = CloudMessage::withTarget('token', $iosToken)
+                ->withNotification($notification);
+            
+            $messaging->send($message);
+            logger('Successfully sent notification to iOS device', ['token' => $iosToken]);
+        } catch (\Kreait\Firebase\Exception\Messaging\NotFound $e) {
+            logger('iOS token not found or invalid', [
+                'token' => $iosToken,
+                'error' => $e->getMessage()
+            ]);
+            // Optionally remove the invalid token from your database
+            DB::table('device_tokens')
+                ->where('token', $iosToken)
+                ->delete();
+        } catch (\Exception $e) {
+            logger('Error sending to iOS device', [
+                'token' => $iosToken,
+                'error' => $e->getMessage()
+            ]);
+        }
     } else {
         // Debugging if iOS token is not found
         logger('iOS token not found or missing in database.');
     }
 
-    return true; // Ensure this happens after processing both tokens
-    }
+    return true; // This will always return true regardless of notification success
+}
     }
 
     
