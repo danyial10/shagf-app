@@ -732,11 +732,11 @@ class CustomerController extends ApiBaseController
                 'description' => $description
             ]);
     
-            // return response()->json([
-            //     'status' => 'success',
-            //     'message' => 'message sent successfully',
-            //     'data' => $existingMessageUpdate
-            // ], 200);
+            return response()->json([
+                'status' => 'success',
+                'message' => 'message sent successfully',
+                'data' => $existingMessageUpdate
+            ], 200);
         }
     
         // Check if title & description already exist
@@ -744,17 +744,23 @@ class CustomerController extends ApiBaseController
             ->where('description', $description)
             ->first();
     
-        if ($existingMessage) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'A promotional message with the same title and description already exists.'
-            ], 409);
-        }
-    // If no existing record, insert a new one
-    $promotionalMessage = new PromotionalMessage();
-    $promotionalMessage->title = $title;
-    $promotionalMessage->description = $description;
-    $promotionalMessage->save();
+            if ($existingMessage) {
+                // Update the existing record
+                $existingMessage->updated_at = now(); // Update timestamp or other fields if needed
+                $existingMessage->save();
+            
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'message sent successfully.',
+                    'data' => $existingMessage
+                ], 200);
+            }
+            
+            // If no existing record, create a new one
+            $promotionalMessage = new PromotionalMessage();
+            $promotionalMessage->title = $title;
+            $promotionalMessage->description = $description;
+            $promotionalMessage->save();
 
         return response()->json([
             'title' => $validated['title'],
