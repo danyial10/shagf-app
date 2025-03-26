@@ -547,6 +547,10 @@ class CustomerController extends ApiBaseController
                      : "",
 
             '{session_schedule_date}' => (string) (optional($user->sessions->first())->date ?? ''),
+           '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed' 
+             ? (string) (optional($user->sessions->first())->date ?? '') 
+             : '',
+
 
                 '{customer_care_email}' => 'customercare@shagfapp.com',
                 '{customer_care_phone}' => '+966 55 130 9323',
