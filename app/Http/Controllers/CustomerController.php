@@ -249,7 +249,7 @@ class CustomerController extends ApiBaseController
         if($mobile_exist)
         {
             $error9 = $this->getTranslations($page_id = 'page3', $label = 'error9', $lang);
-            return  $this->sendResponse($error9, '302');
+            return  $this->sendNotOk($error9, '302');
             // return $this->sendNotOk('Mobile number is already in use', '302');
         }
 
