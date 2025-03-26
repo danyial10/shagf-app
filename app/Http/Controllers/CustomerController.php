@@ -49,10 +49,14 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
         $user->userprofile()->update([
            "email" => isset($request->email) ? $request->email : $request->name
         ]);
-        return  $this->sendResponse('Email updated successfully', '200');
+        // return  $this->sendResponse('Email updated successfully', '200');
+
+        $bsuccess1 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess1', $lang);
+        return  $this->sendResponse($bsuccess1, '200');
 
     }
 
@@ -205,20 +209,27 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
         $user->userprofile()->update([
            "gender" => $request->gender
         ]);
-        return  $this->sendResponse('Gender updated successfully', '200');
+
+        $bsuccess6 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess6', $lang);
+        return  $this->sendResponse($bsuccess6, '200');
+        // return  $this->sendResponse('Gender updated successfully', '200');
 
     }
     public function updateDob(Request $request)
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
         $user->userprofile()->update([
            "dob" => $request->dob
         ]);
-        return  $this->sendResponse('DOB updated successfully', '200');
+        $bsuccess5 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess5', $lang);
+        return  $this->sendResponse($bsuccess5, '200');
+        // return  $this->sendResponse('DOB updated successfully', '200');
 
     }
     public function updateMobile(Request $request)
@@ -385,10 +396,13 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
+         $lang = $user->userprofile->language;
         $user->userprofile()->update([
            "city_id" => $request->city_id
         ]);
-        return  $this->sendResponse('City updated successfully', '200');
+        $bsuccess4 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess4', $lang);
+        return  $this->sendResponse($bsuccess4, '200');
+        // return  $this->sendResponse('City updated successfully', '200');
 
     }
     
@@ -397,10 +411,14 @@ class CustomerController extends ApiBaseController
         Log::info("update nationality", [$request->all()]);
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
         $user->userprofile()->update([
            "country_code_id" => $request->country_code_id
         ]);
-        return  $this->sendResponse('Nationality updated successfully', '200');
+
+        $bsuccess8 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess8', $lang);
+        return  $this->sendResponse($bsuccess8, '200');
+        // return  $this->sendResponse('Nationality updated successfully', '200');
 
     }
     
@@ -408,10 +426,13 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
         $user->userprofile()->update([
            "govt_id" => $request->govt_id
         ]);
-        return  $this->sendResponse('Govt ID updated successfully', '200');
+        $bsuccess7 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess7', $lang);
+        return  $this->sendResponse($bsuccess7, '200');
+        // return  $this->sendResponse('Govt ID updated successfully', '200');
 
     }
     
@@ -655,7 +676,7 @@ class CustomerController extends ApiBaseController
     
             return response()->json([
                 'status' => 'success',
-                'message' => 'Promotional message updated successfully.',
+                'message' => 'message sent successfully',
                 'data' => $existingMessageUpdate
             ], 200);
         }

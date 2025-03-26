@@ -2715,7 +2715,7 @@ if ($data['push'] === 'active') {
 
     // Fetch the Android token (first token in the array)
     $androidToken = null;
-    if (isset($data['customer_tokens'][0])) {
+    if (!empty($data['customer_tokens'][0])) {
         // Get the Android token from the database
         $androidToken = DB::table('device_tokens')
             ->where('user_id', $data['customer']['id'])
@@ -2726,7 +2726,7 @@ if ($data['push'] === 'active') {
 
     // Fetch the iOS token (second token in the array)
     $iosToken = null;
-    if (isset($data['customer_tokens'][1])) {
+    if (!empty($data['customer_tokens'][1])) {
         // Get the iOS token from the database
         $iosToken = DB::table('device_tokens')
             ->where('user_id', $data['customer']['id'])

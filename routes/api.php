@@ -54,6 +54,8 @@ Route::prefix('customer')->group(function() {
     Route::post('register-step-3', 'UserAccountController@registerStep3');
     Route::post('forgot-password', 'UserAccountController@forgotPassword');
     Route::post('update-password', 'UserAccountController@PasswordChange');
+
+    Route::post('/update-device-token', 'UserAccountController@updateDeviceToken');
     
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
@@ -431,6 +433,10 @@ Route::get('return-list', 'OrderReturnController@ReturnLists');
 Route::post('change-return-status/{id}', 'OrderReturnController@changeReturnStatus');
 
 Route::prefix('admin')->group( function () {
+    //selling package through admin panel
+    Route::post('selling-package','OrderController@sellingPackage');
+    Route::post('/selling-package-apply-promo-selling', 'OrderController@SellingPackageApplyPromoCode');
+
     // sales
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
     Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive');
@@ -717,6 +723,8 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('pendingorderLists', 'OrderController@pendingorderLists');
     Route::get('paymentfailedorderLists', 'OrderController@paymentfailedorderLists');
     Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
+    Route::get('activesubscrption', 'OrderController@activesubscrption');
+    Route::get('inactivesubscrption', 'OrderController@inactivesubscrption');
     Route::get('cancelledorderLists', 'OrderController@cancelledorderLists');
     Route::get('pastorderLists', 'OrderController@pastorderLists');
 
