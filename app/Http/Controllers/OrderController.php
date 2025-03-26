@@ -2195,7 +2195,7 @@ class OrderController extends ApiBaseController
                     $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->count();
 
                     $scheduleSession = ServiceProviderSlot::where('order_id', $value->id)
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])->count();
+                        ->whereIn('status', ['scheduled', 'enroute', 'arrived', 'confirmed', 'completed', 'rejected'])->count();
 
                     $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
                     $remainingSessions = $totalSessions - $scheduleSession;
@@ -2209,7 +2209,12 @@ class OrderController extends ApiBaseController
                     $subtotal = abs($invoiceAmount - $tax); // Subtotal
 
                     // Determine subscription status
-                    $subscriptionStatus = (!empty($value->expiry_date) && $value->expiry_date > $today) ? 'Active' : 'Inactive';
+                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
+                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                        ->exists();
+
+
+                    $subscriptionStatus = $hasScheduledSession ? 'Active' : 'Inactive';
 
                     $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
                     $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
