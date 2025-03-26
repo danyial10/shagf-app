@@ -536,9 +536,9 @@ class CustomerController extends ApiBaseController
                 '{dob}' => $user->type == "6"
                       ? (string) (optional($user->userprofile)->dob ?? '')
                       : (string) (optional($user->serviceProviderProfile)->dob ?? ''),
-                '{package_name}' => $user->type == "6"
-                      ? (string) (optional($user->orders->first()->orderitems->first())->item_name ?? '')
-                       : "",
+              '{package_name}' => $user->type == "6" 
+                ? (string) (optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '') 
+                : "",
               '{package_expiry_date}' => $user->type == "6"
                     ? (string) (optional($user->orders->first())->expiry_date ?? '')
                      : "",
@@ -576,13 +576,14 @@ class CustomerController extends ApiBaseController
                 '{dob}' => $user->type == "6"
                       ? (string) (optional($user->userprofile)->dob ?? '')
                       : (string) (optional($user->serviceProviderProfile)->dob ?? ''),
-                '{package_name}' => $user->type == "6"
-                      ? (string) (optional($user->orders->first()->orderitems->first())->item_name ?? '')
-                       : "",
-              '{package_expiry_date}' => $user->type == "6"
+               '{package_name}' => $user->type == "6" 
+                ? (string) (optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '') 
+                : "",
+
+               '{package_expiry_date}' => $user->type == "6"
                     ? (string) (optional($user->orders->first())->expiry_date ?? '')
                      : "",
-              '{package_start_date}' => $user->type == "6"
+               '{package_start_date}' => $user->type == "6"
                     ? (string) (optional($user->orders->first())->created_at ?? '')
                      : "",
 
