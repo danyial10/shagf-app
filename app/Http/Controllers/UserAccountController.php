@@ -579,6 +579,8 @@ class UserAccountController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
 
+        $lang = $request->language ?? 'en';
+
         $country_code = $request->country_code_id;
         $mobile = (int) $request->mobileno;
 
@@ -603,6 +605,7 @@ class UserAccountController extends ApiBaseController
             if ($smsProvider == SettingsSmsProvider::MSG91) {
                 $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobile, $country_code, $otp);
                 $otpVerified = ($otp_exist['status'] !== "smserror");
+                
             } else {
                 $latestOtpLog = Otp_log::where('phone', $country_codes_details->country_code . $mobile)
                        ->latest()
@@ -615,7 +618,10 @@ class UserAccountController extends ApiBaseController
         // If OTP is incorrect, stop the process and return error
         if (!$otpVerified) {
 
-            return $this->sendNotOk('Invalid OTP', '303');
+            // return $this->sendNotOk('Invalid OTP', '303');
+
+            $error10 = $this->getTranslations($page_id = 'page3', $label = 'error10', $lang);
+            return  $this->sendNotOk($error10, '303');
         }
 
         $user = User::where('mobileno', $mobile)
