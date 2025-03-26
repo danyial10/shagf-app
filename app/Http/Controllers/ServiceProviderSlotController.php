@@ -224,6 +224,20 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->where('id', $request->slot_id)->first();
 
+        
+
+        $sessionDate = $data->date; // Get the session date
+
+        // Check if the user already has a session scheduled on this date
+        $existingSession = ServiceProviderSlot::where('user_id', $user->id)
+            ->where('date', $sessionDate)
+            ->where('status', 'scheduled')
+            ->exists();
+
+        if ($existingSession) {
+            return $this->sendNotOk('You can only schedule one session per day.', 'Session already scheduled for this day.');
+        }
+
         $data->status = "scheduled";
         $data->order_id = $request->order_id;
         $data->address_id = $request->address_id;
@@ -528,29 +542,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $sendDataTrainer['message'] = $messageTrainer;
             $sendDataTrainer['subject'] = "Shagf - New session scheduled";
             (new CommonController())->SendTrainerNotification($sendDataTrainer);
-            // send notification end
             
-            // ics
-            // $startsAt = Carbon::parse("$date $time");
-            // $endsAt = $startsAt->copy()->addHour();
-            // $event = Event::create()
-            //     ->name("$package_name session")
-            //     ->description("$package_name session with $trainer_name on $date at $time")
-            //     ->startsAt($startsAt)
-            //     ->endsAt($endsAt);
-            
-            // $calendar = Calendar::create()
-            //     ->event($event);
-            
-            // // Generate the .ics content
-            // $icsContent = $calendar->get();
-            
-            // // Save the .ics file to storage
-            // $filePath = storage_path("app/public/ics/$slot->id.ics");
-            // file_put_contents($filePath, $icsContent);
-            
-            //$data1['calendar'] = config('app.url') . "storage/ics/$slot->id.ics";
-            //Log::info('ics file path', [$data1['calendar']]);
             return $this->sendOk([], 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');
