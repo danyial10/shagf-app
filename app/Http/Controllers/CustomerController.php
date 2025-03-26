@@ -243,10 +243,15 @@ class CustomerController extends ApiBaseController
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
-        
+        $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
         $mobile_exist = User::where('mobileno', $request->mobileno)->where('country_code_id', $request->country_code_id)->first();
         if($mobile_exist)
-            return $this->sendNotOk('Mobile number is already in use', '302');
+        {
+            $error9 = $this->getTranslations($page_id = 'page3', $label = 'error9', $lang);
+            return  $this->sendNotOk($error9, '302');
+            // return $this->sendNotOk('Mobile number is already in use', '302');
+        }
 
         $country_codes_details = Country_code::find($request->country_code_id);
         // Log::info('country_codes_details', [$country_codes_details]);

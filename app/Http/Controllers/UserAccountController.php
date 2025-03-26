@@ -2729,7 +2729,9 @@ public function userArea($user_id){
                 return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '304');
             } 
              else if ($existingUser->status === 'unverified') {
-                return $this->sendNotOk('Your account has been unverified. Please contact customer care for recovery', '304');
+                $error8 = $this->getTranslations($page_id = 'page3', $label = 'error8', $lang);
+                return  $this->sendNotOk($error8, '200');
+                // return $this->sendNotOk('Your account has alreday exits. Please Login', '304');
             } 
             else
             {
@@ -3081,7 +3083,10 @@ public function userArea($user_id){
                 $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobile, $country_code ,$otp);
     
                 if ($otp_exist['status'] == "smserror") {
-                    return $this->sendNotOk('Invalid OTP', '303');
+
+                    $error10 = $this->getTranslations($page_id = 'page3', $label = 'error10', $lang);
+                    return  $this->sendNotOk($error10, '303');
+                    // return $this->sendNotOk('Invalid OTP', '303');
                 }
             } else {
                 
