@@ -27,8 +27,8 @@ class CustomerController extends ApiBaseController
     public function updateName(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language;
-        
+        $lang = $request->language ?? 'en';
+
         if (filter_var($request->name, FILTER_VALIDATE_EMAIL)){ 
             $user->email = $request->name;
             $user->save();
@@ -62,7 +62,8 @@ class CustomerController extends ApiBaseController
 
     public function updateEmail(Request $request)
     {
-        $user = JWTAuth::parseToken()->authenticate();
+        $user = JWTAuth::parseToken()->toUser();
+         $lang = $request->language ?? 'en';
        
         DB::beginTransaction();
         try {
@@ -75,7 +76,8 @@ class CustomerController extends ApiBaseController
                 }
 
                 DB::commit(); // Commit the transaction if all updates succeed
-            return  $this->sendResponse('Email updated successfully', '200');
+            $bsuccess1 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess1', $lang);
+            return  $this->sendResponse($bsuccess1, '200');
         } catch (\Exception $e) {
             DB::rollBack(); // Roll back in case of any error
             return $this->sendResponse('Failed to update email', '500');
@@ -209,7 +211,10 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language;
+
+        // $lang = $user->userprofile->language;
+
+        $lang = $request->language ?? 'en';
         $user->userprofile()->update([
            "gender" => $request->gender
         ]);
@@ -223,7 +228,7 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language;
+         $lang = $request->language ?? 'en';
         $user->userprofile()->update([
            "dob" => $request->dob
         ]);
@@ -244,7 +249,7 @@ class CustomerController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
         $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language;
+        $lang = $request->language ?? 'en';
         $mobile_exist = User::where('mobileno', $request->mobileno)->where('country_code_id', $request->country_code_id)->first();
         if($mobile_exist)
         {
@@ -401,7 +406,7 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-         $lang = $user->userprofile->language;
+        $lang = $request->language ?? 'en';
         $user->userprofile()->update([
            "city_id" => $request->city_id
         ]);
@@ -416,7 +421,7 @@ class CustomerController extends ApiBaseController
         Log::info("update nationality", [$request->all()]);
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language;
+         $lang = $request->language ?? 'en';
         $user->userprofile()->update([
            "country_code_id" => $request->country_code_id
         ]);
@@ -431,7 +436,7 @@ class CustomerController extends ApiBaseController
     {
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language;
+         $lang = $request->language ?? 'en';
         $user->userprofile()->update([
            "govt_id" => $request->govt_id
         ]);
