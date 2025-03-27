@@ -340,11 +340,13 @@ class OrderStoreController extends ApiBaseController
                     ->pluck('cake_id')
                     ->toArray();
 
-                if (!empty($promoProductIds)) {
-                    // Get all product IDs from the cart
-                    $cartProductIds = CartNew::where('user_id', $user->id)
+                $cartProductIds = CartNew::where('user_id', $user->id)
                         ->pluck('cake_id')
                         ->toArray();
+
+                if (!empty($promoProductIds)) {
+                    // Get all product IDs from the cart
+                    
 
                     // Check if any product in the cart matches the promo code's associated products
                     $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
