@@ -3376,7 +3376,14 @@ public function userArea($user_id){
         $user->status="active";
         $user->registration_step=4;
         $user->save();
-        
+
+        $profile= User_profile::where('user_id', $user->id)->first();
+
+        $profile->longitude = $request->longitude;
+        $profile->latitude = $request->latitude;
+        $profile->address=$request->address;
+        $profile->map_link=$request->map_link;
+        $profile->save();
         
             
                 // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
