@@ -226,12 +226,12 @@ class ServiceProviderSlotController extends ApiBaseController
 
         
 
-        $sessionDate = $data->created_at; // Get the session date
+       $sessionDate = $data->created_at->toDateString(); // Convert to 'Y-m-d' format
 
-        // Check if the user already has a session scheduled on this date
+        // Check if the user already has a session on this date
         $existingSession = ServiceProviderSlot::where('user_id', $user->id)
-            ->where('created_at', $sessionDate)
-            ->where('status', 'scheduled')
+            ->whereDate('created_at', $sessionDate)
+            ->where('status','scheduled')
             ->exists();
 
         if ($existingSession) {
