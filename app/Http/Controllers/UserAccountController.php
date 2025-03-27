@@ -3239,10 +3239,10 @@ public function userArea($user_id){
 
         $profile->dob=$request->dob;
         $profile->gender=$request->gender;
-        $profile->longitude = $request->longitude;
-        $profile->latitude = $request->latitude;
-        $profile->address=$request->address;
-        $profile->map_link=$request->map_link;
+        // $profile->longitude = $request->longitude;
+        // $profile->latitude = $request->latitude;
+        // $profile->address=$request->address;
+        // $profile->map_link=$request->map_link;
         $profile->city_id=$request->city_id;
         $profile->country_code_id= $request->country_code_id;
         $profile->govt_id= $request->govt_id;
@@ -3372,18 +3372,18 @@ public function userArea($user_id){
             //     $user_goal->save();
             // }
         }
-        
+
+        $user->userprofile()->update([
+              "longitude" => $request->longitude,
+              "latitude" => $request->latitude,
+              "address" => $request->address,
+              "map_link" => $request->map_link,
+            ]);
+
         $user->status="active";
         $user->registration_step=4;
         $user->save();
 
-        $profile= User_profile::where('user_id', $user->id)->first();
-
-        $profile->longitude = $request->longitude;
-        $profile->latitude = $request->latitude;
-        $profile->address=$request->address;
-        $profile->map_link=$request->map_link;
-        $profile->save();
         
             
                 // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
