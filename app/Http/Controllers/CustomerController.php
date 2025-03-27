@@ -546,9 +546,9 @@ class CustomerController extends ApiBaseController
                 '{dob}' => $user->type == "6"
                       ? (string) (optional($user->userprofile)->dob ?? '')
                       : (string) (optional($user->serviceProviderProfile)->dob ?? ''),
-                '{package_name}' => $user->type == "6"
-                      ? (string) (optional($user->orders->first()->orderitems->first())->item_name ?? '')
-                       : "",
+              '{package_name}' => $user->type == "6" 
+                ? (string) (optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '') 
+                : "",
               '{package_expiry_date}' => $user->type == "6"
                     ? (string) (optional($user->orders->first())->expiry_date ?? '')
                      : "",
@@ -576,10 +576,42 @@ class CustomerController extends ApiBaseController
             //     '{customer_care_email}' => 'customercare@shagfapp.com',
             //     '{customer_care_phone}' => '+966 55 130 9323',
             // ];
+
+            $customizeTitle = [
+                '{name}' => $user->type == "6"
+                        ? (string) (optional($user->userprofile)->name ?? '')
+                       : (string) (optional($user->serviceProviderProfile)->name ?? ''),
+                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
+
+                '{dob}' => $user->type == "6"
+                      ? (string) (optional($user->userprofile)->dob ?? '')
+                      : (string) (optional($user->serviceProviderProfile)->dob ?? ''),
+               '{package_name}' => $user->type == "6" 
+                ? (string) (optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '') 
+                : "",
+
+               '{package_expiry_date}' => $user->type == "6"
+                    ? (string) (optional($user->orders->first())->expiry_date ?? '')
+                     : "",
+               '{package_start_date}' => $user->type == "6"
+                    ? (string) (optional($user->orders->first())->created_at ?? '')
+                     : "",
+
+            '{session_schedule_date}' => (string) (optional($user->sessions->first())->date ?? ''),
+           '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed' 
+             ? (string) (optional($user->sessions->first())->date ?? '') 
+             : '',
+
+
+                '{customer_care_email}' => 'customercare@shagfapp.com',
+                '{customer_care_phone}' => '+966 55 130 9323',
+            ];
             $customerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $customerVariables);
+            $customizeTitleMessage = PlaceholderHelper::replacePlaceholders($title, $customizeTitle);
             // $trainerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $trainerVariables);
 
             log::info("customize message",[$customerCustomizeMessage]);
+            log::info("customize title",[$customizeTitleMessage]);
             // log::info("trainer message",[$trainerCustomizeMessage]);
             if (in_array('push', $notificationTypes)) {
                 switch ($user->type) {
@@ -591,7 +623,7 @@ class CustomerController extends ApiBaseController
                         $sendData['mobile']=$user->mobileno;
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
-                        $sendData['subject'] = $title;
+                        $sendData['subject'] = $customizeTitleMessage;
                         (new CommonController())->SendTrainerNotification($sendData);
                         break;
                     case 6:
@@ -601,7 +633,7 @@ class CustomerController extends ApiBaseController
                         $sendData['push'] = 'active';
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
-                        $sendData['subject'] = $title;
+                        $sendData['subject'] = $customizeTitleMessage;
                         (new CommonController())->SendPromotionalNotification($sendData);
                         break;
                     default:
@@ -708,22 +740,28 @@ class CustomerController extends ApiBaseController
             ], 200);
         }
     
-        // Check if title & description already exist (to prevent duplicate entries)
+        // Check if title & description already exist
         $existingMessage = PromotionalMessage::where('title', $title)
             ->where('description', $description)
             ->first();
     
-        if ($existingMessage) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'A promotional message with the same title and description already exists.'
-            ], 409);
-        }
-    // If no existing record, insert a new one
-    $promotionalMessage = new PromotionalMessage();
-    $promotionalMessage->title = $title;
-    $promotionalMessage->description = $description;
-    $promotionalMessage->save();
+            if ($existingMessage) {
+                // Update the existing record
+                $existingMessage->updated_at = now(); // Update timestamp or other fields if needed
+                $existingMessage->save();
+            
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'message sent successfully.',
+                    'data' => $existingMessage
+                ], 200);
+            }
+            
+            // If no existing record, create a new one
+            $promotionalMessage = new PromotionalMessage();
+            $promotionalMessage->title = $title;
+            $promotionalMessage->description = $description;
+            $promotionalMessage->save();
 
         return response()->json([
             'title' => $validated['title'],
