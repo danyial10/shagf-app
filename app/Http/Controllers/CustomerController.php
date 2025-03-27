@@ -716,18 +716,29 @@ class CustomerController extends ApiBaseController
             return response()->json(['message' => 'User not found'], 404);
         }
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+        
+
             $user->password = bcrypt(md5($request->new_password));
             $user->save();
              return  $this->sendResponse('Password reset successfully','200');
 
             // return response()->json(['message' => 'Password reset successfully']);
-        }
-        else
-        {
-            return  $this->sendResponse('Unauthorized user','301');
-        }
 
 
     }

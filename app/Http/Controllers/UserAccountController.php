@@ -851,12 +851,6 @@ class UserAccountController extends ApiBaseController
         $loginuser = JWTAuth::parseToken()->authenticate();
 
         if ($request->export == 'yes') {
-            if (($loginuser->type != 1) || ($loginuser->type != 2)){
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Unauthorized access.'
-                ], 404);
-            }
 
             $data = $query->get();
             $data->each(function ($data) {
@@ -1110,7 +1104,23 @@ class UserAccountController extends ApiBaseController
             return  $this->sendNotOk('Invalid ID','304');
         }
 
-        if($loginuser->type==1){
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+
             $user->status = $request->status;
             $saved = $user->save();
 
@@ -1118,12 +1128,7 @@ class UserAccountController extends ApiBaseController
                return  $this->sendOk($user,'user status Updated Successfully','309');  
             }
 
-            return  $this->sendNotOk('We Cannot Process Your Request','308');
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }  
+            return  $this->sendNotOk('We Cannot Process Your Request','308'); 
 
     }
 
@@ -1163,18 +1168,28 @@ class UserAccountController extends ApiBaseController
         } else {
             $user->registration_step = 1;
         }
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
             $saved = $user->save();
 
             if ($saved) {
                 return $this->sendOk($user, 'User status updated successfully', '309');  
             }
-        }
-        else
-        {
-            return  $this->sendResponse('Unauthorized user','301');
-        }
 
         return $this->sendNotOk('We cannot process your request', '308');  
     }   
@@ -1194,8 +1209,24 @@ class UserAccountController extends ApiBaseController
         if(!$userProfile){
             return  $this->sendNotOk('Invalid ID','304');
         }
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+        
             if(isset($request->phone_notify)){
               $userProfile->phone_notify = $request->phone_notify;
             }
@@ -1224,11 +1255,8 @@ class UserAccountController extends ApiBaseController
                return  $this->sendOk($userProfile,'Notification Updated Successfully','309');  
             }
             return  $this->sendNotOk('We Cannot Process Your Request','308');  
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
+    
+       
 
     }
 
@@ -1241,6 +1269,8 @@ class UserAccountController extends ApiBaseController
         if(!$userProfile){
            return  $this->sendNotOk('Invalid ID','304');
        }
+
+
 
         if(isset($request->phone_notify)){
           $userProfile->phone_notify = $request->phone_notify;
@@ -1377,8 +1407,23 @@ class UserAccountController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+
             // Proceed to add the user if no match is found
             $user = new User();
             $user->email = $request->email;
@@ -1420,11 +1465,7 @@ class UserAccountController extends ApiBaseController
             }
 
             return $this->sendResponse('Customer added successfully', 201);
-        }
-        else
-        {
-            return  $this->sendResponse('Unauthorized user','301');
-        }
+
     }
 
 
@@ -1442,7 +1483,7 @@ class UserAccountController extends ApiBaseController
      */
 
 
-    public function userEdit(Request $request,$id)
+    public function userEdit1(Request $request,$id)
     {           
         $validator = Validator::make($request->all(), [
            
@@ -1568,6 +1609,123 @@ class UserAccountController extends ApiBaseController
             
 
     }
+
+    public function userEdit(Request $request, $id)
+    {           
+        $validator = Validator::make($request->all(), [
+            'name'       => 'max:255|string',
+            'email'      => 'email',
+            'status'     => 'in:active,inactive',
+            'dob'        => 'date',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        } 
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+       
+
+        $user = User::find($id);
+
+        if (!$user) {
+            return $this->sendNotOk('Invalid User ID', '301');
+        }
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+
+        // Update User Status
+        if (isset($request->status)) {
+            $user->status = $request->status;
+            $user->save();
+        }
+
+        $userprofile = $user->userprofile;
+        if (!$userprofile) {
+            return $this->sendNotOk('Invalid User', '304');
+        }
+
+        // Update User Profile Data
+        if (isset($request->name)) {
+            $userprofile->name = $request->name;
+        }
+        if (isset($request->email)) {
+            $userprofile->email = $request->email;
+        }
+        if (isset($request->dob)) {
+            $userprofile->dob = date('Y-m-d', strtotime($request->dob));
+        }
+        if (isset($request->loyality_card)) {
+            $userprofile->loyality_card = $request->loyality_card;
+        }
+        if (isset($request->map_link)) {
+            $userprofile->map_link = $request->map_link;
+        }
+        if (isset($request->address)) {
+            $userprofile->address = $request->address;
+        }
+
+        // Update Notification Settings
+        $userprofile->phone_notify = $request->phone_notify ?? 'inactive';
+        $userprofile->email_notify = $request->email_notify ?? 'inactive';
+        $userprofile->push_notify  = $request->push_notify ?? 'inactive';
+
+        $saved = $userprofile->save();
+
+        // Update User Addresses
+        if ($request->has('user_address')) {
+            foreach ($request->user_address as $value) {
+                $useraddress = User_address::find($value['id']);
+                if ($useraddress) {
+                    if (isset($value['name'])) {
+                        $useraddress->name = $value['name'];
+                    }
+                    if (isset($value['flat_name'])) {
+                        $useraddress->flat_name = $value['flat_name'];
+                    }
+                    if (isset($value['address'])) {
+                        $useraddress->address = $value['address'];
+                    }
+                    if (isset($value['address_line_2'])) {
+                        $useraddress->address_line_2 = $value['address_line_2'];
+                    }
+                    if (isset($value['city'])) {
+                        $useraddress->city = $value['city'];
+                    }
+                    if (isset($value['pin'])) {
+                        $useraddress->pin = $value['pin'];
+                    }
+                    if (isset($value['mobile'])) {
+                        $useraddress->mobile = $value['mobile'];
+                    }
+
+                    $useraddress->save();
+                }
+            }
+        }
+
+        if (!$saved) {
+            return $this->sendNotOk('Something went wrong', '301');
+        }
+
+        return $this->sendResponse('User details updated successfully', '304');
+    }
+
+
 
      /*
     *display userAddressView
