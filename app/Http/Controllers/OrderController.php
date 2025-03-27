@@ -36,6 +36,8 @@ use App\Branch;
 use App\CartGroup;
 use App\Subscription;
 use App\User;
+use App\UserType;
+use App\Userpermission;
 use App\DriverProfile;
 use App\User_profile;
 use App\LoyaltyPointsLog;
@@ -1544,15 +1546,8 @@ class OrderController extends ApiBaseController
             
         }
         
-        $loginuser = JWTAuth::parseToken()->authenticate();
 
         if ($request->export == 'yes') {
-            if (($loginuser->type != 1) || ($loginuser->type != 2)){
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Unauthorized access.'
-                ], 404);
-            }
 
             $orders = $query->get();
             return $this->downloadOrderList($orders);
@@ -3917,8 +3912,22 @@ class OrderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+         $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
         
             $order->service_provider_id = $request->trainer_id;
             $order->save();
@@ -4009,11 +4018,6 @@ class OrderController extends ApiBaseController
             
             return $this->sendOk($order, 'Trainer updated Successfully', '304');
 
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
     }
 
     public function adminUpdateExpiry(Request $request) {
@@ -4032,8 +4036,22 @@ class OrderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+         $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
             if($request->expiry_date < Carbon::today()) {
                 $order->order_status_id = 3;
             } else {
@@ -4070,11 +4088,7 @@ class OrderController extends ApiBaseController
                 
                 // send notification end
             return $this->sendOk($order, 'Trainer updated Successfully', '304');
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
+       
     }
     
     public function generateZATCAQRCode($orders)

@@ -5,6 +5,8 @@ use App\Branch;
 use App\Cake;
 use Validator;
 use App\Banner;
+use App\UserType;
+use App\Userpermission;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use DB;
@@ -191,8 +193,22 @@ class BannerController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
             $banner = new Banner;
             $banner->type = $request->type;
             // if ($request->has('image'))  {
@@ -237,11 +253,6 @@ class BannerController extends ApiBaseController
             }
 
            return  $this->sendNotOk('We Cannot Process Your Request','308');
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309'); 
-        }
 
     }
 
@@ -304,10 +315,22 @@ class BannerController extends ApiBaseController
         }
 
         $loginuser = JWTAuth::parseToken()->authenticate();
-        if (($loginuser->type != 1) || ($loginuser->type != 2)) {
-            return $this->sendNotOk('Unauthorized User', '309');
-        }
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
 
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
         // Updating the banner fields if provided
         if (isset($request->type)) {
             $banner->type = $request->type;
@@ -401,8 +424,22 @@ class BannerController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
            $banner->status = $request->status;
            $saved = $banner->save();
 
@@ -411,11 +448,7 @@ class BannerController extends ApiBaseController
            }
 
           return  $this->sendNotOk('We Cannot Process Your Request','308');
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
+
 
    }
 

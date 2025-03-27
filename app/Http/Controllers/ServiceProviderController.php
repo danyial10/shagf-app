@@ -17,6 +17,8 @@ use Hash;
 use Excel;
 use JWTAuthException;
 use App\User;
+use App\UserType;
+use App\Userpermission;
 use App\Country_code;
 use Validator;
 use Illuminate\Support\Facades\Log;
@@ -396,8 +398,23 @@ class ServiceProviderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+
 
             $service_provider = new User();
             $service_provider->mobileno = $request->get('mobileno');
@@ -467,14 +484,8 @@ class ServiceProviderController extends ApiBaseController
             }
 
             return $this->sendOk($service_provider, 'Service Provider stored successfully', '304');
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
+        
     }
-
-
 
     public function adminViewServiceProvider4($id)
     {
@@ -976,8 +987,22 @@ class ServiceProviderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
             $service_provider = User::findOrFail($id);
             $service_provider->mobileno = $request->get('mobileno');
             $service_provider->email = $request->get('email');
@@ -1029,11 +1054,7 @@ class ServiceProviderController extends ApiBaseController
                 return $this->sendNotOk('Service provider not updated', '305');
             }
             return $this->sendOk($service_provider, 'Service provider updated successfully', '304');
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
+
     }
 
 
@@ -1052,8 +1073,22 @@ class ServiceProviderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
 
             // Ensure the service provider profile exists
             $user->status = $user->status === 'active' ? 'inactive' : 'active';
@@ -1064,12 +1099,6 @@ class ServiceProviderController extends ApiBaseController
             }
 
             return $this->sendNotOk('We Cannot Process Your Request', '308');
-
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
     }
 
     public function allowfreesession(Request $request, $service_provider_id)
@@ -1085,8 +1114,22 @@ class ServiceProviderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
 
             $tariner->allow_free_session = $request->allow_free_session;
      
@@ -1095,11 +1138,6 @@ class ServiceProviderController extends ApiBaseController
             }
 
             return $this->sendNotOk('We Cannot Process Your Request', '308');
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
     }
     
     public function adminDeleteServiceProvider($id)

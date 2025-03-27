@@ -16,6 +16,8 @@ use App\UploadedProduct;
 use App\FavoriteProduct;
 use App\Branch;
 use App\ProductStore;
+use App\UserType;
+use App\Userpermission;
 
 use Carbon\Carbon;
 use Excel;
@@ -1396,8 +1398,22 @@ class CakeController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
 
             $package = new Cake;
             $package->title = $request->title;
@@ -1536,11 +1552,7 @@ class CakeController extends ApiBaseController
             }
 
             return $this->sendNotOk('We Cannot Process Your Request', '308');
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
+        
     }
 
     public function editProductPackage(Request $request)
@@ -1601,8 +1613,22 @@ class CakeController extends ApiBaseController
         
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
             $country_code_id = $request->country_code_id ? $request->country_code_id : 0;
 
             $package = Cake::find($request->cake_id);
@@ -1825,11 +1851,7 @@ class CakeController extends ApiBaseController
             }
 
             return $this->sendNotOk('We Cannot Process Your Request', '308');
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
+        
     }
 
     public function uploadCsv2(Request $request)

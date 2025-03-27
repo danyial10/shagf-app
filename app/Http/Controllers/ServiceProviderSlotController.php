@@ -10,6 +10,8 @@ use App\Settings;
 use App\Http\Controllers\CommonController;
 use App\Jobs\CheckUserLocation;
 use App\User;
+use App\UserType;
+use App\Userpermission;
 use App\Order_item;
 use App\User_profile;
 use App\UserLocation;
@@ -2201,15 +2203,8 @@ class ServiceProviderSlotController extends ApiBaseController
             }
         }
         
-        $loginuser = JWTAuth::parseToken()->authenticate();
 
         if ($request->export == 'yes') {
-            if (($loginuser->type != 1) ||  ($loginuser->type != 2)) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Unauthorized access.'
-                ], 404);
-            }
 
             $orders = $query->get();
             return $this->downloadSessionsList($orders);
@@ -3206,8 +3201,22 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type == 1) || ($loginuser->type == 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
             if($request->status == 'completed')
                 $data->completed_on = Carbon::now();
             $data->status = $request->status;
@@ -4112,11 +4121,6 @@ class ServiceProviderSlotController extends ApiBaseController
             } else {
                 return $this->sendNotOk('Failed', '302');
             }
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
         
     }
     
@@ -4198,8 +4202,22 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+         $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
 
             Log::info('reschedule data old', [$data_old]);
             Log::info('reschedule data new', [$data_new]);
@@ -4689,11 +4707,6 @@ class ServiceProviderSlotController extends ApiBaseController
             } else {
                 return $this->sendNotOk('Failed', '302');
             }
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
         
     }
     

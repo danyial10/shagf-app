@@ -8,6 +8,8 @@ use App\Cake;
 use App\Order;
 use App\CartGroup;
 use App\CartNew;
+use App\UserType;
+use App\Userpermission;
 use DB;
 use File;
 use Validator;
@@ -122,8 +124,22 @@ class PromoCodeController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
 
             $promocode = new PromoCode;
             $promocode->id = $newId;  // Manually assign the new ID
@@ -166,11 +182,6 @@ class PromoCodeController extends ApiBaseController
             }
 
             return $this->sendNotOk('Failed to add Promocode', '400');
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309');  
-        }
     }
 
     /**
@@ -264,8 +275,22 @@ class PromoCodeController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
  
             $promo->status = $request->status;
             $saved = $promo->save();
@@ -275,12 +300,7 @@ class PromoCodeController extends ApiBaseController
             }
      
            return  $this->sendNotOk('We Cannot Process Your Request','308'); 
-        }
-
-        else
-        {
-             return  $this->sendNotOk('Unauthorized User','309');  
-        } 
+        
  
     }
 
@@ -364,8 +384,22 @@ class PromoCodeController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
 
             // Update promocode fields
             $promocode->status = $request->status ?? $promocode->status;
@@ -426,11 +460,7 @@ class PromoCodeController extends ApiBaseController
             // Return failure response if saving fails
             return $this->sendNotOk('Failed to update promocode', '500');
 
-        }
-        else
-        {
-            return  $this->sendNotOk('Unauthorized User','309'); 
-        }
+        
     }
 
 
