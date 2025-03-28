@@ -224,18 +224,29 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->where('id', $request->slot_id)->first();
 
-        
 
-       // $sessionDate = $data->created_at->toDateString(); // Convert to 'Y-m-d' format
+        $now = now(); // Current time
 
-       //  $existingSession = ServiceProviderSlot::where('user_id', $user->id)
-       //      ->whereDate('created_at', $sessionDate)
-       //      ->where('status','scheduled')
-       //      ->exists();
+        // Find the most recent session that was actually scheduled
+        $lastScheduledSession = ServiceProviderSlot::where('user_id', $user->id)
+            ->where('status', 'scheduled') // Only check scheduled sessions
+            ->orderBy('created_at', 'desc') // Get the most recent scheduled session
+            ->first();
 
-       //  if ($existingSession) {
-       //      return $this->sendNotOk('You can only schedule one session per day.', 'Session already scheduled for this day.');
-       //  }
+        if ($lastScheduledSession) {
+            $createdAt = $lastScheduledSession->created_at;
+            $timeDiff = $createdAt->diffInHours($now);
+
+            // Prevent scheduling if the last session was within 24 hours
+            if ($timeDiff < 24) {
+                return $this->sendNotOk('You cannot schedule another session within 24 hours of your last scheduled session.','302');
+            }
+
+            // Prevent multiple sessions on the same date
+            if ($createdAt->toDateString() === $now->toDateString()) {
+                return $this->sendNotOk('You can only schedule one session per day.','302');
+            }
+        }
 
         $data->status = "scheduled";
         $data->order_id = $request->order_id;
