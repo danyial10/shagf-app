@@ -957,21 +957,21 @@ class ServiceProviderController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
 
-        if ($request->status == 'inactive') {
-            $session_count = ServiceProviderSlot::where('service_provider_id', $id)
-                ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-                ->count();
-            $sales_count = Order::where('service_provider_id', $id)
-                ->where('order_status_id', 1)
-                ->count();
+        // if ($request->status == 'inactive') {
+        //     $session_count = ServiceProviderSlot::where('service_provider_id', $id)
+        //         ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+        //         ->count();
+        //     $sales_count = Order::where('service_provider_id', $id)
+        //         ->where('order_status_id', 1)
+        //         ->count();
 
-            if ($session_count > 0) {
-                return $this->sendNotOk('Trainer is inactive', '305');
-            }
-            if ($sales_count > 0) {
-                return $this->sendNotOk('Trainer has assigned packages', '305');
-            }
-        }
+        //     if ($session_count > 0) {
+        //         return $this->sendNotOk('Trainer is inactive', '305');
+        //     }
+        //     if ($sales_count > 0) {
+        //         return $this->sendNotOk('Trainer has assigned packages', '305');
+        //     }
+        // }
 
         $service_provider = User::findOrFail($id);
         $service_provider->mobileno = $request->get('mobileno');
