@@ -966,7 +966,7 @@ class ServiceProviderController extends ApiBaseController
                 ->count();
 
             if ($session_count > 0) {
-                return $this->sendNotOk('Trainer has assigned slots', '305');
+                return $this->sendNotOk('Trainer is inactive', '305');
             }
             if ($sales_count > 0) {
                 return $this->sendNotOk('Trainer has assigned packages', '305');
