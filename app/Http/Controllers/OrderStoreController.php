@@ -535,8 +535,12 @@ class OrderStoreController extends ApiBaseController
                 if (!$product_item) {
                     continue;
                 }
+                log::info("product_item",[$product_item->title]);
 
                 if ($product_item->title === "Free trial (one session)") {
+                    log::info("auto assign function",[$product_item->title]);
+
+
                     $this->autoAssignTrainer($createdOrderId, $request,$addess_id);
                 }
         
@@ -772,6 +776,9 @@ class OrderStoreController extends ApiBaseController
         
         $user = JWTAuth::parseToken()->toUser();
         $userprofile = User_profile::where("user_id", $user->id)->first();
+        log::info("User profile", [$userprofile]);
+        log::info("address_id", [$address_id]);
+        
         $age = $userprofile->dob;
         $customerGender = $userprofile->gender;
         $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
@@ -793,6 +800,10 @@ class OrderStoreController extends ApiBaseController
         
         $todayDate = Carbon::now();
         $last30days = Carbon::now()->subDays(30);
+
+
+        log::info("city name",[$userprofile->city_id]);
+
         
         $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
             ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
@@ -812,6 +823,7 @@ class OrderStoreController extends ApiBaseController
             ->where('users.status', 'active')
             ->where('users.type', 7)
             ->where('service_provider_profiles.gender', $customerGender)
+            ->where('service_provider_profiles.city_id', $userprofile->city_id)
             ->whereIn('allow_free_session', ['active', null])
             ->get();
 
@@ -821,20 +833,24 @@ class OrderStoreController extends ApiBaseController
 
         $bestTrainer = null;
         $highestPercentage = 0;
+        log::info("only d Trainers",[$trainers]);
 
         foreach ($trainers as $trainer) {
             $distance = $this->getGoogleMapsDistance($userLat, $userLng, $trainer->latitude, $trainer->longitude) ?? 1000;
-
+            log::info("distance",[$distance]);
             
             $maxDistance = $trainer->radius;
 
             $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
+            log::info("locationPercentage",[$locationPercentage]);
 
             $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
             $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
             $goalPercentage = count($userGoals) > 0 ? round(($matchedGoals * 20) / count($userGoals), 2) : 0;
             
             $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
+
+            log::info("agePercentage",[$agePercentage]);
             
             $totalSlots = ServiceProviderProfile::where('service_provider_id', $trainer->service_provider_id)->value('capacity');
             $usedSlots = Order::where('service_provider_id', $trainer->service_provider_id)
@@ -849,6 +865,7 @@ class OrderStoreController extends ApiBaseController
             $capacityPercentage = $totalSlots > 0 ? round(($remainingCapacity / $totalSlots) * 15, 2) : 0;
             
             $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
+            log::info("totalPercentage",[$totalPercentage]);
             
             if ($totalPercentage > $highestPercentage) {
                 $highestPercentage = $totalPercentage;
