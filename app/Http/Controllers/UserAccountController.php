@@ -1877,9 +1877,7 @@ class UserAccountController extends ApiBaseController
         }
        
         
-       
-       
-            return  $this->sendResponse('User details updated Successfully','304');  
+        return  $this->sendResponse('User details updated Successfully','304');  
         
 
     }
@@ -1894,19 +1892,64 @@ class UserAccountController extends ApiBaseController
     *
 
     */
-   public function userAddressView($id)
-   {   
-       
+    public function userAddressView($id)
+    {   
       
         $address = user_address::find($id);
 
-        if(!$address){
-           return  $this->sendNotOk('Invalid ID','304');
-       }
+        if(!$address)
+        {
+               return  $this->sendNotOk('Invalid ID','304');
+        }
+        return  $this->sendOk($address,'Address fetched Successfully','309');  
 
-      
-           return  $this->sendOk($address,'Address fetched Successfully','309');  
-        
+    }
+
+    public function generateotp(Request $request)
+    {
+        $mobileno = $request->mobileno;
+        $country_code = $request->country_code_id;
+
+        $country_codes_details=Country_code::find($country_code);
+
+        $smsProvider = $country_codes_details->smsProvider;
+
+        switch ($smsProvider) {
+                case(\App\SettingsSmsProvider::MSG91):
+                    $response = (new \App\Helpers\Msg91)->sendOtp($mobileno, $country_codes_details->country_code);
+                    break;
+                case(\App\SettingsSmsProvider::XPRESS_SMS):
+                    $response = (new \App\Helpers\XpressSms)->sendOtp($country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TWILIO):
+                    $response = (new \App\Helpers\Twilio)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TEXT_LOCAL):
+                    $response = (new \App\Helpers\TextLocalMessaging)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+
+                case(\App\SettingsSmsProvider::CONNECT_BIND):
+                    $response = (new \App\Helpers\ConnectBind)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+
+                case(\App\SettingsSmsProvider::I_SMART):
+                    $response = (new \App\Helpers\ISmart)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::BROADNET):
+                    $response = (new \App\Helpers\Broadnet)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::MSHASTRA):
+                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno);
+                    break;
+            }
+
+        return response()->json([ 
+                'status'    => 'ok',
+                'statuscode'=> '1003',
+                'message'   => 'otp sent'
+            ]);
 
    }
 

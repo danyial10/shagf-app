@@ -19,7 +19,6 @@ Route::post('resendOtp',  'OtpLogController@resendOtp');
 Route::post('calculate-distance',  'CommonController@calculateDistance');
 Route::post('check-ios-version',  'CommonController@checkIosVersion');
 
-
 //Customer Api
 
 Route::get('settings/symptoms', 'SymptomController@index');
@@ -694,6 +693,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('usersLists', 'UserAccountController@usersLists');
     Route::get('pendinguserList', 'UserAccountController@pendinguserList');
     Route::get('downloadUserList', 'UserAccountController@downloadUserList');
+    Route::post('generateotp', 'UserAccountController@generateotp');
 
     Route::get('userssearchLists/{id}', 'UserAccountController@userssearchLists');
     Route::get('pendingusersearchList/{id}', 'UserAccountController@pendingusersearchList');
