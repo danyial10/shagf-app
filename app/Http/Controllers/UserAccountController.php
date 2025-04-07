@@ -1942,14 +1942,18 @@ class UserAccountController extends ApiBaseController
                     
                 case(\App\SettingsSmsProvider::MSHASTRA):
                     $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno);
+
                     break;
             }
+            $otpSent = isset($response['sms']['otp']) ? $response['sms']['otp'] : null;
 
-        return response()->json([ 
-            'status'    => 'ok',
-            'statuscode'=> '200',
-            'message'   => 'otp sent',
-        ]);
+            return response()->json([ 
+                'status'    => 'ok',
+                'statuscode'=> '200',
+                'message'   => 'OTP sent',
+                'otp'       => $otpSent, 
+            ]);
+
 
     }
 
