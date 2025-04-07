@@ -437,9 +437,6 @@ Route::prefix('admin')->group( function () {
     Route::post('selling-package','OrderController@sellingPackage');
     Route::post('/selling-package-apply-promo-selling', 'OrderController@SellingPackageApplyPromoCode');
 
-    Route::post('addNewProductPackage', 'CakeController@addNewProductPackage');
-    Route::post('editProductPackage', 'CakeController@editProductPackage');
-
     // sales
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
     Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive');
@@ -812,7 +809,8 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('cakeCategoriesSelectList', 'CakeCategoryController@cakeCategoriesSelectList');
     Route::get('cakeCategoriesList', 'CakeCategoryController@cakeCategoriesList');
-    
+    Route::post('addNewProductPackage', 'CakeController@addNewProductPackage');
+    Route::post('editProductPackage', 'CakeController@editProductPackage');
     Route::post('bulk-update-available-days', 'CakeController@bulkUpdateAvailableDays');
     Route::get('commonItemList', 'CommonItemController@commonItemList');
     Route::get('commonItemAttributeList', 'CommonItemController@commonItemAttributeList');
