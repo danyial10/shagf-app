@@ -1598,7 +1598,7 @@ class CakeController extends ApiBaseController
         // }
         $package->image = $request->image;
         $package->description = $request->description;
-        $package->description_ar = $request->description_ar;
+        $package->description_ar = htmlspecialchars($request->description_ar, ENT_QUOTES, 'UTF-8');
         $package->status = $request->status;
         $package->slug = $request->slug;
         $package->brand_id = $request->brand_id;
