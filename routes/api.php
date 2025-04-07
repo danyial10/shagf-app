@@ -684,7 +684,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('managerDestory/{id}','StoreManagerController@managerDestory');
     Route::get('managerShow/{id}','StoreManagerController@managerShow');
 
-
+ 
     Route::get('ordersearchLists/{id}', 'OrderController@ordersearchLists');
 
     Route::get('usersList', 'UserAccountController@usersList');

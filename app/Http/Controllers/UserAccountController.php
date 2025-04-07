@@ -1946,12 +1946,12 @@ class UserAccountController extends ApiBaseController
             }
 
         return response()->json([ 
-                'status'    => 'ok',
-                'statuscode'=> '1003',
-                'message'   => 'otp sent'
-            ]);
+            'status'    => 'ok',
+            'statuscode'=> '200',
+            'message'   => 'otp sent',
+        ]);
 
-   }
+    }
 
 
 
