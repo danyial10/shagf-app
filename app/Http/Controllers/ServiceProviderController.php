@@ -279,6 +279,8 @@ class ServiceProviderController extends ApiBaseController
 
     public function adminAddServiceProvider1(Request $request)
     {
+
+        log::info("cityyy",[ $request->get('city_id')]);
         $validator = Validator::make($request->all(), [
             'name' => 'required',
             'name_ar' => 'required',
@@ -299,16 +301,19 @@ class ServiceProviderController extends ApiBaseController
             'nationality_id' => 'required',
             'image' => 'required',
             'gender' => 'required',
+            'city_id' => 'required',
         ]);
 
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
-
+    
+        log::info("Validation Success",[ $request->get('city_id')]);
         $service_provider = new User();
         $service_provider->mobileno = $request->get('mobileno');
         $service_provider->email = $request->get('email');
         $service_provider->country_code_id = $request->get('country_code_id');
+        // $service_provider->city_id = $request->get('city_id');
         $service_provider->type = 7;
         $service_provider->password = bcrypt(md5($request->password));
         $service_provider->status = 'active';
@@ -326,6 +331,7 @@ class ServiceProviderController extends ApiBaseController
            'govt_id' => $request->get('govt_id'),
            'dob' => $request->get('dob'),
            'country_code_id' => $request->get('nationality_id'),
+           'city_id' => $request->get('city_id'),
            'address' => $request->get('address'),
            'category' => $request->get('category'),
         ]);
@@ -376,6 +382,7 @@ class ServiceProviderController extends ApiBaseController
                 }),
             ],
             'country_code_id' => 'required',
+            'city_id' => 'required',
             'type' => 'required',
             'category' => 'required',
             'nationality_id' => 'required',
@@ -415,6 +422,7 @@ class ServiceProviderController extends ApiBaseController
             'govt_id' => $request->get('govt_id'),
             'dob' => $request->get('dob'),
             'country_code_id' => $request->get('nationality_id'),
+            'city_id' => $request->get('city_id'),
             'address' => $request->get('address'),
             'category' => $request->get('category'),
             'latitude' => $request->get('latitude'),
@@ -940,6 +948,7 @@ class ServiceProviderController extends ApiBaseController
             'radius' => 'required',
             'min_age' => 'required',
             'max_age' => 'required',
+            'city_id' => 'required',
             'latitude' => 'required',
             'goals' => 'required|array|min:1',
         ]);
@@ -948,21 +957,21 @@ class ServiceProviderController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
 
-        if ($request->status == 'inactive') {
-            $session_count = ServiceProviderSlot::where('service_provider_id', $id)
-                ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-                ->count();
-            $sales_count = Order::where('service_provider_id', $id)
-                ->where('order_status_id', 1)
-                ->count();
+        // if ($request->status == 'inactive') {
+        //     $session_count = ServiceProviderSlot::where('service_provider_id', $id)
+        //         ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+        //         ->count();
+        //     $sales_count = Order::where('service_provider_id', $id)
+        //         ->where('order_status_id', 1)
+        //         ->count();
 
-            if ($session_count > 0) {
-                return $this->sendNotOk('Trainer has assigned slots', '305');
-            }
-            if ($sales_count > 0) {
-                return $this->sendNotOk('Trainer has assigned packages', '305');
-            }
-        }
+        //     if ($session_count > 0) {
+        //         return $this->sendNotOk('Trainer is inactive', '305');
+        //     }
+        //     if ($sales_count > 0) {
+        //         return $this->sendNotOk('Trainer has assigned packages', '305');
+        //     }
+        // }
 
         $service_provider = User::findOrFail($id);
         $service_provider->mobileno = $request->get('mobileno');
@@ -985,6 +994,7 @@ class ServiceProviderController extends ApiBaseController
             'govt_id' => $request->get('govt_id'),
             'dob' => $request->get('dob'),
             'country_code_id' => $request->get('nationality_id'),
+            'city_id' => $request->get('city_id'),
             'address' => $request->get('address'),
             'category' => $request->get('category'),
             'latitude' => $request->get('latitude'),
