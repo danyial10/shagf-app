@@ -518,7 +518,8 @@ Route::prefix('admin')->group( function () {
     Route::post('service-provider/add-slot', 'ServiceProviderSlotController@adminServiceProviderAddSlot');
     Route::post('service-provider/update-slot', 'ServiceProviderSlotController@adminServiceProviderUpdateSlot');
     Route::get('service-provider/delete-slot/{slot_id}', 'ServiceProviderSlotController@adminServiceProviderDeleteSlot');
-     Route::get('service-provider/delete-profile/{id}', 'ServiceProviderSlotController@adminServiceProviderDeleteprofile');
+    Route::get('service-provider/delete-profile/{id}', 'ServiceProviderSlotController@adminServiceProviderDeleteprofile');
+    Route::post('service-provider/bulkdeleteslots/{service_provider_id}', 'ServiceProviderSlotController@bulkdeleteslots');
 
     Route::get('service-bookings', 'ServiceBookingController@index');
     Route::post('update-service-booking/{id}', 'ServiceBookingController@update');

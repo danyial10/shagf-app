@@ -4775,6 +4775,19 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
     }
+
+    public function bulkdeleteslots(Request $request,$service_provider_id)
+    {
+        if ($request->input('select_all')) {
+            $today = Carbon::today();
+            $data =  ServiceProviderSlot::where('service_provider_id',$service_provider_id)->whereDate('date', '>=', $today)->delete();
+            return $this->sendOk([], 'ALL Slots deleted successfully', '200');
+        }
+
+        $ids = $request->input('ids');
+        $data = ServiceProviderSlot::whereIn('id',$ids)->delete();
+        return $this->sendOk([], 'Selected Slots deleted successfully', '200');
+    }
     
     public function spNextSession() {
         // Log::info('next session trainers');
