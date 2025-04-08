@@ -607,11 +607,16 @@ class UserAccountController extends ApiBaseController
                 $otpVerified = ($otp_exist['status'] !== "smserror");
                 
             } else {
-                $latestOtpLog = Otp_log::where('phone', $country_codes_details->country_code . $mobile)
-                       ->latest()
-                       ->first(); // Fetch the latest OTP record
+                // $latestOtpLog = Otp_log::where('phone', $country_codes_details->country_code . $mobile)
+                //        ->latest()
+                //        ->first(); // Fetch the latest OTP record
 
-                $otpVerified = $latestOtpLog && $latestOtpLog->otp == $otp;
+                $latestOtpLog = Otp_log::where('phone', $country_codes_details->country_code . $mobile)
+                  ->latest()
+                  ->take(2)
+                  ->get();
+
+                $otpVerified = $latestOtpLog->isNotEmpty() && $latestOtpLog->first()->otp == $otp;;
             }
         }
 
