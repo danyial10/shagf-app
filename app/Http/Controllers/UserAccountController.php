@@ -1910,6 +1910,15 @@ class UserAccountController extends ApiBaseController
         $mobileno = $request->mobileno;
         $country_code = $request->country_code_id;
 
+        // $user = User::where('mobileno',$mobileno)->first();
+        // if ($user && $user->status == 'active' || $user->status == 'verified') {
+        //         return response()->json([
+        //             'status'     => 'fail',
+        //             'statuscode' => '400',
+        //             'message'    => 'User is already verified.',
+        //         ]);
+        // }
+
         $country_codes_details=Country_code::find($country_code);
 
         $smsProvider = $country_codes_details->smsProvider;
