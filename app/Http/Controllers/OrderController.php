@@ -180,7 +180,7 @@ class OrderController extends ApiBaseController
             // }
             elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
                 log::info("discount price",[$price_after_discount]);
-                if($price_after_discount == 0) {
+                if($price_after_discount == 0 && $price_after_discount != null) {
                     log::info("zero discount");
                     return $this->processPackagePurchase($order);
                 }
@@ -337,12 +337,12 @@ class OrderController extends ApiBaseController
             }
     
             // $this->logPaymentLink($paymentLink);
-            // return $this->sendPaymentPendingResponse($paymentLink);
-            return response()->json([
-                'status' => 'pending',
-                'statuscode' => '308',
-                'message' => 'Order Added Successfully, Payment pending',
-            ]);
+            return $this->sendPaymentPendingResponse($paymentLink);
+            // return response()->json([
+            //     'status' => 'pending',
+            //     'statuscode' => '308',
+            //     'message' => 'Order Added Successfully, Payment pending',
+            // ]);
         }
     }
     
