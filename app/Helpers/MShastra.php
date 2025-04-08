@@ -60,6 +60,7 @@ class MShastra
         $json['sms']['smsid'] = $response;
         $json['sms']['err'] = $err;
         $json['sms']['mobile'] = $mobile;
+        $json['sms']['otp'] = $six_digit_random_number;
 
 
         return $json;
@@ -93,32 +94,32 @@ class MShastra
                     ->first();
                    
 
-    // Define default message
-    // $message = '';
+        // Define default message
+        // $message = '';
 
-    // Check for language and use the appropriate translation
-    if ($language == '' && $translation && isset($translation->translation)) {
-        $message = str_replace(
-            ['{app_name}', '{otp}'],
-            [env('APP_NAME'), $six_digit_random_number],
-            $translation->translation
-        );
-    } elseif ($language == 'ar' && $translation && isset($translation->translation_ar)) {
-        $message = str_replace(
-            ['{app_name}', '{otp}'],
-            [env('APP_NAME'), $six_digit_random_number],
-            $translation->translation_ar
-        );
-    } else {
-        // Fallback language to English
-        $message = str_replace(
-            ['{app_name}', '{otp}'],
-            [env('APP_NAME'), $six_digit_random_number],
-            $translation->translation
-        );
-    }
+        // Check for language and use the appropriate translation
+        if ($language == '' && $translation && isset($translation->translation)) {
+            $message = str_replace(
+                ['{app_name}', '{otp}'],
+                [env('APP_NAME'), $six_digit_random_number],
+                $translation->translation
+            );
+        } elseif ($language == 'ar' && $translation && isset($translation->translation_ar)) {
+            $message = str_replace(
+                ['{app_name}', '{otp}'],
+                [env('APP_NAME'), $six_digit_random_number],
+                $translation->translation_ar
+            );
+        } else {
+            // Fallback language to English
+            $message = str_replace(
+                ['{app_name}', '{otp}'],
+                [env('APP_NAME'), $six_digit_random_number],
+                $translation->translation
+            );
+        }
 
-        return $this->sendSMS($country_code, $mobileNumber, $message, $six_digit_random_number);
+            return $this->sendSMS($country_code, $mobileNumber, $message, $six_digit_random_number);
     }
     
     public function sendTxSMS($params)
