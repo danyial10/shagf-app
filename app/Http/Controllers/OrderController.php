@@ -150,7 +150,10 @@ class OrderController extends ApiBaseController
                 log::info("indie cond",[$price_after_discount]);
                 log::info("price_after_discount",[$price_after_discount]);
                 log::info("paymentStatus",[$paymentStatus]);
-                $order->order_status_id = ($paymentStatus == "unpaid" && $price_after_discount == 0) ? 1 : 0;
+                $order->order_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 0 : (($price_after_discount == 0 || $price_after_discount !== null) ? 1 : $order->order_status_id);
+
+                log::info("status",[$order->order_status_id]);
+
                 $order->payment_status_id = "1"; 
                 $order->payment_option = $payment_option;
             }
@@ -186,20 +189,16 @@ class OrderController extends ApiBaseController
             DB::commit();
             if ($payment_option == "cod") {
                 return $this->processPackagePurchase($order);
-            } 
-            // elseif ($payment_option == "cod" && $paymentStatus == "paid") {
-            //     return $this->processPackagePurchase($order);
-            // }
-            elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
-                log::info("discount price",[$price_after_discount]);
-                if($price_after_discount == 0 && $price_after_discount != null) {
-                    log::info("zero discount");
+            } elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
+                Log::info("Discount price", ['price' => $price_after_discount]);
+                
+                if ($price_after_discount === 0) {
+                    Log::info("Zero discount applied");
                     return $this->processPackagePurchase($order);
                 }
-                else {
-                    $send_via = $request->input('send_via', 'sms'); // Default to 'sms' if not provided
-                    return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
-                }
+                
+                $send_via = $request->input('send_via', 'sms');
+                return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
             }
         } catch (\Exception $e) {
             DB::rollBack();
