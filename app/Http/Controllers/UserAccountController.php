@@ -619,10 +619,10 @@ class UserAccountController extends ApiBaseController
                   ->take(2)
                   ->get();
 
-// Now check against both latest and second latest
-$otpVerified = $otpLogs->contains(function ($log) use ($otp) {
-    return $log->otp == $otp;
-});
+                // Now check against both latest and second latest
+                $otpVerified = $otpLogs->contains(function ($log) use ($otp) {
+                    return $log->otp == $otp;
+                });
 
             }
         }
