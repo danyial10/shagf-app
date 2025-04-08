@@ -142,7 +142,7 @@ class OrderController extends ApiBaseController
             $order = new Order();
             $order->user_id = $customer->id;
             $order->order_id = $generated_order_id;
-            $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
+            $order->order_status_id = ($payment_option == "cod" || $price_after_discount == 0) ? 1 : 0;
             $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
             $order->total_price = $product_addon->price;
             $order->actual_total = $price_after_discount ? $price_after_discount :$product_addon->price;
@@ -175,12 +175,19 @@ class OrderController extends ApiBaseController
             if ($payment_option == "cod") {
                 return $this->processPackagePurchase($order);
             } 
-            elseif ($payment_option == "cod" && $paymentStatus == "paid") {
-                return $this->processPackagePurchase($order);
-            }
+            // elseif ($payment_option == "cod" && $paymentStatus == "paid") {
+            //     return $this->processPackagePurchase($order);
+            // }
             elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
-                $send_via = $request->input('send_via', 'sms'); // Default to 'sms' if not provided
-                return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
+                log::info("discount price",[$price_after_discount]);
+                if($price_after_discount == 0) {
+                    log::info("zero discount");
+                    return $this->processPackagePurchase($order);
+                }
+                else {
+                    $send_via = $request->input('send_via', 'sms'); // Default to 'sms' if not provided
+                    return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
+                }
             }
         } catch (\Exception $e) {
             DB::rollBack();
@@ -329,8 +336,13 @@ class OrderController extends ApiBaseController
                 throw new \Exception("Invalid send_via option. Use 'email' or 'sms'.");
             }
     
-            $this->logPaymentLink($paymentLink);
-            return $this->sendPaymentPendingResponse($paymentLink);
+            // $this->logPaymentLink($paymentLink);
+            // return $this->sendPaymentPendingResponse($paymentLink);
+            return response()->json([
+                'status' => 'pending',
+                'statuscode' => '308',
+                'message' => 'Order Added Successfully, Payment pending',
+            ]);
         }
     }
     
