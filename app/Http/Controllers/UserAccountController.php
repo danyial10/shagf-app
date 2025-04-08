@@ -569,6 +569,7 @@ class UserAccountController extends ApiBaseController
 
     public function verifylogin(Request $request)
     {
+
         $validator = Validator::make($request->all(), [
             'mobileno' => 'required|digits_between:8,10',
             'country_code_id' => 'required',
@@ -607,11 +608,22 @@ class UserAccountController extends ApiBaseController
                 $otpVerified = ($otp_exist['status'] !== "smserror");
                 
             } else {
-                $latestOtpLog = Otp_log::where('phone', $country_codes_details->country_code . $mobile)
-                       ->latest()
-                       ->first(); // Fetch the latest OTP record
+                // $latestOtpLog = Otp_log::where('phone', $country_codes_details->country_code . $mobile)
+                //        ->latest()
+                //        ->first(); // Fetch the latest OTP record
 
-                $otpVerified = $latestOtpLog && $latestOtpLog->otp == $otp;
+                // $otpVerified = $latestOtpLog && $latestOtpLog->otp == $otp;
+
+               $otpLogs = Otp_log::where('phone', $country_codes_details->country_code . $mobile)
+                  ->orderBy('id', 'desc') // or ->latest()
+                  ->take(2)
+                  ->get();
+
+                // Now check against both latest and second latest
+                $otpVerified = $otpLogs->contains(function ($log) use ($otp) {
+                    return $log->otp == $otp;
+                });
+
             }
         }
 
@@ -1551,14 +1563,10 @@ class UserAccountController extends ApiBaseController
         }
        
        
-       $userProfile->save();
+       $userProfile = $userProfile->save();
 
        if ($userProfile) {
-        return $this->sendOk([
-            'phone_notify' => $userProfile->phone_notify,
-            'email_notify' => $userProfile->email_notify,
-            'push_notify' => $userProfile->push_notify,
-        ], 'Notification Updated Successfully', '309');
+           return  $this->sendOk($userProfile,'Notification Updated Successfully','309');  
        }
 
       return  $this->sendNotOk('We Cannot Process Your Request','308');  
