@@ -249,18 +249,18 @@ class ServiceProviderSlotController extends ApiBaseController
         // }
 
 
-        $sessionDate = $data->date; // Get the session date
+        // $sessionDate = $data->date; // Get the session date
 
-        // Check if the user already has a session scheduled on this date
-        $existingSession = ServiceProviderSlot::where('user_id', $user->id)
-            ->where('date', $sessionDate)
-            ->where('status', 'scheduled')
-            ->orderBy('updated_at', 'desc') // Get the most recent scheduled session
-            ->first();
+        // // Check if the user already has a session scheduled on this date
+        // $existingSession = ServiceProviderSlot::where('user_id', $user->id)
+        //     ->where('date', $sessionDate)
+        //     ->where('status', 'scheduled')
+        //     ->orderBy('updated_at', 'desc') // Get the most recent scheduled session
+        //     ->first();
 
-        if ($existingSession) {
-            return $this->sendNotOk('You can only schedule one session per day.', 'Session already scheduled for this day.');
-        }
+        // if ($existingSession) {
+        //     return $this->sendNotOk('You can only schedule one session per day.', 'Session already scheduled for this day.');
+        // }
 
 
         $data->status = "scheduled";
