@@ -82,6 +82,7 @@ Route::prefix('customer')->group(function() {
         
         // Route::post('add-to-cart', 'CartController@addToCart');
         Route::post('add-to-cart', 'CartController@addToCustomerCart');
+        Route::post('add-to-cartcustom', 'CartController@addToCustompacakge');
         Route::get('show-cart', 'CartController@showCustomerCartProducts');
         Route::get('cart-summary', 'CartController@cartSummary');
         Route::get('cart-count', 'CartController@cartCount');

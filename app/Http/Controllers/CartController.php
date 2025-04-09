@@ -6,6 +6,7 @@ use App\Cakepromocodeproduct;
 use App\CartGroup;
 use App\Cake;
 use App\CartAddon;
+use App\ProductAddon;
 use App\CartItem;
 use App\CartItemAttribute;
 use App\CartNew;
@@ -119,6 +120,7 @@ class CartController extends ApiBaseController
         DB::beginTransaction();
         try {
             foreach ($request->products as $product) {
+
                 $cake = Cake::where('id', $product['product_id'])->first();
                 // if($cake->gender != $user_gender)
                 //     return $this->sendNotOk('Package is for ' . $cake->gender . ' only!', '500');
@@ -276,6 +278,161 @@ class CartController extends ApiBaseController
             return $this->sendNotOk($e . 'Something went wrong', '500');
         }
         
+    }
+
+    public function addToCustompacakge(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
+
+        $userId = $user->id;
+        $user_gender = $user->userprofile->gender;
+
+        try 
+        {
+            foreach ($request->products as $product) {
+                if (!isset($product['product_id'])) {
+                    continue; // Skip if product_id is not present
+                }
+                
+                $cake = Cake::where('id', $product['product_id'])->first();
+                // if($cake->gender != $user_gender)
+                //     return $this->sendNotOk('Package is for ' . $cake->gender . ' only!', '500');
+                    
+                if(isset($product['cart_id'])) {
+                    $cart = CartNew::where('id', $product['cart_id'])->first();
+                } else {
+                    $cart = CartNew::where('user_id', $userId)->where('cake_id', $product['product_id'])->first();
+                }
+                
+                
+                if($cart) {
+                    $cartGroup = CartGroup::where('user_id', $userId)->first();
+                    if(!$cartGroup){
+                        $cartGroup = CartGroup::create([
+                            'user_id' => $userId,
+                            'promo_code_id' => null,
+                            'store_id' => 15,
+                        ]);
+                    }
+                    
+                    if (isset($product['repeat']) && $product['repeat'] == "false") {
+                        $cart = CartNew::create([
+                            'user_id' => $userId,
+                            'qty' => isset($product['qty']) ? $product['qty'] : 1,
+                            'cart_group_id' => $cartGroup->id
+                        ]);
+                    } else if (isset($product['repeat']) && $product['repeat'] == "true") {
+                        $cart->qty += $product['qty'];
+                        $cart->cart_group_id = $cartGroup->id;
+                        $cart->save();
+                        
+                    }
+                    
+                } else {
+                    $cartGroup = CartGroup::where('user_id', $userId)->first();
+                   if(!$cartGroup) {
+                        // Create new CartGroup if it doesn't exist
+                        $cartGroup = CartGroup::create([
+                            'user_id' => $userId,
+                            'promo_code_id' => null,
+                            'store_id' => 15,
+                        ]);
+                    } else {
+                        // Update existing CartGroup if it already exists
+                        $cartGroup->update([
+                            'store_id' => 15,
+                        ]);
+                    }
+
+                    $cart = CartNew::create([
+                        'user_id' => $userId,
+                        'qty' => isset($product['qty']) ? $product['qty'] : 1,
+                        'cart_group_id' => $cartGroup->id
+                    ]);
+
+
+                }
+
+
+                if (isset($product['addons']) && is_array($product['addons'])) {
+                    foreach ($product['addons'] as $addon) {
+                        CartAddon::updateOrCreate([
+                            'cart_id' => $cart->id,
+                        ], [
+                            'cart_id' => $cart->id,
+                            'quantity' => $addon['quantity'],
+
+                        ]);
+                        ProductAddon::updateOrCreate([
+                            "price"=> $addon['price'],
+                            "cake_id" =>$product['product_id']
+                        ]);
+                    }
+                }
+    
+                if (isset($product['item_list']) && is_array($product['item_list'])) {
+                    foreach ($product['item_list'] as $items) {
+                        $cartItem = CartItem::updateOrCreate([
+                            'cart_id' => $cart->id,
+                            'product_item_id' => $items['item_list_id']
+                        ], [
+                            'cart_id' => $cart->id,
+                            'product_item_id' => $items['item_list_id']
+                        ]);
+    
+                        foreach ($items['item_list_attributes'] as $attributes) {
+                            CartItemAttribute::updateOrCreate([
+                                'cart_item_id' => $cartItem->id,
+                                'product_item_attribute_id' => $attributes['item_list_attribute_value_id']
+                            ], [
+                                'cart_item_id' => $cartItem->id,
+                                'product_item_attribute_id' => $attributes['item_list_attribute_value_id'],
+                                'quantity' => $attributes['quantity'],
+                            ]);
+                        }
+                    }
+                }
+                
+                if (isset($request->buddies)) {
+                    foreach($request->buddies as $buddy) {
+                        Log::info('addToCustomerCart buddy', [$buddy]);
+                        CartBuddie::create([
+                            'cart_id' => $cart->id,
+                            'name' => $buddy['name'],
+                            'country_code_id' => $buddy['country_code_id'],
+                            'mobile' => $buddy['mobile'],
+                        ]);
+                    }
+                    
+                }
+                
+                if ($request->filled('parq')) {
+                    $parq = $request->parq;
+                    
+                        CartParq::updateOrCreate([
+                            'cart_id' => $cart->id
+                        ], [
+                            'cart_id' => $cart->id,
+                            'q1' => $parq[0]['q1'],
+                            'q1_text' => $parq[0]['q1_text']? $parq[0]['q1_text'] : 'NA',
+                            'q2' => $parq[1]['q2'],
+                            'q2_text' => $parq[1]['q2_text']? $parq[1]['q2_text'] : 'NA',
+                        ]);
+                    
+                }
+            }
+
+            DB::commit();
+            $berror2 = $this->getTranslations($page_id = 'page12', $label = 'berror2', $lang);
+            return $this->sendOk([], $berror2, '302');
+            
+            
+        } catch (\Exception $e) {
+            Log::error('add to cart error', [$e]);
+            DB::rollback();
+            return $this->sendNotOk($e . 'Something went wrong', '500');
+        }
     }
 
     public function cartSummary1(Request $request) 
