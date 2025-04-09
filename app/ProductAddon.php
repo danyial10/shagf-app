@@ -10,10 +10,10 @@ class ProductAddon extends Model
     use SoftDeletes;
 
     protected $fillable = [
-    'price',
-    'cake_id',
-    // add other fields you allow for mass assignment
-];
+        'price',
+        'cake_id',
+        // add other fields you allow for mass assignment
+    ];
 
     public function addon_details()
     {
