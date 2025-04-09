@@ -372,6 +372,7 @@ class OrderController extends ApiBaseController
 
     // Update the order with the expiration time
       $order->payment_link_expires_at = $expiresAt;
+      $order->payment_link = $paymentLink;
       $order->save();
 
      return $paymentLink;
@@ -531,6 +532,45 @@ class OrderController extends ApiBaseController
                 'price_after_discount' => $total_amount - $discountValue,
                 'promo_code' => $promocode->code,
             ]
+        ]);
+    }
+
+
+    public function PendingSellingPackage(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|integer|exists:users,id'
+        ]);
+    
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation error',
+                'errors' => $validator->errors()
+            ], 400);
+        }
+    
+        $orders = Order::where('user_id', $request->user_id)
+            ->select([
+                'actual_total',
+                'paymentLink',
+            ])
+            ->where('order_status_id', 0) // Only pending orders if needed
+            ->orderBy('created_at', 'desc')
+            ->get();
+    
+        if ($orders->isEmpty()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'No pending selling packages found',
+                'data' => []
+            ]);
+        }
+    
+        return response()->json([
+            'success' => true,
+            'message' => 'Pending selling packages retrieved successfully',
+            'data' => $orders
         ]);
     }
 
