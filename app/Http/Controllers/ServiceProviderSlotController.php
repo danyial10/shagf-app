@@ -4975,12 +4975,15 @@ class ServiceProviderSlotController extends ApiBaseController
         $data = ServiceProviderSlot::with('order','serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->session_id)->first();
         Log::info('sendData', [$data]);
         
-        if($request->latlong) {
+        if ($request->latlong && !empty($data->order->latlng) && strpos($data->order->latlng, ',') !== false) {
             $fromLat = $request->latlong['coords']['latitude'];
             $fromLng = $request->latlong['coords']['longitude'];
             $toLocation = explode(',', $data->order->latlng);
-            $toLat = $toLocation[0];
-            $toLng = $toLocation[1];
+            if (count($toLocation) >= 2)
+            {
+                $toLat = $toLocation[0];
+                $toLng = $toLocation[1];
+            }
             
             $travelTime = $this->distanceMatrixService->getTravelTime($fromLat, $fromLng, $toLat, $toLng);
             
