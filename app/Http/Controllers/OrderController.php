@@ -142,13 +142,28 @@ class OrderController extends ApiBaseController
             $order = new Order();
             $order->user_id = $customer->id;
             $order->order_id = $generated_order_id;
-            $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
-            $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
+            if ($payment_option == "cod") {
+                $order->order_status_id = 1; // Paid (COD)
+                $order->payment_status_id = "7"; // COD paid
+                $order->payment_option = 'Free';
+            } elseif ($payment_option == "online-payment") {
+                log::info("indie cond",[$price_after_discount]);
+                log::info("price_after_discount",[$price_after_discount]);
+                log::info("paymentStatus",[$paymentStatus]);
+                $order->order_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 0 : (($price_after_discount == 0 || $price_after_discount !== null) ? 1 : $order->order_status_id);
+
+                log::info("status",[$order->order_status_id]);
+
+                $order->payment_status_id = "1"; 
+                $order->payment_option = $payment_option;
+            }
+            // $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
+            // $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
             $order->total_price = $product_addon->price;
             $order->actual_total = $price_after_discount ? $price_after_discount :$product_addon->price;
             $order->discount_price = $discount_value;
             $order->date_of_purchase = $date_of_purchase;
-            $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
+            // $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
             $order->address_other_details = $default_address->address ?? "";
             $order->store_id = $store->id;
             $order->store_name = $store->title;
@@ -174,12 +189,15 @@ class OrderController extends ApiBaseController
             DB::commit();
             if ($payment_option == "cod") {
                 return $this->processPackagePurchase($order);
-            } 
-            elseif ($payment_option == "cod" && $paymentStatus == "paid") {
-                return $this->processPackagePurchase($order);
-            }
-            elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
-                $send_via = $request->input('send_via', 'sms'); // Default to 'sms' if not provided
+            } elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
+                Log::info("Discount price", ['price' => $price_after_discount]);
+                
+                if ($price_after_discount === 0) {
+                    Log::info("Zero discount applied");
+                    return $this->processPackagePurchase($order);
+                }
+                
+                $send_via = $request->input('send_via', 'sms');
                 return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
             }
         } catch (\Exception $e) {
@@ -329,8 +347,13 @@ class OrderController extends ApiBaseController
                 throw new \Exception("Invalid send_via option. Use 'email' or 'sms'.");
             }
     
-            $this->logPaymentLink($paymentLink);
+            // $this->logPaymentLink($paymentLink);
             return $this->sendPaymentPendingResponse($paymentLink);
+            // return response()->json([
+            //     'status' => 'pending',
+            //     'statuscode' => '308',
+            //     'message' => 'Order Added Successfully, Payment pending',
+            // ]);
         }
     }
     
@@ -340,6 +363,7 @@ class OrderController extends ApiBaseController
 
          log::info("payment fatoorah",[ $order->id]);
       $paymentLink = env("APP_URL", 'NULL') . 'myfatoorah?order_id=' . $order->id;
+    //   $paymentLink = config('app.url') . '/myfatoorah?order_id=' . $order->id;
     // $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
 
     // Set the expiration time to 48 hours from now

@@ -301,7 +301,7 @@ class ServiceProviderController extends ApiBaseController
             'nationality_id' => 'required',
             'image' => 'required',
             'gender' => 'required',
-            'city_id' => 'required',
+            'city_id' => 'nullable',
         ]);
 
         if ($validator->fails()) {
@@ -382,7 +382,7 @@ class ServiceProviderController extends ApiBaseController
                 }),
             ],
             'country_code_id' => 'required',
-            'city_id' => 'required',
+            'city_id' => 'nullable',
             'type' => 'required',
             'category' => 'required',
             'nationality_id' => 'required',
@@ -948,7 +948,7 @@ class ServiceProviderController extends ApiBaseController
             'radius' => 'required',
             'min_age' => 'required',
             'max_age' => 'required',
-            'city_id' => 'required',
+            'city_id' => 'nullable',
             'latitude' => 'required',
             'goals' => 'required|array|min:1',
         ]);
