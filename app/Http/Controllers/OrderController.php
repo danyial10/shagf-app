@@ -46,6 +46,7 @@ use App\OrderBuddie;
 use App\OrderParq;
 use App\ServiceProviderSlot;
 use App\Http\Controllers\MyFatoorahController;
+use App\Cakepromocodeproduct;
 
 use Carbon\Carbon;
 use DB;
@@ -62,9 +63,479 @@ use App\Helpers\StripePayment;
 use App\Helpers\RazorpaySdk;
 use App\Helpers\NetworkPayment;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use App\Helpers\MShastra;
+use App\Mail\PaymentLinkEmail;
+use Illuminate\Support\Facades\Mail;
+use App\Helpers\TinyUrlHelper;
 
 class OrderController extends ApiBaseController
 {
+    public function sellingPackage(Request $request)
+    {
+        Log::info("Selling Package");
+    
+        // Validate the request
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|exists:users,id',
+            'package_id' => 'required|exists:cakes,id',
+            'user_address_id' => 'required|exists:user_addresses,id',
+            'payment_option' => 'required|in:cod,online-payment',
+            'send_via' => 'nullable|in:email,sms', // Optional, defaults to 'sms'
+            'store' => 'required|exists:branches,id', 
+            'promo_code' => 'nullable|exists:promo_codes,code',
+            'payment_status' => 'nullable|in:paid,unpaid',
+            'discount_value' => 'nullable|numeric|min:0',
+            'price_after_discount' => 'nullable|numeric|min:0',
+        ]);
+    
+        if ($validator->fails()) {
+            return response()->json(['error' => $validator->messages()], 400);
+        }
+    
+        DB::beginTransaction();
+        try {
+            $payment_option = $request->payment_option;
+            $customer = User::find($request->user_id);
+            $cakeId = $request->package_id;
+            $discount_value = $request->discount_value;
+            $price_after_discount = $request->price_after_discount;
+           
+            $paymentStatus = $request->payment_status;
+            if (!$customer) {
+                Log::error("Customer not found for user_id: " . $request->user_id);
+                return response()->json(['error' => 'Customer not found.'], 404);
+            }
+    
+            $store = Branch::with(['city', 'city.country'])->find($request->store);
+            $default_address = user_address::with('country')->where('id', $request->user_address_id)->first();
+    
+            if (!$store) {
+                return $this->sendNotOk('Invalid Store', 54);
+            }
+    
+            if ($store->status != 'active') {
+                return $this->sendNotOk('Store is closed. Please try again', 500);
+            }
+
+          //   promo code
+
+          //end of pro codes 
+
+
+            // log::info("test",[$discountValue]);
+            $dt = Carbon::now();
+            $date_of_purchase = $dt->toDateString();
+            $current_timestamp = Carbon::now()->timestamp;
+            $created_at = Carbon::now()->setTimezone($store->city->country->time_zone);
+            $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
+
+             // Fetch product price
+            $product_item = Cake::find($cakeId);
+            $product_addon = ProductAddon::where('cake_id', $cakeId)->first();
+
+          if (!$product_item || !$product_addon) {
+                 return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
+             }
+    
+            // Create the orderss
+          
+            $order = new Order();
+            $order->user_id = $customer->id;
+            $order->order_id = $generated_order_id;
+            if ($payment_option == "cod") {
+                $order->order_status_id = 1; // Paid (COD)
+                $order->payment_status_id = "7"; // COD paid
+                $order->payment_option = 'Free';
+            } elseif ($payment_option == "online-payment") {
+                log::info("indie cond",[$price_after_discount]);
+                log::info("price_after_discount",[$price_after_discount]);
+                log::info("paymentStatus",[$paymentStatus]);
+                $order->order_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 0 : (($price_after_discount == 0 || $price_after_discount !== null) ? 1 : $order->order_status_id);
+
+                log::info("status",[$order->order_status_id]);
+
+                $order->payment_status_id = "1"; 
+                $order->payment_option = $payment_option;
+            }
+            // $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
+            // $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
+            $order->total_price = $product_addon->price;
+            $order->actual_total = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
+            ? $price_after_discount : $product_addon->price;
+            $order->discount_price = $discount_value;
+            $order->date_of_purchase = $date_of_purchase;
+            // $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
+            $order->address_other_details = $default_address->address ?? "";
+            $order->store_id = $store->id;
+            $order->store_name = $store->title;
+            $order->outlet_code = $store->outlet_code;
+            $order->expiry_date = Carbon::now()->addDays($product_item->validity_days);
+            $order->created_at = $created_at;
+            $order->save();
+    
+            // Create the order item
+            $ordered_item = new Order_item();
+            $ordered_item->item_name = $product_item->title;
+            $ordered_item->code = $product_item->code;
+            $ordered_item->product_id = $product_item->id;
+            $ordered_item->description = $product_item->description;
+            $ordered_item->price = $product_item->price;
+            $ordered_item->image = $product_item->image;
+            $order_item_save = $order->orderItems()->save($ordered_item);
+    
+            if (!$order_item_save) {
+                return $this->sendNotOk('Something went wrong', '30');
+            }
+    
+            DB::commit();
+            if ($payment_option == "cod") {
+                return $this->processPackagePurchase($order);
+            } elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
+                Log::info("Discount price", ['price' => $price_after_discount]);
+                
+                if ($price_after_discount === 0) {
+                    Log::info("Zero discount applied");
+                    return $this->processPackagePurchase($order);
+                }
+                
+                $send_via = $request->input('send_via', 'sms');
+                return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
+            }
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error("Error in sellingPackage: " . $e->getMessage());
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+
+    private function getPromocodeDiscount($code, $total, $cakeId = null)
+    {
+        // Fetch the active promo code
+        $promocode = PromoCode::where('id', $code)
+            ->where('status', 'active')
+            ->first();
+    
+        // If no promo code is found, return null or an empty array
+        if (!$promocode) {
+            return $this->sendNotOk('Invalid promo code', '400');
+        }
+    
+        // Check if the promo code is valid based on the date range
+        $today = Carbon::now()->toDateString();
+        $isValidFrom = $promocode->valid_from <= $today;
+        $isValidTo = $today <= $promocode->valid_to;
+    
+        // Initialize discount value
+        $discountValue = 0;
+    
+        // Check if the promo code is applicable to a specific product
+        if ($promocode->product_id) {
+            // If the promo code is for a specific product, check if the cakeId matches
+            if ($cakeId && $cakeId == $promocode->product_id) {
+                $discountValue = $this->calculateDiscount($promocode, $total);
+            }
+        } else {
+            // If the promo code is not product-specific, calculate the discount
+            if ($isValidFrom && $isValidTo) {
+                $discountValue = $this->calculateDiscount($promocode, $total);
+            }
+        }
+    
+        // Ensure the discount does not exceed the total amount
+        if ($discountValue > $total) {
+            $discountValue = $total;
+        }
+    
+        // Return the result
+        return $discountValue;
+    }
+    
+
+    private function calculateDiscount($promocode, $total)
+    {
+        if ($promocode->type == "flat") {
+            return $promocode->value;
+        } elseif ($promocode->type == "percentage") {
+            return round(($total * $promocode->value) / 100, 2);
+        }
+    
+        return 0;
+    }
+    private function processPackagePurchase($order)
+    {
+        $xmlgenerate = true;
+        if ($xmlgenerate) {
+            $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
+            Log::info("Customer", [$order->order_id]);
+            
+            $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
+            $invoice_url = env('APP_URL') . $pdf;
+            Log::info("Order", [$invoice_url]);
+            
+            // Fetch customer tokens for notifications
+            $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+            Log::info("Customer Tokens", [$sendData['customer_tokens']]);
+            
+            if (empty($sendData['customer_tokens'])) {
+                Log::warning('Customer tokens not found for user ID ' . $data['customer']['id']);
+                return $this->sendOk($data, 'Package subscribed, but no customer tokens found for notification.', '302');
+            }
+            
+            // Prepare notification message
+            $package_name = $order['orderitems'][0]['item_name'];
+            $customer_name = $data['customer']['userprofile']['name'];
+            $invoice_no = $order->order_id;
+            $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
+            $customer_care_email = "customercare@shagfapp.com";
+            
+            $message = ($data['customer']['userprofile']['language'] == 'ar') ?
+                "مرحبًا $customer_name، شكرًا لشرائك مجموعة $package_name. رقم الفاتورة الخاصة بك هو $invoice_no ($invoice_url_short). لأي مساعدة يرجى الاتصال بنا على $customer_care_email." :
+                "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no. For any assistance please contact us at $customer_care_email.";
+            
+            // Prepare notification data
+            $customerProfile = $data['customer']['userprofile'];
+            $sendData['sms'] = $customerProfile['sms_notify'];
+            $sendData['email'] = $customerProfile['email_notify'];
+            $sendData['push'] = $customerProfile['push_notify'];
+            $sendData['customer'] = $data['customer'];
+            $sendData['message'] = $message;
+            $sendData['subject'] = "Shagf - Package Subscribe";
+            
+            if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            }
+            
+            // Send admin notification
+            try {
+                $user_id = $order->user_id;
+                $customer_email = $data['customer']['email'];
+                $customer_mobile = $data['customer']['mobileno'];
+                $messageAdmin = "New package ($package_name) purchased by user ($user_id, $customer_name, $customer_email, $customer_mobile).";
+                
+                $sendDataAdmin['email'] = true;
+                $sendDataAdmin['message'] = $messageAdmin;
+                $sendDataAdmin['subject'] = "New Order";
+                
+                (new CommonController())->SendNotificationAdmin($sendDataAdmin);
+            } catch (\Exception $e) {
+                Log::error('Error sending notification to admin: ' . $e->getMessage());
+            }
+            
+            return $this->sendOk($order, 'Order Added Successfully', '301');
+        } else {
+            return $this->sendNotOk('Something went wrong', '308');
+        }
+    }
+    
+    
+    private function handleOnlinePayment($payment_option, $store, $customer, $order, $send_via = 'sms')
+    {
+        if ($payment_option == "online-payment" && $store->payment_gateway_id == 8) {
+            // Check if the payment link is still valid
+            if ($order->payment_link_expires_at && Carbon::now()->gt($order->payment_link_expires_at)) {
+                return response()->json(['error' => 'Payment link has expired.'], 400);
+            }
+    
+            $paymentLink = $this->generatePaymentLink($order);
+    
+            if ($send_via == 'email') {
+                $this->sendPaymentLinkViaEmail($customer, $paymentLink);
+            } elseif ($send_via == 'sms') {
+                $this->sendPaymentLinkViaSms($customer, $paymentLink);
+            } else {
+                Log::error("Invalid send_via option: {$send_via}");
+                throw new \Exception("Invalid send_via option. Use 'email' or 'sms'.");
+            }
+    
+            // $this->logPaymentLink($paymentLink);
+            return $this->sendPaymentPendingResponse($paymentLink);
+            // return response()->json([
+            //     'status' => 'pending',
+            //     'statuscode' => '308',
+            //     'message' => 'Order Added Successfully, Payment pending',
+            // ]);
+        }
+    }
+    
+    private function generatePaymentLink($order)
+    {
+         // Generate the payment link
+
+         log::info("payment fatoorah",[ $order->id]);
+    //   $paymentLink = env("APP_URL", 'NULL') . 'myfatoorah?order_id=' . $order->id;
+    //   $paymentLink = config('app.url') . '/myfatoorah?order_id=' . $order->id;
+    $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
+
+    // Set the expiration time to 48 hours from now
+      $expiresAt = Carbon::now()->addHours(24);
+
+    // Update the order with the expiration time
+      $order->payment_link_expires_at = $expiresAt;
+      $order->save();
+
+     return $paymentLink;
+    }
+    
+    private function sendPaymentLinkViaSms($customer, $paymentLink)
+    {
+        $customerName = optional($customer->userprofile)->name ?? 'Customer';
+        $smsMessage = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
+    
+        $countryCode = optional($customer->countrycode)->country_code ?? '';
+        $mobile = $customer->mobileno ?? '';
+    
+        Log::info('Sending SMS to customer', ['mobile' => $mobile, 'countryCode' => $countryCode, 'customerName' => $customerName]);
+        Log::info('SMS Message', ['message' => $smsMessage]);
+    
+        $mshastra = new MShastra();
+        $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $smsMessage, 0);
+    
+        $this->logSmsResponse($smsResponse, $mobile);
+    }
+    
+    private function sendPaymentLinkViaEmail($customer, $paymentLink)
+    {
+        $customerEmail = $customer->email ?? '';
+        $customerName = optional($customer->userprofile)->name ?? 'Customer';
+    
+        if (empty($customerEmail)) {
+            Log::error("Customer email is missing. Cannot send payment link via email.");
+            throw new \Exception("Customer email is missing.");
+        }
+    
+        $Subject = "Complete Your Payment";
+        $message = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
+    
+        Log::info('Sending email to customer', ['email' => $customerEmail, 'customerName' => $customerName]);
+        Log::info('Email Body', ['body' => $message]);
+    
+        // Use your email service to send the email
+        $emailSent = Mail::to($customerEmail)->send(new PaymentLinkEmail($customerEmail, $message));
+    
+        if ($emailSent) {
+            Log::info("Email sent successfully to {$customerEmail}");
+        } else {
+            Log::error("Failed to send email to {$customerEmail}");
+        }
+    }
+    private function handleExpiredPaymentLink($order)
+    {
+         // Regenerate the payment link if it has expired
+         if ($order->payment_link_expires_at && Carbon::now()->gt($order->payment_link_expires_at)) {
+              $newPaymentLink = $this->generatePaymentLink($order);
+              return response()->json(['message' => 'Payment link has expired. A new link has been generated.', 'new_payment_link' => $newPaymentLink], 200);
+      }
+
+      return response()->json(['error' => 'Payment link is still valid.'], 400);
+    }
+    private function logSmsResponse($smsResponse, $mobile)
+    {
+        if (isset($smsResponse['sms']['err'])) {
+            if (empty($smsResponse['sms']['err'])) {
+                Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+            } else {
+                Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+            }
+        } else {
+            Log::error("Invalid SMS response format for {$mobile}", $smsResponse);
+        }
+    }
+    
+    private function logPaymentLink($paymentLink)
+    {
+        Log::info('OrderStoreController - payment URL myfatoorah', ['url' => $paymentLink]);
+    }
+    
+    private function sendPaymentPendingResponse($paymentLink)
+    {
+        return $this->sendStatus(
+            'pending',
+            $paymentLink,
+            'Order Added Successfully, Payment pending',
+            '308'
+        );
+    }
+
+    public function SellingPackageApplyPromoCode(Request $request)
+    {
+        Log::info("Applying Promo Code");
+
+        // Validate request
+        $request->validate([
+            'user_id' => 'required|exists:users,id',
+            'package_id' => 'required|exists:cakes,id',
+            'promo_code' => 'required|exists:promo_codes,code'
+        ]);
+
+        $userId = $request->user_id;
+        $cakeId = $request->package_id;
+        $promoCode = $request->promo_code;
+
+        // Fetch Promo Code
+        $promocode = PromoCode::where('code', $promoCode)
+            ->where('status', 'active')
+            ->first();
+
+        if (!$promocode) {
+            return response()->json(['status' => 'error', 'message' => 'Invalid or inactive promo code.'], 412);
+        }
+
+        // Validate promo code dates
+        $today = Carbon::now()->toDateString();
+        if ($promocode->valid_from > $today || $today > $promocode->valid_to) {
+            return response()->json(['status' => 'error', 'message' => 'Promo code is expired or not yet active.'], 304);
+        }
+
+        // Check if promo code usage limit is exceeded
+        $used_count = Order::where('user_id', $userId)
+            ->where('discount_code', $promocode->code)
+            ->where('order_status_id', '<>', 0)
+            ->count();
+
+        if ($used_count >= $promocode->no_of_times) {
+            return response()->json(['status' => 'error', 'message' => 'Promo code usage limit reached.'], 306);
+        }
+
+        // Check if promo code is applicable to the package
+        $isPromoApplicable = Cakepromocodeproduct::where('cake_id', $cakeId)
+            ->where('promo_code_id', $promocode->id)
+            ->exists();
+
+        if (!$isPromoApplicable) {
+            return response()->json(['status' => 'error', 'message' => 'Promo code is not applicable for this package.'], 400);
+        }
+
+        // Fetch product price
+        $product_item = Cake::find($cakeId);
+        $product_addon = ProductAddon::where('cake_id', $cakeId)->first();
+
+        if (!$product_item || !$product_addon) {
+            return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
+        }
+
+        $total_amount = $product_addon->price;
+
+        // Calculate discount
+        $discountValue = $this->getPromocodeDiscount($promocode->id, $total_amount, $cakeId);
+
+        // Return response with details
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Promo code applied successfully.',
+            'data' => [
+                'package_id' => $product_item->id,
+                'package_name' => $product_item->title,
+                'price_before_discount' => $total_amount,
+                'discount_value' => $discountValue,
+                'price_after_discount' => $total_amount - $discountValue,
+                'promo_code' => $promocode->code,
+            ]
+        ]);
+    }
+
+
+
     public function downloadExcel(Request $request,$date_check)
     {
 
@@ -1282,6 +1753,8 @@ class OrderController extends ApiBaseController
     {
         $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails','sessions')
             ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
+
+        
             
         if (isset($request->s_customer_name)) {
             $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -1353,16 +1826,17 @@ class OrderController extends ApiBaseController
         }
         
         if (isset($request->s_invoice_no)) {
-            if($request->s_invoice_no)
-            {
+         
                 $query->where('order_id', $request->s_invoice_no);
             }
-            if($request->s_invoice_no == 'sort_asc') {
-                $query->orderBy('order_id', 'ASC');
-            }
-            else if($request->s_invoice_no == 'sort_dsc') {
-                $query->orderBy('order_id', 'DESC');
-            }
+
+         if (isset($request->invoice_no)) {
+            if($request->invoice_no == 'sort_asc') {
+                    $query->orderBy('order_id', 'ASC');
+                    }
+            else if($request->invoice_no == 'sort_dsc') {
+                        $query->orderBy('order_id', 'DESC');
+                    }
         }
 
         if (isset($request->address)) {
@@ -1557,9 +2031,67 @@ class OrderController extends ApiBaseController
 
     }
 
-    
+    public function activesubscrption(Request $request)
+    {
+        $query = Order::whereHas('serviceProviderSlots', function ($query) {
+                $query->whereIn('status', ['scheduled', 'enroute', 'arrived', 'free']);
+            })
+            ->whereHas('orderitems.product', function ($query) {
+                $query->where('cakes.title', '!=', 'Free trial (one session)'); // Exclude "Free trial (one session)"
+            })
+            ->whereDate('expiry_date', '>=', now()) // Ensure expiry date is today or in the future
+            ->with([
+                'orderitems',
+                'orderstatus',
+                'user.userprofile',
+                'user.countrycode',
+                'paymentStatus',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'serviceProvider',
+                'serviceProvider.serviceProviderProfile',
+                'paymentDetails',
+                'sessions',
+                'serviceProviderSlots'
+            ]);
 
-    public function downloadOrderList($data)
+        $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+    }
+
+
+
+    public function inactivesubscrption(Request $request)
+    {
+       $query = Order::whereHas('serviceProviderSlots', function ($query) {
+                $query->whereNotIn('status', ['scheduled','free']);
+            })
+            ->whereHas('orderitems.product', function ($query) {
+                $query->where('cakes.title', '!=', 'Free trial (one session)'); // Exclude "Free trial (one session)"
+            })
+            ->whereDate('expiry_date', '<=', now()) // Ensure expiry date is today or in the future
+            ->with([
+                'orderitems',
+                'orderstatus',
+                'user.userprofile',
+                'user.countrycode',
+                'paymentStatus',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'serviceProvider',
+                'serviceProvider.serviceProviderProfile',
+                'paymentDetails',
+                'sessions',
+                'serviceProviderSlots'
+            ]);
+
+        $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+    }
+
+    public function downloadOrderList1($data)
     {
         return Excel::create('odds', function ($excel) use ($data) {
             $excel->sheet('mySheet', function ($sheet) use ($data) {
@@ -1599,7 +2131,9 @@ class OrderController extends ApiBaseController
 
                     $scheduleSession = ServiceProviderSlot::where('order_id', $value->id)
                         ->whereIn('status', ['scheduled', 'enroute', 'arrived', 'confirmed', 'completed','rejected'])->count();
-                    $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
+                    // $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
+                    $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
+
                     $remainingSessions = $totalSessions - $scheduleSession;
 
                     $totalPrice = $value->total_price ?? 0.0; // Package Price
@@ -1642,6 +2176,103 @@ class OrderController extends ApiBaseController
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
 
+    public function downloadOrderList($data)
+    {
+        return Excel::create('odds', function ($excel) use ($data) {
+            $excel->sheet('mySheet', function ($sheet) use ($data) {
+                // Define the header row
+                $sheet->cell('A1', 'Invoice No');
+                $sheet->cell('B1', 'Customer Name');
+                $sheet->cell('C1', 'Customer Mobile');
+                $sheet->cell('D1', 'Customer Email');
+                $sheet->cell('E1', 'Address');
+                $sheet->cell('F1', 'Item Bought');
+                $sheet->cell('G1', 'Sales Type');
+                $sheet->cell('H1', 'Category');
+                $sheet->cell('I1', 'Trainee');
+                $sheet->cell('J1', 'Expiry Date');
+                $sheet->cell('K1', 'Trainer Name');
+                $sheet->cell('L1', 'Trainer Mobile');
+                $sheet->cell('M1', 'Trainer Email');
+                $sheet->cell('N1', 'Sessions');
+                $sheet->cell('O1', 'Purchase Date');
+                $sheet->cell('P1', 'Package Price');
+                $sheet->cell('Q1', 'Discount Amount');
+                $sheet->cell('R1', 'Coupon Code');
+                $sheet->cell('S1', 'Invoice Amount');
+                $sheet->cell('T1', 'Tax');
+                $sheet->cell('U1', 'Subtotal');
+                $sheet->cell('V1', 'Paid Amount');
+                $sheet->cell('W1', 'Payment Mode');
+                $sheet->cell('X1', 'Active Sessions');
+                $sheet->cell('Y1', 'Remaining Sessions');
+                $sheet->cell('Z1', 'Subscription Status'); // New column for active/inactive status
+
+                $rowIndex = 2;
+                $today = now()->format('Y-m-d'); // Get today's date
+
+                // Sorting by ID descending
+                $sortedData = collect($data)->sortByDesc('id');
+
+                foreach ($sortedData as $value) {
+                    $orderItems = $value->orderitems[0] ?? null;
+                    $product = $orderItems->product ?? null;
+                    $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->count();
+
+                    $scheduleSession = ServiceProviderSlot::where('order_id', $value->id)
+                        ->whereIn('status', ['scheduled', 'enroute', 'arrived', 'confirmed', 'completed', 'rejected'])->count();
+
+                    $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
+                    $remainingSessions = $totalSessions - $scheduleSession;
+
+                    $totalPrice = $value->total_price ?? 0.0; // Package Price
+                    $discountPrice = $value->discount_price ?? 0.0; // Discount Amount
+
+                    $pacakgeprice =  $totalPrice + $discountPrice;
+                    $tax = $value->tax ?? 0.0; // Tax
+                    $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
+                    $subtotal = abs($invoiceAmount - $tax); // Subtotal
+
+                    // Determine subscription status
+                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
+                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                        ->exists();
+
+
+                    $subscriptionStatus = $hasScheduledSession ? 'Active' : 'Inactive';
+
+                    $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
+                    $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
+                    $sheet->cell('C' . $rowIndex, '+' . ($value->user->countrycode->country_code ?? '') . ($value->user->mobileno ?? ''));
+                    $sheet->cell('D' . $rowIndex, (string)($value->user->email ?? ''));
+                    $sheet->cell('E' . $rowIndex, (string)($value->address_other_details ?? ''));
+                    $sheet->cell('F' . $rowIndex, (string)($orderItems->item_name ?? ''));
+                    $sheet->cell('G' . $rowIndex, 'Package');
+                    $sheet->cell('H' . $rowIndex, (string)($product->categories[0]->title ?? ''));
+                    $sheet->cell('I' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
+                    $sheet->cell('J' . $rowIndex, (string)($value->expiry_date ?? ''));
+                    $sheet->cell('K' . $rowIndex, (string)($value->serviceProvider->serviceProviderProfile->name ?? ''));
+                    $sheet->cell('L' . $rowIndex, '+' . ($value->serviceProvider->countrycode->country_code ?? '') . ($value->serviceProvider->mobileno ?? ''));
+                    $sheet->cell('M' . $rowIndex, (string)($value->serviceProvider->email ?? ''));
+                    $sheet->cell('N' . $rowIndex, (string)($totalSessions));
+                    $sheet->cell('O' . $rowIndex, (string)($value->created_at ?? ''));
+                    $sheet->cell('P' . $rowIndex, number_format($pacakgeprice, 2, '.', '')); // Package Price
+                    $sheet->cell('Q' . $rowIndex, number_format($discountPrice, 2, '.', '')); // Discount Amount
+                    $sheet->cell('R' . $rowIndex, $value->discount_code == '0' ? 'NA' : (string)$value->discount_code);
+                    $sheet->cell('S' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Invoice Amount
+                    $sheet->cell('T' . $rowIndex, number_format($tax, 2, '.', '')); // Tax
+                    $sheet->cell('U' . $rowIndex, number_format($subtotal, 2, '.', '')); // Subtotal
+                    $sheet->cell('V' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Paid Amount
+                    $sheet->cell('W' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
+                    $sheet->cell('X' . $rowIndex, (string)$activeSessions);
+                    $sheet->cell('Y' . $rowIndex, (string)$remainingSessions);
+                    $sheet->cell('Z' . $rowIndex, $subscriptionStatus); // Active/Inactive status
+
+                    $rowIndex++;
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
 
 
     public function ongoingordersearchLists($id)

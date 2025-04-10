@@ -114,6 +114,10 @@ class CartController extends ApiBaseController
                 $berror1 = $this->getTranslations($page_id = 'page12', $label = 'berror1', $lang);
                 return $this->sendNotOk($berror1, 1003);
             }
+            if($serviceProvider->status == "inactive") {
+                $trainerinactive = $this->getTranslations($page_id = 'page12', $label = 'trainerinactive', $lang);
+                return $this->sendNotOk($trainerinactive,1004);
+            }
                 
         }
         

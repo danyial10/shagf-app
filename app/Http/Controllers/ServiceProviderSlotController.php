@@ -224,6 +224,45 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->where('id', $request->slot_id)->first();
 
+
+        // $now = now(); // Current time
+
+        // // Find the most recent session that was actually scheduled
+        // $lastScheduledSession = ServiceProviderSlot::where('user_id', $user->id)
+        //     ->where('status', 'scheduled') // Only check scheduled sessions
+        //     ->orderBy('created_at', 'desc') // Get the most recent scheduled session
+        //     ->first();
+
+        // if ($lastScheduledSession) {
+        //     $createdAt = $lastScheduledSession->created_at;
+        //     $timeDiff = $createdAt->diffInHours($now);
+
+        //     // Prevent scheduling if the last session was within 24 hours
+        //     if ($timeDiff < 24) {
+        //         return $this->sendNotOk('You cannot schedule another session within 24 hours of your last scheduled session.','302');
+        //     }
+
+        //     // Prevent multiple sessions on the same date
+        //     if ($createdAt->toDateString() === $now->toDateString()) {
+        //         return $this->sendNotOk('You can only schedule one session per day.','302');
+        //     }
+        // }
+
+
+        // $sessionDate = $data->date; // Get the session date
+
+        // // Check if the user already has a session scheduled on this date
+        // $existingSession = ServiceProviderSlot::where('user_id', $user->id)
+        //     ->where('date', $sessionDate)
+        //     ->where('status', 'scheduled')
+        //     ->orderBy('updated_at', 'desc') // Get the most recent scheduled session
+        //     ->first();
+
+        // if ($existingSession) {
+        //     return $this->sendNotOk('You can only schedule one session per day.', 'Session already scheduled for this day.');
+        // }
+
+
         $data->status = "scheduled";
         $data->order_id = $request->order_id;
         $data->address_id = $request->address_id;
@@ -528,29 +567,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $sendDataTrainer['message'] = $messageTrainer;
             $sendDataTrainer['subject'] = "Shagf - New session scheduled";
             (new CommonController())->SendTrainerNotification($sendDataTrainer);
-            // send notification end
             
-            // ics
-            // $startsAt = Carbon::parse("$date $time");
-            // $endsAt = $startsAt->copy()->addHour();
-            // $event = Event::create()
-            //     ->name("$package_name session")
-            //     ->description("$package_name session with $trainer_name on $date at $time")
-            //     ->startsAt($startsAt)
-            //     ->endsAt($endsAt);
-            
-            // $calendar = Calendar::create()
-            //     ->event($event);
-            
-            // // Generate the .ics content
-            // $icsContent = $calendar->get();
-            
-            // // Save the .ics file to storage
-            // $filePath = storage_path("app/public/ics/$slot->id.ics");
-            // file_put_contents($filePath, $icsContent);
-            
-            //$data1['calendar'] = config('app.url') . "storage/ics/$slot->id.ics";
-            //Log::info('ics file path', [$data1['calendar']]);
             return $this->sendOk([], 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');
@@ -4784,6 +4801,19 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
     }
+
+    public function bulkdeleteslots(Request $request,$service_provider_id)
+    {
+        if ($request->input('select_all')) {
+            $today = Carbon::today();
+            $data =  ServiceProviderSlot::where('service_provider_id',$service_provider_id)->whereDate('date', '>=', $today)->delete();
+            return $this->sendOk([], 'ALL Slots deleted successfully', '200');
+        }
+
+        $ids = $request->input('ids');
+        $data = ServiceProviderSlot::whereIn('id',$ids)->delete();
+        return $this->sendOk([], 'Selected Slots deleted successfully', '200');
+    }
     
     public function spNextSession() {
         // Log::info('next session trainers');
@@ -4972,12 +5002,15 @@ class ServiceProviderSlotController extends ApiBaseController
         $data = ServiceProviderSlot::with('order','serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->session_id)->first();
         Log::info('sendData', [$data]);
         
-        if($request->latlong) {
+        if ($request->latlong && !empty($data->order->latlng) && strpos($data->order->latlng, ',') !== false) {
             $fromLat = $request->latlong['coords']['latitude'];
             $fromLng = $request->latlong['coords']['longitude'];
             $toLocation = explode(',', $data->order->latlng);
-            $toLat = $toLocation[0];
-            $toLng = $toLocation[1];
+            if (count($toLocation) >= 2)
+            {
+                $toLat = $toLocation[0];
+                $toLng = $toLocation[1];
+            }
             
             $travelTime = $this->distanceMatrixService->getTravelTime($fromLat, $fromLng, $toLat, $toLng);
             

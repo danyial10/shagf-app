@@ -1206,7 +1206,11 @@ class CakeController extends ApiBaseController
     {
         Log::info("cake list type " . $request->type);
         $country_code_id = $request->country_code_id ? $request->country_code_id : 0;
-        $q = Cake::where('status', 'active')
+       
+        $q = Cake::with(['addons' => function ($query) {
+            $query->select('cake_id', 'price'); 
+        }])
+        ->where('status', 'active')
         ->where('country_code_id', $country_code_id);
         if($request->type == 'global') {
             $q->where('global_menu', 'yes');
@@ -1595,7 +1599,7 @@ class CakeController extends ApiBaseController
         // }
         $package->image = $request->image;
         $package->description = $request->description;
-        $package->description_ar = $request->description_ar;
+        $package->description_ar = htmlspecialchars($request->description_ar, ENT_QUOTES, 'UTF-8');
         $package->status = $request->status;
         $package->slug = $request->slug;
         $package->brand_id = $request->brand_id;
