@@ -142,6 +142,7 @@ class OrderStoreController extends ApiBaseController
             }, 'itemsList', 'cartGroup'])
                 ->where('cart.user_id', $user_id)
                 ->get();
+            
 
             $cartTotal = 0;
             
