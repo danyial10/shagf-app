@@ -484,7 +484,7 @@ class CustomerController extends ApiBaseController
             if ($filter === 'all') {
                 $users = User::whereHas('userType', function ($query) {
                     $query->whereIn('type', [6, 7]);
-                })->limit(100)->get();
+                })->limit(10)->get();
             } elseif ($filter === 'selected') {
                 $users = User::whereHas('userType', function ($query) {
                     $query->whereIn('type', [6, 7]);
