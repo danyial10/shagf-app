@@ -462,6 +462,9 @@ class CartController extends ApiBaseController
                 
                 $cake = Cake::where('id', $product['product_id'])->first();
 
+                $product_addons = ProductAddon::where("cake_id",$product['product_id'])->get();
+
+
                 // if($cake->gender != $user_gender)
                 //     return $this->sendNotOk('Package is for ' . $cake->gender . ' only!', '500');
                     
@@ -526,18 +529,47 @@ class CartController extends ApiBaseController
                 }
 
 
-                if (isset($product['addons']) && is_array($product['addons'])) {
-                    foreach ($product['addons'] as $addon) {
+                // if (isset($product['addons']) && is_array($product['addons'])) {
+
+                //     foreach ($product['addons'] as $addon) {
+                //        CartAddon::updateOrCreate([
+                //             'cart_id' => $cart->id,
+                //             'product_addon_id' => $addon['addon_id'],
+                //         ], [
+                //             'cart_id' => $cart->id,
+                //             'product_addon_id' => $addon['addon_id'],
+                //             'quantity' => $addon['quantity'],
+                //         ]);
+                //          ProductAddon::updateOrCreate([
+                //             'cake_id' => $package->id,
+                //             'common_addon_id' => $addon['addon_id'],
+                //             'price' => $addon['price'],
+                //         ]); 
+
+                //     }
+                // }
+
+                   foreach ($product_addons as $addon) {
+                        $addonPrice = $addon->price ?? 0;
+
+
                         CartAddon::updateOrCreate([
                             'cart_id' => $cart->id,
-                            'product_addon_id' => $addon['addon_id'],
+                            'product_addon_id' => $addon->id,
                         ], [
-                            'cart_id' => $cart->id,
-                            'product_addon_id' => $addon['addon_id'],
-                            'quantity' => $addon['quantity'],
+                            'quantity' => 1, // You can change this if quantity is dynamic
+                        ]);
+
+                        ProductAddon::updateOrCreate([
+                            'cake_id' => $package->id,
+                            'common_addon_id' => $addon->common_addon_id,
+                        ], [
+                            'price' => $addonPrice,
                         ]);
                     }
-                }
+
+
+
     
                 if (isset($product['item_list']) && is_array($product['item_list'])) {
                     foreach ($product['item_list'] as $items) {
@@ -1301,7 +1333,7 @@ class CartController extends ApiBaseController
         $cart = CartNew::with([
             'cake', 
             'cartAddons' => function($query) use($user_id){
-                $query->join('product_addons', 'cart_addons.product_addon_id', 'product_addons.id')
+                $query->join('product_addons', 'cart_addons.product_addon_id','product_addons.id')
                 ->select(
                     'product_addons.id',
                     'product_addons.cake_id',
@@ -1331,7 +1363,9 @@ class CartController extends ApiBaseController
         ->where('cart.user_id', $user_id)
         ->get();
 
+       
 
+    
         //return $this->sendOk($cart, 'Cart Products', '302');
 
         if ($cart->isNotEmpty()) {
