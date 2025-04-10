@@ -377,9 +377,9 @@ class OrderController extends ApiBaseController
          // Generate the payment link
 
          log::info("payment fatoorah",[ $order->id]);
-    //   $paymentLink = env("APP_URL", 'NULL') . 'myfatoorah?order_id=' . $order->id;
+      $paymentLink = env("APP_URL", 'NULL') . 'myfatoorah?order_id=' . $order->id;
     //   $paymentLink = config('app.url') . '/myfatoorah?order_id=' . $order->id;
-    $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
+    // $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
 
     // Set the expiration time to 48 hours from now
       $expiresAt = Carbon::now()->addHours(24);
