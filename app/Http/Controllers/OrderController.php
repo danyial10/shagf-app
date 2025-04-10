@@ -160,7 +160,8 @@ class OrderController extends ApiBaseController
             // $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
             // $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
             $order->total_price = $product_addon->price;
-            $order->actual_total = $price_after_discount ? $price_after_discount :$product_addon->price;
+            $order->actual_total = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
+            ? $price_after_discount : $product_addon->price;
             $order->discount_price = $discount_value;
             $order->date_of_purchase = $date_of_purchase;
             // $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
@@ -362,12 +363,12 @@ class OrderController extends ApiBaseController
          // Generate the payment link
 
          log::info("payment fatoorah",[ $order->id]);
-      $paymentLink = env("APP_URL", 'NULL') . 'myfatoorah?order_id=' . $order->id;
+    //   $paymentLink = env("APP_URL", 'NULL') . 'myfatoorah?order_id=' . $order->id;
     //   $paymentLink = config('app.url') . '/myfatoorah?order_id=' . $order->id;
-    // $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
+    $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
 
     // Set the expiration time to 48 hours from now
-      $expiresAt = Carbon::now()->addHours(48);
+      $expiresAt = Carbon::now()->addHours(24);
 
     // Update the order with the expiration time
       $order->payment_link_expires_at = $expiresAt;
