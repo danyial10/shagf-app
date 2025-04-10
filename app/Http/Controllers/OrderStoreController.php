@@ -111,8 +111,11 @@ class OrderStoreController extends ApiBaseController
             $packing_charge = 0;
             $tax = 0;
 
-            $default_address = user_address::with('country')->where('id', $addess_id)->first();
+            $default_address = DB::table('user_addresses')->where('id', $addess_id)->first();
+           
 
+            // $default_address = User_address::with('country')->where('id', $addess_id)->first();
+           
             /* Loop for order items*/
 
             $user_id = $user->id;
