@@ -72,6 +72,7 @@ class OrderController extends ApiBaseController
 {
     public function sellingPackage(Request $request)
     {
+
         Log::info("Selling Package");
     
         // Validate the request
@@ -147,19 +148,30 @@ class OrderController extends ApiBaseController
                 $order->payment_status_id = "7"; // COD paid
                 $order->payment_option = 'Free';
             } elseif ($payment_option == "online-payment") {
-                log::info("indie cond",[$price_after_discount]);
+                log::info("indie cond",[$price_after_discount]); 
                 log::info("price_after_discount",[$price_after_discount]);
                 log::info("paymentStatus",[$paymentStatus]);
                 $order->order_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 0 : (($price_after_discount == 0 || $price_after_discount !== null) ? 1 : $order->order_status_id);
 
                 log::info("status",[$order->order_status_id]);
 
-                $order->payment_status_id = "1"; 
-                $order->payment_option = $payment_option;
+                if ($price_after_discount == 0) {
+                    // If price after discount is zero, mark it as paid and change payment option to Free
+                    $order->order_status_id = 1;
+                    $order->payment_status_id = "7";
+                    $order->payment_option = "Free";
+                } else {
+                    $order->order_status_id = 0;
+                    $order->payment_status_id = "1";
+                    $order->payment_option = $payment_option;
+                }
+
+                // $order->payment_status_id = "1"; 
+                // $order->payment_option = $payment_option;
             }
             // $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
             // $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
-            $order->total_price = $product_addon->price;
+            $order->total_price = isset($price_after_discount) ? $price_after_discount : $product_addon->price;;
             $order->actual_total = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
             ? $price_after_discount : $product_addon->price;
             $order->discount_price = $discount_value;
@@ -168,9 +180,11 @@ class OrderController extends ApiBaseController
             $order->address_other_details = $default_address->address ?? "";
             $order->store_id = $store->id;
             $order->store_name = $store->title;
+            $order->discount_code = $request->promo_code;
             $order->outlet_code = $store->outlet_code;
             $order->expiry_date = Carbon::now()->addDays($product_item->validity_days);
             $order->created_at = $created_at;
+
             $order->save();
     
             // Create the order item
@@ -516,11 +530,13 @@ class OrderController extends ApiBaseController
 
         $total_amount = $product_addon->price;
 
+       
+
         // Calculate discount
         $discountValue = $this->getPromocodeDiscount($promocode->id, $total_amount, $cakeId);
 
         // Return response with details
-        return response()->json([
+      return response()->json([
             'status' => 'success',
             'message' => 'Promo code applied successfully.',
             'data' => [
@@ -532,6 +548,9 @@ class OrderController extends ApiBaseController
                 'promo_code' => $promocode->code,
             ]
         ]);
+
+
+     
     }
 
 
