@@ -154,7 +154,8 @@ class OrderController extends ApiBaseController
 
                 log::info("status",[$order->order_status_id]);
 
-                $order->payment_status_id = "1"; 
+                // $order->payment_status_id = "1"; 
+                $order->payment_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 1 : (($price_after_discount == 0 || $price_after_discount !== null) ? 7 : $order->payment_status_id);
                 $order->payment_option = $payment_option;
             }
             // $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
@@ -551,27 +552,40 @@ class OrderController extends ApiBaseController
         }
     
         $orders = Order::where('user_id', $request->user_id)
-            ->select([
-                'actual_total',
-                'paymentLink',
-            ])
-            ->where('order_status_id', 0) // Only pending orders if needed
-            ->orderBy('created_at', 'desc')
-            ->get();
+        ->where('order_status_id', 0)
+        ->with('paymentStatus:id,title') 
+        ->select([
+            'id',
+            'actual_total',
+            'payment_link',
+            'payment_status_id',
+        ])
+        ->orderBy('created_at', 'desc')
+        ->get();
     
-        if ($orders->isEmpty()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'No pending selling packages found',
-                'data' => []
-            ]);
-        }
-    
+    if ($orders->isEmpty()) {
         return response()->json([
             'success' => true,
-            'message' => 'Pending selling packages retrieved successfully',
-            'data' => $orders
+            'message' => 'No pending selling packages found',
+            'data' => []
         ]);
+    }
+    
+    // Format data to include status name directly
+    $formattedOrders = $orders->map(function ($order) {
+        return [
+            'actual_total' => $order->actual_total,
+            'paymentLink' => $order->payment_link,
+            'payment_status' => $order->paymentStatus ? $order->paymentStatus->title : null,
+        ];
+    });
+    
+    return response()->json([
+        'success' => true,
+        'message' => 'Pending selling packages retrieved successfully',
+        'data' => $formattedOrders
+    ]);
+    
     }
 
 
