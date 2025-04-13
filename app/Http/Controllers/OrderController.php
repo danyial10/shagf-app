@@ -159,7 +159,7 @@ class OrderController extends ApiBaseController
                 $order->payment_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 1 : (($price_after_discount == 0 || $price_after_discount !== null) ? 7 : $order->payment_status_id);
                 // $order->payment_option = $payment_option;
                 $order->payment_option = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount === 0)
-                ? "free" : "online-payment";
+                ? "Free" : "online-payment";
             }
             // $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
             // $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
