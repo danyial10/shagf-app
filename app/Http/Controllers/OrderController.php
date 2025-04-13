@@ -155,25 +155,17 @@ class OrderController extends ApiBaseController
 
                 log::info("status",[$order->order_status_id]);
 
-                if ($price_after_discount == 0) {
-                    // If price after discount is zero, mark it as paid and change payment option to Free
-                    $order->order_status_id = 1;
-                    $order->payment_status_id = "7";
-                    $order->payment_option = "Free";
-                } else {
-                    $order->order_status_id = 0;
-                    $order->payment_status_id = "1";
-                    $order->payment_option = $payment_option;
-                }
-
                 // $order->payment_status_id = "1"; 
+                $order->payment_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 1 : (($price_after_discount == 0 || $price_after_discount !== null) ? 7 : $order->payment_status_id);
                 // $order->payment_option = $payment_option;
+                $order->payment_option = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount === 0)
+                ? "free" : "online-payment";
             }
             // $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
             // $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
-            $order->total_price = isset($price_after_discount) ? $price_after_discount : $product_addon->price;;
-            $order->actual_total = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
+            $order->total_price = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
             ? $price_after_discount : $product_addon->price;
+            $order->actual_total =$product_addon->price;
             $order->discount_price = $discount_value;
             $order->date_of_purchase = $date_of_purchase;
             // $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
@@ -386,6 +378,7 @@ class OrderController extends ApiBaseController
 
     // Update the order with the expiration time
       $order->payment_link_expires_at = $expiresAt;
+      $order->payment_link = $paymentLink;
       $order->save();
 
      return $paymentLink;
@@ -551,6 +544,58 @@ class OrderController extends ApiBaseController
 
 
      
+    }
+
+
+    public function PendingSellingPackage(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|integer|exists:users,id'
+        ]);
+    
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation error',
+                'errors' => $validator->errors()
+            ], 400);
+        }
+    
+        $orders = Order::where('user_id', $request->user_id)
+        ->where('order_status_id', 0)
+        ->with('paymentStatus:id,title') 
+        ->select([
+            'id',
+            'actual_total',
+            'payment_link',
+            'payment_status_id',
+        ])
+        ->orderBy('created_at', 'desc')
+        ->get();
+    
+    if ($orders->isEmpty()) {
+        return response()->json([
+            'success' => true,
+            'message' => 'No pending selling packages found',
+            'data' => []
+        ]);
+    }
+    
+    // Format data to include status name directly
+    $formattedOrders = $orders->map(function ($order) {
+        return [
+            'actual_total' => $order->actual_total,
+            'paymentLink' => $order->payment_link,
+            'payment_status' => $order->paymentStatus ? $order->paymentStatus->title : null,
+        ];
+    });
+    
+    return response()->json([
+        'success' => true,
+        'message' => 'Pending selling packages retrieved successfully',
+        'data' => $formattedOrders
+    ]);
+    
     }
 
 
