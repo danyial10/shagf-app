@@ -109,7 +109,7 @@ class OrderController extends ApiBaseController
             $store = Branch::with(['city', 'city.country'])->find($request->store);
             $default_address = user_address::with('country')->where('id', $request->user_address_id)->first();
     
-            if (!$store) {
+            if (!$store) { 
                 return $this->sendNotOk('Invalid Store', 54);
             }
     
@@ -160,9 +160,9 @@ class OrderController extends ApiBaseController
             }
             // $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
             // $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
-            $order->total_price = $product_addon->price;
-            $order->actual_total = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
+            $order->total_price = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
             ? $price_after_discount : $product_addon->price;
+            $order->actual_total =$product_addon->price;
             $order->discount_price = $discount_value;
             $order->date_of_purchase = $date_of_purchase;
             // $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
