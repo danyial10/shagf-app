@@ -30,6 +30,7 @@ use App\Cake;
 use App\ServiceProviderSlot;
 use App\ServiceProviderProfile;
 use App\Subscription;
+use App\Trainerzone;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -1517,6 +1518,12 @@ class ServiceProviderController extends ApiBaseController
         } else {
             return  $this->sendNotOK('Language not updated', 1001);
         }
+    }
+
+    public function trainerzone()
+    {
+        $data = Trainerzone::get();
+        return $this->sendOk($data,'Trainer Zone Fetched Successfully','200');
     }
 
     
