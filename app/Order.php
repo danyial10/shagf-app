@@ -12,6 +12,7 @@ class Order extends Model
   
    
     protected $dates = ['deleted_at'];
+
   //  protected $hidden = array('created_at', 'updated_at');
 
 
@@ -67,7 +68,7 @@ class Order extends Model
        return $this->belongsTo('App\Branch', 'store_id');
    }
    
-   public function serviceProvider()
+    public function serviceProvider()
     {
         return $this->belongsTo('App\User','service_provider_id');
     }
@@ -111,12 +112,21 @@ class Order extends Model
         return $this->belongsTo(ServiceProviderSlot::class, 'service_provider_id');
     }
     public function serviceProviderSlots()
-{
-    return $this->hasMany(ServiceProviderSlot::class, 'order_id', 'id'); // Adjust foreign key if needed
-}
+    {
+        return $this->hasMany(ServiceProviderSlot::class, 'order_id', 'id'); // Adjust foreign key if needed
+    }
 
     public function cakes()
     {
         return $this->belongsTo(Cake::class, 'product_id');
     }
+    public function trainers()
+    {
+        return $this->belongsToMany(User::class, 'order_trainer', 'order_id', 'trainer_id');
+    }
+    public function serviceProviders()
+    {
+        return $this->belongsToMany(ServiceProviderProfile::class, 'order_trainer', 'order_id', 'trainer_id');
+    }
+
 }
