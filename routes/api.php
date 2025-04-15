@@ -436,6 +436,8 @@ Route::prefix('admin')->group( function () {
     Route::post('selling-package','OrderController@sellingPackage');
     Route::post('/selling-package-apply-promo-selling', 'OrderController@SellingPackageApplyPromoCode');
 
+    Route::get('pending-selling-package', 'OrderController@PendingSellingPackage');
+
     // sales
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
     Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive');
