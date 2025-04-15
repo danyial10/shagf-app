@@ -1526,5 +1526,63 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($data,'Trainer Zone Fetched Successfully','200');
     }
 
+    public function addtrainerzone(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'latitude' => 'required|numeric',
+            'longitude' => 'required|numeric',
+            'zone_name' => 'required|string|max:255',
+            'radius' => 'required|numeric',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $zone = new Trainerzone();
+        $zone->latitude = $request->latitude;
+        $zone->longitude = $request->longitude;
+        $zone->zone_name = $request->zone_name;
+        $zone->radius = $request->radius;
+        $zone->status = "active";
+        $zone->save();
+
+        return response()->json([
+            'message' => 'Trainer zone saved successfully!',
+            'data' => $zone
+        ], 200);
+    }
+
+    public function updatetrainerzone(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'latitude' => 'required|numeric',
+            'longitude' => 'required|numeric',
+            'zone_name' => 'required|string|max:255',
+            'radius' => 'required|numeric',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $zone = Trainerzone::find($id);
+        if (!$zone) {
+            return response()->json(['message' => 'Trainer zone not found.'], 404);
+        }
+
+        $zone->latitude = $request->latitude;
+        $zone->longitude = $request->longitude;
+        $zone->zone_name = $request->zone_name;
+        $zone->radius = $request->radius;
+        $zone->status = $request->status;
+        $zone->save();
+
+        return response()->json([
+            'message' => 'Trainer zone updated successfully!',
+            'data' => $zone
+        ], 200);
+    }
+
     
 }
