@@ -222,7 +222,8 @@ class ServiceProviderSlotController extends ApiBaseController
         $user = JWTAuth::parseToken()->toUser();
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
-        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->where('id', $request->slot_id)->first();
+        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
+
 
 
         // $now = now(); // Current time
@@ -261,6 +262,19 @@ class ServiceProviderSlotController extends ApiBaseController
         // if ($existingSession) {
         //     return $this->sendNotOk('You can only schedule one session per day.', 'Session already scheduled for this day.');
         // }
+        $sessionDate = $data->date; // Get the session date
+
+        // Check if the user already has a session scheduled on this date
+        $existingSession = ServiceProviderSlot::where('user_id', $user->id)
+            ->where('date', $sessionDate)
+            ->where('status', 'scheduled')
+            ->orderBy('updated_at', 'desc') // Get the most recent scheduled session
+            ->exists();
+
+        if ($existingSession) {
+            return $this->sendNotOk('Please complete your current session before scheduling a new one','302');
+        }
+
 
 
         $data->status = "scheduled";
