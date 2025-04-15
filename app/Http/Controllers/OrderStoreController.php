@@ -852,7 +852,7 @@ class OrderStoreController extends ApiBaseController
 
             log::info("agePercentage",[$agePercentage]);
             
-            $totalSlots = ServiceProviderProfile::where('service_provider_id', $trainer->service_provider_id)->value('capacity');
+            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)->count();
             $usedSlots = Order::where('service_provider_id', $trainer->service_provider_id)
                 ->whereIn('payment_status_id', [2, 7])
                 ->whereBetween('created_at', [$last30days, $todayDate])

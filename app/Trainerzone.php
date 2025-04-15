@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Trainerzone extends Model
 {
     protected $table = "trainer_zone";
+
 }
 
 ?>
