@@ -1884,6 +1884,17 @@ class UserAccountController extends ApiBaseController
                 }
                 
            }
+
+           $goals = $request->goals;
+            if (is_array($goals)) {
+                foreach ($goals as $goal) {
+                    $userGoal = new UserGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->user_id = $user->id;
+                    $userGoal->save();
+                }
+            }
+           
         if(!$saved){
             return  $this->sendNotOk('Something went Wrong','301');
         }
