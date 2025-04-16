@@ -1557,8 +1557,8 @@ class ServiceProviderController extends ApiBaseController
             'radius' => 'required|numeric',
         ]);
 
-        if ($validator->fails()) {
-            return response()->json(['errors' => $validator->errors()], 422);
+         if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
         }
 
         $zone = new Trainerzone();
@@ -1586,8 +1586,8 @@ class ServiceProviderController extends ApiBaseController
             'radius' => 'required|numeric',
         ]);
 
-        if ($validator->fails()) {
-            return response()->json(['errors' => $validator->errors()], 422);
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
         }
 
         $zone = Trainerzone::find($id);
