@@ -29,5 +29,10 @@ class ServiceProviderProfile extends Model
     {
         return $this->belongsTo(User::class);
     }
+    public function trainerzone()
+    {
+        return $this->hasMany(Assignzone::class, 'service_provider_id', 'service_provider_id');
+    }
+    
 
 }
