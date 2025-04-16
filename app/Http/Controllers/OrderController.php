@@ -224,9 +224,8 @@ class OrderController extends ApiBaseController
     
         // If no promo code is found, return null or an empty array
         if (!$promocode) {
-            return $this->sendNotOk('Invalid promo code', '400');
+            return $this->sendNotOk('Invalid promo code', '204');
         }
-    
         // Check if the promo code is valid based on the date range
         $today = Carbon::now()->toDateString();
         $isValidFrom = $promocode->valid_from <= $today;
@@ -466,36 +465,29 @@ class OrderController extends ApiBaseController
 
     public function SellingPackageApplyPromoCode(Request $request)
     {
-        Log::info("Applying Promo Code");
-
-        // Validate request
-        $request->validate([
+        $validatedData = $request->validate([
             'user_id' => 'required|exists:users,id',
             'package_id' => 'required|exists:cakes,id',
-            'promo_code' => 'required|exists:promo_codes,code'
+            'promo_code' => 'required|string' // First validate it's a string
         ]);
-
-        $userId = $request->user_id;
-        $cakeId = $request->package_id;
-        $promoCode = $request->promo_code;
-
-        // Fetch Promo Code
+    
+        $userId = $validatedData['user_id'];
+        $cakeId = $validatedData['package_id'];
+        $promoCode = $validatedData['promo_code'];
+    
+        // Check if promo code exists AND is active
         $promocode = PromoCode::where('code', $promoCode)
-            ->where('status', 'active')
-            ->first();
-
-        // if (!$promocode) {
-        //     return response()->json(['status' => 'error', 'message' => 'Invalid or inactive promo code.'], 412);
-        // }
-
+                             ->where('status', 'active')
+                             ->first();
+    
         if (!$promocode) {
-            return $this->sendNotOk('Invalid or inactive promo code.', 204);
+            return $this->sendNotOk('Invalid or inactive promo code.', 400);
         }
         // Validate promo code dates
         $today = Carbon::now()->toDateString();
         if ($promocode->valid_from > $today || $today > $promocode->valid_to) {
             // return response()->json(['status' => 'error', 'message' => 'Promo code is expired or not yet active.'], 304);
-            return $this->sendNotOk('Promo code is expired or not yet active', 204);
+            return $this->sendNotOk('Promo code is expired or not yet active', 404);
         }
 
         // Check if promo code usage limit is exceeded
@@ -506,7 +498,7 @@ class OrderController extends ApiBaseController
 
         if ($used_count >= $promocode->no_of_times) {
             // return response()->json(['status' => 'error', 'message' => 'Promo code usage limit reached.'], 306);
-            return $this->sendNotOk('Promo code usage limit reached', 204);
+            return $this->sendNotOk('Promo code usage limit reached', 404);
         }
 
         // Check if promo code is applicable to the package
@@ -516,7 +508,7 @@ class OrderController extends ApiBaseController
 
         if (!$isPromoApplicable) {
             // return response()->json(['status' => 'error', 'message' => 'Promo code is not applicable for this package.'], 400);
-            return $this->sendNotOk('Promo code is not applicable for this package', 204);
+            return $this->sendNotOk('Promo code is not applicable for this package', 404);
         }
 
         // Fetch product price
