@@ -32,6 +32,8 @@ use App\User_profile;
 use App\User_address;
 use App\OrderBuddie;
 use App\OrderParq;
+use App\Assignzone;
+use App\Trainerzone;
 use App\Cakepromocodeproduct;
 use App\Helpers\RazorpaySdk;
 use App\Helpers\StripePayment;
@@ -1070,7 +1072,7 @@ class OrderStoreController extends ApiBaseController
         log::info("city name",[$userprofile->city_id]);
 
         
-        $trainers = ServiceProviderProfile::with(['serviceProviderGoals','trainerzone'])
+        $trainers = ServiceProviderProfile::with(['serviceProviderGoals','Assigntrainerzone.zone'])
             ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
             ->select(
                 'service_provider_profiles.id',
@@ -1089,6 +1091,8 @@ class OrderStoreController extends ApiBaseController
             ->where('service_provider_profiles.city_id', $userprofile->city_id)
             ->whereIn('allow_free_session', ['active', null])
             ->get();
+            
+
 
         if ($trainers->isEmpty()) {
             return response()->json(['message' => 'No trainers available.'], 404);
@@ -1098,49 +1102,73 @@ class OrderStoreController extends ApiBaseController
         $highestPercentage = 0;
         log::info("only d Trainers",[$trainers]);
 
-        foreach ($trainers as $trainer) {
+       foreach ($trainers as $trainer) {
+            $trainerassigns = Assignzone::where('service_provider_id', $trainer->service_provider_id)->get();
 
-            $activeZones = $trainer->trainerzone->where('status', 'active');
+            $shortestDistance = null;
+            $matchedZone = null;
 
-            if ($activeZones->isEmpty()) {
-                // Skip this trainer if they don't have an active zone
-                continue;
+            foreach ($trainerassigns as $assign) {
+                $zone = Trainerzone::where('id', $assign->zone_id)->where('status', 'active')->first();
+                if ($zone) {
+                    $distance = $this->getGoogleMapsDistance($userLat, $userLng, $zone->latitude, $zone->longitude);
+                    if ($distance !== null && ($shortestDistance === null || $distance < $shortestDistance)) {
+                        $shortestDistance = $distance;
+
+                        $matchedZone = $zone;
+                    }
+                }
             }
 
-            // For simplicity, use the first active zone (you can also find the closest one if needed)
-            $zone = $activeZones->first();
+            // Default large distance if no zone found
+            $distance = $shortestDistance ?? 1000;
 
-            $distance = $this->getGoogleMapsDistance($userLat, $userLng, $zone->latitude, $zone->longitude) ?? 1000;
-            log::info("distance",[$distance]);
-            
-            $maxDistance = $trainer->radius;
+            $maxDistance = $matchedZone->radius ?? 0;
+            log::info("distance", [$distance]);
 
             $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
-            log::info("locationPercentage",[$locationPercentage]);
+            log::info("locationPercentage", [$locationPercentage]);
 
             $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
             $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
             $goalPercentage = count($userGoals) > 0 ? round(($matchedGoals * 20) / count($userGoals), 2) : 0;
-            
-            $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
 
-            log::info("agePercentage",[$agePercentage]);
-            
-            $totalSlots = ServiceProviderProfile::where('service_provider_id', $trainer->service_provider_id)->value('capacity');
-            $usedSlots = Order::where('service_provider_id', $trainer->service_provider_id)
+            $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
+            log::info("agePercentage", [$agePercentage]);
+
+            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)->count();
+            // $usedSlots = Order::where('service_provider_id', $trainer->service_provider_id)
+            //     ->whereIn('payment_status_id', [2, 7])
+            //     ->whereBetween('created_at', [$last30days, $todayDate])
+            //     ->whereDoesntHave('orderitems.cake', function ($query) {
+            //         $query->where('title', 'Free trial (one session)');
+            //     })
+            //     ->count();
+
+            $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+                ->where('status', 'scheduled')
+                ->count();
+
+
+            $usedOrderSlots = Order::where('service_provider_id', $trainer->service_provider_id)
                 ->whereIn('payment_status_id', [2, 7])
                 ->whereBetween('created_at', [$last30days, $todayDate])
                 ->whereDoesntHave('orderitems.cake', function ($query) {
                     $query->where('title', 'Free trial (one session)');
                 })
                 ->count();
-            
+
+
+            // 4. Total used slots (from both sources)
+            $usedSlots = $usedScheduledSlots + $usedOrderSlots;
+
+
             $remainingCapacity = $totalSlots - $usedSlots;
             $capacityPercentage = $totalSlots > 0 ? round(($remainingCapacity / $totalSlots) * 15, 2) : 0;
-            
+
             $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
-            log::info("totalPercentage",[$totalPercentage]);
-            
+            log::info("totalPercentage", [$totalPercentage]);
+
             if ($totalPercentage > $highestPercentage) {
                 $highestPercentage = $totalPercentage;
                 $bestTrainer = $trainer;
@@ -1153,6 +1181,7 @@ class OrderStoreController extends ApiBaseController
                 $bestTrainer->address_id = $address_id;
             }
         }
+
         
         if ($bestTrainer) {
             $order = Order::find($orderId);

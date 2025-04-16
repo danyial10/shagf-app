@@ -33,6 +33,11 @@ class ServiceProviderProfile extends Model
     {
         return $this->hasMany(Assignzone::class, 'service_provider_id', 'service_provider_id');
     }
+
+    public function Assigntrainerzone()
+    {
+        return $this->hasMany(Assignzone::class, 'service_provider_id', 'service_provider_id');
+    }
     
 
 }
