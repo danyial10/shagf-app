@@ -484,14 +484,18 @@ class OrderController extends ApiBaseController
             ->where('status', 'active')
             ->first();
 
-        if (!$promocode) {
-            return response()->json(['status' => 'error', 'message' => 'Invalid or inactive promo code.'], 412);
-        }
+        // if (!$promocode) {
+        //     return response()->json(['status' => 'error', 'message' => 'Invalid or inactive promo code.'], 412);
+        // }
 
+        if (!$promocode) {
+            return $this->sendNotOk('Invalid or inactive promo code.', 204);
+        }
         // Validate promo code dates
         $today = Carbon::now()->toDateString();
         if ($promocode->valid_from > $today || $today > $promocode->valid_to) {
-            return response()->json(['status' => 'error', 'message' => 'Promo code is expired or not yet active.'], 304);
+            // return response()->json(['status' => 'error', 'message' => 'Promo code is expired or not yet active.'], 304);
+            return $this->sendNotOk('Promo code is expired or not yet active', 204);
         }
 
         // Check if promo code usage limit is exceeded
@@ -501,7 +505,8 @@ class OrderController extends ApiBaseController
             ->count();
 
         if ($used_count >= $promocode->no_of_times) {
-            return response()->json(['status' => 'error', 'message' => 'Promo code usage limit reached.'], 306);
+            // return response()->json(['status' => 'error', 'message' => 'Promo code usage limit reached.'], 306);
+            return $this->sendNotOk('Promo code usage limit reached', 204);
         }
 
         // Check if promo code is applicable to the package
@@ -510,7 +515,8 @@ class OrderController extends ApiBaseController
             ->exists();
 
         if (!$isPromoApplicable) {
-            return response()->json(['status' => 'error', 'message' => 'Promo code is not applicable for this package.'], 400);
+            // return response()->json(['status' => 'error', 'message' => 'Promo code is not applicable for this package.'], 400);
+            return $this->sendNotOk('Promo code is not applicable for this package', 204);
         }
 
         // Fetch product price
@@ -518,7 +524,8 @@ class OrderController extends ApiBaseController
         $product_addon = ProductAddon::where('cake_id', $cakeId)->first();
 
         if (!$product_item || !$product_addon) {
-            return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
+            // return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
+            return $this->sendNotOk('Package or price not found', 204);
         }
 
         $total_amount = $product_addon->price;
