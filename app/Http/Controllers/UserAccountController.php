@@ -1563,11 +1563,16 @@ class UserAccountController extends ApiBaseController
         }
        
        
-       $userProfile = $userProfile->save();
+        $userProfile->save();
 
-       if ($userProfile) {
-           return  $this->sendOk($userProfile,'Notification Updated Successfully','309');  
-       }
+        if ($userProfile) {
+         return $this->sendOk([
+             'phone_notify' => $userProfile->phone_notify,
+             'email_notify' => $userProfile->email_notify,
+             'push_notify' => $userProfile->push_notify,
+         ], 'Notification Updated Successfully', '309');
+        }
+ 
 
       return  $this->sendNotOk('We Cannot Process Your Request','308');  
 
