@@ -371,7 +371,7 @@ class OrderController extends ApiBaseController
          log::info("payment fatoorah",[ $order->id]);
       $paymentLink = env("APP_URL", 'NULL') . 'myfatoorah?order_id=' . $order->id;
     //   $paymentLink = config('app.url') . '/myfatoorah?order_id=' . $order->id;
-    // $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
+    $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
 
     // Set the expiration time to 48 hours from now
       $expiresAt = Carbon::now()->addHours(24);
@@ -553,20 +553,20 @@ class OrderController extends ApiBaseController
             'user_id' => 'required|integer|exists:users,id'
         ]);
     
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation error',
-                'errors' => $validator->errors()
-            ], 400);
-        }
+        // if ($validator->fails()) {
+        //     return response()->json([
+        //         'success' => false,
+        //         'message' => 'Validation error',
+        //         'errors' => null
+        //     ], 400);
+        // }
     
         $orders = Order::where('user_id', $request->user_id)
         ->where('order_status_id', 0)
         ->with('paymentStatus:id,title') 
         ->select([
             'id',
-            'actual_total',
+            'total_price',
             'payment_link',
             'payment_status_id',
         ])
@@ -584,7 +584,7 @@ class OrderController extends ApiBaseController
     // Format data to include status name directly
     $formattedOrders = $orders->map(function ($order) {
         return [
-            'actual_total' => $order->actual_total,
+            'payable_amount' => $order->total_price,
             'paymentLink' => $order->payment_link,
             'payment_status' => $order->paymentStatus ? $order->paymentStatus->title : null,
         ];
