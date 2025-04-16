@@ -563,6 +563,8 @@ class OrderController extends ApiBaseController
     
         $orders = Order::where('user_id', $request->user_id)
         ->where('order_status_id', 0)
+        ->where('payment_status_id', 1)
+        ->whereNotNull('payment_link')
         ->with('paymentStatus:id,title') 
         ->select([
             'id',
