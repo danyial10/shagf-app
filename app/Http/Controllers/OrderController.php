@@ -4456,18 +4456,34 @@ class OrderController extends ApiBaseController
     }
     
     public function adminPackagesCustomer($user_id) {
-        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions', 'orderitems.product')
+        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions', 'orderitems.product','zone')
             ->where('user_id', $user_id)
             ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
             ->orderBy('id', 'DESC');
             
         
        
-        $orders = $query->paginate(100)->toArray();
+        $orders = $query->paginate(100);
+        $ordersArray = $orders->toArray();
+
+    // Modify the 'zone_id' field structure
+    foreach ($ordersArray['data'] as &$order) {
+        if (isset($order['zone'])) {
+            $order['zone_id'] = [
+                'zone' => $order['zone']
+            ];
+        } else {
+            $order['zone_id'] = [
+                'zone' => null
+            ];
+        }
+
+        unset($order['zone']); // Optional: remove the original 'zone' field
+    }
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');
         // }
-        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+        return $this->sendOk($ordersArray, 'Orders fetched Successfully', '304');
     }
     
     public function adminOrderBuddies($order_id) {
