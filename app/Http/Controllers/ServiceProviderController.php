@@ -1035,7 +1035,11 @@ class ServiceProviderController extends ApiBaseController
         }
 
         $zones = $request->get('zone'); // Get goals from request
-        if (is_array($zones)) {
+         if (is_array($zones)) {
+            // Remove existing goals
+            Assignzone::where('service_provider_id', $service_provider->id)->delete();
+
+            // Add new goals
             foreach ($zones as $zone) {
                 $assignzone = new Assignzone();
                 $assignzone->zone_id = $zone;

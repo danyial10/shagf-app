@@ -1878,6 +1878,12 @@ class UserAccountController extends ApiBaseController
                     if(isset($value['mobile'])){
                         $useraddress->mobile = $value['mobile'];
                     }
+                    if(isset($value['latitude'])){
+                        $useraddress->latitude = $value['latitude'];
+                    }
+                    if(isset($value['longitude'])){
+                        $useraddress->longitude = $value['longitude'];
+                    }
                     
                      
                     $useraddress->save();
