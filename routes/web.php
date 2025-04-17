@@ -42,7 +42,7 @@ Route::get('/PaymentStatus/failed', function () {
 //     return view('payment');
 // });
 
-// Route::get('/myfatoorah', 'MyFatoorahController@index')->name('myfatoorah.pay');
+Route::get('/myfatoorah', 'MyFatoorahController@index')->name('myfatoorah.pay');
 
 
 Route::get('/Payment/{id}', 'CommonController@paymentview');
