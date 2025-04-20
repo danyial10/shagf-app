@@ -220,6 +220,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
         $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
@@ -248,34 +249,29 @@ class ServiceProviderSlotController extends ApiBaseController
         //         return $this->sendNotOk('You can only schedule one session per day.','302');
         //     }
         // }
+        $sessionDate = $data->date; // Requested session date (YYYY-MM-DD)
+        $sessionTime = $data->time; // Requested session time (e.g., "12:00 PM")
+        $currentDate = now()->format('Y-m-d'); // Today's date
+        $currentTime = now()->format('H:i:s'); 
 
+        // 1. Check if user has any scheduled session for TODAY
+        $todaysSessions = ServiceProviderSlot::where('user_id', $user->id)
+             ->where('status', 'scheduled')
+             ->where('date', $currentDate)
+             ->orderBy('time', 'asc') 
+         ->get();
 
-        // $sessionDate = $data->date; // Get the session date
-
-        // // Check if the user already has a session scheduled on this date
-        // $existingSession = ServiceProviderSlot::where('user_id', $user->id)
-        //     ->where('date', $sessionDate)
-        //     ->where('status', 'scheduled')
-        //     ->orderBy('updated_at', 'desc') // Get the most recent scheduled session
-        //     ->first();
-
-        // if ($existingSession) {
-        //     return $this->sendNotOk('You can only schedule one session per day.', 'Session already scheduled for this day.');
-        // }
-        $sessionDate = $data->date; // Get the session date
-
-        // Check if the user already has a session scheduled on this date
-        $existingSession = ServiceProviderSlot::where('user_id', $user->id)
-            ->where('date', $sessionDate)
-            ->where('status', 'scheduled')
-            ->orderBy('updated_at', 'desc') // Get the most recent scheduled session
-            ->exists();
-
-        if ($existingSession) {
-            return $this->sendNotOk('Please complete your current session before scheduling a new one','302');
-        }
-
-
+    if ($todaysSessions->isNotEmpty()) {
+         foreach ($todaysSessions as $session) {
+            $sessionTime = Carbon::parse($session->time)->format('H:i:s'); // Convert to 24-hour format
+        
+             // If current time is AFTER the session's scheduled time → Block new scheduling
+              if ($currentTime < $sessionTime) {
+                $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
+                return $this->sendNotOk($book_today_only_message, '302');
+            }
+         }
+    }
 
         $data->status = "scheduled";
         $data->order_id = $request->order_id;
