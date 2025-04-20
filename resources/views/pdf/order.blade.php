@@ -238,6 +238,12 @@
 					</td>
 				</tr>
 				<tr class="information right">
+				    <td colspan="2"><strong>Coupon Code / <span class="ar">رمز القسيمة </span>
+				    </td>
+					<td>{{$orders[0]->discount_code ?? ' '}} 
+					</td>
+				</tr>
+				<tr class="information right">
 				    <td colspan="2"><strong>Payment Method / <span class="ar">طريقة الدفع</span> : </strong><br>Online Payment 
 				    
 				    </td>
