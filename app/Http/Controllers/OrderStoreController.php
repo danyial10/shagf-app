@@ -1128,7 +1128,7 @@ class OrderStoreController extends ApiBaseController
         $formattedDob = date('Y-m-d', strtotime($age));
         $userAge = \Carbon\Carbon::parse($formattedDob)->age;
 
-        $todayDate = Carbon::now()->subDays(7);;
+        $todayDate = Carbon::now()->subDays(7);
         $last30days = Carbon::now()->addDays(30);
 
         $trainers = ServiceProviderProfile::with(['serviceProviderGoals', 'assignCity']) // eager load assignCity
@@ -1148,6 +1148,7 @@ class OrderStoreController extends ApiBaseController
             )
             ->where('users.status', 'active')
             ->where('users.type', 7)
+            ->where('service_provider_profiles.service_provider_id',1445)
             ->where('service_provider_profiles.gender', $customerGender)
             ->whereHas('assignCity', function ($query) use ($userprofile) {
                 $query->where('city_id', $userprofile->city_id);
@@ -1156,7 +1157,7 @@ class OrderStoreController extends ApiBaseController
                 $query->where('allow_free_session', 'active')
                     ->orWhereNull('allow_free_session');
             })
-    ->get();
+            ->get();
 
 
         if ($trainers->isEmpty()) {
@@ -1176,7 +1177,7 @@ class OrderStoreController extends ApiBaseController
             $allZones = Trainerzone::where('status', 'active')->get();
 
             foreach ($allZones as $zone) {
-                $distance = $this->getGoogleMapsDistance($userLat, $userLng, $zone->latitude, $zone->longitude);
+                $distance = $this->getGoogleMapsDistance($zone->latitude, $zone->longitude,$userLat, $userLng,);
 
                 if ($distance !== null && ($shortestDistance === null || $distance < $shortestDistance)) {
                     $shortestDistance = $distance;
@@ -1193,14 +1194,14 @@ class OrderStoreController extends ApiBaseController
             }
 
             if (!$matchedZone) {
-                $trainerDirectDistance = $this->getGoogleMapsDistance($userLat, $userLng, $trainer->latitude, $trainer->longitude);
+                $trainerDirectDistance = $this->getGoogleMapsDistance($trainer->latitude, $trainer->longitude,$userLat, $userLng,);
                 if ($trainerDirectDistance !== null) {
                     $shortestDistance = $trainerDirectDistance;
                 }
             }
 
             $distance = $shortestDistance ?? 1000;
-            $rounddistance = floor($distance);
+            $rounddistance = $distance;
             $maxDistance = $matchedZone ? ($matchedZone->radius ?? 0) : ($trainer->radius ?? 5);
             $locationPercentage = ($rounddistance <= $maxDistance) ? 50 : 0;
 
@@ -1210,12 +1211,12 @@ class OrderStoreController extends ApiBaseController
 
             $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
 
-            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)->count();
-            $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
-                ->where('status', 'scheduled')
+            $totalSlots = ServiceProviderSlot::where('service_provider_id', 1445)->count();
+            $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', 1445)
+                ->whereIn('status', ['scheduled','enroute','arrived'])->whereBetween('created_at', [$last30days, $todayDate])
                 ->count();
 
-            $usedOrderSlots = Order::where('service_provider_id', $trainer->service_provider_id)
+            $usedOrderSlots = Order::where('service_provider_id', 1445)
                 ->whereIn('payment_status_id', [2, 7])
                 ->whereBetween('created_at', [$last30days, $todayDate])
                 ->whereDoesntHave('orderitems.cake', function ($query) {
@@ -1225,7 +1226,12 @@ class OrderStoreController extends ApiBaseController
 
             $usedSlots = $usedScheduledSlots + $usedOrderSlots;
             $remainingCapacity = $totalSlots - $usedSlots;
-            $capacityPercentage = $totalSlots > 0 ? round(($remainingCapacity / $totalSlots) * 15, 2) : 0;
+           
+
+            $capacityPercentage = ($totalSlots > 0) ? round(($remainingCapacity/$totalSlots) * 15, 2) : 0;
+
+
+
 
             $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
 
@@ -1267,25 +1273,52 @@ class OrderStoreController extends ApiBaseController
         return response()->json(['message' => 'No suitable trainers found.'], 404);
     }
 
-    // You must define getGoogleMapsDistance helper function if not defined elsewhere in the class
-    private function getGoogleMapsDistance($lat1, $lng1, $lat2, $lng2)
+    private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
     {
-        // Haversine formula or Google Maps API logic
-        $earthRadius = 6371; // km
+        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Keep your key secure
 
-        $latFrom = deg2rad($lat1);
-        $lonFrom = deg2rad($lng1);
-        $latTo = deg2rad($lat2);
-        $lonTo = deg2rad($lng2);
+        // Generate a simple cache key
+        $cacheKey = 'distance_' . md5("$originLat,$originLng|$destLat,$destLng");
 
-        $latDelta = $latTo - $latFrom;
-        $lonDelta = $lonTo - $lonFrom;
+        // Try fetching from cache first (valid for 1 hour)
+        if (cache()->has($cacheKey)) {
+            return cache()->get($cacheKey);
+        }
 
-        $angle = 2 * asin(sqrt(pow(sin($latDelta / 2), 2) +
-            cos($latFrom) * cos($latTo) * pow(sin($lonDelta / 2), 2)));
+        $client = new \GuzzleHttp\Client();
+        $url = 'https://maps.googleapis.com/maps/api/distancematrix/json';
 
-        return $earthRadius * $angle;
+        try {
+            $response = $client->request('GET', $url, [
+                'query' => [
+                    'origins' => "$originLat,$originLng",
+                    'destinations' => "$destLat,$destLng",
+                    'key' => $apiKey,
+                ],
+                'timeout' => 5,             // total request timeout
+                'connect_timeout' => 2,     // time to connect to server
+            ]);
+
+            $body = json_decode($response->getBody(), true);
+
+            if (
+                isset($body['rows'][0]['elements'][0]['status']) &&
+                $body['rows'][0]['elements'][0]['status'] === 'OK'
+            ) {
+                $distance = $body['rows'][0]['elements'][0]['distance']['value'] / 1000; // in KM
+
+                // Cache the result
+                cache()->put($cacheKey, $distance, now()->addMinutes(60));
+
+                return $distance;
+            }
+        } catch (\Exception $e) {
+            \Log::error('Google Distance API error: ' . $e->getMessage());
+        }
+
+        return null;
     }
+
 
 
 }
