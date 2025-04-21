@@ -103,6 +103,7 @@ class OrderStoreController extends ApiBaseController
             $payment_option = $request->payment_option;
             $addess_id = $request->user_address_id;
             $discount_id = "0";
+            $discount_per = " ";
             $discount_value = "0";
             if ($request->promo_code_id) {
                 $promo_code_id = $request->promo_code_id;
@@ -365,6 +366,7 @@ class OrderStoreController extends ApiBaseController
                 if ($discount_value > 0) {
                     $calculated_amount = $calculated_amount - $discount_value;
                     $discount_id = $discountValue['code'];
+                    $discount_per = $discountValue['discount_percentage'];
                 }
             }
 
@@ -514,6 +516,7 @@ class OrderStoreController extends ApiBaseController
                 $order->store_name = $store->title;
                 $order->outlet_code = $store->outlet_code;
                 $order->discount_code = $discount_id;
+                $order->discount_percentage = $discount_per;
                 $order->discount_price = $discount_value;
                 $order->tax = $tax;
                 $order->packing_charge = $packing_charge;
