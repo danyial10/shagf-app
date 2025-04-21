@@ -241,8 +241,11 @@
 				<tr class="information right">
 				    <td colspan="2"></td>
 				    <td></td>
-					<td colspan="3">Coupon Code / <span class="ar">رمز القسيمة</span></td>
-					<td>{{$orders[0]->discount_code ?? 'N/A'}} 
+					<td colspan="3">Coupon Code / <span class="ar">رمز القسيمة</td>
+						
+					<td colspan="3">@if(isset($orders[0]->discount_percentage) && $orders[0]->discount_percentage > 0)
+						({{ $orders[0]->discount_percentage }}%)  {{$orders[0]->discount_code ?? 'N/A'}}
+					@endif</td>
 						<br><br><br>
 				</tr>
 				

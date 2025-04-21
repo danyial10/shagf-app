@@ -1253,6 +1253,7 @@ class CartController extends ApiBaseController
                     }
                     if ($promocode->type == "percentage") {
                         $intermediate = $total * $promocode->value;
+                        $data['discount_percentage'] = $promocode->value;
                         $data['discount_value'] = round($intermediate / 100, 2);
             
                     }
@@ -1275,6 +1276,7 @@ class CartController extends ApiBaseController
             
             
             $data['code'] = $promocode->code;
+            $data['discount_percentage'] = $promocode->value;
             
             return $data;
         }
