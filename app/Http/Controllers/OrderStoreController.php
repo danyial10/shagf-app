@@ -1129,8 +1129,8 @@ class OrderStoreController extends ApiBaseController
         $formattedDob = date('Y-m-d', strtotime($age));
         $userAge = \Carbon\Carbon::parse($formattedDob)->age;
 
-        $todayDate = Carbon::now()->subDays(7);
-        $last30days = Carbon::now()->addDays(30);
+        $todayDate = Carbon::now()->subDays(7)->toDateString();
+        $last30days = Carbon::now()->addDays(30)->toDateString();
 
         $trainers = ServiceProviderProfile::with(['serviceProviderGoals', 'assignCity']) // eager load assignCity
             ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
@@ -1149,7 +1149,6 @@ class OrderStoreController extends ApiBaseController
             )
             ->where('users.status', 'active')
             ->where('users.type', 7)
-            ->where('service_provider_profiles.service_provider_id',1445)
             ->where('service_provider_profiles.gender', $customerGender)
             ->whereHas('assignCity', function ($query) use ($userprofile) {
                 $query->where('city_id', $userprofile->city_id);
@@ -1212,25 +1211,25 @@ class OrderStoreController extends ApiBaseController
 
             $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
 
-            $totalSlots = ServiceProviderSlot::where('service_provider_id', 1445)->count();
-            $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', 1445)
-                ->whereIn('status', ['scheduled','enroute','arrived'])->whereBetween('created_at', [$last30days, $todayDate])
+            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)->count();
+            $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+                ->where('status', ['scheduled','enroute','arrived'])
                 ->count();
 
-            $usedOrderSlots = Order::where('service_provider_id', 1445)
+            $usedOrderSlots = Order::where('service_provider_id', $trainer->service_provider_id)
                 ->whereIn('payment_status_id', [2, 7])
                 ->whereBetween('created_at', [$last30days, $todayDate])
                 ->whereDoesntHave('orderitems.cake', function ($query) {
                     $query->where('title', 'Free trial (one session)');
                 })
                 ->count();
+                
 
-            $usedSlots = $usedScheduledSlots + $usedOrderSlots;
+            $usedSlots = $usedScheduledSlots - $usedOrderSlots;
             $remainingCapacity = $totalSlots - $usedSlots;
            
 
-            $capacityPercentage = ($totalSlots > 0) ? round(($remainingCapacity/$totalSlots) * 15, 2) : 0;
-
+            $capacityPercentage = ($totalSlots > 0) ? ($remainingCapacity/$totalSlots) * 15 : 0;
 
 
 
