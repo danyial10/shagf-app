@@ -51,6 +51,7 @@ use Illuminate\Support\Facades\Validator;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use PDF;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Http;
 
 class OrderStoreController extends ApiBaseController
 {
@@ -1156,7 +1157,7 @@ class OrderStoreController extends ApiBaseController
                 $query->where('allow_free_session', 'active')
                     ->orWhereNull('allow_free_session');
             })
-    ->get();
+            ->get();
 
 
         if ($trainers->isEmpty()) {
@@ -1268,23 +1269,70 @@ class OrderStoreController extends ApiBaseController
     }
 
     // You must define getGoogleMapsDistance helper function if not defined elsewhere in the class
+    // private function getGoogleMapsDistance($lat1, $lng1, $lat2, $lng2)
+    // {
+    //     // Haversine formula or Google Maps API logic
+    //     $earthRadius = 6371; // km
+
+    //     $latFrom = deg2rad($lat1);
+    //     $lonFrom = deg2rad($lng1);
+    //     $latTo = deg2rad($lat2);
+    //     $lonTo = deg2rad($lng2);
+
+    //     $latDelta = $latTo - $latFrom;
+    //     $lonDelta = $lonTo - $lonFrom;
+
+    //     $angle = 2 * asin(sqrt(pow(sin($latDelta / 2), 2) +
+    //         cos($latFrom) * cos($latTo) * pow(sin($lonDelta / 2), 2)));
+
+    //     return $earthRadius * $angle;
+    // }
+
     private function getGoogleMapsDistance($lat1, $lng1, $lat2, $lng2)
+{
+    $apiKey = 'AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s';
+    $url = "https://maps.googleapis.com/maps/api/distancematrix/json?origins={$lat1},{$lng1}&destinations={$lat2},{$lng2}&key={$apiKey}";
+
+    $ch = curl_init();
+    curl_setopt($ch, CURLOPT_URL, $url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    $response = curl_exec($ch);
+    curl_close($ch);
+
+    $data = json_decode($response, true);
+
+    if (!empty($data['rows'][0]['elements'][0]['distance']['value'])) {
+        $meters = $data['rows'][0]['elements'][0]['distance']['value'];
+        $km = $meters / 1000;
+        return round($km, 2);
+    }
+
+    return null;
+}
+
+    private function getGoogleMapsDistance1($lat1, $lng1, $lat2, $lng2)
     {
-        // Haversine formula or Google Maps API logic
-        $earthRadius = 6371; // km
+        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Put your key in config/services.php
+        $url = "https://maps.googleapis.com/maps/api/distancematrix/json";
+        
+        $response = Http::get($url, [
+            'origins' => "$lat1,$lng1",
+            'destinations' => "$lat2,$lng2",
+            'mode' => 'driving', // or 'walking', 'bicycling', etc.
+            'key' => $apiKey,
+        ]);
 
-        $latFrom = deg2rad($lat1);
-        $lonFrom = deg2rad($lng1);
-        $latTo = deg2rad($lat2);
-        $lonTo = deg2rad($lng2);
+        $data = $response->json();
 
-        $latDelta = $latTo - $latFrom;
-        $lonDelta = $lonTo - $lonFrom;
+        if (
+            isset($data['rows'][0]['elements'][0]['status']) &&
+            $data['rows'][0]['elements'][0]['status'] === 'OK'
+        ) {
+            $distanceInMeters = $data['rows'][0]['elements'][0]['distance']['value'];
+            return $distanceInMeters / 1000; // Return in kilometers
+        }
 
-        $angle = 2 * asin(sqrt(pow(sin($latDelta / 2), 2) +
-            cos($latFrom) * cos($latTo) * pow(sin($lonDelta / 2), 2)));
-
-        return $earthRadius * $angle;
+        return null;
     }
 
 
