@@ -1217,8 +1217,11 @@ class OrderStoreController extends ApiBaseController
 
             $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)->count();
             $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+                ->whereBetween('date',[$todayDate,$last30days])
                 ->where('status', ['scheduled','enroute','arrived'])
                 ->count();
+               
+                
 
             $usedOrderSlots = Order::where('service_provider_id', $trainer->service_provider_id)
                 ->whereIn('payment_status_id', [2, 7])
@@ -1229,7 +1232,8 @@ class OrderStoreController extends ApiBaseController
                 ->count();
                 
 
-            $usedSlots = $usedScheduledSlots - $usedOrderSlots;
+            $usedSlots = $usedScheduledSlots;
+           
             $remainingCapacity = $totalSlots - $usedSlots;
            
 
