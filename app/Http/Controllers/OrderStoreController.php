@@ -1201,7 +1201,8 @@ class OrderStoreController extends ApiBaseController
             }
 
             $distance = $shortestDistance ?? 1000;
-            $rounddistance = $distance;
+            $rounddistance = floor($distance);
+            $rounddistance1 = $distance;
             $maxDistance = $matchedZone ? ($matchedZone->radius ?? 0) : ($trainer->radius ?? 5);
             $locationPercentage = ($rounddistance <= $maxDistance) ? 50 : 0;
 
@@ -1243,7 +1244,7 @@ class OrderStoreController extends ApiBaseController
                 $bestTrainer->age_percentage = $agePercentage;
                 $bestTrainer->capacity_percentage = $capacityPercentage;
                 $bestTrainer->remaining_capacity = $remainingCapacity;
-                $bestTrainer->distance = $rounddistance;
+                $bestTrainer->distance = $rounddistance1;
                 $bestTrainer->address_id = $address_id;
                 $bestTrainer->matched_zone_id = $matchedZone ? $matchedZone->id : null;
             }
