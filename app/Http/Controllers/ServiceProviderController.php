@@ -1068,7 +1068,7 @@ class ServiceProviderController extends ApiBaseController
             // Add new goals
             foreach ($cities as $city) {
                 $assigncity = new Assigncity();
-                $assigncity->city_id = $zone;
+                $assigncity->city_id = $city;
                 $assigncity->service_provider_id = $service_provider->id; // Link to service_provider_id
                 $assigncity->save();
             }
