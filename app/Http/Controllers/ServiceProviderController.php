@@ -32,6 +32,7 @@ use App\ServiceProviderProfile;
 use App\Subscription;
 use App\Trainerzone;
 use App\Assignzone;
+use App\Assigncity;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -477,6 +478,16 @@ class ServiceProviderController extends ApiBaseController
             }
         }
 
+        $cities = $request->get('city'); // Get goals from request
+        if (is_array($cities)) {
+            foreach ($cities as $city) {
+                $assigcity = new Assigncity();
+                $assigcity->city_id = $city;
+                $assigcity->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $assigcity->save();
+            }
+        }
+
         if (!$service_provider) {
             return $this->sendNotOk('Service Provider not stored', '305');
         }
@@ -582,6 +593,7 @@ class ServiceProviderController extends ApiBaseController
             'serviceProviderProfile.nationality',
             'serviceProviderProfile.trainergoal.goal',
             'serviceProviderProfile.trainerzone.zone',
+            'serviceProviderProfile.trainercity.cities',
             'countrycode'
         )->findOrFail($id);
 
@@ -1045,6 +1057,20 @@ class ServiceProviderController extends ApiBaseController
                 $assignzone->zone_id = $zone;
                 $assignzone->service_provider_id = $service_provider->id; // Link to service_provider_id
                 $assignzone->save();
+            }
+        }
+
+        $cities = $request->get('city'); // Get goals from request
+        if (is_array($cities)) {
+            // Remove existing goals
+            Assigncity::where('service_provider_id', $service_provider->id)->delete();
+
+            // Add new goals
+            foreach ($cities as $city) {
+                $assigncity = new Assigncity();
+                $assigncity->city_id = $zone;
+                $assigncity->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $assigncity->save();
             }
         }
 
