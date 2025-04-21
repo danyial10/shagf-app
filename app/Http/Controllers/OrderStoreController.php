@@ -1215,7 +1215,7 @@ class OrderStoreController extends ApiBaseController
 
             $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
 
-            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)->count();
+            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)->whereBetween('date',[$todayDate,$last30days])->count();
             $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
                 ->whereBetween('date',[$todayDate,$last30days])
                 ->where('status', ['scheduled','enroute','arrived'])
@@ -1235,7 +1235,7 @@ class OrderStoreController extends ApiBaseController
             $usedSlots = $usedScheduledSlots;
            
             $remainingCapacity = $totalSlots - $usedSlots;
-           
+            
 
             $capacityPercentage = ($totalSlots > 0) ? ($remainingCapacity/$totalSlots) * 15 : 0;
 
