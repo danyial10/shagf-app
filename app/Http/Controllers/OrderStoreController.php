@@ -1091,22 +1091,6 @@ class OrderStoreController extends ApiBaseController
             return response()->json(['message' => 'No suitable trainers found.'], 404);
     }
 
-    private function getGoogleMapsDistance5($originLat, $originLng, $destLat, $destLng)
-    {
-
-        $apiKey = 'AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s';
-        $url = "https://maps.googleapis.com/maps/api/distancematrix/json?origins=$originLat,$originLng&destinations=$destLat,$destLng&key=$apiKey";
-
-        $response = file_get_contents($url);
-        $data = json_decode($response, true);
-        
-        return !empty($data['rows'][0]['elements'][0]['distance']['value']) 
-            ? $data['rows'][0]['elements'][0]['distance']['value'] / 1000 
-            : null;
-    }
-
-
-
     public function autoAssignTrainer($orderId, Request $request, $address_id)
     {
         $user = JWTAuth::parseToken()->toUser();
@@ -1260,7 +1244,23 @@ class OrderStoreController extends ApiBaseController
         if ($bestTrainer) {
             $order = Order::find($orderId);
             if ($order) {
-                $order->service_provider_id = $bestTrainer->service_provider_id;
+                $matchTrainerzone = $matchedZone ? $matchedZone->id : null;
+                $bestTrainer1 = Assignzone::where('zone_id',$matchTrainerzone)->latest()->first();
+               $trainerProfile = ServiceProviderProfile::where('service_provider_id', $bestTrainer1->service_provider_id)->first();
+                $trainerGender = $trainerProfile->gender ?? null;
+
+                $customerGender = $customerGender;
+
+                // Compare genders
+                if ($trainerGender && $customerGender && $trainerGender !== $customerGender) {
+                    return response()->json([
+                        'message' => 'Trainer gender does not match customer preference.',
+                        'order' => $order,
+                    ], 422);
+                }
+
+
+                $order->service_provider_id = $bestTrainer1->service_provider_id ?? $bestTrainer->service_provider_id;
                 $order->location_percentage = $bestTrainer->location_percentage;
                 $order->goal_percentage = $bestTrainer->goal_percentage;
                 $order->age_percentage = $bestTrainer->age_percentage;
