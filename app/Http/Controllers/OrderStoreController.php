@@ -1192,7 +1192,9 @@ class OrderStoreController extends ApiBaseController
 
             $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
             $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
-            $goalPercentage = count($userGoals) > 0 ? round(($matchedGoals * 20) / count($userGoals), 2) : 0;
+            $goalPercentage = count($userGoals) > 0 ? ($matchedGoals / count($userGoals)) * 20 : 0;
+
+           
 
             $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
 
