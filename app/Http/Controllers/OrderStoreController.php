@@ -1280,10 +1280,8 @@ class OrderStoreController extends ApiBaseController
     {
         $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Keep your key secure
 
-        // Generate a simple cache key
         $cacheKey = 'distance_' . md5("$originLat,$originLng|$destLat,$destLng");
 
-        // Try fetching from cache first (valid for 1 hour)
         if (cache()->has($cacheKey)) {
             return cache()->get($cacheKey);
         }
