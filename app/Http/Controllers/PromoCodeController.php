@@ -281,10 +281,9 @@ class PromoCodeController extends ApiBaseController
         $coupons = PromoCode::where('bundel_key', $request->bundel_key)->get();
 
         if ($coupons->isEmpty()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No coupons found for this bundle key'
-            ], 200);
+             return $this->sendOk([
+            'data' => $coupons,
+            ], 'Bundle of Promocodes not found.', 200);
         }
 
 
