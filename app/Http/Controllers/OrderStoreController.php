@@ -1137,9 +1137,6 @@ class OrderStoreController extends ApiBaseController
             ->where('users.status', 'active')
             ->where('users.type', 7)
             ->where('service_provider_profiles.gender', $customerGender)
-            ->whereHas('assignCity', function ($query) use ($userprofile) {
-                $query->where('city_id', $userprofile->city_id);
-            })
             ->where(function ($query) {
                 $query->where('allow_free_session', 'active')
                     ->orWhereNull('allow_free_session');
