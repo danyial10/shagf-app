@@ -165,7 +165,7 @@ class PromoCodeController extends ApiBaseController
     }
 
     public function BundlePromoCodeStore(Request $request)
-    { 
+    {
         $validator = Validator::make($request->all(), [
             'status' => 'in:active,inactive',
             'type' => 'in:percentage,flat',
@@ -174,8 +174,7 @@ class PromoCodeController extends ApiBaseController
             'valid_to' => 'required|date',
             'no_of_times' => 'required|integer',
             'product_id' => 'required|array|min:1',
-            'count' => 'required|integer|min:1|max:100',
-            'bundle_key' => 'nullable|string|unique:promo_codes,bundle_key',
+            'count' => 'required|integer|min:1'
         ]);
 
         if ($validator->fails()) {
@@ -196,12 +195,13 @@ class PromoCodeController extends ApiBaseController
             $code = strtoupper($request->code . substr(str_shuffle('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
 
             $newId = PromoCode::max('id') + 1;
+
             $promocode = new PromoCode;
             $promocode->id = $newId;
             $promocode->code = $code;
-            $promocode->bundle_key = $request->bundle_key;
             $promocode->status = $request->status;
             $promocode->type = $request->type;
+            $promocode->bundel_key = "bundle";
             $promocode->value = $request->value;
             $promocode->valid_from = date('Y-m-d', strtotime($request->valid_from));
             $promocode->valid_to = date('Y-m-d', strtotime($request->valid_to));
@@ -248,10 +248,21 @@ class PromoCodeController extends ApiBaseController
             }
         }
 
+        // if (count($created) > 0) {
+        //     Excel::create('PromoCodes', function ($excel) use ($created) {
+        //         $excel->sheet('PromoCodes Sheet', function ($sheet) use ($created) {
+        //             $sheet->row(1, ['Promo Code', 'Status', 'Type', 'Value', 'Valid From', 'Valid To', 'No. of Times']);
+        //             $row = 2;
+        //             foreach ($created as $item) {
+        //                 $sheet->row($row++, array_values($item));
+        //             }
+        //         });
+        //     })->download('csv');
+        // }
+
         return $this->sendOk([
             'created' => $created,
-            'skipped' => $skipped
-        ], 'Bundle of Promocodes processed successfully.', 304);
+        ], 'Bundle of Promocodes added successfully.', 304);
     }
 
 
@@ -267,7 +278,7 @@ class PromoCodeController extends ApiBaseController
     {
         // Validate the request
         $validator = Validator::make($request->all(), [
-            'bundle_key' => 'required|string'
+            'bundel_key' => 'required|string'
         ]);
     
         if ($validator->fails()) {
@@ -280,19 +291,8 @@ class PromoCodeController extends ApiBaseController
     
         try {
             // Get all coupons with the specified bundle_key
-            $coupons = PromoCode::where('bundle_key', $request->bundle_key)
-                ->get([
-                    'id',
-                    'code',
-                    'type',
-                    'value',
-                    'status',
-                    'valid_from',
-                    'valid_to',
-                    'no_of_times',
-                    'minimum_order_amount',
-                    'maximum_discount_amount'
-                ]);
+            $coupons = PromoCode::where('bundel_key', $request->bundel_key)
+                ->get();
     
             if ($coupons->isEmpty()) {
                 return response()->json([
@@ -322,39 +322,54 @@ class PromoCodeController extends ApiBaseController
         }
     }
 
-    public function exportToExcel($coupons)
-{
+    public function exportToExcel(Request $request)
     {
+        $limit = $request->limit;
+        if ($request->bundel_key) {
+            $coupons = Promocode::where('bundel_key', $request->bundel_key)
+                                 ->orderBy('id', 'ASC')
+                                 ->take($limit)->get();
+                           
+        } else {
+            $coupons = Promocode::where('bundel_key',Null)
+                                 ->orderBy('id', 'DESC')
+                                 ->take($limit)
+                                 ->get();
+        }
+
         return Excel::create('odds', function ($excel) use ($coupons) {
             $excel->sheet('mySheet', function ($sheet) use ($coupons) {
-                // Define the header row
                 $sheet->cell('A1', 'Promo Code');
                 $sheet->cell('B1', 'Status');
                 $sheet->cell('C1', 'Type');
                 $sheet->cell('D1', 'Value');
                 $sheet->cell('E1', 'Valid From');
                 $sheet->cell('F1', 'Valid To');
+                $sheet->cell('G1', 'No of Times');
+                $sheet->cell('H1', 'Minimum Order Amount');
+                $sheet->cell('I1', 'Maximum Discount Amount');
+                $sheet->cell('J1', 'Bundle');
+                
                 $rowIndex = 2;
-        
 
-                // Sorting by ID descending
-                $sortedData = collect($coupons)->sortByDesc('id');
-
-                foreach ($sortedData as $value) {
-
+                foreach ($coupons as $value) {
                     $sheet->cell('A' . $rowIndex, (string)($value->code ?? ''));
                     $sheet->cell('B' . $rowIndex, (string)($value->status ?? ''));
                     $sheet->cell('C' . $rowIndex, (string)($value->type ?? ''));
                     $sheet->cell('D' . $rowIndex, (string)($value->value ?? ''));
                     $sheet->cell('E' . $rowIndex, (string)($value->valid_from ?? ''));
                     $sheet->cell('F' . $rowIndex, (string)($value->valid_to ?? ''));
+                    $sheet->cell('G' . $rowIndex, (string)($value->no_of_times ?? ''));
+                    $sheet->cell('H' . $rowIndex, (string)($value->minimum_order_amount ?? ''));
+                    $sheet->cell('I' . $rowIndex, (string)($value->maximum_discount_amount ?? ''));
+                    $sheet->cell('J' . $rowIndex, (string)($value->bundel_key ?? 'No'));
                     $rowIndex++;
                 }
             });
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
-}
-        public function PromoCodeShow(PromoCode $promoCode, Request $request)
+
+    public function PromoCodeShow(PromoCode $promoCode, Request $request)
     {
         $query = PromoCode::query();
         if (isset($request->search_by_promo_code)) {
@@ -405,7 +420,7 @@ class PromoCodeController extends ApiBaseController
        }
        $deleted = $promo->delete();
         if ($deleted) {
-            return  $this->sendResponse('Promocode Successfully','304');  
+            return  $this->sendResponse('Promocode Deleted Successfully','200');  
         }
 
        return  $this->sendNotOk('We Cannot Process Your Request','309');  
