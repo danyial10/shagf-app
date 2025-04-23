@@ -94,6 +94,25 @@ class OrderController extends ApiBaseController
         if ($validator->fails()) {
             return response()->json(['error' => $validator->messages()], 400);
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
     
         DB::beginTransaction();
         try {

@@ -1686,6 +1686,7 @@ class ServiceProviderController extends ApiBaseController
         }
         
         $user = JWTAuth::parseToken()->toUser(); 
+
         $token = $request->token;
         $id = $user->id; 
         
@@ -1717,6 +1718,25 @@ class ServiceProviderController extends ApiBaseController
 
          if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
         }
 
         $zone = new Trainerzone();
@@ -1753,6 +1773,26 @@ class ServiceProviderController extends ApiBaseController
             return  $this->sendNotOK('Trainer zone not found', 404);
             
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+
 
         $zone->latitude = $request->latitude;
         $zone->longitude = $request->longitude;

@@ -10,6 +10,8 @@ use App\Mail\PromotionaMessagelMail;
 use App\Otp_log;
 use App\PromotionalMessage;
 use App\SettingsSmsProvider;
+use App\UserType;
+use App\Userpermission;
 use App\User;
 use App\User_files;
 use Carbon\Carbon;
@@ -471,6 +473,25 @@ class CustomerController extends ApiBaseController
             'notification_types' => 'required|array|min:1', // At least one notification type required
             'notification_types.*' => 'string|in:push,sms,email' // Valid notification types
         ]);
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
 
         $type = $validated['type'];
         $description = $validated['description'];
