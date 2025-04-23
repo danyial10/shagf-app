@@ -278,7 +278,8 @@ class PromoCodeController extends ApiBaseController
     {
         
         // Get all coupons with the specified bundle_key
-        $coupons = PromoCode::where('bundel_key', $request->bundel_key)->get();
+        $query = PromoCode::where('bundel_key', $request->bundel_key);
+        $coupons  = $query->orderBy('id', 'DESC')->paginate(30);
 
         if ($coupons->isEmpty()) {
              return $this->sendOk([
@@ -344,7 +345,7 @@ class PromoCodeController extends ApiBaseController
 
     public function PromoCodeShow(PromoCode $promoCode, Request $request)
     {
-        $query = PromoCode::query();
+        $query = PromoCode::where('bundel_key',Null)->query();
         if (isset($request->search_by_promo_code)) {
             $query->where('code', 'LIKE', "%{$request->search_by_promo_code}%");
         }
