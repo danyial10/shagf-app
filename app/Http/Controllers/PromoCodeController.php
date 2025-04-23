@@ -284,7 +284,7 @@ class PromoCodeController extends ApiBaseController
             return response()->json([
                 'success' => false,
                 'message' => 'No coupons found for this bundle key'
-            ], 404);
+            ], 200);
         }
 
 
