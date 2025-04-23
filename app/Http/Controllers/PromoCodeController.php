@@ -276,9 +276,13 @@ class PromoCodeController extends ApiBaseController
      */
     public function getBundleCouponCode(Request $request)
     {
+        $query = PromoCode::query();
+
+        $coupons = $query->where('bundel_key', $request->bundel_key)->orderBy('id', 'DESC')->paginate(30);
+        // return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
         
-        // Get all coupons with the specified bundle_key
-        $coupons = PromoCode::where('bundel_key', $request->bundel_key)->paginate(30);
+        // // Get all coupons with the specified bundle_key
+        // $coupons = PromoCode::where('bundel_key', $request->bundel_key)->paginate(30);
 
         if ($coupons->isEmpty()) {
             return response()->json([
@@ -287,13 +291,13 @@ class PromoCodeController extends ApiBaseController
             ], 200);
         }
 
-
-        return response()->json([
-            'success' => true,
-            'bundle_key' => $request->bundel_key,
-            'count' => $coupons->count(),
-            'coupons' => $coupons
-        ]);
+        return $this->sendOk($coupons->toArray(), 'Promo codes fetched successfully', '200');
+        // return response()->json([
+        //     'success' => true,
+        //     'bundle_key' => $request->bundel_key,
+        //     'count' => $coupons->count(),
+        //     'data' => $coupons
+        // ]);
     }
 
     public function exportToExcel(Request $request)
