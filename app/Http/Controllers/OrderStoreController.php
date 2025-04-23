@@ -1205,7 +1205,6 @@ class OrderStoreController extends ApiBaseController
                 ->count();
                
                 
-
             $usedOrderSlots = Order::where('service_provider_id', $trainer->service_provider_id)
                 ->whereIn('payment_status_id', [2, 7])
                 ->whereBetween('created_at', [$last30days, $todayDate])
@@ -1216,12 +1215,9 @@ class OrderStoreController extends ApiBaseController
                 
 
             $usedSlots = $usedScheduledSlots;
-           
             $remainingCapacity = $totalSlots - $usedSlots;
             
-
             $capacityPercentage = ($totalSlots > 0) ? ($remainingCapacity/$totalSlots) * 15 : 0;
-
 
 
             $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
@@ -1250,7 +1246,6 @@ class OrderStoreController extends ApiBaseController
 
                 $customerGender = $customerGender;
 
-                // Compare genders
                 if ($trainerGender && $customerGender && $trainerGender !== $customerGender) {
                     return response()->json([
                         'message' => 'Trainer gender does not match customer preference.',
@@ -1260,7 +1255,6 @@ class OrderStoreController extends ApiBaseController
 
                 $order->service_provider_id = $bestTrainer1->service_provider_id ?? $bestTrainer->service_provider_id ?? null;
 
-                // $order->service_provider_id = $bestTrainer1->service_provider_id ?? $bestTrainer->service_provider_id;
                 $order->location_percentage = $bestTrainer->location_percentage;
                 $order->goal_percentage = $bestTrainer->goal_percentage;
                 $order->age_percentage = $bestTrainer->age_percentage;
