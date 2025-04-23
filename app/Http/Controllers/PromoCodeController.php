@@ -276,50 +276,24 @@ class PromoCodeController extends ApiBaseController
      */
     public function getBundleCouponCode(Request $request)
     {
-        // Validate the request
-        $validator = Validator::make($request->all(), [
-            'bundel_key' => 'required|string'
-        ]);
-    
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation errors',
-                'errors' => $validator->errors()
-            ], 422);
-        }
-    
-        try {
-            // Get all coupons with the specified bundle_key
-            $coupons = PromoCode::where('bundel_key', $request->bundel_key)
-                ->get();
-    
-            if ($coupons->isEmpty()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No coupons found for this bundle key'
-                ], 404);
-            }
+        
+        // Get all coupons with the specified bundle_key
+        $coupons = PromoCode::where('bundel_key', $request->bundel_key)->get();
 
-            if ($request->export == 'yes') {
-                log::info("excelll");
-                return $this->exportToExcel($coupons);
-            }
-    
-            return response()->json([
-                'success' => true,
-                'bundle_key' => $request->bundle_key,
-                'count' => $coupons->count(),
-                'coupons' => $coupons
-            ]);
-    
-        } catch (\Exception $e) {
+        if ($coupons->isEmpty()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to retrieve coupon bundle',
-                'error' => $e->getMessage()
-            ], 500);
+                'message' => 'No coupons found for this bundle key'
+            ], 404);
         }
+
+
+        return response()->json([
+            'success' => true,
+            'bundle_key' => $request->bundel_key,
+            'count' => $coupons->count(),
+            'coupons' => $coupons
+        ]);
     }
 
     public function exportToExcel(Request $request)
