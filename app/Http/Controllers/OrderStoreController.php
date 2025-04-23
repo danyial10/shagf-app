@@ -1119,7 +1119,7 @@ class OrderStoreController extends ApiBaseController
         $todayDate = Carbon::now()->subDays(7)->toDateString();
         $last30days = Carbon::now()->addDays(30)->toDateString();
 
-        $trainers = ServiceProviderProfile::with(['serviceProviderGoals', 'assignCity']) // eager load assignCity
+        $trainers = ServiceProviderProfile::with(['serviceProviderGoals']) // eager load assignCity
             ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
             ->select(
                 'service_provider_profiles.id',
