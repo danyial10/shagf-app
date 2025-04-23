@@ -32,6 +32,9 @@ use App\Cake;
 use App\ServiceProviderSlot;
 use App\ServiceProviderProfile;
 use App\Subscription;
+use App\Trainerzone;
+use App\Assignzone;
+use App\Assigncity;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -281,6 +284,8 @@ class ServiceProviderController extends ApiBaseController
 
     public function adminAddServiceProvider1(Request $request)
     {
+
+        log::info("cityyy",[ $request->get('city_id')]);
         $validator = Validator::make($request->all(), [
             'name' => 'required',
             'name_ar' => 'required',
@@ -301,16 +306,19 @@ class ServiceProviderController extends ApiBaseController
             'nationality_id' => 'required',
             'image' => 'required',
             'gender' => 'required',
+            'city_id' => 'nullable',
         ]);
 
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
-
+    
+        log::info("Validation Success",[ $request->get('city_id')]);
         $service_provider = new User();
         $service_provider->mobileno = $request->get('mobileno');
         $service_provider->email = $request->get('email');
         $service_provider->country_code_id = $request->get('country_code_id');
+        // $service_provider->city_id = $request->get('city_id');
         $service_provider->type = 7;
         $service_provider->password = bcrypt(md5($request->password));
         $service_provider->status = 'active';
@@ -328,6 +336,7 @@ class ServiceProviderController extends ApiBaseController
            'govt_id' => $request->get('govt_id'),
            'dob' => $request->get('dob'),
            'country_code_id' => $request->get('nationality_id'),
+           'city_id' => $request->get('city_id'),
            'address' => $request->get('address'),
            'category' => $request->get('category'),
         ]);
@@ -378,6 +387,7 @@ class ServiceProviderController extends ApiBaseController
                 }),
             ],
             'country_code_id' => 'required',
+            'city_id' => 'nullable',
             'type' => 'required',
             'category' => 'required',
             'nationality_id' => 'required',
@@ -397,10 +407,32 @@ class ServiceProviderController extends ApiBaseController
         }
 
         $loginuser = JWTAuth::parseToken()->authenticate();
-
         $usertype = UserType::where('id',$loginuser->type)->first();
         
         $name = $usertype->name;
+        $service_provider->serviceProviderProfile()->create([
+            'name' => $request->get('name'),
+            'name_ar' => $request->get('name_ar'),
+            'email' => $request->get('email'),
+            'designation' => '',
+            'description' => $request->get('description'),
+            'type' => $request->get('type'),
+            'gender' => $request->get('gender'),
+            'photo' => $request->get('image'),
+            'govt_id' => $request->get('govt_id'),
+            'dob' => $request->get('dob'),
+            'country_code_id' => $request->get('nationality_id'),
+            'city_id' => $request->get('city_id'),
+            'address' => $request->get('address'),
+            'category' => $request->get('category'),
+            'latitude' => $request->get('latitude'),
+            'longitude' => $request->get('longitude'),
+            'capacity' => $request->get('capacity'),
+            'radius' => $request->get('radius'),
+            'min_age' => $request->get('min_age'),
+            'max_age' => $request->get('max_age'),
+            'allow_free_session' => "active",
+        ]);
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
         $permission = Userpermission::where('user_type', $name)->first();
@@ -482,6 +514,29 @@ class ServiceProviderController extends ApiBaseController
             if (!$service_provider) {
                 return $this->sendNotOk('Service Provider not stored', '305');
             }
+        $zones = $request->get('zone'); // Get goals from request
+        if (is_array($zones)) {
+            foreach ($zones as $zone) {
+                $assignzone = new Assignzone();
+                $assignzone->zone_id = $zone;
+                $assignzone->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $assignzone->save();
+            }
+        }
+
+        $cities = $request->get('city'); // Get goals from request
+        if (is_array($cities)) {
+            foreach ($cities as $city) {
+                $assigcity = new Assigncity();
+                $assigcity->city_id = $city;
+                $assigcity->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $assigcity->save();
+            }
+        }
+
+        if (!$service_provider) {
+            return $this->sendNotOk('Service Provider not stored', '305');
+        }
 
             return $this->sendOk($service_provider, 'Service Provider stored successfully', '304');
         
@@ -582,6 +637,8 @@ class ServiceProviderController extends ApiBaseController
             'serviceProviderProfile',
             'serviceProviderProfile.nationality',
             'serviceProviderProfile.trainergoal.goal',
+            'serviceProviderProfile.trainerzone.zone',
+            'serviceProviderProfile.trainercity.cities',
             'countrycode'
         )->findOrFail($id);
 
@@ -961,6 +1018,7 @@ class ServiceProviderController extends ApiBaseController
             'radius' => 'required',
             'min_age' => 'required',
             'max_age' => 'required',
+            'city_id' => 'nullable',
             'latitude' => 'required',
             'goals' => 'required|array|min:1',
         ]);
@@ -969,27 +1027,50 @@ class ServiceProviderController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
 
-        if ($request->status == 'inactive') {
-            $session_count = ServiceProviderSlot::where('service_provider_id', $id)
-                ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-                ->count();
-            $sales_count = Order::where('service_provider_id', $id)
-                ->where('order_status_id', 1)
-                ->count();
+        // if ($request->status == 'inactive') {
+        //     $session_count = ServiceProviderSlot::where('service_provider_id', $id)
+        //         ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+        //         ->count();
+        //     $sales_count = Order::where('service_provider_id', $id)
+        //         ->where('order_status_id', 1)
+        //         ->count();
 
-            if ($session_count > 0) {
-                return $this->sendNotOk('Trainer has assigned slots', '305');
-            }
-            if ($sales_count > 0) {
-                return $this->sendNotOk('Trainer has assigned packages', '305');
-            }
-        }
+        //     if ($session_count > 0) {
+        //         return $this->sendNotOk('Trainer is inactive', '305');
+        //     }
+        //     if ($sales_count > 0) {
+        //         return $this->sendNotOk('Trainer has assigned packages', '305');
+        //     }
+        // }
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
         $usertype = UserType::where('id',$loginuser->type)->first();
         
         $name = $usertype->name;
+        $service_provider->serviceProviderProfile()->update([
+            'name' => $request->get('name'),
+            'name_ar' => $request->get('name_ar'),
+            'email' => $request->get('email'),
+            'designation' => '',
+            'description' => $request->get('description'),
+            'type' => $request->get('type'),
+            'gender' => $request->get('gender'),
+            'photo' => $request->get('image'),
+            'govt_id' => $request->get('govt_id'),
+            'dob' => $request->get('dob'),
+            'country_code_id' => $request->get('nationality_id'),
+            'city_id' => $request->get('city_id'),
+            'address' => $request->get('address'),
+            'category' => $request->get('category'),
+            'latitude' => $request->get('latitude'),
+            'longitude' => $request->get('longitude'),
+            'capacity' => $request->get('capacity'),
+            'radius' => $request->get('radius'),
+            'min_age' => $request->get('min_age'),
+            'max_age' => $request->get('max_age'),
+            'allow_free_session' => "active",
+        ]);
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
         $permission = Userpermission::where('user_type', $name)->first();
@@ -1055,6 +1136,38 @@ class ServiceProviderController extends ApiBaseController
             }
             return $this->sendOk($service_provider, 'Service provider updated successfully', '304');
 
+        $zones = $request->get('zone'); // Get goals from request
+         if (is_array($zones)) {
+            // Remove existing goals
+            Assignzone::where('service_provider_id', $service_provider->id)->delete();
+
+            // Add new goals
+            foreach ($zones as $zone) {
+                $assignzone = new Assignzone();
+                $assignzone->zone_id = $zone;
+                $assignzone->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $assignzone->save();
+            }
+        }
+
+        $cities = $request->get('city'); // Get goals from request
+        if (is_array($cities)) {
+            // Remove existing goals
+            Assigncity::where('service_provider_id', $service_provider->id)->delete();
+
+            // Add new goals
+            foreach ($cities as $city) {
+                $assigncity = new Assigncity();
+                $assigncity->city_id = $city;
+                $assigncity->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $assigncity->save();
+            }
+        }
+
+        if (!$service_provider) {
+            return $this->sendNotOk('Service provider not updated', '305');
+        }
+        return $this->sendOk($service_provider, 'Service provider updated successfully', '304');
     }
 
 
@@ -1585,6 +1698,77 @@ class ServiceProviderController extends ApiBaseController
         } else {
             return  $this->sendNotOK('Language not updated', 1001);
         }
+    }
+
+    public function trainerzone()
+    {
+        $data = Trainerzone::get();
+        return $this->sendOk($data,'Trainer Zone Fetched Successfully','200');
+    }
+
+    public function addtrainerzone(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'latitude' => 'required|numeric',
+            'longitude' => 'required|numeric',
+            'name' => 'required|string|max:255',
+            'radius' => 'required|numeric',
+        ]);
+
+         if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $zone = new Trainerzone();
+        $zone->latitude = $request->latitude;
+        $zone->longitude = $request->longitude;
+        $zone->name = $request->name;
+        $zone->radius = $request->radius;
+        $zone->status = $request->status;
+        $zone->save();
+
+        return  $this->sendOK($zone, 'Trainer zone saved successfully', 200);
+
+        return response()->json([
+            'message' => 'Trainer zone saved successfully!',
+            'data' => $zone
+        ], 200);
+    }
+
+    public function updatetrainerzone(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'latitude' => 'required|numeric',
+            'longitude' => 'required|numeric',
+            'name' => 'required|string|max:255',
+            'radius' => 'required|numeric',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $zone = Trainerzone::find($id);
+        if (!$zone) {
+            return  $this->sendNotOK('Trainer zone not found', 404);
+            
+        }
+
+        $zone->latitude = $request->latitude;
+        $zone->longitude = $request->longitude;
+        $zone->name = $request->name;
+        $zone->radius = $request->radius;
+        $zone->status = $request->status;
+        $zone->save();
+
+
+        return  $this->sendOK($zone, 'Trainer zone updated successfully', 200);
+    }
+
+    public function trainerzoneview($id)
+    {
+        $data = Trainerzone::where('id',$id)->first();
+        return $this->sendOk($data,'Trainer Zone view Fetched Successfully','200');
     }
 
     

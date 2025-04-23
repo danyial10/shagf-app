@@ -72,7 +72,9 @@ class UserAccountController extends ApiBaseController
 
 
 
-    public function userLogin(Request $request){
+   // old login function by replcaing only this function change relpace old userlogin1 to userlogin and below userlogin1 in new
+
+    public function userLogin1(Request $request){
         Log::info('request login', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'password'  => 'required',
@@ -301,6 +303,431 @@ class UserAccountController extends ApiBaseController
 
 		
     }
+
+
+    // new code login start here 
+
+    public function userLogin(Request $request) 
+    {
+        Log::info('request login', [$request->all()]);
+
+        $validator = Validator::make($request->all(), [
+            'mobileno' => 'required',
+            "country_code_id"=>'required'
+        ]);
+
+        $lang = $request->language ?? 'en';
+
+        if ($validator->fails()) {
+            $error1 = $this->getTranslations($page_id = 'page3', $label = 'error6', $lang);
+            return $this->sendError($error1, $validator->messages());
+        }
+
+        if ($request->mode == 'email') {
+            $identifier = $request->email;
+            $user = User::where('email', $identifier)
+                ->where('type', 6)
+                ->where('status', '!=', 'deleted')
+                ->first();
+
+            $credentials = [
+                'email' => $identifier,
+                'password' => $request->password,
+            ];
+
+        } else {
+            $mobileno = ltrim($request->mobileno, $request->mobileno[0] === "0" ? "0" : "");
+            $user = User::where('mobileno', $mobileno)
+                ->where('country_code_id', $request->country_code_id)
+                ->where('type', 6)
+                ->first();
+
+            $credentials = [
+                'mobileno' => $mobileno,
+                'password' => md5($request->password),
+            ];
+        }
+
+        if (!$user) {
+            $notFoundMessage = $this->getTranslations($page_id = 'page2', $label = 'berror2', $lang) ?? 'Customer not found';
+            return $this->sendNotOk($notFoundMessage, '309');
+        }
+
+         if ($user->status == 'inactive') {
+            return $this->sendNotOk('You can log in after approving the credentials', '305');
+        }
+
+        if ($user->status == 'deleted') {
+            $error7 = $this->getTranslations($page_id = 'page3', $label = 'error7', $lang);
+
+            return $this->sendNotOk($error7, '305');
+        }
+
+        if ($token = JWTAuth::attempt($credentials)) {
+            // Retrieve the authenticated user
+            $user = Auth::user();
+
+            // Check if the user's status is 'unverified'
+            if ($user->status === 'unverified') {
+                // Prepare the response data
+                $data = [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'mobileno' => $user->mobileno,
+                    'status' => $user->status,
+                    'registration_step' => $user->registration_step,
+                ];
+
+                return $this->oksend($data,'User is unverified. Please contact customer care.','200');
+                // Return the response with the token
+               
+            } 
+        }
+
+       
+
+        $credentials['type'] = 6;
+        Log::info('jwt cred array', [$credentials]);
+
+        if(!empty($request->password)){
+            $token = null;
+            try {
+                $token = JWTAuth::attempt($credentials);
+                if (!$token) {
+                    $credentials = [
+                        'mobileno' => $mobileno,
+                        'password' => $request->password,
+                    ];
+                    $token = JWTAuth::attempt($credentials);
+                }
+
+
+
+                if (!$token) {
+                    $berror3 = $this->getTranslations($page_id = 'page2', $label = 'berror3', $lang);
+                    return $this->sendNotOk($berror3, '302');
+                }
+            } catch (JWTAuthException $e) {
+                return $this->sendNotOk('Failed to create a token', '303');
+            }
+
+            if ($token) {
+
+                 if ($request->get('token')) {
+                    $result = (new DeviceTokenController)->getDeviceToken($request->get('token'), $user->id);
+                }
+
+                $user->load('userProfile');
+                $user->userProfile->language = $request->language;
+                $user->userProfile->save();
+
+
+                $user['qbToken'] = null;
+                $user['qbID'] = null;
+
+                Log::info('qblox login user', [$user]);
+
+                return response()->json([
+                    'status' => 'ok',
+                    'statuscode' => '402',
+                    'message' => 'User logged in successfully',
+                    'token' => $token,
+                    'data' => $user
+                ]);
+            }
+        }
+
+        else {
+            $country_codes_details = Country_code::where('id', $user->country_code_id)->first();
+            $smsProvider = $country_codes_details->smsProvider ?? null;
+            $country_code = $country_codes_details->country_code;
+            $mobile = $user->mobileno;
+
+            try {
+                switch ($smsProvider) {
+                    case (\App\SettingsSmsProvider::MSG91):
+                        $response = (new \App\Helpers\Msg91)->sendOtp($mobile, $country_code);
+                        break;
+                    case (\App\SettingsSmsProvider::XPRESS_SMS):
+                        $response = (new \App\Helpers\XpressSms)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::TWILIO):
+                        $response = (new \App\Helpers\Twilio)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::TEXT_LOCAL):
+                        $response = (new \App\Helpers\TextLocalMessaging)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::CONNECT_BIND):
+                        $response = (new \App\Helpers\ConnectBind)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::I_SMART):
+                        $response = (new \App\Helpers\ISmart)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::BROADNET):
+                        $response = (new \App\Helpers\Broadnet)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::MSHASTRA):
+                        $response = (new \App\Helpers\MShastra)->sendOtp($country_code, $mobile);
+                        Log::info('mshastra response', [$response]);
+                        break;
+                    default:
+                        return $this->sendNotOk('Invalid SMS Provider', '1005');
+                }
+            } catch (\Exception $e) {
+                Log::error("OTP Sending Failed: " . $e->getMessage());
+                return $this->sendNotOk('OTP service error', '1007');
+            }
+
+            Log::info("OTP Sent Successfully");
+
+            return response()->json([
+                'status' => 'ok',
+                'statuscode' => '402',
+                'message' => 'OTP sent successfully',
+                'otp' => $response['otp'] ?? null,
+                'data' => $user
+            ]);
+        }
+    }
+
+
+    public function loginresendotp(Request $request)
+    {
+        Log::info('resend otp request', [$request->all()]);
+       
+         $validator = Validator::make($request->all(), [
+                'mobileno' => 'required',
+                'country_code_id'   => 'required',
+             ]);
+     
+        if($validator->fails())
+        {
+                 
+            return  $this->sendError('Validation Failed',$validator->messages());
+    
+        }
+        
+        //try {
+        
+        $country_code=$request->country_code_id;
+        $country_codes_details=Country_code::find($country_code);
+        if(!$country_codes_details){
+            return  $this->sendNotOk('Invalid Country code','302');
+        }
+        
+        $firstNumber = substr($request->mobileno, 0, 1);
+        if($firstNumber== "0"){
+            $mobileno =  ltrim($request->mobileno, $request->mobileno[0]); 
+        }else{
+            
+            $mobileno=$request->mobileno;
+        }
+
+
+            $smsProvider = $country_codes_details->smsProvider;
+            //Log::info('$smsProvider', [$smsProvider]);
+
+
+            switch ($smsProvider) {
+                case(\App\SettingsSmsProvider::MSG91):
+                    $response = (new \App\Helpers\Msg91)->sendOtp($mobileno, $country_codes_details->country_code);
+                    break;
+                case(\App\SettingsSmsProvider::XPRESS_SMS):
+                    $response = (new \App\Helpers\XpressSms)->sendOtp($country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TWILIO):
+                    $response = (new \App\Helpers\Twilio)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TEXT_LOCAL):
+                    $response = (new \App\Helpers\TextLocalMessaging)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+
+                case(\App\SettingsSmsProvider::CONNECT_BIND):
+                    $response = (new \App\Helpers\ConnectBind)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+
+                case(\App\SettingsSmsProvider::I_SMART):
+                    $response = (new \App\Helpers\ISmart)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::BROADNET):
+                    $response = (new \App\Helpers\Broadnet)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::MSHASTRA):
+                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno);
+                    break;
+            }
+
+
+        return response()->json([ 
+                'status'    => 'ok',
+                'statuscode'=> '1003',
+                'message'   => 'otp resent'
+            ]);
+   
+        
+    }
+
+    public function verifylogin(Request $request)
+    {
+
+        $validator = Validator::make($request->all(), [
+            'mobileno' => 'required|digits_between:8,10',
+            'country_code_id' => 'required',
+            'otp_sms' => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $lang = $request->language ?? 'en';
+
+        $country_code = $request->country_code_id;
+        $mobile = (int) $request->mobileno;
+
+        if ($request->country_code_id == 3 && strlen($mobile) > 9) {
+            $mobile = ltrim($mobile, '1');
+        }
+
+        $otp = $request->otp_sms;
+        $country_codes_details = Country_code::find($country_code);
+
+        if (!$country_codes_details) {
+            return $this->sendNotOk('Invalid Country code', '302');
+        }
+
+        $smsProvider = $country_codes_details->smsProvider;
+        $otpVerified = false;
+
+        if ($mobile == '8606478885' && $otp == '1234') {
+            // Skip OTP verification for this test number
+            $otpVerified = true;
+        } else {
+            if ($smsProvider == SettingsSmsProvider::MSG91) {
+                $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobile, $country_code, $otp);
+                $otpVerified = ($otp_exist['status'] !== "smserror");
+                
+            } else {
+                // $latestOtpLog = Otp_log::where('phone', $country_codes_details->country_code . $mobile)
+                //        ->latest()
+                //        ->first(); // Fetch the latest OTP record
+
+                // $otpVerified = $latestOtpLog && $latestOtpLog->otp == $otp;
+
+               $otpLogs = Otp_log::where('phone', $country_codes_details->country_code . $mobile)
+                  ->orderBy('id', 'desc') // or ->latest()
+                  ->take(2)
+                  ->get();
+
+                // Now check against both latest and second latest
+                $otpVerified = $otpLogs->contains(function ($log) use ($otp) {
+                    return $log->otp == $otp;
+                });
+
+            }
+        }
+
+        // If OTP is incorrect, stop the process and return error
+        if (!$otpVerified) {
+
+            // return $this->sendNotOk('Invalid OTP', '303');
+
+            $error10 = $this->getTranslations($page_id = 'page3', $label = 'error10', $lang);
+            return  $this->sendNotOk($error10, '303');
+        }
+
+        $user = User::where('mobileno', $mobile)
+            ->where('country_code_id', $country_code)
+            ->where('type', 6)
+            ->where('status', '<>', 'deleted')
+            ->with('userprofile') // Load the user profile relationship
+            ->first();
+
+        $token = [];
+
+        $token = JWTAuth::fromUser($user);
+
+        if ($user) {
+            if ($user->status == "active" || $user->status == "registration-pending") {
+                $token = JWTAuth::fromUser($user);
+
+                $quickBloxActive = SettingsModule::where('name', 'quickblox')
+                    ->where('status', 'active')
+                    ->first();
+
+                if ($quickBloxActive) {
+                    try {
+                        $data = (new QuickBlox())->userLogin($user);
+                    } catch (\Exception $e) {
+                        logger()->error($e->getMessage(), ["exception" => $e]);
+                    }
+                }
+            }
+        } else {
+            // Create a new user if not found
+            $user = new User();
+            $user->mobileno = $mobile;
+            $user->type = 6;
+            $user->country_code_id = $country_code;
+            $user->status = User::STATUS_REGISTRATION_PENDING;
+            $user->save();
+
+            $token = JWTAuth::fromUser($user);
+        }
+
+        $qbToken = isset($data['session']['token']) ? $data['session']['token'] : null;
+        $qbID = UserExternal::where('user_id', $user->id)->first();
+
+        if (isset($request->token->value)) {
+            $device_token = (new DeviceTokenController)->getDeviceToken($request->get('token'), $user->id);
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => '200',
+            'message' => 'OTP verified successfully',
+            'data' => [
+                'id' => $user->id,
+                'mobileno' => $user->mobileno,
+                'email' => $user->email,
+                'mobile' => $user->mobileno,
+                'country_code_id' => $user->country_code_id,
+                'status' => $user->status,
+                'registration_step' => $user->registration_step,
+                'type' => $user->type,
+                'user_profile' => [
+                        'id' => optional($user->userprofile)->id,
+                        'user_id' => optional($user->userprofile)->user_id,
+                        'name' => optional($user->userprofile)->name,
+                        'email' => optional($user->userprofile)->email,
+                        'gender' => optional($user->userprofile)->email,
+                        'dob' => optional($user->userprofile)->dob,
+                        'address' => optional($user->userprofile)->address,
+                        'city' => optional($user->userprofile)->city,
+                        'state' => optional($user->userprofile)->state,
+                        'country_code_id' => optional($user->userprofile)->country_code_id,
+                        'language' => optional($user->userprofile)->language,
+                        'phone_notify' => optional($user->userprofile)->phone_notify,
+                        'email_notify' => optional($user->userprofile)->email_notify,
+                        'push_notify' => optional($user->userprofile)->push_notify,
+                        'govt_id' => optional($user->userprofile)->govt_id,
+                        'image' => optional($user->userprofile)->image,
+                        'referral_code' => optional($user->userprofile)->referral_code,
+                        'loyality_card' => optional($user->userprofile)->loyality_card,
+                        'latitude' => optional($user->userprofile)->latitude,
+                        'longitude' => optional($user->userprofile)->longitude,
+                    ],
+            ],
+            'token' => $token,
+            'qb_token' => $qbToken,
+            'qb_id' => isset($qbID->uuid) ? $qbID->uuid : null,
+        ]);
+    }
+
+    // new code end here 
 
     /**
      * Show the form for creating a new resource.
@@ -1256,9 +1683,15 @@ class UserAccountController extends ApiBaseController
             }
             return  $this->sendNotOk('We Cannot Process Your Request','308');  
     
-       
 
-    }
+        if ($userProfile) {
+         return $this->sendOk([
+             'phone_notify' => $userProfile->phone_notify,
+             'email_notify' => $userProfile->email_notify,
+             'push_notify' => $userProfile->push_notify,
+         ], 'Notification Updated Successfully', '309');
+        }
+}
 
     public function notificationUpdatecustomer(Request $request)
     {   
@@ -1319,7 +1752,7 @@ class UserAccountController extends ApiBaseController
     {   
        
       
-        $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal')
+        $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal','userfilemedical','userfilebody')
         ->find($id);
     //    if ($user) {
     //     // Transform `userGoals` into a simplified structure
@@ -1483,122 +1916,130 @@ class UserAccountController extends ApiBaseController
      */
 
 
-    public function userEdit(Request $request, $id)
-    {           
-        $validator = Validator::make($request->all(), [
-            'name'       => 'max:255|string',
-            'email'      => 'email',
-            'status'     => 'in:active,inactive',
-            'dob'        => 'date',
-        ]);
-
-        if ($validator->fails()) {
-            return $this->sendError('Validation Failed', $validator->messages());
-        } 
-
-        $loginuser = JWTAuth::parseToken()->authenticate();
-       
-
-        $user = User::find($id);
-
-        if (!$user) {
-            return $this->sendNotOk('Invalid User ID', '301');
-        }
-        $usertype = UserType::where('id',$loginuser->type)->first();
-        
-        $name = $usertype->name;
-
-        // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
-
-  
-       if ($permission) {
-            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
-        } else {
-            $permissionsArray = [];
-        }
-        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
-        }
-
-        // Update User Status
-        if (isset($request->status)) {
-            $user->status = $request->status;
-            $user->save();
-        }
-
-        $userprofile = $user->userprofile;
-        if (!$userprofile) {
-            return $this->sendNotOk('Invalid User', '304');
-        }
-
-        // Update User Profile Data
-        if (isset($request->name)) {
-            $userprofile->name = $request->name;
-        }
-        if (isset($request->email)) {
-            $userprofile->email = $request->email;
-        }
-        if (isset($request->dob)) {
-            $userprofile->dob = date('Y-m-d', strtotime($request->dob));
-        }
-        if (isset($request->loyality_card)) {
-            $userprofile->loyality_card = $request->loyality_card;
-        }
-        if (isset($request->map_link)) {
-            $userprofile->map_link = $request->map_link;
-        }
-        if (isset($request->address)) {
-            $userprofile->address = $request->address;
-        }
-
-        // Update Notification Settings
-        $userprofile->phone_notify = $request->phone_notify ?? 'inactive';
-        $userprofile->email_notify = $request->email_notify ?? 'inactive';
-        $userprofile->push_notify  = $request->push_notify ?? 'inactive';
-
-        $saved = $userprofile->save();
-
-        // Update User Addresses
-        if ($request->has('user_address')) {
-            foreach ($request->user_address as $value) {
-                $useraddress = User_address::find($value['id']);
-                if ($useraddress) {
-                    if (isset($value['name'])) {
-                        $useraddress->name = $value['name'];
-                    }
-                    if (isset($value['flat_name'])) {
-                        $useraddress->flat_name = $value['flat_name'];
-                    }
-                    if (isset($value['address'])) {
-                        $useraddress->address = $value['address'];
-                    }
-                    if (isset($value['address_line_2'])) {
-                        $useraddress->address_line_2 = $value['address_line_2'];
-                    }
-                    if (isset($value['city'])) {
-                        $useraddress->city = $value['city'];
-                    }
-                    if (isset($value['pin'])) {
-                        $useraddress->pin = $value['pin'];
-                    }
-                    if (isset($value['mobile'])) {
-                        $useraddress->mobile = $value['mobile'];
-                    }
-
-                    $useraddress->save();
-                }
-            }
-        }
-
-        if (!$saved) {
-            return $this->sendNotOk('Something went wrong', '301');
-        }
-
-        return $this->sendResponse('User details updated successfully', '304');
-    }
-
-
+     public function userEdit(Request $request, $id)
+     {
+         $validator = Validator::make($request->all(), [
+             'name'   => 'max:255|string',
+             'email'  => 'email',
+             'status' => 'in:active,inactive',
+             'dob'    => 'date',
+         ]);
+     
+         if ($validator->fails()) {
+             return $this->sendError('Validation Failed', $validator->messages());
+         }
+     
+         $loginuser = JWTAuth::parseToken()->authenticate();
+         $user = User::find($id);
+     
+         if (!$user) {
+             return $this->sendNotOk('Invalid User ID', '301');
+         }
+     
+         $usertype = UserType::where('id', $loginuser->type)->first();
+         $name = $usertype->name;
+     
+         $permission = Userpermission::where('user_type', $name)->first();
+         $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+     
+         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+             return $this->sendResponse('Unauthorized user', '301');
+         }
+     
+         // Update User Status
+         if (isset($request->status)) {
+             $user->status = $request->status;
+             $user->save();
+         }
+     
+         $userprofile = $user->userprofile;
+         if (!$userprofile) {
+             return $this->sendNotOk('Invalid User', '304');
+         }
+     
+         // Update User Profile Data
+         if (isset($request->name)) {
+             $userprofile->name = $request->name;
+         }
+         if (isset($request->email)) {
+             $userprofile->email = $request->email;
+         }
+         if (isset($request->dob)) {
+             $userprofile->dob = date('Y-m-d', strtotime($request->dob));
+         }
+         if (isset($request->loyality_card)) {
+             $userprofile->loyality_card = $request->loyality_card;
+         }
+         if (isset($request->map_link)) {
+             $userprofile->map_link = $request->map_link;
+         }
+         if (isset($request->address)) {
+             $userprofile->address = $request->address;
+         }
+     
+         // Notification Settings
+         $userprofile->phone_notify = $request->phone_notify ?? 'inactive';
+         $userprofile->email_notify = $request->email_notify ?? 'inactive';
+         $userprofile->push_notify  = $request->push_notify ?? 'inactive';
+     
+         $saved = $userprofile->save();
+     
+         // Update User Addresses
+         if ($request->has('user_address')) {
+             foreach ($request->user_address as $value) {
+                 $useraddress = User_address::find($value['id']);
+                 if ($useraddress) {
+                     if (isset($value['name'])) {
+                         $useraddress->name = $value['name'];
+                     }
+                     if (isset($value['flat_name'])) {
+                         $useraddress->flat_name = $value['flat_name'];
+                     }
+                     if (isset($value['address'])) {
+                         $useraddress->address = $value['address'];
+                     }
+                     if (isset($value['address_line_2'])) {
+                         $useraddress->address_line_2 = $value['address_line_2'];
+                     }
+                     if (isset($value['city'])) {
+                         $useraddress->city = $value['city'];
+                     }
+                     if (isset($value['pin'])) {
+                         $useraddress->pin = $value['pin'];
+                     }
+                     if (isset($value['mobile'])) {
+                         $useraddress->mobile = $value['mobile'];
+                     }
+                     if (isset($value['latitude'])) {
+                         $useraddress->latitude = $value['latitude'];
+                     }
+                     if (isset($value['longitude'])) {
+                         $useraddress->longitude = $value['longitude'];
+                     }
+     
+                     $useraddress->save();
+                 }
+             }
+         }
+     
+         // Save Goals
+         $goals = $request->goals;
+         if (is_array($goals)) {
+             foreach ($goals as $goal) {
+                 $userGoal = new UserGoal();
+                 $userGoal->goal_id = $goal;
+                 $userGoal->user_id = $user->id;
+                 $userGoal->save();
+             }
+         }
+     
+         if (!$saved) {
+             return $this->sendNotOk('Something went wrong', '301');
+         }
+     
+         return $this->sendResponse('User details updated successfully', '304');
+     }
+     
 
      /*
     *display userAddressView
@@ -1610,21 +2051,79 @@ class UserAccountController extends ApiBaseController
     *
 
     */
-   public function userAddressView($id)
-   {   
-       
+    public function userAddressView($id)
+    {   
       
         $address = user_address::find($id);
 
-        if(!$address){
-           return  $this->sendNotOk('Invalid ID','304');
-       }
+        if(!$address)
+        {
+               return  $this->sendNotOk('Invalid ID','304');
+        }
+        return  $this->sendOk($address,'Address fetched Successfully','309');  
 
-      
-           return  $this->sendOk($address,'Address fetched Successfully','309');  
-        
+    }
 
-   }
+    public function generateotp(Request $request)
+    {
+        $mobileno = $request->mobileno;
+        $country_code = $request->country_code_id;
+
+        // $user = User::where('mobileno',$mobileno)->first();
+        // if ($user && $user->status == 'active' || $user->status == 'verified') {
+        //         return response()->json([
+        //             'status'     => 'fail',
+        //             'statuscode' => '400',
+        //             'message'    => 'User is already verified.',
+        //         ]);
+        // }
+
+        $country_codes_details=Country_code::find($country_code);
+
+        $smsProvider = $country_codes_details->smsProvider;
+
+        switch ($smsProvider) {
+                case(\App\SettingsSmsProvider::MSG91):
+                    $response = (new \App\Helpers\Msg91)->sendOtp($mobileno, $country_codes_details->country_code);
+                    break;
+                case(\App\SettingsSmsProvider::XPRESS_SMS):
+                    $response = (new \App\Helpers\XpressSms)->sendOtp($country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TWILIO):
+                    $response = (new \App\Helpers\Twilio)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TEXT_LOCAL):
+                    $response = (new \App\Helpers\TextLocalMessaging)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+
+                case(\App\SettingsSmsProvider::CONNECT_BIND):
+                    $response = (new \App\Helpers\ConnectBind)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+
+                case(\App\SettingsSmsProvider::I_SMART):
+                    $response = (new \App\Helpers\ISmart)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::BROADNET):
+                    $response = (new \App\Helpers\Broadnet)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::MSHASTRA):
+                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno);
+
+                    break;
+            }
+            $otpSent = isset($response['sms']['otp']) ? $response['sms']['otp'] : null;
+
+            return response()->json([ 
+                'status'    => 'ok',
+                'statuscode'=> '200',
+                'message'   => 'OTP sent',
+                'otp'       => $otpSent, 
+            ]);
+
+
+    }
 
 
 
@@ -2377,13 +2876,16 @@ public function userArea($user_id){
     {
         Log::info('register request', [$request->all()]);
        
-         $validator = Validator::make($request->all(), [
+        $validator = Validator::make($request->all(), [
                 'name'   => 'required|max:255|string',
                 'mobileno' => 'required',
-                'password' => 'required',
                 'email'  => 'required|email',
-                'country_code_id' 	=> 'required',
-                'language' => 'required'
+                'country_code_id'   => 'required',
+                'language' => 'required',
+                'gender'=>"required",
+                'city_id'=>'required',
+                'dob'=>'required',
+                'country_code_id2'=>'required',
              ]);
              
         $lang = $request->language ?? 'en';
@@ -2394,19 +2896,21 @@ public function userArea($user_id){
             return  $this->sendError($error1, $validator->messages());
     
         }
-        
-        $password = $request->password;
 
-        if($request->version) {
-            if (!preg_match('/^.{8,}$/', $password)) {
-                $error3 = $this->getTranslations($page_id = 'page3', $label = 'error3', $lang);
-                return  $this->sendNotOk($error3,'302');
-            }
+
+        
+        // $password = $request->password;
+
+        // if($request->version) {
+        //     if (!preg_match('/^.{8,}$/', $password)) {
+        //         $error3 = $this->getTranslations($page_id = 'page3', $label = 'error3', $lang);
+        //         return  $this->sendNotOk($error3,'302');
+        //     }
             
-            $newPass = bcrypt(md5($request->password));
-        } else {
-            $newPass = bcrypt($request->password);
-        }
+        //     $newPass = bcrypt(md5($request->password));
+        // } else {
+        //     $newPass = bcrypt($request->password);
+        // }
         
         
         //try {
@@ -2446,7 +2950,9 @@ public function userArea($user_id){
                 return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '304');
             } 
              else if ($existingUser->status === 'unverified') {
-                return $this->sendNotOk('Your account has been unverified. Please contact customer care for recovery', '304');
+                $error8 = $this->getTranslations($page_id = 'page3', $label = 'error8', $lang);
+                return  $this->sendNotOk($error8, '200');
+                // return $this->sendNotOk('Your account has alreday exits. Please Login', '304');
             } 
             else
             {
@@ -2485,7 +2991,7 @@ public function userArea($user_id){
         $user= new User;
         $user->mobileno=$mobileno;
         $user->email=$request->email;
-        $user->password=$newPass;
+        // $user->password=$newPass;
         $user->type=6;
         $user->status='unverified';
         $user->registration_step = 1;
@@ -2494,11 +3000,16 @@ public function userArea($user_id){
         $profile= new User_profile;
         $profile->name=$request->name;
         $profile->email=$request->email;
+        $profile->gender=$request->gender;
+        $profile->dob=$request->dob;
         $profile->language=$request->language;
-        $profile->longitude = $request->longitude;
-        $profile->latitude = $request->latitude;
         $profile->address=$request->address;
-        $profile->map_link=$request->map_link;
+        $profile->country_code_id=$request->country_code_id2;
+        $profile->city_id=$request->city_id;
+        
+        $profile->push_notify= "active";
+        $profile->email_notify= "active";
+        $profile->phone_notify= "active";
         $profile->referral_code= $this->generateRandomString(6);
         $saved = $user->userprofile()->save($profile);
         if($saved)
@@ -2793,7 +3304,10 @@ public function userArea($user_id){
                 $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobile, $country_code ,$otp);
     
                 if ($otp_exist['status'] == "smserror") {
-                    return $this->sendNotOk('Invalid OTP', '303');
+
+                    $error10 = $this->getTranslations($page_id = 'page3', $label = 'error10', $lang);
+                    return  $this->sendNotOk($error10, '303');
+                    // return $this->sendNotOk('Invalid OTP', '303');
                 }
             } else {
                 
@@ -2940,13 +3454,16 @@ public function userArea($user_id){
 
         $profile->dob=$request->dob;
         $profile->gender=$request->gender;
-        $profile->longitude = $request->longitude;
-        $profile->latitude = $request->latitude;
-        $profile->address=$request->address;
-        $profile->map_link=$request->map_link;
+        // $profile->longitude = $request->longitude;
+        // $profile->latitude = $request->latitude;
+        // $profile->address=$request->address;
+        // $profile->map_link=$request->map_link;
         $profile->city_id=$request->city_id;
         $profile->country_code_id= $request->country_code_id;
         $profile->govt_id= $request->govt_id;
+        $profile->push_notify= "active";
+        $profile->email_notify= "active";
+        $profile->email_notify= "active";
         $profile->save();
         //$user->userprofile()->save($profile);
         
@@ -2961,6 +3478,51 @@ public function userArea($user_id){
                     'data'    => $user,
         ]);
     }
+
+
+    public function updateDeviceToken(Request $request)
+    {
+        // Validate the request
+        $validator = Validator::make($request->all(), [
+            'device' => 'required|string|in:android,ios',
+            'token' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'error',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        $user = JWTAuth::parseToken()->toUser();
+
+        try {
+            // Update or create the device token
+            $deviceToken = Device_token::updateOrCreate(
+                [
+                    'user_id' => $user->id,
+                    'device' => $request->device
+                ],
+                [
+                    'token' => $request->token
+                ]
+            );
+
+            return response()->json([
+                'status' => 'success',
+                'data' => $deviceToken
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to update device token',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
     
     public function registerStep3(Request $request){
         Log::info("register goal request", [$request->all()]);
@@ -3025,11 +3587,18 @@ public function userArea($user_id){
             //     $user_goal->save();
             // }
         }
-        
+
+        $user->userprofile()->update([
+              "longitude" => $request->longitude,
+              "latitude" => $request->latitude,
+              "address" => $request->address,
+              "map_link" => $request->map_link,
+            ]);
+
         $user->status="active";
         $user->registration_step=4;
         $user->save();
-        
+
         
             
                 // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')

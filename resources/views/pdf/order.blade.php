@@ -227,6 +227,7 @@
 					
 					</td>
 				</tr>
+		
 				<tr class="information right">
 				    <td colspan="2"><strong>Paid Amount / <span class="ar"> المبلغ المدفوع</span> : </strong><br>{{$orders[0]->total_price}}
 				    
@@ -237,6 +238,17 @@
 					
 					</td>
 				</tr>
+				<tr class="information right">
+				    <td colspan="2"></td>
+				    <td></td>
+					<td colspan="3">Coupon Code / <span class="ar">رمز القسيمة</td>
+						
+					<td colspan="3">@if(isset($orders[0]->discount_percentage) && $orders[0]->discount_percentage > 0)
+						({{ $orders[0]->discount_percentage }}%)  {{$orders[0]->discount_code ?? 'N/A'}}
+					@endif</td>
+						<br><br><br>
+				</tr>
+				
 				<tr class="information right">
 				    <td colspan="2"><strong>Payment Method / <span class="ar">طريقة الدفع</span> : </strong><br>Online Payment 
 				    
@@ -250,6 +262,7 @@
 				    <td></td>
 					<td colspan="3">VAT Amount (15%) <br><span class="ar">ضريبة القيمة المضافة (٪15)</span></td>
 					<td>{{$orders[0]->tax}}</td>
+					<br><br><br>
 				</tr>
 				<tr class="information right">
 				    <td colspan="2"><img src="{!! $qr !!}" width="100"></td>

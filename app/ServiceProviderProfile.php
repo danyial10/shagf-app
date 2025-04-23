@@ -29,5 +29,26 @@ class ServiceProviderProfile extends Model
     {
         return $this->belongsTo(User::class);
     }
+    public function trainerzone()
+    {
+        return $this->hasMany(Assignzone::class, 'service_provider_id', 'service_provider_id');
+    }
+
+    public function Assigntrainerzone()
+    {
+        return $this->hasMany(Assignzone::class, 'service_provider_id', 'service_provider_id');
+    }
+
+    public function trainercity()
+    {
+        return $this->hasMany(Assigncity::class, 'service_provider_id', 'service_provider_id');
+    }
+
+    public function assignCity()
+    {
+        // This defines a relationship where each ServiceProviderProfile belongs to one City
+        return $this->belongsTo(City::class, 'city_id');
+    }
+    
 
 }

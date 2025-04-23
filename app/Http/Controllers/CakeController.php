@@ -1217,8 +1217,13 @@ class CakeController extends ApiBaseController
     {
         Log::info("cake list type " . $request->type);
         $country_code_id = $request->country_code_id ? $request->country_code_id : 0;
-        $q = Cake::where('status', 'active')
-        ->where('country_code_id', $country_code_id);
+       
+        $q = Cake::with(['addons' => function ($query) {
+            $query->select('cake_id', 'price'); 
+        }])
+        ->where('status', 'active')
+        ->where('country_code_id', $country_code_id)
+        ->orderBy('title', 'asc');
         if($request->type == 'global') {
             $q->where('global_menu', 'yes');
         }
@@ -1625,6 +1630,45 @@ class CakeController extends ApiBaseController
             $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
         } else {
             $permissionsArray = [];
+
+        $package = Cake::find($request->cake_id);
+        $package->title = $request->title;
+        $package->title_ar = $request->title_ar;
+        $package->type = $request->type;
+        $package->code = $request->code;
+        // if ($request->has('image'))  {
+        //     $file = $request->file('image');
+        //     $fileName = time() . '.' . $file->getClientOriginalExtension();
+        //     $request->file('image')->storeAs("public/images/cakes/", $fileName);
+        //     $package->image = "images/cakes/$fileName";
+        // }
+        $package->image = $request->image;
+        $package->description = $request->description;
+        $package->description_ar = htmlspecialchars($request->description_ar, ENT_QUOTES, 'UTF-8');
+        $package->status = $request->status;
+        $package->slug = $request->slug;
+        $package->brand_id = $request->brand_id;
+        $package->available_from = $request->available_from;
+        $package->available_to = $request->available_to;
+        $package->from_time = $request->opening_time;
+        $package->to_time = $request->closing_time;
+        $package->from_time_section = $request->opening_time_section;
+        $package->to_time_section = $request->closing_time_section;
+        $package->is_popular = $request->is_popular;
+        $package->price = $request->price;
+        $package->country_code_id = $country_code_id;
+        $package->global_menu = $request->global_menu;
+        $package->sessions = $request->sessions;
+        $package->validity_days = $request->validity_days;
+        $package->buddies = $request->buddies;
+        $package->weight = $request->weight ? $request->weight : 0;
+        $package->gender = $request->gender ? $request->gender : 'male';
+        //  $package->cake_category_id = $request->category_id;
+        $packageSaved = $package->save();
+        if ($packageSaved) {
+            if (isset($request->available_days)) {
+                $package->available()->sync($request->available_days);
+            }
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
             return $this->sendResponse('Unauthorized user', '301');

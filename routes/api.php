@@ -19,7 +19,6 @@ Route::post('resendOtp',  'OtpLogController@resendOtp');
 Route::post('calculate-distance',  'CommonController@calculateDistance');
 Route::post('check-ios-version',  'CommonController@checkIosVersion');
 
-
 //Customer Api
 
 Route::get('settings/symptoms', 'SymptomController@index');
@@ -54,6 +53,8 @@ Route::prefix('customer')->group(function() {
     Route::post('register-step-3', 'UserAccountController@registerStep3');
     Route::post('forgot-password', 'UserAccountController@forgotPassword');
     Route::post('update-password', 'UserAccountController@PasswordChange');
+
+    Route::post('/update-device-token', 'UserAccountController@updateDeviceToken');
     
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
@@ -431,6 +432,12 @@ Route::get('return-list', 'OrderReturnController@ReturnLists');
 Route::post('change-return-status/{id}', 'OrderReturnController@changeReturnStatus');
 
 Route::prefix('admin')->group( function () {
+    //selling package through admin panel
+    Route::post('selling-package','OrderController@sellingPackage');
+    Route::post('/selling-package-apply-promo-selling', 'OrderController@SellingPackageApplyPromoCode');
+
+    Route::get('pending-selling-package', 'OrderController@PendingSellingPackage');
+
     // sales
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
     Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive');
@@ -500,6 +507,10 @@ Route::prefix('admin')->group( function () {
     
     // Service Providers
     Route::get('service-providers', 'ServiceProviderController@adminServiceProviders');
+    Route::get('trainerzone', 'ServiceProviderController@trainerzone');
+    Route::get('trainerzoneview/{id}', 'ServiceProviderController@trainerzoneview');
+    Route::post('addtrainerzone','ServiceProviderController@addtrainerzone');
+    Route::post('updatetrainerzone/{id}','ServiceProviderController@updatetrainerzone');
     Route::post('add-service-provider', 'ServiceProviderController@adminAddServiceProvider');
     Route::get('service-provider/{id}', 'ServiceProviderController@adminViewServiceProvider');
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
@@ -512,7 +523,8 @@ Route::prefix('admin')->group( function () {
     Route::post('service-provider/add-slot', 'ServiceProviderSlotController@adminServiceProviderAddSlot');
     Route::post('service-provider/update-slot', 'ServiceProviderSlotController@adminServiceProviderUpdateSlot');
     Route::get('service-provider/delete-slot/{slot_id}', 'ServiceProviderSlotController@adminServiceProviderDeleteSlot');
-     Route::get('service-provider/delete-profile/{id}', 'ServiceProviderSlotController@adminServiceProviderDeleteprofile');
+    Route::get('service-provider/delete-profile/{id}', 'ServiceProviderSlotController@adminServiceProviderDeleteprofile');
+    Route::post('service-provider/bulkdeleteslots/{service_provider_id}', 'ServiceProviderSlotController@bulkdeleteslots');
 
     Route::get('service-bookings', 'ServiceBookingController@index');
     Route::post('update-service-booking/{id}', 'ServiceBookingController@update');
@@ -679,7 +691,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('managerDestory/{id}','StoreManagerController@managerDestory');
     Route::get('managerShow/{id}','StoreManagerController@managerShow');
 
-
+ 
     Route::get('ordersearchLists/{id}', 'OrderController@ordersearchLists');
 
     Route::get('usersList', 'UserAccountController@usersList');
@@ -688,6 +700,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('usersLists', 'UserAccountController@usersLists');
     Route::get('pendinguserList', 'UserAccountController@pendinguserList');
     Route::get('downloadUserList', 'UserAccountController@downloadUserList');
+    Route::post('generateotp', 'UserAccountController@generateotp');
 
     Route::get('userssearchLists/{id}', 'UserAccountController@userssearchLists');
     Route::get('pendingusersearchList/{id}', 'UserAccountController@pendingusersearchList');
@@ -729,6 +742,8 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('pendingorderLists', 'OrderController@pendingorderLists');
     Route::get('paymentfailedorderLists', 'OrderController@paymentfailedorderLists');
     Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
+    Route::get('activesubscrption', 'OrderController@activesubscrption');
+    Route::get('inactivesubscrption', 'OrderController@inactivesubscrption');
     Route::get('cancelledorderLists', 'OrderController@cancelledorderLists');
     Route::get('pastorderLists', 'OrderController@pastorderLists');
 
@@ -754,6 +769,9 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('cakepromotionsShow/{id}', 'NotificationController@cakepromotionsShow');
     Route::get('activeCakeSelectList', 'NotificationController@activeCakeSelectList');
     Route::post('PromoCodeStore', 'PromoCodeController@PromoCodeStore');
+    Route::post('BundlePromoCodeStore', 'PromoCodeController@BundlePromoCodeStore');
+    Route::post('exportToExcel', 'PromoCodeController@exportToExcel');
+    Route::get('getBundleCouponCode', 'PromoCodeController@getBundleCouponCode');
     Route::post('uploadPdf', 'PromoCodeController@uploadPdf');
     Route::get('getPromoCodePdf/{id}', 'PromoCodeController@getPromoCodePdf');
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
