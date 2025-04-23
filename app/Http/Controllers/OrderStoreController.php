@@ -1174,7 +1174,7 @@ class OrderStoreController extends ApiBaseController
             } elseif ($nearestZone && $shortestDistance <= 5) {
                 $matchedZone = $nearestZone;
             } else {
-                $matchedZone = null;
+                $matchedZone = $nearestZone;
             }
 
             if (!$matchedZone) {
