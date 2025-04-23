@@ -277,12 +277,38 @@ class PromoCodeController extends ApiBaseController
     public function getBundleCouponCode(Request $request)
     {
         $query = PromoCode::query();
+         if (isset($request->search_by_promo_code)) {
+            $query->where('code', 'LIKE', "%{$request->search_by_promo_code}%");
+        }
+        if (isset($request->sort_by_promo_code)) {
+            if ($request->sort_by_promo_code === 'sort_asc') {
+                $query->orderBy('code', 'ASC');
+            } elseif ($request->sort_by_promo_code === 'sort_dsc') {
+                $query->orderBy('code', 'DESC');
+            }
+        }
+        if (isset($request->description)) {
+            if ($request->description === 'sort_asc') {
+                $query->orderBy('type', 'ASC');
+            } elseif ($request->description === 'sort_dsc') {
+                $query->orderBy('type', 'DESC');
+            }
+        }
+        if(isset($request->search_by_created_on_date))
+        {
+            $query->whereDate('created_at', $request->search_by_created_on_date);
+        }
+        if (isset($request->sort_by_created_on_date)) {
+            if ($request->sort_by_created_on_date === 'sort_asc') {
+                $query->orderBy('created_at', 'ASC');
+            } elseif ($request->sort_by_created_on_date === 'sort_dsc') {
+                $query->orderBy('created_at', 'DESC');
+            }
+        }
 
         $coupons = $query->where('bundel_key', $request->bundel_key)->orderBy('id', 'DESC')->paginate(30);
         // return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
         
-        // // Get all coupons with the specified bundle_key
-        // $coupons = PromoCode::where('bundel_key', $request->bundel_key)->paginate(30);
 
         if ($coupons->isEmpty()) {
             return response()->json([
@@ -292,12 +318,7 @@ class PromoCodeController extends ApiBaseController
         }
 
         return $this->sendOk($coupons->toArray(), 'Promo codes fetched successfully', '200');
-        // return response()->json([
-        //     'success' => true,
-        //     'bundle_key' => $request->bundel_key,
-        //     'count' => $coupons->count(),
-        //     'data' => $coupons
-        // ]);
+        
     }
 
     public function exportToExcel(Request $request)
