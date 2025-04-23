@@ -374,7 +374,7 @@ class PromoCodeController extends ApiBaseController
                 $query->orderBy('created_at', 'DESC');
             }
         }
-        $promoCodes = $query->orderBy('id', 'DESC')->paginate(30);
+        $promoCodes = $query->where('bundel_key',Null)->orderBy('id', 'DESC')->paginate(30);
         return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
     }
 
