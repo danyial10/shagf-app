@@ -1016,11 +1016,11 @@ class OrderStoreController extends ApiBaseController
             $distance = $shortestDistance ?? 1000;
 
             $rounddistance = floor($distance);
-            // If a zone is matched, use the zone's radius, otherwise, use the trainer's radius
+           
             $maxDistance = $matchedZone ? ($matchedZone->radius ?? 0) : ($trainer->radius ?? 5);
 
             
-            // Calculate location percentage based on the selected radius
+            
             $locationPercentage = ($rounddistance <= $maxDistance) ? 50 : 0;
 
             // Goals and age calculations
@@ -1387,20 +1387,36 @@ class OrderStoreController extends ApiBaseController
             $maxDistance = $matchedZone ? ($matchedZone->radius ?? 0) : ($trainer->radius ?? 5);
             $locationPercentage = ($rounddistance <= $maxDistance) ? 50 : 0;
 
-            $trainerGoals = $trainerProfile->serviceProviderGoals->pluck('goal_id')->toArray();
+            $trainerGoals = [];
+
+            if ($trainer) {
+                $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
+            }
             $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
             $goalPercentage = count($userGoals) > 0 ? ($matchedGoals / count($userGoals)) * 20 : 0;
 
            
 
-            $agePercentage = ($userAge >= $trainerProfile->min_age && $userAge <= $trainerProfile->max_age) ? 15 : 0;
+            $minAge = optional($trainerProfile)->min_age;
+            $maxAge = optional($trainerProfile)->max_age;
 
-            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainerProfile->service_provider_id)->whereBetween('date',[$todayDate,$last30days])->count();
+            $agePercentage = ($minAge !== null && $maxAge !== null && $userAge >= $minAge && $userAge <= $maxAge) ? 15 : 0;
 
-            $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', $trainerProfile->service_provider_id)
-                ->whereBetween('date',[$todayDate,$last30days])
-                ->where('status', ['scheduled','enroute','arrived'])
-                ->count();
+
+            $totalSlots = 0;
+            $usedScheduledSlots = 0;
+
+            if ($trainerProfile && $trainerProfile->service_provider_id) {
+                $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainerProfile->service_provider_id)
+                    ->whereBetween('date', [$todayDate, $last30days])
+                    ->count();
+
+                $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', $trainerProfile->service_provider_id)
+                    ->whereBetween('date', [$todayDate, $last30days])
+                    ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                    ->count();
+            }
+
 
                
                 
@@ -1420,14 +1436,14 @@ class OrderStoreController extends ApiBaseController
                 $capacityPercentage = ($remainingCapacity / $totalSlots) * 15;
             } else {
                 $remainingCapacity = 0;
-                $capacityPercentage = 0;
+                $capacityPercentage = 0;;
             }
 
             $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
 
             if ($totalPercentage > $highestPercentage) {
                 $highestPercentage = $totalPercentage;
-                $bestTrainer = $trainerProfile;
+                $bestTrainer = $trainerProfile ? clone $trainerProfile : new \stdClass();
                 $bestTrainer->location_percentage = $locationPercentage;
                 $bestTrainer->goal_percentage = $goalPercentage;
                 $bestTrainer->age_percentage = $agePercentage;

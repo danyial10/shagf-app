@@ -3093,8 +3093,8 @@ class ServiceProviderSlotController extends ApiBaseController
         // Validate input
         $validator = Validator::make($request->all(), [
             'trainer_id' => 'required|integer',
-            'date_from' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
-            'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            // 'date_from' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            // 'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
             'working_days' => 'required|array',
             'first_shift_start_time' => ['required', 'date_format:H:i'],
             'first_shift_end_time' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
