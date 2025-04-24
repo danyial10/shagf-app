@@ -1322,7 +1322,6 @@ class OrderStoreController extends ApiBaseController
             ->where('users.status', 'active')
             ->where('users.type', 7)
             ->where('service_provider_profiles.gender', $customerGender)
-            ->whereIn('allow_free_session', ['active', null])
             ->get();
 
 
@@ -1366,19 +1365,7 @@ class OrderStoreController extends ApiBaseController
                 }
             }
 
-             $matchTrainerzone = $matchedZone ? $matchedZone->id : null;
-                $bestTrainer1 = Assignzone::where('zone_id',$matchTrainerzone)->latest()->first();
-               $trainerProfile = ServiceProviderProfile::where('service_provider_id', $bestTrainer1->service_provider_id)->where('allow_free_session','active')->first();
-                $trainerGender = $trainerProfile->gender ?? null;
-
-                $customerGender = $customerGender;
-
-                if ($trainerGender && $customerGender && $trainerGender !== $customerGender) {
-                    return response()->json([
-                        'message' => 'Trainer gender does not match customer preference.',
-                        'order' => $order,
-                    ], 422);
-                }
+             
 
 
             $distance = $shortestDistance ?? 1000;
@@ -1387,10 +1374,27 @@ class OrderStoreController extends ApiBaseController
             $maxDistance = $matchedZone ? ($matchedZone->radius ?? 0) : ($trainer->radius ?? 5);
             $locationPercentage = ($rounddistance <= $maxDistance) ? 50 : 0;
 
-            $trainerGoals = [];
+            $matchTrainerzone = $matchedZone ? $matchedZone->id : null;
+                $bestTrainer1 = Assignzone::where('zone_id',$matchTrainerzone)->latest()->first();
+               $trainerProfile = ServiceProviderProfile::where('service_provider_id', $bestTrainer1->service_provider_id)->first();
+                $trainerGender = $trainerProfile->gender ?? null;
 
-            if ($trainer) {
-                $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
+                $customerGender = $customerGender;
+
+                if ($trainerGender && $customerGender && $trainerGender !== $customerGender) {
+                    return response()->json([
+                        'message' => 'Trainer gender does not match customer preference.',
+                        'order' => $trainerProfile,
+                    ], 422);
+                }
+
+
+            if ($trainerProfile) {
+                $trainerGoals = $trainerProfile->serviceProviderGoals->pluck('goal_id')->toArray();
+            }
+            else
+            {
+                $trainerGoals = [];
             }
             $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
             $goalPercentage = count($userGoals) > 0 ? ($matchedGoals / count($userGoals)) * 20 : 0;
@@ -1458,23 +1462,23 @@ class OrderStoreController extends ApiBaseController
         if ($bestTrainer) {
             $order = Order::find($orderId);
             if ($order) {
+              
+               //  $matchTrainerzone = $matchedZone ? $matchedZone->id : null;
+               //  $bestTrainer1 = Assignzone::where('zone_id',$matchTrainerzone)->latest()->first();
+               // $trainerProfile = ServiceProviderProfile::where('service_provider_id', $bestTrainer1->service_provider_id)->first();
+               //  $trainerGender = $trainerProfile->gender ?? null;
 
-                $matchTrainerzone = $matchedZone ? $matchedZone->id : null;
-                $bestTrainer1 = Assignzone::where('zone_id',$matchTrainerzone)->latest()->first();
-               $trainerProfile = ServiceProviderProfile::where('service_provider_id', $bestTrainer1->service_provider_id)->first();
-                $trainerGender = $trainerProfile->gender ?? null;
+               //  $customerGender = $customerGender;
 
-                $customerGender = $customerGender;
+               //  if ($trainerGender && $customerGender && $trainerGender !== $customerGender) {
+               //      return response()->json([
+               //          'message' => 'Trainer gender does not match customer preference.',
+               //          'order' => $order,
+               //      ], 422);
+               //  }
 
-                if ($trainerGender && $customerGender && $trainerGender !== $customerGender) {
-                    return response()->json([
-                        'message' => 'Trainer gender does not match customer preference.',
-                        'order' => $order,
-                    ], 422);
-                }
-
-                $order->service_provider_id = $bestTrainer1->service_provider_id ?? $bestTrainer->service_provider_id ?? null;
-                // $order->service_provider_id =  $bestTrainer->service_provider_id;
+                // $order->service_provider_id = $bestTrainer1->service_provider_id ?? $bestTrainer->service_provider_id ?? null;
+                $order->service_provider_id =  $bestTrainer->service_provider_id;
 
                 $order->location_percentage = $bestTrainer->location_percentage;
                 $order->goal_percentage = $bestTrainer->goal_percentage;
