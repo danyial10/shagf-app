@@ -1413,7 +1413,7 @@ class OrderStoreController extends ApiBaseController
 
                 $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', $trainerProfile->service_provider_id)
                     ->whereBetween('date', [$todayDate, $last30days])
-                    ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                    ->whereIn('status', ['scheduled', 'enroute', 'arrived','rejected','completed','confirmed'])
                     ->count();
             }
 
