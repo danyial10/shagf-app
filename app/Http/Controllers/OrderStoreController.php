@@ -1376,7 +1376,7 @@ class OrderStoreController extends ApiBaseController
 
             $matchTrainerzone = $matchedZone ? $matchedZone->id : null;
                 $bestTrainer1 = Assignzone::where('zone_id',$matchTrainerzone)->latest()->first();
-               $trainerProfile = ServiceProviderProfile::where('service_provider_id', $bestTrainer1->service_provider_id)->first();
+               $trainerProfile = ServiceProviderProfile::where('service_provider_id', $bestTrainer1->service_provider_id)->latest()->first();
                 $trainerGender = $trainerProfile->gender ?? null;
 
                 $customerGender = $customerGender;
@@ -1476,8 +1476,8 @@ class OrderStoreController extends ApiBaseController
                             'order' => $order,
                         ], 422);
                     }
-
-                $order->service_provider_id =  $bestTrainer->service_provider_id;
+                $order->service_provider_id = $bestTrainer1->service_provider_id ?? $bestTrainer->service_provider_id ?? null;
+                // $order->service_provider_id =  $bestTrainer->service_provider_id;
                 $order->location_percentage = $bestTrainer->location_percentage;
                 $order->goal_percentage = $bestTrainer->goal_percentage;
                 $order->age_percentage = $bestTrainer->age_percentage;
