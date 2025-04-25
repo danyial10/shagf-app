@@ -1477,9 +1477,7 @@ class OrderStoreController extends ApiBaseController
                     ], 422);
                 }
 
-                // $order->service_provider_id = $bestTrainer1->service_provider_id ?? $bestTrainer->service_provider_id ?? null;
                 $order->service_provider_id =  $bestTrainer->service_provider_id;
-
                 $order->location_percentage = $bestTrainer->location_percentage;
                 $order->goal_percentage = $bestTrainer->goal_percentage;
                 $order->age_percentage = $bestTrainer->age_percentage;
