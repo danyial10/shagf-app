@@ -157,6 +157,20 @@ class PromoCodeController extends ApiBaseController
                 DB::table('cakepromocodeproduct')->insert($data);
             }
 
+            if ($request->generate_child_codes && is_numeric($request->child_code_count)) {
+                $childCount = (int)$request->child_code_count;
+                $childPromoCodes = [];
+
+                for ($i = 0; $i < $childCount; $i++) {
+                    $childPromoCodes[] = [
+                        'parent_promo_code_id' => $promoCodeId,
+                        'child_code' => strtoupper(substr(str_shuffle('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4))
+                    ];
+                }
+
+                DB::table('child_promocodes')->insert($childPromoCodes);
+            }
+
             // Load related products and return success response
             return $this->sendOk($promocode, 'Promocode added Successfully', '304');
         }
