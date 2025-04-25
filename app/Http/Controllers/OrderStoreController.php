@@ -1471,11 +1471,11 @@ class OrderStoreController extends ApiBaseController
                 $customerGender = $customerGender;
 
                 if ($trainerGender && $customerGender && $trainerGender !== $customerGender) {
-                    return response()->json([
-                        'message' => 'Trainer gender does not match customer preference.',
-                        'order' => $order,
-                    ], 422);
-                }
+                        return response()->json([
+                            'message' => 'Trainer gender does not match customer preference.',
+                            'order' => $order,
+                        ], 422);
+                    }
                 $order->service_provider_id = $bestTrainer1->service_provider_id ?? $bestTrainer->service_provider_id ?? null;
                 // $order->service_provider_id =  $bestTrainer->service_provider_id;
                 $order->location_percentage = $bestTrainer->location_percentage;
