@@ -32,6 +32,7 @@ use PHPMailer\PHPMailer\Exception;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Kreait\Firebase\Messaging\Notification;
+use Tymon\JWTAuth\Facades\JWTAuth;
 use GuzzleHttp\Client;
 use DB;
 class CommonController extends ApiBaseController
@@ -2339,90 +2340,82 @@ class CommonController extends ApiBaseController
             }
         }
         
-     if ($data['email'] === 'active' && isset($data['customer']['email'])) {
-        try {
-            $mail_sent = Mail::send(new SendTransactionMail($params));
-            Log::info("mail sent", [$mail_sent]);
-        } catch (\Exception $e) {
-            Log::info("mail sent error", [$e->getMessage()]);
+         if ($data['email'] === 'active' && isset($data['customer']['email'])) {
+            try {
+                $mail_sent = Mail::send(new SendTransactionMail($params));
+                Log::info("mail sent", [$mail_sent]);
+            } catch (\Exception $e) {
+                Log::info("mail sent error", [$e->getMessage()]);
+            }
         }
-    }
 
 
        
-       // if ($data['push'] === 'active' && isset($data['customer_tokens'][1])){
-           
-           
-       //      $fcmTokens = $data['customer_tokens'][1];
+       
 
-       //      $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));;
-       //      $notification = Notification::create($data['subject'], $data['message']);
-       //      $messaging = $firebase->createMessaging();
+        if ($data['push'] === 'active') {
+            try {
+                // Firebase setup
+                $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
+                $messaging = $firebase->createMessaging();
+                $notification = Notification::create($data['subject'], $data['message']);
 
-       //     $message =  CloudMessage::withTarget('token', $fcmTokens)
-       //      ->withNotification($notification);
+                // Fetch device tokens from the database based on user ID and provided tokens
+                $deviceTokens = DB::table('device_tokens')
+                    ->where('user_id', $data['customer']['id'])
+                    ->whereIn('token', $data['customer_tokens'])
+                    ->pluck('device', 'token')
+                    ->toArray(); // Convert to an array for better processing
 
-       //      $messaging->send($message);
+                // Separate Android and iOS tokens
+                $androidTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'android'));
+                $iosTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'ios'));
+                // Log the retrieved tokens
+                Log::info('Tokens retrieved', compact('androidTokens', 'iosTokens'));
 
-       //  }
+                // Function to send notifications
+                $sendNotification = function ($tokens, $platform) use ($messaging, $notification) {
+                    foreach ($tokens as $token) {
+                        Log::info("Sending notification to $platform", ['token' => $token]);
+                        try {
+                            $message = CloudMessage::withTarget('token', $token)->withNotification($notification);
 
-    if ($data['push'] === 'active') {
-    try {
-        // Firebase setup
-        $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
-        $messaging = $firebase->createMessaging();
-        $notification = Notification::create($data['subject'], $data['message']);
+                            $messaging->send($message);
+                        } catch (\Exception $e) {
+                            Log::error("Failed to send $platform notification", [
+                                'token' => $token,
+                                'error' => $e->getMessage()
+                            ]);
+                        }
+                    }
+                };
 
-        // Fetch device tokens from the database based on user ID and provided tokens
-        $deviceTokens = DB::table('device_tokens')
-            ->where('user_id', $data['customer']['id'])
-            ->whereIn('token', $data['customer_tokens'])
-            ->pluck('device', 'token')
-            ->toArray(); // Convert to an array for better processing
+                // Send notifications
+                $sendNotification($androidTokens, 'Android');
+                $sendNotification($iosTokens, 'iOS');
 
-        // Separate Android and iOS tokens
-        $androidTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'android'));
-        $iosTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'ios'));
-        // Log the retrieved tokens
-        Log::info('Tokens retrieved', compact('androidTokens', 'iosTokens'));
-
-        // Function to send notifications
-        $sendNotification = function ($tokens, $platform) use ($messaging, $notification) {
-            foreach ($tokens as $token) {
-                Log::info("Sending notification to $platform", ['token' => $token]);
-                try {
-                    $message = CloudMessage::withTarget('token', $token)->withNotification($notification);
-
-                    $messaging->send($message);
-                } catch (\Exception $e) {
-                    Log::error("Failed to send $platform notification", [
-                        'token' => $token,
-                        'error' => $e->getMessage()
-                    ]);
+                // Log if no tokens were found for a platform
+                if (empty($iosTokens)) {
+                    Log::warning('No iOS tokens found for the user.');
                 }
+                if (empty($androidTokens)) {
+                    Log::warning('No Android tokens found for the user.');
+                }
+
+                return true;
+            } catch (\Exception $e) {
+                Log::error('Push notification failed', ['error' => $e->getMessage()]);
+                return false;
             }
-        };
-
-        // Send notifications
-        $sendNotification($androidTokens, 'Android');
-        $sendNotification($iosTokens, 'iOS');
-
-        // Log if no tokens were found for a platform
-        if (empty($iosTokens)) {
-            Log::warning('No iOS tokens found for the user.');
         }
-        if (empty($androidTokens)) {
-            Log::warning('No Android tokens found for the user.');
-        }
-
-        return true;
-    } catch (\Exception $e) {
-        Log::error('Push notification failed', ['error' => $e->getMessage()]);
-        return false;
-    }
-}
-
-
+       
+       
+        DB::table('notification_message')->insert([
+            'user_id' => $data['customer']['id'],
+            'title' => $params['subject'],
+            'message' => $params['message'],
+            'mark_read' => false,
+        ]);
 
 
     }
@@ -2498,68 +2491,68 @@ class CommonController extends ApiBaseController
         }
 
 
-if ($data['push'] === 'active') {
-    // Firebase setup
-    $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
-    $notification = Notification::create($data['subject'], $data['message']);
-    $messaging = $firebase->createMessaging();
+        if ($data['push'] === 'active') {
+            // Firebase setup
+            $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
+            $notification = Notification::create($data['subject'], $data['message']);
+            $messaging = $firebase->createMessaging();
 
-    // Fetch the Android token (first token in the array)
-    $androidToken = null;
-    if (isset($data['customer_tokens'][0])) {
-        // Get the Android token from the database
-        $androidToken = DB::table('device_tokens')
-            ->where('user_id', $data['customer']['id'])
-            ->where('device', 'android')
-            ->where('token', $data['customer_tokens'][0]) // Match Android token by index 0
-            ->value('token');
-    }
+            // Fetch the Android token (first token in the array)
+            $androidToken = null;
+            if (isset($data['customer_tokens'][0])) {
+                // Get the Android token from the database
+                $androidToken = DB::table('device_tokens')
+                    ->where('user_id', $data['customer']['id'])
+                    ->where('device', 'android')
+                    ->where('token', $data['customer_tokens'][0]) // Match Android token by index 0
+                    ->value('token');
+            }
 
 
-    // Fetch the iOS token (second token in the array)
-    $iosToken = null;
-    if (isset($data['customer_tokens'][1])) {
-        // Get the iOS token from the database
-        $iosToken = DB::table('device_tokens')
-            ->where('user_id', $data['customer']['id'])
-            ->where('device', 'ios')
-            ->where('token', $data['customer_tokens'][1]) // Match iOS token by index 1
-            ->value('token');
-    }
+            // Fetch the iOS token (second token in the array)
+            $iosToken = null;
+            if (isset($data['customer_tokens'][1])) {
+                // Get the iOS token from the database
+                $iosToken = DB::table('device_tokens')
+                    ->where('user_id', $data['customer']['id'])
+                    ->where('device', 'ios')
+                    ->where('token', $data['customer_tokens'][1]) // Match iOS token by index 1
+                    ->value('token');
+            }
 
-    
-    // Debugging: Log token retrieval for Android and iOS
-    logger('Tokens retrieved', [
-        'androidToken' => $androidToken,
-        'iosToken' => $iosToken,
-        'customerTokens' => $data['customer_tokens'] // Log the customer_tokens for additional context
-    ]);
+            
+            // Debugging: Log token retrieval for Android and iOS
+            logger('Tokens retrieved', [
+                'androidToken' => $androidToken,
+                'iosToken' => $iosToken,
+                'customerTokens' => $data['customer_tokens'] // Log the customer_tokens for additional context
+            ]);
 
-    // Send notification to Android device (if the Android token is available)
-    if ($androidToken) {
-        logger('Sending notification to Android device', ['token' => $androidToken]);
+            // Send notification to Android device (if the Android token is available)
+            if ($androidToken) {
+                logger('Sending notification to Android device', ['token' => $androidToken]);
 
-        $message = CloudMessage::withTarget('token', $androidToken)
-            ->withNotification($notification);
-        // Send the message
-        $messaging->send($message);
-    }
+                $message = CloudMessage::withTarget('token', $androidToken)
+                    ->withNotification($notification);
+                // Send the message
+                $messaging->send($message);
+            }
 
-    // Send notification to iOS device (if the iOS token is available)
-    if ($iosToken) {
-        logger('Sending notification to iOS device', ['token' => $iosToken]);
+            // Send notification to iOS device (if the iOS token is available)
+            if ($iosToken) {
+                logger('Sending notification to iOS device', ['token' => $iosToken]);
 
-        $message = CloudMessage::withTarget('token', $iosToken)
-            ->withNotification($notification);
-        // Send the message
-        $messaging->send($message);
-    } else {
-        // Debugging if iOS token is not found
-        logger('iOS token not found or missing in database.');
-    }
+                $message = CloudMessage::withTarget('token', $iosToken)
+                    ->withNotification($notification);
+                // Send the message
+                $messaging->send($message);
+            } else {
+                // Debugging if iOS token is not found
+                logger('iOS token not found or missing in database.');
+            }
 
-    return true; // Ensure this happens after processing both tokens
-}
+            return true; // Ensure this happens after processing both tokens
+        }
 
         
     }
