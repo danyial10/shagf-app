@@ -1460,9 +1460,40 @@ class OrderStoreController extends ApiBaseController
                     $bestTrainer->address_id = $address_id;
                     $bestTrainer->matched_zone_id = $matchedZone ? $matchedZone->id : null;
                 }
+
+                 if ($bestTrainer) {
+                    $order = Order::find($orderId);
+                    if ($order) {
+                      
+                        $order->service_provider_id =  $bestTrainer->service_provider_id;
+                        $order->location_percentage = $bestTrainer->location_percentage;
+                        $order->goal_percentage = $bestTrainer->goal_percentage;
+                        $order->age_percentage = $bestTrainer->age_percentage;
+                        $order->capacity_percentage = $bestTrainer->capacity_percentage;
+                        $order->remaining_capacity = $bestTrainer->remaining_capacity;
+                        $order->distance = $bestTrainer->distance;
+                        $order->address_id = $address_id;
+                        $order->zone_id = $bestTrainer->matched_zone_id;
+                        
+                        $order->save();
+                    }
+                    return response()->json([
+                        'message' => 'Trainer assigned successfully!',
+                        'order' => $order,
+                        'trainer' => $bestTrainer,
+                    ], 200);
+                }
             }
             else
             {
+                $trainerDirectDistance = $this->getGoogleMapsDistance($trainer->latitude, $trainer->longitude,$userLat, $userLng,);
+                if ($trainerDirectDistance !== null) {
+                    $shortestDistance = $trainerDirectDistance;
+                }
+                $distance = $shortestDistance ?? 1000;
+                $rounddistance = floor($distance);
+                $rounddistance1 = $distance;
+                $locationPercentage = ($rounddistance <= $maxDistance) ? 50 : 0;
                 $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
                 $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
                 $goalPercentage = count($userGoals) > 0 ? round(($matchedGoals * 20) / count($userGoals), 2) : 0;
@@ -1486,8 +1517,13 @@ class OrderStoreController extends ApiBaseController
                     ->count();
 
                 $usedSlots = $usedScheduledSlots;
-                $remainingCapacity = $totalSlots - $usedSlots;
-                $capacityPercentage = ($remainingCapacity / $totalSlots) * 15;
+                 if ($totalSlots > 0) {
+                        $remainingCapacity = $totalSlots - $usedSlots;
+                        $capacityPercentage = ($remainingCapacity / $totalSlots) * 15;
+                    } else {
+                        $remainingCapacity = 0;
+                        $capacityPercentage = 0;;
+                    }
 
                 // Total percentage for selecting the best trainer
                 $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
@@ -1504,31 +1540,33 @@ class OrderStoreController extends ApiBaseController
                     $bestTrainer->address_id = $address_id;
                     $bestTrainer->matched_zone_id = $matchedZone ? $matchedZone->id : null;
                 }
+
+                if ($bestTrainer) {
+                    $order = Order::find($orderId);
+                    if ($order) {
+                      
+                        $order->service_provider_id =  $bestTrainer->service_provider_id;
+                        $order->location_percentage = $bestTrainer->location_percentage;
+                        $order->goal_percentage = $bestTrainer->goal_percentage;
+                        $order->age_percentage = $bestTrainer->age_percentage;
+                        $order->capacity_percentage = $bestTrainer->capacity_percentage;
+                        $order->remaining_capacity = $bestTrainer->remaining_capacity;
+                        $order->distance = $bestTrainer->distance;
+                        $order->address_id = $address_id;
+                        $order->zone_id = null;
+                        
+                        $order->save();
+                    }
+                    return response()->json([
+                        'message' => 'Trainer assigned successfully!',
+                        'order' => $order,
+                        'trainer' => $bestTrainer,
+                    ], 200);
+                }
             }
         }
 
-        if ($bestTrainer) {
-            $order = Order::find($orderId);
-            if ($order) {
-              
-                $order->service_provider_id =  $bestTrainer->service_provider_id;
-                $order->location_percentage = $bestTrainer->location_percentage;
-                $order->goal_percentage = $bestTrainer->goal_percentage;
-                $order->age_percentage = $bestTrainer->age_percentage;
-                $order->capacity_percentage = $bestTrainer->capacity_percentage;
-                $order->remaining_capacity = $bestTrainer->remaining_capacity;
-                $order->distance = $bestTrainer->distance;
-                $order->address_id = $address_id;
-                $order->zone_id = $bestTrainer->matched_zone_id;
-                
-                $order->save();
-            }
-            return response()->json([
-                'message' => 'Trainer assigned successfully!',
-                'order' => $order,
-                'trainer' => $bestTrainer,
-            ], 200);
-        }
+        
 
         return response()->json(['message' => 'No suitable trainers found.'], 404);
     }
