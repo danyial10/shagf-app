@@ -1365,69 +1365,48 @@ class OrderStoreController extends ApiBaseController
                 }
             }
 
-             
-
-
-            $distance = $shortestDistance ?? 1000;
-            $rounddistance = floor($distance);
-            $rounddistance1 = $distance;
-            $maxDistance = $matchedZone ? ($matchedZone->radius ?? 0) : ($trainer->radius ?? 5);
-            $locationPercentage = ($rounddistance <= $maxDistance) ? 50 : 0;
-
             $matchTrainerzone = $matchedZone ? $matchedZone->id : null;
-            $bestTrainer1 = Assignzone::where('zone_id',$matchTrainerzone)->latest()->first();
+            $bestTrainer1 = Assignzone::where('zone_id',$matchTrainerzone)->first();
             $trainerProfile = ServiceProviderProfile::where('service_provider_id', $bestTrainer1->service_provider_id)->latest()->first();
 
+           if (($trainerProfile->status !== 'inactive') && ($trainerProfile->allow_free_session !== 'inactive'))
+            {
 
-            if(($trainerProfile->status !=='inactive') && ($trainerProfile->allow_free_session !=='inactive')){
                 $trainerGender = $trainerProfile->gender ?? null;
 
-                $customerGender = $customerGender;
+                    $customerGender = $customerGender;
 
-                if ($trainerGender && $customerGender && $trainerGender !== $customerGender) {
-                    return response()->json([
-                        'message' => 'Trainer gender does not match customer preference.',
-                        'order' => $trainerProfile,
-                    ], 422);
-                }
+                    if ($trainerGender && $customerGender && $trainerGender !== $customerGender) {
+                        return response()->json([
+                            'message' => 'Trainer gender does not match customer preference.',
+                            'order' => $trainerProfile,
+                        ], 422);
+                    }
 
 
-                if ($trainerProfile) {
-                    $trainerGoals = $trainerProfile->serviceProviderGoals->pluck('goal_id')->toArray();
-                }
-                else
-                {
-                    $trainerGoals = [];
-                }
+
+                $distance = $shortestDistance ?? 1000;
+                $rounddistance = floor($distance);
+                $rounddistance1 = $distance;
+                $maxDistance = $matchedZone ? ($matchedZone->radius ?? 0) : ($trainer->radius ?? 5);
+                $locationPercentage = ($rounddistance <= $maxDistance) ? 50 : 0;
+
+                $trainerGoals = $trainerProfile->serviceProviderGoals->pluck('goal_id')->toArray();
                 $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
                 $goalPercentage = count($userGoals) > 0 ? ($matchedGoals / count($userGoals)) * 20 : 0;
 
            
 
-                $minAge = optional($trainerProfile)->min_age;
-                $maxAge = optional($trainerProfile)->max_age;
+                $agePercentage = ($userAge >= $trainerProfile->min_age && $userAge <= $trainerProfile->max_age) ? 15 : 0;
 
-                $agePercentage = ($minAge !== null && $maxAge !== null && $userAge >= $minAge && $userAge <= $maxAge) ? 15 : 0;
-
-
-                $totalSlots = 0;
-                $usedScheduledSlots = 0;
-
-                if ($trainerProfile && $trainerProfile->service_provider_id) {
-                    $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainerProfile->service_provider_id)
-                        ->whereBetween('date', [$todayDate, $last30days])
-                        ->count();
-
-                    $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', $trainerProfile->service_provider_id)
-                        ->whereBetween('date', [$todayDate, $last30days])
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived','rejected','completed','confirmed'])
-                        ->count();
-                }
-
-
+                $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainerProfile->service_provider_id)->whereBetween('date',[$todayDate,$last30days])->count();
+                $usedScheduledSlots = ServiceProviderSlot::where('service_provider_id', $trainerProfile->service_provider_id)
+                    ->whereBetween('date',[$todayDate,$last30days])
+                    ->where('status', ['scheduled','enroute','arrived'])
+                    ->count();
                
                 
-                $usedOrderSlots = Order::where('service_provider_id', $trainer->service_provider_id)
+                $usedOrderSlots = Order::where('service_provider_id', $trainerProfile->service_provider_id)
                     ->whereIn('payment_status_id', [2, 7])
                     ->whereBetween('created_at', [$last30days, $todayDate])
                     ->whereDoesntHave('orderitems.cake', function ($query) {
@@ -1436,21 +1415,17 @@ class OrderStoreController extends ApiBaseController
                     ->count();
                 
 
-                    $usedSlots = $usedScheduledSlots;
-                    
-                    if ($totalSlots > 0) {
-                        $remainingCapacity = $totalSlots - $usedSlots;
-                        $capacityPercentage = ($remainingCapacity / $totalSlots) * 15;
-                    } else {
-                        $remainingCapacity = 0;
-                        $capacityPercentage = 0;;
-                    }
+                $usedSlots = $usedScheduledSlots;
+                $remainingCapacity = $totalSlots - $usedSlots;
+            
+                $capacityPercentage = ($totalSlots > 0) ? ($remainingCapacity/$totalSlots) * 15 : 0;
+
 
                 $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
 
                 if ($totalPercentage > $highestPercentage) {
                     $highestPercentage = $totalPercentage;
-                    $bestTrainer = $trainerProfile ? clone $trainerProfile : new \stdClass();
+                    $bestTrainer = $trainerProfile;
                     $bestTrainer->location_percentage = $locationPercentage;
                     $bestTrainer->goal_percentage = $goalPercentage;
                     $bestTrainer->age_percentage = $agePercentage;
@@ -1459,13 +1434,16 @@ class OrderStoreController extends ApiBaseController
                     $bestTrainer->distance = $rounddistance1;
                     $bestTrainer->address_id = $address_id;
                     $bestTrainer->matched_zone_id = $matchedZone ? $matchedZone->id : null;
+
                 }
 
-                 if ($bestTrainer) {
+                if ($bestTrainer) {
+                   
                     $order = Order::find($orderId);
                     if ($order) {
-                      
+                        
                         $order->service_provider_id =  $bestTrainer->service_provider_id;
+
                         $order->location_percentage = $bestTrainer->location_percentage;
                         $order->goal_percentage = $bestTrainer->goal_percentage;
                         $order->age_percentage = $bestTrainer->age_percentage;
@@ -1474,7 +1452,6 @@ class OrderStoreController extends ApiBaseController
                         $order->distance = $bestTrainer->distance;
                         $order->address_id = $address_id;
                         $order->zone_id = $bestTrainer->matched_zone_id;
-                        
                         $order->save();
                     }
                     return response()->json([
@@ -1484,21 +1461,25 @@ class OrderStoreController extends ApiBaseController
                     ], 200);
                 }
             }
+
+
             else
             {
-                $trainerDirectDistance = $this->getGoogleMapsDistance($trainer->latitude, $trainer->longitude,$userLat, $userLng,);
-                if ($trainerDirectDistance !== null) {
-                    $shortestDistance = $trainerDirectDistance;
-                }
+                
+               $trainerDirectDistance = $this->getGoogleMapsDistance($trainer->latitude, $trainer->longitude,$userLat, $userLng,);
+                $shortestDistance = $trainerDirectDistance;
                 $distance = $shortestDistance ?? 1000;
                 $rounddistance = floor($distance);
                 $rounddistance1 = $distance;
+                 $maxDistance = $trainer->radius;
                 $locationPercentage = ($rounddistance <= $maxDistance) ? 50 : 0;
                 $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
                 $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
                 $goalPercentage = count($userGoals) > 0 ? round(($matchedGoals * 20) / count($userGoals), 2) : 0;
 
                 $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
+
+
 
                 $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
                         ->whereBetween('date', [$todayDate, $last30days])
@@ -1530,18 +1511,23 @@ class OrderStoreController extends ApiBaseController
 
                 if ($totalPercentage > $highestPercentage) {
                     $highestPercentage = $totalPercentage;
-                    $bestTrainer = $trainer;
-                    $bestTrainer->location_percentage = $locationPercentage;
-                    $bestTrainer->goal_percentage = $goalPercentage;
-                    $bestTrainer->age_percentage = $agePercentage;
-                    $bestTrainer->capacity_percentage = $capacityPercentage;
-                    $bestTrainer->remaining_capacity = $remainingCapacity;
-                    $bestTrainer->distance = $rounddistance;
-                    $bestTrainer->address_id = $address_id;
-                    $bestTrainer->matched_zone_id = $matchedZone ? $matchedZone->id : null;
+                    
+                    if(($trainer->allow_free_session !=='inactive') && ($trainer->status !=='inactive'))
+                    {
+                        $bestTrainer = $trainer;
+                        $bestTrainer->location_percentage = $locationPercentage;
+                        $bestTrainer->goal_percentage = $goalPercentage;
+                        $bestTrainer->age_percentage = $agePercentage;
+                        $bestTrainer->capacity_percentage = $capacityPercentage;
+                        $bestTrainer->remaining_capacity = $remainingCapacity;
+                        $bestTrainer->distance = $rounddistance;
+                        $bestTrainer->address_id = $address_id;
+                        $bestTrainer->matched_zone_id = $matchedZone ? $matchedZone->id : null;
+                    }
                 }
 
                 if ($bestTrainer) {
+
                     $order = Order::find($orderId);
                     if ($order) {
                       
@@ -1563,12 +1549,15 @@ class OrderStoreController extends ApiBaseController
                         'trainer' => $bestTrainer,
                     ], 200);
                 }
+
+
             }
-        }
 
-        
 
-        return response()->json(['message' => 'No suitable trainers found.'], 404);
+
+    }
+
+    return response()->json(['message' => 'No suitable trainers found.'], 404);
     }
 
 
