@@ -1367,9 +1367,9 @@ class OrderStoreController extends ApiBaseController
 
             $matchTrainerzone = $matchedZone ? $matchedZone->id : null;
             $bestTrainer1 = Assignzone::where('zone_id',$matchTrainerzone)->first();
-            $trainerProfile = ServiceProviderProfile::where('service_provider_id', $bestTrainer1->service_provider_id)->latest()->first();
+            $trainerProfile = ServiceProviderProfile::where('service_provider_id', $bestTrainer1->service_provider_id)->where('allow_free_session','!=','inactive')->latest()->first();
 
-           if (($trainerProfile->status !== 'inactive') && ($trainerProfile->allow_free_session !== 'inactive'))
+           if(isset($trainerProfile))
             {
 
                 $trainerGender = $trainerProfile->gender ?? null;
@@ -1465,7 +1465,7 @@ class OrderStoreController extends ApiBaseController
 
             else
             {
-                
+               
                $trainerDirectDistance = $this->getGoogleMapsDistance($trainer->latitude, $trainer->longitude,$userLat, $userLng,);
                 $shortestDistance = $trainerDirectDistance;
                 $distance = $shortestDistance ?? 1000;
@@ -1512,7 +1512,7 @@ class OrderStoreController extends ApiBaseController
                 if ($totalPercentage > $highestPercentage) {
                     $highestPercentage = $totalPercentage;
                     
-                    if(($trainer->allow_free_session !=='inactive') && ($trainer->status !=='inactive'))
+                    if($trainer->allow_free_session !=='inactive')
                     {
                         $bestTrainer = $trainer;
                         $bestTrainer->location_percentage = $locationPercentage;
