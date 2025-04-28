@@ -1465,7 +1465,7 @@ class OrderStoreController extends ApiBaseController
 
             else
             {
-               
+
                $trainerDirectDistance = $this->getGoogleMapsDistance($trainer->latitude, $trainer->longitude,$userLat, $userLng,);
                 $shortestDistance = $trainerDirectDistance;
                 $distance = $shortestDistance ?? 1000;
@@ -1509,11 +1509,12 @@ class OrderStoreController extends ApiBaseController
                 // Total percentage for selecting the best trainer
                 $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
 
+
                 if ($totalPercentage > $highestPercentage) {
                     $highestPercentage = $totalPercentage;
-                    
+                     
                     if($trainer->allow_free_session !=='inactive')
-                    {
+                    {   
                         $bestTrainer = $trainer;
                         $bestTrainer->location_percentage = $locationPercentage;
                         $bestTrainer->goal_percentage = $goalPercentage;
@@ -1523,6 +1524,25 @@ class OrderStoreController extends ApiBaseController
                         $bestTrainer->distance = $rounddistance;
                         $bestTrainer->address_id = $address_id;
                         $bestTrainer->matched_zone_id = $matchedZone ? $matchedZone->id : null;
+
+                    }
+                }
+
+                if (!$bestTrainer) {
+                    $nearestTrainer = ServiceProviderProfile::where('radius', '>', $rounddistance)
+                        ->orderBy('latitude', 'asc')  // You can adjust this based on how you want to prioritize trainers
+                        ->orderBy('longitude', 'asc')->where('gender',$customerGender)
+                        ->first();
+
+                    if ($nearestTrainer) {
+                        $bestTrainer = $nearestTrainer;
+                        $bestTrainer->location_percentage = $locationPercentage;  // You can adjust this logic as needed
+                        $bestTrainer->goal_percentage = $goalPercentage;
+                            $bestTrainer->capacity_percentage = $capacityPercentage;
+                                    $bestTrainer->remaining_capacity = $remainingCapacity;
+                                    $bestTrainer->distance = $rounddistance;
+                                    $bestTrainer->address_id = $address_id;
+                        $bestTrainer->address_id = $address_id;
                     }
                 }
 
@@ -1539,7 +1559,7 @@ class OrderStoreController extends ApiBaseController
                         $order->remaining_capacity = $bestTrainer->remaining_capacity;
                         $order->distance = $bestTrainer->distance;
                         $order->address_id = $address_id;
-                        $order->zone_id = null;
+                        $order->zone_id = $bestTrainer->matched_zone_id;
                         
                         $order->save();
                     }
