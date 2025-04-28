@@ -1532,7 +1532,7 @@ class OrderStoreController extends ApiBaseController
                     $nearestTrainer = ServiceProviderProfile::where('radius', '>', $rounddistance)
                         ->orderBy('latitude', 'asc')  // You can adjust this based on how you want to prioritize trainers
                         ->orderBy('longitude', 'asc')->where('gender',$customerGender)
-                        ->first();
+                        ->latest()->where('allow_free_session','!=','inactive')->first();
 
                     if ($nearestTrainer) {
                         $bestTrainer = $nearestTrainer;
