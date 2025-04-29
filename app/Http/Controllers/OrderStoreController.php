@@ -1510,7 +1510,7 @@ class OrderStoreController extends ApiBaseController
                 // Total percentage for selecting the best trainer
                 $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
 
-                if ($totalPercentage > $highestPercentage) {
+                if ($totalPercentage > 0) {
                     $highestPercentage = $totalPercentage;
                      
                     if($trainer->allow_free_session !=='inactive')
