@@ -1526,7 +1526,7 @@ class OrderStoreController extends ApiBaseController
 
                     }
                 }
-
+               
                 if (!$bestTrainer) {
                 
                     $nearestTrainer = ServiceProviderProfile::where('radius', '>', $rounddistance)
@@ -1539,10 +1539,9 @@ class OrderStoreController extends ApiBaseController
                         $bestTrainer = $nearestTrainer;
                         $bestTrainer->location_percentage = $locationPercentage;  // You can adjust this logic as needed
                         $bestTrainer->goal_percentage = $goalPercentage;
-                            $bestTrainer->capacity_percentage = $capacityPercentage;
-                                    $bestTrainer->remaining_capacity = $remainingCapacity;
-                                    $bestTrainer->distance = $rounddistance;
-                                    $bestTrainer->address_id = $address_id;
+                        $bestTrainer->capacity_percentage = $capacityPercentage;
+                        $bestTrainer->remaining_capacity = $remainingCapacity;
+                        $bestTrainer->distance = $rounddistance;
                         $bestTrainer->address_id = $address_id;
                     }
                 }
