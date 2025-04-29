@@ -1369,9 +1369,10 @@ class OrderStoreController extends ApiBaseController
             $bestTrainer1 = Assignzone::where('zone_id',$matchTrainerzone)->first();
             $trainerProfile = ServiceProviderProfile::where('service_provider_id', $bestTrainer1->service_provider_id)->where('gender',$customerGender)->where('allow_free_session','!=','inactive')->latest()->first();
 
+
            if(isset($trainerProfile))
             {
-
+                
                 $trainerGender = $trainerProfile->gender ?? null;
 
                     $customerGender = $customerGender;
@@ -1505,7 +1506,7 @@ class OrderStoreController extends ApiBaseController
                         $remainingCapacity = 0;
                         $capacityPercentage = 0;;
                     }
-                     
+                    
                 // Total percentage for selecting the best trainer
                 $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
 
@@ -1526,18 +1527,26 @@ class OrderStoreController extends ApiBaseController
 
                     }
                 }
-               
+              
                 if (!$bestTrainer) {
-                
+                    $bestTrainer2 = Assignzone::where('zone_id',$matchTrainerzone)->latest()->first();
+                   if(!empty($matchTrainerzone))
+                   {
                     $nearestTrainer = ServiceProviderProfile::where('radius', '>', $rounddistance)
-                        ->orderBy('latitude', 'asc')  // You can adjust this based on how you want to prioritize trainers
-                        ->orderBy('longitude', 'asc')->where('gender',$customerGender)->where('allow_free_session','!=','inactive')
+                        ->where('gender',$customerGender)->where('allow_free_session','!=','inactive')->where('service_provider_id',$bestTrainer2->service_provider_id)
                         ->latest()->first();
-
+                    }
+                    else
+                    {
+                        $nearestTrainer = ServiceProviderProfile::where('radius', '>', $rounddistance)
+                        ->where('gender',$customerGender)->where('allow_free_session','!=','inactive')
+                        ->latest()->first();
+                    }
+                          
 
                     if ($nearestTrainer) {
                         $bestTrainer = $nearestTrainer;
-                        $bestTrainer->location_percentage = $locationPercentage;  // You can adjust this logic as needed
+                        $bestTrainer->location_percentage = $locationPercentage;  
                         $bestTrainer->goal_percentage = $goalPercentage;
                         $bestTrainer->capacity_percentage = $capacityPercentage;
                         $bestTrainer->remaining_capacity = $remainingCapacity;
@@ -1545,6 +1554,7 @@ class OrderStoreController extends ApiBaseController
                         $bestTrainer->address_id = $address_id;
                     }
                 }
+                
 
                 if ($bestTrainer) {
                     $order = Order::find($orderId);
@@ -1558,7 +1568,7 @@ class OrderStoreController extends ApiBaseController
                         $order->remaining_capacity = $bestTrainer->remaining_capacity;
                         $order->distance = $bestTrainer->distance;
                         $order->address_id = $address_id;
-                        $order->zone_id = $bestTrainer->matched_zone_id;
+                        $order->zone_id = $bestTrainer->matched_zone_id ?? null;;
                         
                         $order->save();
                     }
