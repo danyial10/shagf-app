@@ -413,7 +413,7 @@ class PromoCodeController extends ApiBaseController
                 $query->orderBy('created_at', 'DESC');
             }
         }
-        $promoCodes = $query->where('bundel_key',Null)->orderBy('id', 'DESC')->paginate(30);
+        $promoCodes = $query->with('children')->orderBy('id', 'DESC')->paginate(30);
         return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
     }
 
@@ -485,7 +485,7 @@ class PromoCodeController extends ApiBaseController
     public function PromocodeView($id)
     {
          
-        $promo = PromoCode::find($id);
+        $promo = PromoCode::with('children')->find($id);
 
         if ($promo) {
             // Check if the 'product_id' attribute exists and is not empty in the promo code
