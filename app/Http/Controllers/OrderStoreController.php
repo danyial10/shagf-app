@@ -1355,7 +1355,7 @@ class OrderStoreController extends ApiBaseController
             } elseif ($nearestZone && $shortestDistance <= 5) {
                 $matchedZone = $nearestZone;
             } else {
-                $matchedZone = null;
+                $matchedZone = $nearestZone;
             }
 
             if (!$matchedZone) {
@@ -1466,16 +1466,14 @@ class OrderStoreController extends ApiBaseController
 
             else
             {
-                
-               $trainerDirectDistance = $this->getGoogleMapsDistance($trainer->latitude, $trainer->longitude,$userLat, $userLng,);
 
+               $trainerDirectDistance = $this->getGoogleMapsDistance($trainer->latitude, $trainer->longitude,$userLat, $userLng,);
                 $shortestDistance = $trainerDirectDistance;
                 $distance = $shortestDistance ?? 1000;
                 $rounddistance = floor($distance);
                 $rounddistance1 = $distance;
                  $maxDistance = $trainer->radius;
                 $locationPercentage = ($rounddistance <= $maxDistance) ? 50 : 0;
-
                 $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
                 $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
                 $goalPercentage = count($userGoals) > 0 ? round(($matchedGoals * 20) / count($userGoals), 2) : 0;
@@ -1512,7 +1510,7 @@ class OrderStoreController extends ApiBaseController
                 // Total percentage for selecting the best trainer
                 $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
 
-                if ($totalPercentage > 0) {
+                if ($totalPercentage > $highestPercentage) {
                     $highestPercentage = $totalPercentage;
                      
                     if($trainer->allow_free_session !=='inactive')
@@ -1570,7 +1568,7 @@ class OrderStoreController extends ApiBaseController
                         $order->remaining_capacity = $bestTrainer->remaining_capacity;
                         $order->distance = $bestTrainer->distance;
                         $order->address_id = $address_id;
-                        $order->zone_id =null;
+                        $order->zone_id = $bestTrainer->matched_zone_id ?? null;;
                         
                         $order->save();
                     }
