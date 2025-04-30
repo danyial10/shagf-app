@@ -1512,13 +1512,11 @@ class OrderStoreController extends ApiBaseController
                 // Total percentage for selecting the best trainer
                 $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
 
-                $minimumMatchThreshold = 20;
-
-                if ($totalPercentage > $highestPercentage) {
-                    // Only consider trainers with totalPercentage >= threshold and free session allowed
-                    if ($totalPercentage >= $minimumMatchThreshold && $trainer->allow_free_session !== 'inactive') {
-                        $highestPercentage = $totalPercentage;
-
+                if ($totalPercentage > 0) {
+                    $highestPercentage = $totalPercentage;
+                     
+                    if($trainer->allow_free_session !=='inactive')
+                    {   
                         $bestTrainer = $trainer;
                         $bestTrainer->location_percentage = $locationPercentage;
                         $bestTrainer->goal_percentage = $goalPercentage;
@@ -1528,9 +1526,9 @@ class OrderStoreController extends ApiBaseController
                         $bestTrainer->distance = $rounddistance;
                         $bestTrainer->address_id = $address_id;
                         $bestTrainer->matched_zone_id = $matchedZone ? $matchedZone->id : null;
+
                     }
                 }
-
               
                 if (!$bestTrainer) {
                     $bestTrainer2 = Assignzone::where('zone_id',$matchTrainerzone)->latest()->first();
@@ -1572,7 +1570,7 @@ class OrderStoreController extends ApiBaseController
                         $order->remaining_capacity = $bestTrainer->remaining_capacity;
                         $order->distance = $bestTrainer->distance;
                         $order->address_id = $address_id;
-                        $order->zone_id = $bestTrainer->matched_zone_id ?? null ;
+                        $order->zone_id =null;
                         
                         $order->save();
                     }
