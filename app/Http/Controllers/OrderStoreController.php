@@ -1512,7 +1512,7 @@ class OrderStoreController extends ApiBaseController
                 // Total percentage for selecting the best trainer
                 $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
 
-                $minimumMatchThreshold = 40;
+                $minimumMatchThreshold = 20;
 
                 if ($totalPercentage > $highestPercentage) {
                     // Only consider trainers with totalPercentage >= threshold and free session allowed
