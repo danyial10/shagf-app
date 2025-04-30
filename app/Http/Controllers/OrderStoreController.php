@@ -1355,7 +1355,7 @@ class OrderStoreController extends ApiBaseController
             } elseif ($nearestZone && $shortestDistance <= 5) {
                 $matchedZone = $nearestZone;
             } else {
-                $matchedZone = $nearestZone;
+                $matchedZone = null;
             }
 
             if (!$matchedZone) {
@@ -1466,14 +1466,16 @@ class OrderStoreController extends ApiBaseController
 
             else
             {
-
+                
                $trainerDirectDistance = $this->getGoogleMapsDistance($trainer->latitude, $trainer->longitude,$userLat, $userLng,);
+
                 $shortestDistance = $trainerDirectDistance;
                 $distance = $shortestDistance ?? 1000;
                 $rounddistance = floor($distance);
                 $rounddistance1 = $distance;
                  $maxDistance = $trainer->radius;
                 $locationPercentage = ($rounddistance <= $maxDistance) ? 50 : 0;
+
                 $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
                 $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
                 $goalPercentage = count($userGoals) > 0 ? round(($matchedGoals * 20) / count($userGoals), 2) : 0;
@@ -1510,11 +1512,13 @@ class OrderStoreController extends ApiBaseController
                 // Total percentage for selecting the best trainer
                 $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
 
-                if ($totalPercentage > 0) {
-                    $highestPercentage = $totalPercentage;
-                     
-                    if($trainer->allow_free_session !=='inactive')
-                    {   
+                $minimumMatchThreshold = 20;
+
+                if ($totalPercentage > $highestPercentage) {
+                    // Only consider trainers with totalPercentage >= threshold and free session allowed
+                    if ($totalPercentage >= $minimumMatchThreshold && $trainer->allow_free_session !== 'inactive') {
+                        $highestPercentage = $totalPercentage;
+
                         $bestTrainer = $trainer;
                         $bestTrainer->location_percentage = $locationPercentage;
                         $bestTrainer->goal_percentage = $goalPercentage;
@@ -1524,9 +1528,9 @@ class OrderStoreController extends ApiBaseController
                         $bestTrainer->distance = $rounddistance;
                         $bestTrainer->address_id = $address_id;
                         $bestTrainer->matched_zone_id = $matchedZone ? $matchedZone->id : null;
-
                     }
                 }
+
               
                 if (!$bestTrainer) {
                     $bestTrainer2 = Assignzone::where('zone_id',$matchTrainerzone)->latest()->first();
@@ -1568,7 +1572,7 @@ class OrderStoreController extends ApiBaseController
                         $order->remaining_capacity = $bestTrainer->remaining_capacity;
                         $order->distance = $bestTrainer->distance;
                         $order->address_id = $address_id;
-                        $order->zone_id = $bestTrainer->matched_zone_id ?? null;;
+                        $order->zone_id = $bestTrainer->matched_zone_id ?? null ;
                         
                         $order->save();
                     }
