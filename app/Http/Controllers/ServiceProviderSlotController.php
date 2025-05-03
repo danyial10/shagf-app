@@ -1864,8 +1864,68 @@ class ServiceProviderSlotController extends ApiBaseController
     // Admin 
     
     public function adminBookingsList(Request $request) {
-        $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions','userAddress')
-            ->where('service_provider_slots.status', '<>', 'free');
+        // $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions','userAddress')
+        //     ->where('service_provider_slots.status', '<>', 'free');
+//  $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions','userAddress')
+//             ->where('service_provider_slots.status', '<>', 'free')
+//             ->get()
+//             ->map(function ($slot) {
+//                 // Calculate price per session
+//                 if ($slot->order && $slot->order->orderitems->isNotEmpty()) {
+//                     $product = $slot->order->orderitems->first()->product;
+//                     $totalSessions = $product->sessions ?? 1; // Default to 1 if sessions not set
+                    
+//                     $slot->price_per_session = $slot->order->total_price / $totalSessions;
+//                     $slot->tax_per_session = $slot->order->tax / $totalSessions;
+//                 } else {
+//                     $slot->price_per_session = 0;
+//                     $slot->tax_per_session = 0;
+//                 }
+                
+//                 return $slot;
+//             });
+//             $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+$query = ServiceProviderSlot::with([
+    'order', 
+    'order.orderitems', 
+    'order.orderstatus', 
+    'order.user.userprofile', 
+    'order.user.countrycode', 
+    'order.paymentStatus', 
+    'order.orderitems.product', 
+    'order.orderitems.product.categories', 
+    'serviceProvider', 
+    'serviceProvider.serviceProviderProfile',
+    'order.sessions',
+    'userAddress'
+])
+->where('service_provider_slots.status', '<>', 'free')
+->orderBy('id', 'DESC');  // Apply ordering at query level
+
+// First get paginated results
+$paginatedSlots = $query->paginate(50);
+
+// Then transform the collection
+$paginatedSlots->getCollection()->transform(function ($slot) {
+    if ($slot->order && $slot->order->orderitems->isNotEmpty()) {
+        $product = $slot->order->orderitems->first()->product;
+        $totalSessions = $product->sessions ?? 1;
+
+        $slot->price_per_session_without_vat = round($slot->order->actual_total / $totalSessions, 2);
+        $slot->vat_per_session = round($slot->order->tax / $totalSessions, 2);
+        $slot->total_price_per_session = round($slot->order->total_price / $totalSessions, 2);
+       
+    } else {
+        $slot->price_per_session_without_vat = round(0, 2);
+        $slot->vat_per_session = round(0, 2);
+        $slot->total_price_per_session = round(0, 2);
+    }
+
+    return $slot;
+});
+
+
 
         
         if (isset($request->s_customer_name)) {
@@ -2235,7 +2295,8 @@ class ServiceProviderSlotController extends ApiBaseController
         // $sql = $query->toSql();
         // $bindings = $query->getBindings();
         // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
-       $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+    //    $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+    $data = $paginatedSlots->toArray();
 
 
         if($data) {
