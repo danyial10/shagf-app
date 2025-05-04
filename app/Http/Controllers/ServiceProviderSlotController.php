@@ -2241,6 +2241,30 @@ class ServiceProviderSlotController extends ApiBaseController
                 $query->orderBy('address_other_details', 'DESC');
             }
         }
+
+        if (!isset($request->sort_by_invoice_no) && 
+    !isset($request->sort_by_invoice_date) && 
+    !isset($request->sort_by_created_date) &&
+    !isset($request->sort_by_address) &&
+    !isset($request->sort_by_expiry_date) &&
+    !isset($request->sort_by_customer) &&
+    !isset($request->sort_by_trainee) &&
+    !isset($request->sort_by_trainer) &&
+    !isset($request->sort_by_category) &&
+    !isset($request->sort_by_session_id) &&
+    !isset($request->sort_by_eta) &&
+    !isset($request->sort_by_scheduled_date) &&
+    !isset($request->sort_by_comments) &&
+    !isset($request->sort_by_rating) &&
+    !isset($request->sort_by_note) &&
+    !isset($request->sort_by_package_name) &&
+    !isset($request->sort_by_sessions) &&
+    !isset($request->sort_by_se) &&
+    !isset($request->sort_by_remaning_session) &&
+    !isset($request->sort_by_status)
+) {
+    $query->orderBy('id', 'DESC');
+}
         
         // First get paginated results
         $paginatedSlots = $query->paginate(50);
