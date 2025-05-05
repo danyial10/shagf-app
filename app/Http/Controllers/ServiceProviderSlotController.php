@@ -1864,10 +1864,24 @@ class ServiceProviderSlotController extends ApiBaseController
     // Admin 
     
     public function adminBookingsList(Request $request) {
-        $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions','userAddress')
-            ->where('service_provider_slots.status', '<>', 'free');
+        $query = ServiceProviderSlot::with([
+            'order', 
+            'order.orderitems', 
+            'order.orderstatus', 
+            'order.user.userprofile', 
+            'order.user.countrycode', 
+            'order.paymentStatus', 
+            'order.orderitems.product', 
+            'order.orderitems.product.categories', 
+            'order.orderitems.product.addons',
+            'serviceProvider', 
+            'serviceProvider.serviceProviderProfile',
+            'order.sessions',
+            'userAddress'
+        ])
+        ->where('service_provider_slots.status', '<>', 'free');
+        // ->orderBy('id', 'DESC');  // Apply ordering at query level
 
-        
         if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -2227,6 +2241,78 @@ class ServiceProviderSlotController extends ApiBaseController
                 $query->orderBy('address_other_details', 'DESC');
             }
         }
+
+        if (!isset($request->sort_by_invoice_no) && 
+    !isset($request->sort_by_invoice_date) && 
+    !isset($request->sort_by_created_date) &&
+    !isset($request->sort_by_address) &&
+    !isset($request->sort_by_expiry_date) &&
+    !isset($request->sort_by_customer) &&
+    !isset($request->sort_by_trainee) &&
+    !isset($request->sort_by_trainer) &&
+    !isset($request->sort_by_category) &&
+    !isset($request->sort_by_session_id) &&
+    !isset($request->sort_by_eta) &&
+    !isset($request->sort_by_scheduled_date) &&
+    !isset($request->sort_by_comments) &&
+    !isset($request->sort_by_rating) &&
+    !isset($request->sort_by_note) &&
+    !isset($request->sort_by_package_name) &&
+    !isset($request->sort_by_sessions) &&
+    !isset($request->sort_by_se) &&
+    !isset($request->sort_by_remaning_session) &&
+    !isset($request->sort_by_status)
+) {
+    $query->orderBy('id', 'DESC');
+}
+        
+        // First get paginated results
+        $paginatedSlots = $query->paginate(50);
+
+        // Then transform the collection
+        $paginatedSlots->getCollection()->transform(function ($slot) {
+            if ($slot->order && $slot->order->orderitems->isNotEmpty()) {
+                $product = $slot->order->orderitems->first()->product;
+                $totalSessions = $product->sessions ?? 1;
+        
+                $slot->single_session_without_vat = round(($slot->order->actual_total - $slot->order->discount_price) / $totalSessions, 2);
+                $slot->single_vat = round($slot->order->tax / $totalSessions, 2);
+                $slot->total_vat = round($slot->order->tax, 2);
+                // $addonsTotal = 0;
+                // if ($product && $product->addons) {
+                //     $addonsTotal = $product->addons->sum('price');
+                // }
+               
+                // $slot->single_session =round($addonsTotal  / $totalSessions, 2);
+                $slot->single_session = round($slot->order->total_price / $totalSessions, 2);
+                $slot->total_exclude_vat = round($slot->order->actual_total-$slot->order->discount_price, 2);
+                // $slot->total_package = round($addonsTotal, 2);
+                $slot->total_package = round($slot->order->total_price, 2);
+                $slot->discount_price = round($slot->order->discount_price, 2);
+               
+                // Calculate VAT percentage
+                if ($slot->order->total_price > 0) { // Avoid division by zero
+                    $slot->vat_percentage = round(($slot->order->tax / $slot->order->total_price) * 100, 2);
+                } else {
+                    $slot->vat_percentage = 0;
+                }
+               
+            } else {
+                $slot->single_session_without_vat = round(0, 2);
+                $slot->single_vat = round(0, 2);
+                $slot->single_session = round(0, 2);
+                $slot->total_vat = round(0, 2);
+                $slot->total_exclude_vat = round(0, 2);
+                $slot->total_package = round(0, 2);
+                $slot->discount_price = round(0, 2);
+                $slot->vat_percentage = round(0, 2);
+            }
+            
+            return $slot;
+        });
+
+        
+       
         
         if($request->export == 'yes') {
             $orders = $query->get();
@@ -2235,7 +2321,8 @@ class ServiceProviderSlotController extends ApiBaseController
         // $sql = $query->toSql();
         // $bindings = $query->getBindings();
         // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
-       $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+    //    $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+    $data = $paginatedSlots->toArray();
 
 
         if($data) {
