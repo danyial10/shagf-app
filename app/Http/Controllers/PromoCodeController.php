@@ -424,10 +424,11 @@ class PromoCodeController extends ApiBaseController
      * @param  \App\PromoCode  $promoCode
      * @return \Illuminate\Http\Response
      */
-    public function PromoCodeDestroy($id)
+    public function PromoCodeDestroy1($id)
     {
         
        $promo = PromoCode::find($id);
+       $promocode = ChildPromoCode::where('parent_promo_code_id',$id)->first();
        if(!$promo)
        {
         return  $this->sendNotOk('Invalid id','308');   
@@ -439,6 +440,30 @@ class PromoCodeController extends ApiBaseController
 
        return  $this->sendNotOk('We Cannot Process Your Request','309');  
     }
+
+    public function PromoCodeDestroy($id)
+    {
+        $promo = PromoCode::with('children')->find($id); // Load with children
+
+        if (!$promo) {
+            return $this->sendNotOk('Invalid id', '308');   
+        }
+
+        // Delete all child promocodes first
+        foreach ($promo->children as $child) {
+            $child->delete();
+        }
+
+        // Then delete the parent promocode
+        $deleted = $promo->delete();
+
+        if ($deleted) {
+            return $this->sendResponse('Promocode and its children deleted successfully', '200');  
+        }
+
+        return $this->sendNotOk('We cannot process your request', '309');  
+    }
+
 
     public function childCodeDestroy($id)
     {
