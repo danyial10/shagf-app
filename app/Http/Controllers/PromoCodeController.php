@@ -428,7 +428,7 @@ class PromoCodeController extends ApiBaseController
     {
         
        $promo = PromoCode::find($id);
-       $promocode = ChildPromoCode::where('parent_promo_code_id',$id)->first();
+       $promocode = ChildPromoode::where('parent_promo_code_id',$id)->first();
        if(!$promo)
        {
         return  $this->sendNotOk('Invalid id','308');   
@@ -468,7 +468,7 @@ class PromoCodeController extends ApiBaseController
     public function childCodeDestroy($id)
     {
         
-       $promo = ChildPromoCode::find($id);
+       $promo = ChildPromocode::find($id);
        if(!$promo)
        {
         return  $this->sendNotOk('Invalid id','308');   
