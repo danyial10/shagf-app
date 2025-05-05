@@ -321,43 +321,48 @@ class PromoCodeController extends ApiBaseController
     {
         $limit = $request->limit;
         if ($request->bundel_key) {
-            $coupons = Promocode::where('bundel_key', $request->bundel_key)
+            $coupons = Promocode::with('children')->where('bundel_key', $request->bundel_key)
                                  ->orderBy('id', 'ASC')
                                  ->take($limit)->get();
+                                
                            
         } else {
             $coupons = Promocode::where('bundel_key',Null)
                                  ->orderBy('id', 'DESC')
                                  ->take($limit)
                                  ->get();
+
         }
 
         return Excel::create('odds', function ($excel) use ($coupons) {
             $excel->sheet('mySheet', function ($sheet) use ($coupons) {
                 $sheet->cell('A1', 'Promo Code');
-                $sheet->cell('B1', 'Status');
-                $sheet->cell('C1', 'Type');
-                $sheet->cell('D1', 'Value');
-                $sheet->cell('E1', 'Valid From');
-                $sheet->cell('F1', 'Valid To');
-                $sheet->cell('G1', 'No of Times');
-                $sheet->cell('H1', 'Minimum Order Amount');
-                $sheet->cell('I1', 'Maximum Discount Amount');
-                $sheet->cell('J1', 'Bundle');
+                $sheet->cell('B1', 'Child Code');
+                $sheet->cell('C1', 'Status');
+                $sheet->cell('D1', 'Type');
+                $sheet->cell('E1', 'Value');
+                $sheet->cell('F1', 'Valid From');
+                $sheet->cell('G1', 'Valid To');
+                $sheet->cell('H1', 'No of Times');
+                $sheet->cell('I1', 'Minimum Order Amount');
+                $sheet->cell('J1', 'Maximum Discount Amount');
+                $sheet->cell('K1', 'Bundle');
                 
                 $rowIndex = 2;
 
                 foreach ($coupons as $value) {
+                    $childCodes = $value->children->pluck('code')->implode(', ');
                     $sheet->cell('A' . $rowIndex, (string)($value->code ?? ''));
-                    $sheet->cell('B' . $rowIndex, (string)($value->status ?? ''));
-                    $sheet->cell('C' . $rowIndex, (string)($value->type ?? ''));
-                    $sheet->cell('D' . $rowIndex, (string)($value->value ?? ''));
-                    $sheet->cell('E' . $rowIndex, (string)($value->valid_from ?? ''));
-                    $sheet->cell('F' . $rowIndex, (string)($value->valid_to ?? ''));
-                    $sheet->cell('G' . $rowIndex, (string)($value->no_of_times ?? ''));
-                    $sheet->cell('H' . $rowIndex, (string)($value->minimum_order_amount ?? ''));
-                    $sheet->cell('I' . $rowIndex, (string)($value->maximum_discount_amount ?? ''));
-                    $sheet->cell('J' . $rowIndex, (string)($value->bundel_key ?? 'No'));
+                    $sheet->cell('B' . $rowIndex, $childCodes ?: 'None');
+                    $sheet->cell('C' . $rowIndex, (string)($value->status ?? ''));
+                    $sheet->cell('D' . $rowIndex, (string)($value->type ?? ''));
+                    $sheet->cell('E' . $rowIndex, (string)($value->value ?? ''));
+                    $sheet->cell('F' . $rowIndex, (string)($value->valid_from ?? ''));
+                    $sheet->cell('G' . $rowIndex, (string)($value->valid_to ?? ''));
+                    $sheet->cell('H' . $rowIndex, (string)($value->no_of_times ?? ''));
+                    $sheet->cell('I' . $rowIndex, (string)($value->minimum_order_amount ?? ''));
+                    $sheet->cell('J' . $rowIndex, (string)($value->maximum_discount_amount ?? ''));
+                    $sheet->cell('K' . $rowIndex, (string)($value->bundel_key ?? 'No'));
                     $rowIndex++;
                 }
             });
