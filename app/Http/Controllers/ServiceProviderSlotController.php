@@ -1980,6 +1980,33 @@ class ServiceProviderSlotController extends ApiBaseController
                   ")
                   ->select('service_provider_slots.*'); // Ensure correct selection
         }
+
+        if (isset($request->single_session_without_vat) && in_array($request->single_session_without_vat, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->single_session_without_vat === 'sort_asc') ? 'ASC' : 'DESC';
+            
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                  ->orderByRaw("(orders.actual_total - orders.discount_price) / NULLIF(cakes.sessions, 0) $sortDirection")
+                  ->select('service_provider_slots.*');
+        }
+        if (isset($request->single_vat) && in_array($request->single_vat, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->single_vat === 'sort_asc') ? 'ASC' : 'DESC';
+            
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                  ->orderByRaw("orders.tax / NULLIF(cakes.sessions, 0) $sortDirection")
+                  ->select('service_provider_slots.*');
+        }
+        if (isset($request->single_session) && in_array($request->single_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->single_session === 'sort_asc') ? 'ASC' : 'DESC';
+            
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                  ->orderByRaw("(orders.actual_total - orders.discount_price) $sortDirection")
+                  ->select('service_provider_slots.*');
+        }
+        
         
         if (isset($request->sort_by_address) && in_array($request->sort_by_address, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_address === 'sort_asc') ? 'ASC' : 'DESC';
@@ -2274,6 +2301,13 @@ class ServiceProviderSlotController extends ApiBaseController
                 $product = $slot->order->orderitems->first()->product;
                 $totalSessions = $product->sessions ?? 1;
         
+                // Calculate remaining sessions
+                // $completedSessions = $slot->order->sessions->count();
+                // $remainingSessions = max(0, $totalSessions - $completedSessions);
+                
+                // Get current date
+                // $today = now()->format('Y-m-d');
+        
                 $slot->single_session_without_vat = round(($slot->order->actual_total - $slot->order->discount_price) / $totalSessions, 2);
                 $slot->single_vat = round($slot->order->tax / $totalSessions, 2);
                 $slot->total_vat = round($slot->order->tax, 2);
@@ -2288,6 +2322,17 @@ class ServiceProviderSlotController extends ApiBaseController
                 // $slot->total_package = round($addonsTotal, 2);
                 $slot->total_package = round($slot->order->total_price, 2);
                 $slot->discount_price = round($slot->order->discount_price, 2);
+
+                // Apply multiplier if today > scheduled date
+        // if ($slot->date && $today > $slot->date) {
+        //     $slot->remaining_single_session *= 1;
+        //     $slot->remaining_total_exclude_vat *= 1;
+        // }
+        
+        // // Apply multiplier if today > expiry date
+        // if ($slot->order->expiry_date && $today > $slot->order->expiry_date) {
+        //     $slot->remaining_total *= $remainingSessions;
+        // }
                
                 // Calculate VAT percentage
                 if ($slot->order->total_price > 0) { // Avoid division by zero
@@ -2304,6 +2349,9 @@ class ServiceProviderSlotController extends ApiBaseController
                 $slot->total_exclude_vat = round(0, 2);
                 $slot->total_package = round(0, 2);
                 $slot->discount_price = round(0, 2);
+                // $slot->remaining_single_session = round(0, 2);
+                // $slot->remaining_total_exclude_vat = round(0, 2);
+                // $slot->remaining_total = round(0, 2);
                 $slot->vat_percentage = round(0, 2);
             }
             
