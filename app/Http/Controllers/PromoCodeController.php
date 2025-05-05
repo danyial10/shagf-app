@@ -8,7 +8,7 @@ use App\Cake;
 use App\Order;
 use App\CartGroup;
 use App\CartNew;
-use App\ChildPromoCode;
+use App\ChildPromocode;
 use DB;
 use File;
 use Validator;
