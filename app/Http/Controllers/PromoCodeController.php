@@ -224,21 +224,23 @@ class PromoCodeController extends ApiBaseController
             $promoCodeId = $newId;
 
             // Sync product associations in 'cakepromocodeproduct' table
-            if (isset($request->product_id) && is_array($request->product_id)) {
-                 $cakeIds = $request->product_id;
-                
-                // Insert new associations
-                $data = [];
-                foreach ($cakeIds as $cake_id) {
-                    $data[] = [
-                        'promo_code_id' => $promoCodeId,  // Correctly insert the promo_code_id
-                        'cake_id' => $cake_id
-                    ];
-                }
+           if (isset($request->product_id) && is_array($request->product_id)) {
+            $cakeIds = array_unique(array_map('intval', $request->product_id));
 
-                // Insert the associations into the 'cakepromocodeproduct' table
+            DB::table('cakepromocodeproduct')->where('promo_code_id', $promoCodeId)->delete();
+
+            $data = []; 
+            foreach ($cakeIds as $cake_id) {
+                $data[] = [
+                    'promo_code_id' => $promoCodeId,
+                    'cake_id' => $cake_id
+                ];
+            }
+
+            if (!empty($data)) {
                 DB::table('cakepromocodeproduct')->insert($data);
             }
+        }
 
             if ($request->generate_child_codes && is_numeric($request->child_code_count)) {
                 $childCount = (int)$request->child_code_count;
