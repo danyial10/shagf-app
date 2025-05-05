@@ -1271,6 +1271,34 @@ class UserAccountController extends ApiBaseController
             }
         }
 
+        // if (isset($request->expired_sessions) && in_array($request->expired_sessions, ['sort_asc', 'sort_dsc'])) {
+        //     $sortDirection = ($request->expired_sessions === 'sort_asc') ? 'ASC' : 'DESC';
+            
+        //     $today = now()->format('Y-m-d');
+            
+        //     // Count expired scheduled sessions
+        //     $query->withCount([
+        //         'sessions as expired_sessions_count' => function($q) use ($today) {
+        //             $q->where('date', '<', $today)
+        //               ->where('status', 'scheduled'); // Changed to only 'scheduled' status
+        //         }
+        //     ]);
+            
+        //     // Calculate expired amount for sorting (only scheduled sessions)
+        //     $query->selectRaw('users.*, 
+        //         (SELECT COALESCE(SUM(
+        //             CASE 
+        //                 WHEN sps.date < ? AND sps.status = "scheduled" 
+        //                 THEN (o.total_price / NULLIF((SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id), 1))
+        //             ELSE 0 
+        //             END
+        //         ), 0)
+        //         FROM service_provider_slots sps
+        //         JOIN orders o ON sps.order_id = o.id
+        //         WHERE sps.user_id = users.id', [$today])
+        //         ->orderBy('expired_amount', $sortDirection);
+        // }
+
         
         if($request->export == 'yes') {
             $data = $query->get();
@@ -1284,12 +1312,42 @@ class UserAccountController extends ApiBaseController
             ->orderBy('id', 'DESC')
 //            ->where('status', '!=', 'registration-pending')
             ->paginate(20);
+            
+// Calculate additional metrics for each user
+$data->each(function ($user) {
+    $today = now()->format('Y-m-d');
+    
+    // Calculate expired sessions and their value
+    $expiredSessions = $user->sessions()
+        ->where('date', '<', $today)
+        ->where('status', 'scheduled')
+        ->get();
+    
+    $user->expired_sessions_count = $expiredSessions->count();
+    
+    // Calculate total expired amount
+    $user->expired_amount = 0;
+    
+    foreach ($expiredSessions as $session) {
+        if ($session->order && $session->order->orderitems->isNotEmpty()) {
+            $totalSessions = $session->order->orderitems->first()->product->sessions ?? 1;
+            if ($totalSessions > 0) {
+                $user->expired_amount += $session->order->total_price / $totalSessions;
+            }
+        }
+    }
+    
+    $user->expired_amount = round($user->expired_amount, 2);
+    
+    // Your existing calculations
+    $user->totalAmountSpent = $user->calculateTotalAmountSpent();
+});
       
         // Calculate totalAmountSpent and totalFreePackages for each user
         $data->each(function ($data) {
             $data->totalAmountSpent = $data->calculateTotalAmountSpent();
-        });
-        return  $this->sendOk($data,'users fetched Successfully','304');  
+        });                          
+        return  $this->sendOk($data,'users fetched Successfully','304');                              
 
     }
     
