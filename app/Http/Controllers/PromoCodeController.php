@@ -317,12 +317,12 @@ class PromoCodeController extends ApiBaseController
         
     }
 
-    public function exportToExcel(Request $request)
+    public function exportToExcel1(Request $request)
     {
         $limit = $request->limit;
         if ($request->bundel_key) {
             $coupons = Promocode::with('children')->where('bundel_key', $request->bundel_key)
-                                 ->orderBy('id', 'ASC')
+                                 ->orderBy('id', 'DESC')
                                  ->take($limit)->get();
                                 
                            
@@ -368,6 +368,70 @@ class PromoCodeController extends ApiBaseController
             });
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
+
+    public function exportToExcel(Request $request)
+    {
+
+        if(isset($request->id))
+        {
+
+            $query = Promocode::with('children')
+            ->when($request->id, fn($q) => $q->where('id', $request->id))
+            ->orderBy('id', 'DESC');
+            $coupons = $query->get();
+
+        }
+        else
+        {
+            $query = Promocode::where('bundel_key',Null)
+            ->orderBy('id', 'DESC');
+            $coupons = $query->get();
+        }
+      
+        return Excel::create('promocode_export', function ($excel) use ($coupons) {
+            $excel->sheet('PromoCodes', function ($sheet) use ($coupons) {
+                // Headers
+                $sheet->row(1, [
+                    'Promo Code', 'Child Code', 'Status', 'Type', 'Value',
+                    'Valid From', 'Valid To', 'No of Times',
+                    'Minimum Order Amount', 'Maximum Discount Amount', 'Bundle'
+                ]);
+
+                $rowIndex = 2;
+                foreach ($coupons as $value) {
+                    $promoCode = (string)($value->code ?? '');
+                    $status = (string)($value->status ?? '');
+                    $type = (string)($value->type ?? '');
+                    $valueField = (string)($value->value ?? '');
+                    $validFrom = (string)($value->valid_from ?? '');
+                    $validTo = (string)($value->valid_to ?? '');
+                    $noOfTimes = (string)($value->no_of_times ?? '');
+                    $minOrderAmount = (string)($value->minimum_order_amount ?? '');
+                    $maxDiscountAmount = (string)($value->maximum_discount_amount ?? '');
+                    $bundle = (string)($value->bundel_key ?? 'No');
+
+                    foreach ($value->children as $child) {
+                        // Export each child code in separate row
+                        $childCode = $child->code ?? 'None';
+                        $sheet->row($rowIndex++, [
+                            $promoCode,
+                            $childCode,
+                            $status,
+                            $type,
+                            $valueField,
+                            $validFrom,
+                            $validTo,
+                            $noOfTimes,
+                            $minOrderAmount,
+                            $maxDiscountAmount,
+                            $bundle
+                        ]);
+                    }
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
+
 
     public function PromoCodeShow(PromoCode $promoCode, Request $request)
     {
