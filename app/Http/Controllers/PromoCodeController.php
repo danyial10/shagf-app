@@ -908,9 +908,17 @@ class PromoCodeController extends ApiBaseController
             return $this->sendNotOk('Promo code cannot be applied on Free Sessions', '307');
         }
 
-        $promocode = PromoCode::where('code', $request->promo_code)
-            ->where('status', 'active')
-            ->first();
+        $promocode = PromoCode::with('children')
+                    ->where(function ($q) use ($request) {
+                        $q->where('code', $request->promo_code) // main promo code match
+                          ->orWhereHas('children', function ($childQuery) use ($request) {
+                              $childQuery->where('code', $request->promo_code); // child promo code match
+                          });
+                    })
+                    ->where('status', 'active') // ensure main promocode is active
+                    ->first();
+
+            
 
         if (!$promocode) {
             return $this->sendNotOk('Invalid promo code', '303');
