@@ -8,6 +8,7 @@ use App\Cake;
 use App\Order;
 use App\CartGroup;
 use App\CartNew;
+use App\ChildPromoCode;
 use DB;
 use File;
 use Validator;
@@ -317,57 +318,6 @@ class PromoCodeController extends ApiBaseController
         
     }
 
-    public function exportToExcel1(Request $request)
-    {
-        $limit = $request->limit;
-        if ($request->bundel_key) {
-            $coupons = Promocode::with('children')->where('bundel_key', $request->bundel_key)
-                                 ->orderBy('id', 'DESC')
-                                 ->take($limit)->get();
-                                
-                           
-        } else {
-            $coupons = Promocode::where('bundel_key',Null)
-                                 ->orderBy('id', 'DESC')
-                                 ->take($limit)
-                                 ->get();
-
-        }
-
-        return Excel::create('odds', function ($excel) use ($coupons) {
-            $excel->sheet('mySheet', function ($sheet) use ($coupons) {
-                $sheet->cell('A1', 'Promo Code');
-                $sheet->cell('B1', 'Child Code');
-                $sheet->cell('C1', 'Status');
-                $sheet->cell('D1', 'Type');
-                $sheet->cell('E1', 'Value');
-                $sheet->cell('F1', 'Valid From');
-                $sheet->cell('G1', 'Valid To');
-                $sheet->cell('H1', 'No of Times');
-                $sheet->cell('I1', 'Minimum Order Amount');
-                $sheet->cell('J1', 'Maximum Discount Amount');
-                $sheet->cell('K1', 'Bundle');
-                
-                $rowIndex = 2;
-
-                foreach ($coupons as $value) {
-                    $childCodes = $value->children->pluck('code')->implode(', ');
-                    $sheet->cell('A' . $rowIndex, (string)($value->code ?? ''));
-                    $sheet->cell('B' . $rowIndex, $childCodes ?: 'None');
-                    $sheet->cell('C' . $rowIndex, (string)($value->status ?? ''));
-                    $sheet->cell('D' . $rowIndex, (string)($value->type ?? ''));
-                    $sheet->cell('E' . $rowIndex, (string)($value->value ?? ''));
-                    $sheet->cell('F' . $rowIndex, (string)($value->valid_from ?? ''));
-                    $sheet->cell('G' . $rowIndex, (string)($value->valid_to ?? ''));
-                    $sheet->cell('H' . $rowIndex, (string)($value->no_of_times ?? ''));
-                    $sheet->cell('I' . $rowIndex, (string)($value->minimum_order_amount ?? ''));
-                    $sheet->cell('J' . $rowIndex, (string)($value->maximum_discount_amount ?? ''));
-                    $sheet->cell('K' . $rowIndex, (string)($value->bundel_key ?? 'No'));
-                    $rowIndex++;
-                }
-            });
-        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
-    }
 
     public function exportToExcel(Request $request)
     {
@@ -490,6 +440,22 @@ class PromoCodeController extends ApiBaseController
        return  $this->sendNotOk('We Cannot Process Your Request','309');  
     }
 
+    public function childCodeDestroy($id)
+    {
+        
+       $promo = ChildPromoCode::find($id);
+       if(!$promo)
+       {
+        return  $this->sendNotOk('Invalid id','308');   
+       }
+       $deleted = $promo->delete();
+        if ($deleted) {
+            return  $this->sendResponse('Promocode Deleted Successfully','200');  
+        }
+
+       return  $this->sendNotOk('We Cannot Process Your Request','309');  
+    }
+
 
     /**
      * Update the specified resource in storage.
@@ -597,6 +563,100 @@ class PromoCodeController extends ApiBaseController
         // Check for unique promo code if updating 'code' field
         if ($request->has('code')) {
             $code_exist = PromoCode::where('code', $request->code)
+                ->where('id', '!=', $id)
+                ->first();
+
+            if ($code_exist) {
+                return $this->sendNotOk('This Promocode Already exists, Please try another one', '301');
+            }
+            $promocode->code = $request->code;
+        }
+
+        // Update promocode fields
+        $promocode->status = $request->status ?? $promocode->status;
+        $promocode->type = $request->type ?? $promocode->type;
+        $promocode->value = $request->value ?? $promocode->value;
+        $promocode->valid_from = $request->valid_from ? date('Y-m-d', strtotime($request->valid_from)) : $promocode->valid_from;
+        $promocode->valid_to = $request->valid_to ? date('Y-m-d', strtotime($request->valid_to)) : $promocode->valid_to;
+        $promocode->no_of_times = $request->no_of_times ?? $promocode->no_of_times;
+        $promocode->minimum_order_amount = $request->minimum_order_amount ?? $promocode->minimum_order_amount;
+        $promocode->maximum_discount_amount = $request->maximum_discount_amount ?? $promocode->maximum_discount_amount;
+        $promocode->note1 = $request->note1;
+        $promocode->featured = $request->featured ?? 'no';
+        $promocode->pdf_file1 = $request->pdf_file1 ? "promocodepdf/" . $request->pdf_file1 : $promocode->pdf_file1;
+
+        // Save the PromoCode and handle associated products
+        if ($promocode->save()) {
+            $promoCodeId = $promocode->id;
+
+            // Handle product associations only if product_id is provided
+            if ($request->has('product_id')) {
+                $cakeIds = $request->product_id;
+
+                if (!empty($cakeIds)) {
+                    // Get existing product associations
+                    $existingCakeIds = DB::table('cakepromocodeproduct')
+                        ->where('promo_code_id', $promoCodeId)
+                        ->pluck('cake_id')
+                        ->toArray();
+
+                    // Identify and remove products no longer associated
+                    $productsToRemove = array_diff($existingCakeIds, $cakeIds);
+                    if (!empty($productsToRemove)) {
+                        DB::table('cakepromocodeproduct')
+                            ->where('promo_code_id', $promoCodeId)
+                            ->whereIn('cake_id', $productsToRemove)
+                            ->delete();
+                    }
+
+                    // Add new product associations
+                    foreach ($cakeIds as $cake_id) {
+                        DB::table('cakepromocodeproduct')->updateOrInsert(
+                            ['promo_code_id' => $promoCodeId, 'cake_id' => $cake_id],
+                            ['created_at' => now(), 'updated_at' => now()]
+                        );
+                    }
+                } else {
+                    // Remove all associated products if product_id is empty
+                    DB::table('cakepromocodeproduct')
+                        ->where('promo_code_id', $promoCodeId)
+                        ->delete();
+                }
+            }
+
+            // Return success response with updated promocode
+            return $this->sendOk($promocode->load('products'), 'Promocode Updated Successfully', '304');
+        }
+
+        // Return failure response if saving fails
+        return $this->sendNotOk('Failed to update promocode', '500');
+    }
+    public function childCodeEdit(Request $request, $id)
+    {
+        // Validate incoming request data
+        $validator = Validator::make($request->all(), [
+            'status' => 'in:active,inactive',
+            'type' => 'in:percentage,flat',
+            'value' => 'numeric',
+            'valid_from' => 'date',
+            'valid_to' => 'date',
+            'no_of_times' => 'integer',
+            'product_id' => 'required|array|min:1', // Allow nullable product_id
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Find promocode by ID
+        $promocode = ChildPromoCode::find($id);
+        if (!$promocode) {
+            return $this->sendNotOk('Invalid ID', '309');
+        }
+
+        // Check for unique promo code if updating 'code' field
+        if ($request->has('code')) {
+            $code_exist = ChildPromoCode::where('code', $request->code)
                 ->where('id', '!=', $id)
                 ->first();
 
