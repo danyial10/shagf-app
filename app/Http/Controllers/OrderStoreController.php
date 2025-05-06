@@ -1568,7 +1568,7 @@ class OrderStoreController extends ApiBaseController
                         $order->remaining_capacity = $bestTrainer->remaining_capacity;
                         $order->distance = $bestTrainer->distance;
                         $order->address_id = $address_id;
-                        $order->zone_id = null
+                        $order->zone_id = null;
                         
                         $order->save();
                     }
