@@ -1322,6 +1322,7 @@ class OrderStoreController extends ApiBaseController
             ->where('users.status', 'active')
             ->where('users.type', 7)
             ->where('service_provider_profiles.gender', $customerGender)
+            ->where('service_provider_profiles.city_id',$userprofile->city_id)
             ->get();
 
 
