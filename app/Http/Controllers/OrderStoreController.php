@@ -1523,8 +1523,7 @@ class OrderStoreController extends ApiBaseController
                         $bestTrainer->remaining_capacity = $remainingCapacity;
                         $bestTrainer->distance = $rounddistance;
                         $bestTrainer->address_id = $address_id;
-                        $bestTrainer->matched_zone_id = $matchedZone ? $matchedZone->id : null;
-
+                        $bestTrainer->matched_zone_id = null;
                     }
                 }
               
@@ -1568,7 +1567,7 @@ class OrderStoreController extends ApiBaseController
                         $order->remaining_capacity = $bestTrainer->remaining_capacity;
                         $order->distance = $bestTrainer->distance;
                         $order->address_id = $address_id;
-                        $order->zone_id = $bestTrainer->matched_zone_id ?? null;;
+                        $order->zone_id = null;
                         
                         $order->save();
                     }

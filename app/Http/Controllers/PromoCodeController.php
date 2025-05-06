@@ -8,6 +8,7 @@ use App\Cake;
 use App\Order;
 use App\CartGroup;
 use App\CartNew;
+use App\ChildPromocode;
 use DB;
 use File;
 use Validator;
@@ -157,6 +158,20 @@ class PromoCodeController extends ApiBaseController
                 DB::table('cakepromocodeproduct')->insert($data);
             }
 
+            if ($request->generate_child_codes && is_numeric($request->child_code_count)) {
+                $childCount = (int)$request->child_code_count;
+                $childPromoCodes = [];
+
+                for ($i = 0; $i < $childCount; $i++) {
+                    $childPromoCodes[] = [
+                        'parent_promo_code_id' => $promoCodeId,
+                        'child_code' => strtoupper(substr(str_shuffle('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4))
+                    ];
+                }
+
+                DB::table('child_promocodes')->insert($childPromoCodes);
+            }
+
             // Load related products and return success response
             return $this->sendOk($promocode, 'Promocode added Successfully', '304');
         }
@@ -164,108 +179,90 @@ class PromoCodeController extends ApiBaseController
         return $this->sendNotOk('Failed to add Promocode', '400');
     }
 
+
     public function BundlePromoCodeStore(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'code' => 'required',
             'status' => 'in:active,inactive',
             'type' => 'in:percentage,flat',
             'value' => 'required|numeric',
             'valid_from' => 'required|date',
             'valid_to' => 'required|date',
             'no_of_times' => 'required|integer',
-            'product_id' => 'required|array|min:1',
-            'count' => 'required|integer|min:1'
+            'product_id' => 'required|array|min:1',// Ensure product_id is an array if provided
         ]);
 
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
-        }
-
-        $count = $request->count;
+        }  
 
         $code_exist = PromoCode::where('code', $request->code)->first();
         if ($code_exist) {
-            return $this->sendNotOk('This Promocode Base Already Exists, Please try another one', '301');
+            return $this->sendNotOk('This Promocode Already exists, Please try another one', '301');
         }
 
-        $created = [];
-        $skipped = [];
+        // Retrieve the current maximum ID and increment by 1
+        $newId = PromoCode::max('id') + 1;
 
-        for ($i = 0; $i < $count; $i++) {
-            $code = strtoupper($request->code . substr(str_shuffle('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
+        $promocode = new PromoCode;
+        $promocode->id = $newId;  // Manually assign the new ID
+        $promocode->code = $request->code;
+        $promocode->status = $request->status;
+        $promocode->type = $request->type;
+        $promocode->value = $request->value;
+        $promocode->valid_from = date('y-m-d', strtotime($request->valid_from));
+        $promocode->valid_to = date('y-m-d', strtotime($request->valid_to));
+        $promocode->no_of_times = $request->no_of_times;
+        $promocode->minimum_order_amount = $request->minimum_order_amount;
+        $promocode->note1 = $request->note1;
+        $promocode->maximum_discount_amount = $request->maximum_discount_amount;
+        $promocode->first_time_user = $request->first_time_user ? $request->first_time_user : "NO";
+        $promocode->featured = $request->featured ? $request->featured : 'no';
+        $promocode->pdf_file1 = "promocodepdf/" . $request->pdf_file1;
+        $promocode->bundel_key = ($request->generate_child_codes && is_numeric($request->child_code_count)) ? 'bundle' : null;
+        if ($promocode->save()) {
+            $promoCodeId = $newId;
 
-            $newId = PromoCode::max('id') + 1;
+            // Sync product associations in 'cakepromocodeproduct' table
+           if (isset($request->product_id) && is_array($request->product_id)) {
+            $cakeIds = array_unique(array_map('intval', $request->product_id));
 
-            $promocode = new PromoCode;
-            $promocode->id = $newId;
-            $promocode->code = $code;
-            $promocode->status = $request->status;
-            $promocode->type = $request->type;
-            $promocode->bundel_key = "bundle";
-            $promocode->value = $request->value;
-            $promocode->valid_from = date('Y-m-d', strtotime($request->valid_from));
-            $promocode->valid_to = date('Y-m-d', strtotime($request->valid_to));
-            $promocode->no_of_times = $request->no_of_times;
-            $promocode->minimum_order_amount = $request->minimum_order_amount ?? null;
-            $promocode->note1 = $request->note1 ?? null;
-            $promocode->maximum_discount_amount = $request->maximum_discount_amount ?? null;
-            $promocode->first_time_user = $request->first_time_user ?? "NO";
-            $promocode->featured = $request->featured ?? 'no';
-            $promocode->pdf_file1 = $request->pdf_file1 ? "promocodepdf/" . $request->pdf_file1 : null;
+            DB::table('cakepromocodeproduct')->where('promo_code_id', $promoCodeId)->delete();
 
-            if ($promocode->save()) {
-                $data = [];
-
-                foreach ($request->product_id as $cake_id) {
-                    $exists = DB::table('cakepromocodeproduct')
-                        ->where('promo_code_id', $newId)
-                        ->where('cake_id', $cake_id)
-                        ->exists();
-
-                    if (!$exists) {
-                        $data[] = [
-                            'promo_code_id' => $newId,
-                            'cake_id' => $cake_id
-                        ];
-                    }
-                }
-
-                if (!empty($data)) {
-                    DB::table('cakepromocodeproduct')->insert($data);
-                }
-
-                $created[] = [
-                    'Promo Code' => $code,
-                    'Status' => $request->status,
-                    'Type' => $request->type,
-                    'Value' => $request->value,
-                    'Valid From' => $promocode->valid_from,
-                    'Valid To' => $promocode->valid_to,
-                    'No. of Times' => $promocode->no_of_times
+            $data = []; 
+            foreach ($cakeIds as $cake_id) {
+                $data[] = [
+                    'promo_code_id' => $promoCodeId,
+                    'cake_id' => $cake_id
                 ];
-            } else {
-                $skipped[] = $code;
+            }
+
+            if (!empty($data)) {
+                DB::table('cakepromocodeproduct')->insert($data);
             }
         }
 
-        // if (count($created) > 0) {
-        //     Excel::create('PromoCodes', function ($excel) use ($created) {
-        //         $excel->sheet('PromoCodes Sheet', function ($sheet) use ($created) {
-        //             $sheet->row(1, ['Promo Code', 'Status', 'Type', 'Value', 'Valid From', 'Valid To', 'No. of Times']);
-        //             $row = 2;
-        //             foreach ($created as $item) {
-        //                 $sheet->row($row++, array_values($item));
-        //             }
-        //         });
-        //     })->download('csv');
-        // }
+            if ($request->generate_child_codes && is_numeric($request->child_code_count)) {
+                $childCount = (int)$request->child_code_count;
+                $childPromoCodes = [];
 
-        return $this->sendOk([
-            'created' => $created,
-        ], 'Bundle of Promocodes added successfully.', 304);
+                for ($i = 0; $i < $childCount; $i++) {
+                    $childPromoCodes[] = [
+                        'parent_promo_code_id' => $promoCodeId,
+                        'code' => strtoupper(substr(str_shuffle('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4))
+                    ];
+                }
+
+                DB::table('child_promocodes')->insert($childPromoCodes);
+            }
+
+            // Load related products and return success response
+            return $this->sendOk($promocode, 'Promocode added Successfully', '304');
+        }
+
+        return $this->sendNotOk('Failed to add Promocode', '400');
     }
-
-
 
 
     /**
@@ -321,52 +318,149 @@ class PromoCodeController extends ApiBaseController
         
     }
 
-    public function exportToExcel(Request $request)
+
+    public function exportToExcel1(Request $request)
     {
-        $limit = $request->limit;
-        if ($request->bundel_key) {
-            $coupons = Promocode::where('bundel_key', $request->bundel_key)
-                                 ->orderBy('id', 'ASC')
-                                 ->take($limit)->get();
-                           
-        } else {
-            $coupons = Promocode::where('bundel_key',Null)
-                                 ->orderBy('id', 'DESC')
-                                 ->take($limit)
-                                 ->get();
+
+        if(isset($request->id))
+        {
+
+            $query = Promocode::with('children')
+            ->when($request->id, fn($q) => $q->where('id', $request->id))
+            ->orderBy('id', 'DESC');
+            $coupons = $query->get();
+
         }
+        else
+        {
 
-        return Excel::create('odds', function ($excel) use ($coupons) {
-            $excel->sheet('mySheet', function ($sheet) use ($coupons) {
-                $sheet->cell('A1', 'Promo Code');
-                $sheet->cell('B1', 'Status');
-                $sheet->cell('C1', 'Type');
-                $sheet->cell('D1', 'Value');
-                $sheet->cell('E1', 'Valid From');
-                $sheet->cell('F1', 'Valid To');
-                $sheet->cell('G1', 'No of Times');
-                $sheet->cell('H1', 'Minimum Order Amount');
-                $sheet->cell('I1', 'Maximum Discount Amount');
-                $sheet->cell('J1', 'Bundle');
-                
+            $query = Promocode::where('bundel_key',Null)
+            ->orderBy('id', 'DESC');
+            $coupons = $query->get();
+
+        }
+      
+        return Excel::create('promocode_export', function ($excel) use ($coupons) {
+            $excel->sheet('PromoCodes', function ($sheet) use ($coupons) {
+                // Headers
+                $sheet->row(1, [
+                    'Promo Code', 'Child Code', 'Status', 'Type', 'Value',
+                    'Valid From', 'Valid To', 'No of Times',
+                    'Minimum Order Amount', 'Maximum Discount Amount', 'Bundle'
+                ]);
+
                 $rowIndex = 2;
-
                 foreach ($coupons as $value) {
-                    $sheet->cell('A' . $rowIndex, (string)($value->code ?? ''));
-                    $sheet->cell('B' . $rowIndex, (string)($value->status ?? ''));
-                    $sheet->cell('C' . $rowIndex, (string)($value->type ?? ''));
-                    $sheet->cell('D' . $rowIndex, (string)($value->value ?? ''));
-                    $sheet->cell('E' . $rowIndex, (string)($value->valid_from ?? ''));
-                    $sheet->cell('F' . $rowIndex, (string)($value->valid_to ?? ''));
-                    $sheet->cell('G' . $rowIndex, (string)($value->no_of_times ?? ''));
-                    $sheet->cell('H' . $rowIndex, (string)($value->minimum_order_amount ?? ''));
-                    $sheet->cell('I' . $rowIndex, (string)($value->maximum_discount_amount ?? ''));
-                    $sheet->cell('J' . $rowIndex, (string)($value->bundel_key ?? 'No'));
-                    $rowIndex++;
+
+                    $promoCode = (string)($value->code ?? '');
+                    $status = (string)($value->status ?? '');
+                    $type = (string)($value->type ?? '');
+                    $valueField = (string)($value->value ?? '');
+                    $validFrom = (string)($value->valid_from ?? '');
+                    $validTo = (string)($value->valid_to ?? '');
+                    $noOfTimes = (string)($value->no_of_times ?? '');
+                    $minOrderAmount = (string)($value->minimum_order_amount ?? '');
+                    $maxDiscountAmount = (string)($value->maximum_discount_amount ?? '');
+                    $bundle = (string)($value->bundel_key ?? 'No');
+
+                    foreach ($value->children as $child) {
+                        // Export each child code in separate row
+                        $childCode = $child->code ?? 'None';
+                        $sheet->row($rowIndex++, [
+                            $promoCode,
+                            $childCode,
+                            $status,
+                            $type,
+                            $valueField,
+                            $validFrom,
+                            $validTo,
+                            $noOfTimes,
+                            $minOrderAmount,
+                            $maxDiscountAmount,
+                            $bundle
+                        ]);
+                    }
                 }
             });
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
+
+    public function exportToExcel(Request $request)
+{
+    if (isset($request->id)) {
+        $query = Promocode::with('children')
+            ->where('id', $request->id)
+            ->orderBy('id', 'DESC');
+        $coupons = $query->get();
+    } else {
+        $query = Promocode::with('children')
+            ->whereNull('bundel_key')
+            ->orderBy('id', 'DESC');
+        $coupons = $query->get();
+    }
+
+    return Excel::create('promocode_export', function ($excel) use ($coupons) {
+        $excel->sheet('PromoCodes', function ($sheet) use ($coupons) {
+            // Headers
+            $sheet->row(1, [
+                'Promo Code', 'Child Code', 'Status', 'Type', 'Value',
+                'Valid From', 'Valid To', 'No of Times',
+                'Minimum Order Amount', 'Maximum Discount Amount', 'Bundle'
+            ]);
+
+            $rowIndex = 2;
+
+            foreach ($coupons as $value) {
+                $promoCode = (string)($value->code ?? '');
+                $status = (string)($value->status ?? '');
+                $type = (string)($value->type ?? '');
+                $valueField = (string)($value->value ?? '');
+                $validFrom = (string)($value->valid_from ?? '');
+                $validTo = (string)($value->valid_to ?? '');
+                $noOfTimes = (string)($value->no_of_times ?? '');
+                $minOrderAmount = (string)($value->minimum_order_amount ?? '');
+                $maxDiscountAmount = (string)($value->maximum_discount_amount ?? '');
+                $bundle = (string)($value->bundel_key ?? 'No');
+
+                // If no bundle key, treat as standalone and write one row
+                if (empty($value->bundel_key)) {
+                    $sheet->row($rowIndex++, [
+                        $promoCode,
+                        'None',
+                        $status,
+                        $type,
+                        $valueField,
+                        $validFrom,
+                        $validTo,
+                        $noOfTimes,
+                        $minOrderAmount,
+                        $maxDiscountAmount,
+                        $bundle
+                    ]);
+                } else {
+                    // For bundles, loop over each child
+                    foreach ($value->children as $child) {
+                        $childCode = $child->code ?? 'None';
+                        $sheet->row($rowIndex++, [
+                            $promoCode,
+                            $childCode,
+                            $status,
+                            $type,
+                            $valueField,
+                            $validFrom,
+                            $validTo,
+                            $noOfTimes,
+                            $minOrderAmount,
+                            $maxDiscountAmount,
+                            $bundle
+                        ]);
+                    }
+                }
+            }
+        });
+    })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+}
+
 
     public function PromoCodeShow(PromoCode $promoCode, Request $request)
     {
@@ -399,7 +493,7 @@ class PromoCodeController extends ApiBaseController
                 $query->orderBy('created_at', 'DESC');
             }
         }
-        $promoCodes = $query->where('bundel_key',Null)->orderBy('id', 'DESC')->paginate(30);
+        $promoCodes = $query->withCount('children')->orderBy('id', 'DESC')->paginate(30);
         return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
     }
 
@@ -409,10 +503,11 @@ class PromoCodeController extends ApiBaseController
      * @param  \App\PromoCode  $promoCode
      * @return \Illuminate\Http\Response
      */
-    public function PromoCodeDestroy($id)
+    public function PromoCodeDestroy1($id)
     {
         
        $promo = PromoCode::find($id);
+       $promocode = ChildPromoode::where('parent_promo_code_id',$id)->first();
        if(!$promo)
        {
         return  $this->sendNotOk('Invalid id','308');   
@@ -424,6 +519,47 @@ class PromoCodeController extends ApiBaseController
 
        return  $this->sendNotOk('We Cannot Process Your Request','309');  
     }
+
+    public function PromoCodeDestroy($id)
+    {
+        $promo = PromoCode::with('children')->find($id); // Load with children
+
+        if (!$promo) {
+            return $this->sendNotOk('Invalid id', '308');   
+        }
+
+        // Delete all child promocodes first
+        foreach ($promo->children as $child) {
+            $child->delete();
+        }
+
+        // Then delete the parent promocode
+        $deleted = $promo->delete();
+
+        if ($deleted) {
+            return $this->sendResponse('Promocode and its children deleted successfully', '200');  
+        }
+
+        return $this->sendNotOk('We cannot process your request', '309');  
+    }
+
+
+    public function childCodeDestroy($id)
+    {
+        
+       $promo = ChildPromocode::find($id);
+       if(!$promo)
+       {
+        return  $this->sendNotOk('Invalid id','308');   
+       }
+       $deleted = $promo->delete();
+        if ($deleted) {
+            return  $this->sendResponse('Promocode Deleted Successfully','200');  
+        }
+
+       return  $this->sendNotOk('We Cannot Process Your Request','309');  
+    }
+
 
     /**
      * Update the specified resource in storage.
@@ -471,7 +607,7 @@ class PromoCodeController extends ApiBaseController
     public function PromocodeView($id)
     {
          
-        $promo = PromoCode::find($id);
+        $promo = PromoCode::with('children')->find($id);
 
         if ($promo) {
             // Check if the 'product_id' attribute exists and is not empty in the promo code
@@ -531,6 +667,100 @@ class PromoCodeController extends ApiBaseController
         // Check for unique promo code if updating 'code' field
         if ($request->has('code')) {
             $code_exist = PromoCode::where('code', $request->code)
+                ->where('id', '!=', $id)
+                ->first();
+
+            if ($code_exist) {
+                return $this->sendNotOk('This Promocode Already exists, Please try another one', '301');
+            }
+            $promocode->code = $request->code;
+        }
+
+        // Update promocode fields
+        $promocode->status = $request->status ?? $promocode->status;
+        $promocode->type = $request->type ?? $promocode->type;
+        $promocode->value = $request->value ?? $promocode->value;
+        $promocode->valid_from = $request->valid_from ? date('Y-m-d', strtotime($request->valid_from)) : $promocode->valid_from;
+        $promocode->valid_to = $request->valid_to ? date('Y-m-d', strtotime($request->valid_to)) : $promocode->valid_to;
+        $promocode->no_of_times = $request->no_of_times ?? $promocode->no_of_times;
+        $promocode->minimum_order_amount = $request->minimum_order_amount ?? $promocode->minimum_order_amount;
+        $promocode->maximum_discount_amount = $request->maximum_discount_amount ?? $promocode->maximum_discount_amount;
+        $promocode->note1 = $request->note1;
+        $promocode->featured = $request->featured ?? 'no';
+        $promocode->pdf_file1 = $request->pdf_file1 ? "promocodepdf/" . $request->pdf_file1 : $promocode->pdf_file1;
+
+        // Save the PromoCode and handle associated products
+        if ($promocode->save()) {
+            $promoCodeId = $promocode->id;
+
+            // Handle product associations only if product_id is provided
+            if ($request->has('product_id')) {
+                $cakeIds = $request->product_id;
+
+                if (!empty($cakeIds)) {
+                    // Get existing product associations
+                    $existingCakeIds = DB::table('cakepromocodeproduct')
+                        ->where('promo_code_id', $promoCodeId)
+                        ->pluck('cake_id')
+                        ->toArray();
+
+                    // Identify and remove products no longer associated
+                    $productsToRemove = array_diff($existingCakeIds, $cakeIds);
+                    if (!empty($productsToRemove)) {
+                        DB::table('cakepromocodeproduct')
+                            ->where('promo_code_id', $promoCodeId)
+                            ->whereIn('cake_id', $productsToRemove)
+                            ->delete();
+                    }
+
+                    // Add new product associations
+                    foreach ($cakeIds as $cake_id) {
+                        DB::table('cakepromocodeproduct')->updateOrInsert(
+                            ['promo_code_id' => $promoCodeId, 'cake_id' => $cake_id],
+                            ['created_at' => now(), 'updated_at' => now()]
+                        );
+                    }
+                } else {
+                    // Remove all associated products if product_id is empty
+                    DB::table('cakepromocodeproduct')
+                        ->where('promo_code_id', $promoCodeId)
+                        ->delete();
+                }
+            }
+
+            // Return success response with updated promocode
+            return $this->sendOk($promocode->load('products'), 'Promocode Updated Successfully', '304');
+        }
+
+        // Return failure response if saving fails
+        return $this->sendNotOk('Failed to update promocode', '500');
+    }
+    public function childCodeEdit(Request $request, $id)
+    {
+        // Validate incoming request data
+        $validator = Validator::make($request->all(), [
+            'status' => 'in:active,inactive',
+            'type' => 'in:percentage,flat',
+            'value' => 'numeric',
+            'valid_from' => 'date',
+            'valid_to' => 'date',
+            'no_of_times' => 'integer',
+            'product_id' => 'required|array|min:1', // Allow nullable product_id
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Find promocode by ID
+        $promocode = ChildPromoCode::find($id);
+        if (!$promocode) {
+            return $this->sendNotOk('Invalid ID', '309');
+        }
+
+        // Check for unique promo code if updating 'code' field
+        if ($request->has('code')) {
+            $code_exist = ChildPromoCode::where('code', $request->code)
                 ->where('id', '!=', $id)
                 ->first();
 
@@ -842,9 +1072,17 @@ class PromoCodeController extends ApiBaseController
             return $this->sendNotOk('Promo code cannot be applied on Free Sessions', '307');
         }
 
-        $promocode = PromoCode::where('code', $request->promo_code)
-            ->where('status', 'active')
-            ->first();
+        $promocode = PromoCode::with('children')
+                    ->where(function ($q) use ($request) {
+                        $q->where('code', $request->promo_code) // main promo code match
+                          ->orWhereHas('children', function ($childQuery) use ($request) {
+                              $childQuery->where('code', $request->promo_code); // child promo code match
+                          });
+                    })
+                    ->where('status', 'active') // ensure main promocode is active
+                    ->first();
+
+            
 
         if (!$promocode) {
             return $this->sendNotOk('Invalid promo code', '303');
