@@ -12,6 +12,7 @@ use App\PromotionalMessage;
 use App\SettingsSmsProvider;
 use App\User;
 use App\User_files;
+use App\Notificationmessages;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -484,7 +485,7 @@ class CustomerController extends ApiBaseController
             if ($filter === 'all') {
                 $users = User::whereHas('userType', function ($query) {
                     $query->whereIn('type', [6, 7]);
-                })->limit(100)->get();
+                })->limit(10)->get();
             } elseif ($filter === 'selected') {
                 $users = User::whereHas('userType', function ($query) {
                     $query->whereIn('type', [6, 7]);
@@ -804,5 +805,72 @@ class CustomerController extends ApiBaseController
 
 
     }
+
+    public function viewnotification()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $notification = Notificationmessages::where('user_id',$user->id)->orderBy('id','DESC')->get();
+        return  $this->sendOK($notification,'Notification fetched successfully', '200');
+
+    }
+
+    public function updateNotificationStatus(Request $request,$id)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $notification = Notificationmessages::where('id', $request->id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (!$notification) {
+            return $this->sendError('Notification not found.', 404);
+        }
+
+        if($request->mark_read==true)
+        {
+            $notification->mark_read = $request->mark_read;
+            $notification->save();
+
+            return $this->sendOK([], 'Notification read successfully.', 200); 
+        }
+        else if($request->mark_read==false)
+        {
+            $notification->mark_read = $request->mark_read;
+            $notification->save();
+
+            return $this->sendOK([], 'Notification unread successfully.', 200); 
+        }
+        
+    }
+
+    public function notificationdestroy($id)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $notification = Notificationmessages::where('id', $id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        $deleted = $notification->delete();
+        if ($deleted) {
+            return  $this->sendResponse('Notification deleted Successfully','200');
+        }
+
+       return  $this->sendNotOk('We Cannot Process Your Request','309');
+
+    }
+
+    public function singlenotificationview($id)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $notification = Notificationmessages::where('id', $id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        return $this->sendOK($notification, 'Notification view successfully.', 200); 
+
+    }
+
 
 }

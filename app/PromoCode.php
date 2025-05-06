@@ -10,4 +10,9 @@ class PromoCode extends Model
     {
         return $this->belongsToMany(Cake::class, 'cakepromocodeproduct', 'promo_code_id', 'cake_id');
     }
+
+    public function children()
+    {
+        return $this->hasMany(ChildPromocode::class, 'parent_promo_code_id', 'id');
+    }
 }

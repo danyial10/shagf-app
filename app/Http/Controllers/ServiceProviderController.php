@@ -30,6 +30,9 @@ use App\Cake;
 use App\ServiceProviderSlot;
 use App\ServiceProviderProfile;
 use App\Subscription;
+use App\Trainerzone;
+use App\Assignzone;
+use App\Assigncity;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -465,6 +468,26 @@ class ServiceProviderController extends ApiBaseController
             }
         }
 
+        $zones = $request->get('zone'); // Get goals from request
+        if (is_array($zones)) {
+            foreach ($zones as $zone) {
+                $assignzone = new Assignzone();
+                $assignzone->zone_id = $zone;
+                $assignzone->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $assignzone->save();
+            }
+        }
+
+        $cities = $request->get('city'); // Get goals from request
+        if (is_array($cities)) {
+            foreach ($cities as $city) {
+                $assigcity = new Assigncity();
+                $assigcity->city_id = $city;
+                $assigcity->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $assigcity->save();
+            }
+        }
+
         if (!$service_provider) {
             return $this->sendNotOk('Service Provider not stored', '305');
         }
@@ -569,6 +592,8 @@ class ServiceProviderController extends ApiBaseController
             'serviceProviderProfile',
             'serviceProviderProfile.nationality',
             'serviceProviderProfile.trainergoal.goal',
+            'serviceProviderProfile.trainerzone.zone',
+            'serviceProviderProfile.trainercity.cities',
             'countrycode'
         )->findOrFail($id);
 
@@ -1018,6 +1043,34 @@ class ServiceProviderController extends ApiBaseController
                 $userGoal->goal_id = $goal;
                 $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
                 $userGoal->save();
+            }
+        }
+
+        $zones = $request->get('zone'); // Get goals from request
+         if (is_array($zones)) {
+            // Remove existing goals
+            Assignzone::where('service_provider_id', $service_provider->id)->delete();
+
+            // Add new goals
+            foreach ($zones as $zone) {
+                $assignzone = new Assignzone();
+                $assignzone->zone_id = $zone;
+                $assignzone->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $assignzone->save();
+            }
+        }
+
+        $cities = $request->get('city'); // Get goals from request
+        if (is_array($cities)) {
+            // Remove existing goals
+            Assigncity::where('service_provider_id', $service_provider->id)->delete();
+
+            // Add new goals
+            foreach ($cities as $city) {
+                $assigncity = new Assigncity();
+                $assigncity->city_id = $city;
+                $assigncity->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $assigncity->save();
             }
         }
 
@@ -1517,6 +1570,77 @@ class ServiceProviderController extends ApiBaseController
         } else {
             return  $this->sendNotOK('Language not updated', 1001);
         }
+    }
+
+    public function trainerzone()
+    {
+        $data = Trainerzone::get();
+        return $this->sendOk($data,'Trainer Zone Fetched Successfully','200');
+    }
+
+    public function addtrainerzone(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'latitude' => 'required|numeric',
+            'longitude' => 'required|numeric',
+            'name' => 'required|string|max:255',
+            'radius' => 'required|numeric',
+        ]);
+
+         if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $zone = new Trainerzone();
+        $zone->latitude = $request->latitude;
+        $zone->longitude = $request->longitude;
+        $zone->name = $request->name;
+        $zone->radius = $request->radius;
+        $zone->status = $request->status;
+        $zone->save();
+
+        return  $this->sendOK($zone, 'Trainer zone saved successfully', 200);
+
+        return response()->json([
+            'message' => 'Trainer zone saved successfully!',
+            'data' => $zone
+        ], 200);
+    }
+
+    public function updatetrainerzone(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'latitude' => 'required|numeric',
+            'longitude' => 'required|numeric',
+            'name' => 'required|string|max:255',
+            'radius' => 'required|numeric',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $zone = Trainerzone::find($id);
+        if (!$zone) {
+            return  $this->sendNotOK('Trainer zone not found', 404);
+            
+        }
+
+        $zone->latitude = $request->latitude;
+        $zone->longitude = $request->longitude;
+        $zone->name = $request->name;
+        $zone->radius = $request->radius;
+        $zone->status = $request->status;
+        $zone->save();
+
+
+        return  $this->sendOK($zone, 'Trainer zone updated successfully', 200);
+    }
+
+    public function trainerzoneview($id)
+    {
+        $data = Trainerzone::where('id',$id)->first();
+        return $this->sendOk($data,'Trainer Zone view Fetched Successfully','200');
     }
 
     

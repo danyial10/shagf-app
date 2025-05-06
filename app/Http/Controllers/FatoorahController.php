@@ -19,6 +19,6 @@ class FatoorahController extends Controller
     }
     
     public function cancelWeb(){
-        return 'notok';
+        return 'payment not accepted my fatoraha';
     }
 }

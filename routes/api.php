@@ -173,6 +173,11 @@ Route::prefix('customer')->group(function() {
         
         // settings / language
         Route::post('set-language', 'CustomerController@setLanguage');
+
+        Route::get('viewnotification','CustomerController@viewnotification');
+        Route::post('updateNotificationStatus/{id}','CustomerController@updateNotificationStatus');
+        Route::get('notificationdestroy/{id}','CustomerController@notificationdestroy');
+        Route::get('singlenotificationview/{id}','CustomerController@singlenotificationview');
         
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
@@ -436,6 +441,8 @@ Route::prefix('admin')->group( function () {
     Route::post('selling-package','OrderController@sellingPackage');
     Route::post('/selling-package-apply-promo-selling', 'OrderController@SellingPackageApplyPromoCode');
 
+    Route::get('pending-selling-package', 'OrderController@PendingSellingPackage');
+
     // sales
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
     Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive');
@@ -505,6 +512,10 @@ Route::prefix('admin')->group( function () {
     
     // Service Providers
     Route::get('service-providers', 'ServiceProviderController@adminServiceProviders');
+    Route::get('trainerzone', 'ServiceProviderController@trainerzone');
+    Route::get('trainerzoneview/{id}', 'ServiceProviderController@trainerzoneview');
+    Route::post('addtrainerzone','ServiceProviderController@addtrainerzone');
+    Route::post('updatetrainerzone/{id}','ServiceProviderController@updatetrainerzone');
     Route::post('add-service-provider', 'ServiceProviderController@adminAddServiceProvider');
     Route::get('service-provider/{id}', 'ServiceProviderController@adminViewServiceProvider');
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
@@ -751,13 +762,18 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('cakepromotionsShow/{id}', 'NotificationController@cakepromotionsShow');
     Route::get('activeCakeSelectList', 'NotificationController@activeCakeSelectList');
     Route::post('PromoCodeStore', 'PromoCodeController@PromoCodeStore');
+    Route::post('BundlePromoCodeStore', 'PromoCodeController@BundlePromoCodeStore');
+    Route::post('exportToExcel', 'PromoCodeController@exportToExcel');
+    Route::get('getBundleCouponCode', 'PromoCodeController@getBundleCouponCode');
     Route::post('uploadPdf', 'PromoCodeController@uploadPdf');
     Route::get('getPromoCodePdf/{id}', 'PromoCodeController@getPromoCodePdf');
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
+    Route::get('childCodeDestroy/{id}', 'PromoCodeController@childCodeDestroy');
     Route::post('PromoCodeStatusUpdate/{id}', 'PromoCodeController@PromoCodeStatusUpdate');
     Route::get('PromocodeView/{id}', 'PromoCodeController@PromocodeView');
     Route::post('promoCodeEdit/{id}', 'PromoCodeController@promoCodeEdit');
+    Route::post('childCodeEdit/{id}', 'PromoCodeController@childCodeEdit');
     Route::post('updateCakeAttribute/{id}', 'CakeController@updateCakeAttribute');
     Route::post('addCustomization', 'SizeController@addCustomization');
     Route::post('UpdateDesignCharge', 'SettingsController@UpdateDesignCharge');

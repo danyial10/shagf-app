@@ -220,22 +220,58 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
         $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
-        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->where('id', $request->slot_id)->first();
+        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
 
+
+
+        // $now = now(); // Current time
+
+        // // Find the most recent session that was actually scheduled
+        // $lastScheduledSession = ServiceProviderSlot::where('user_id', $user->id)
+        //     ->where('status', 'scheduled') // Only check scheduled sessions
+        //     ->orderBy('created_at', 'desc') // Get the most recent scheduled session
+        //     ->first();
+
+        // if ($lastScheduledSession) {
+        //     $createdAt = $lastScheduledSession->created_at;
+        //     $timeDiff = $createdAt->diffInHours($now);
+
+        //     // Prevent scheduling if the last session was within 24 hours
+        //     if ($timeDiff < 24) {
+        //         return $this->sendNotOk('You cannot schedule another session within 24 hours of your last scheduled session.','302');
+        //     }
+
+        //     // Prevent multiple sessions on the same date
+        //     if ($createdAt->toDateString() === $now->toDateString()) {
+        //         return $this->sendNotOk('You can only schedule one session per day.','302');
+        //     }
+        // }
+        $sessionDate = $data->date; // Requested session date (YYYY-MM-DD)
+        $sessionTime = $data->time; // Requested session time (e.g., "12:00 PM")
+        $currentDate = now()->format('Y-m-d'); // Today's date
+        $currentTime = now()->format('H:i:s'); 
+
+        // 1. Check if user has any scheduled session for TODAY
+        $todaysSessions = ServiceProviderSlot::where('user_id', $user->id)
+             ->where('status', 'scheduled')
+             ->where('date', $currentDate)
+             ->orderBy('time', 'asc') 
+         ->get();
+
+    if ($todaysSessions->isNotEmpty()) {
+         foreach ($todaysSessions as $session) {
+            $sessionTime = Carbon::parse($session->time)->format('H:i:s'); // Convert to 24-hour format
         
-
-       // $sessionDate = $data->created_at->toDateString(); // Convert to 'Y-m-d' format
-
-       //  $existingSession = ServiceProviderSlot::where('user_id', $user->id)
-       //      ->whereDate('created_at', $sessionDate)
-       //      ->where('status','scheduled')
-       //      ->exists();
-
-       //  if ($existingSession) {
-       //      return $this->sendNotOk('You can only schedule one session per day.', 'Session already scheduled for this day.');
-       //  }
+             // If current time is AFTER the session's scheduled time → Block new scheduling
+              if ($currentTime < $sessionTime) {
+                $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
+                return $this->sendNotOk($book_today_only_message, '302');
+            }
+         }
+    }
 
         $data->status = "scheduled";
         $data->order_id = $request->order_id;
@@ -1827,10 +1863,24 @@ class ServiceProviderSlotController extends ApiBaseController
     // Admin 
     
     public function adminBookingsList(Request $request) {
-        $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions','userAddress')
-            ->where('service_provider_slots.status', '<>', 'free');
+        $query = ServiceProviderSlot::with([
+            'order', 
+            'order.orderitems', 
+            'order.orderstatus', 
+            'order.user.userprofile', 
+            'order.user.countrycode', 
+            'order.paymentStatus', 
+            'order.orderitems.product', 
+            'order.orderitems.product.categories', 
+            'order.orderitems.product.addons',
+            'serviceProvider', 
+            'serviceProvider.serviceProviderProfile',
+            'order.sessions',
+            'userAddress'
+        ])
+        ->where('service_provider_slots.status', '<>', 'free');
+        // ->orderBy('id', 'DESC');  // Apply ordering at query level
 
-        
         if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -1930,6 +1980,33 @@ class ServiceProviderSlotController extends ApiBaseController
                   ")
                   ->select('service_provider_slots.*'); // Ensure correct selection
         }
+
+        if (isset($request->single_session_without_vat) && in_array($request->single_session_without_vat, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->single_session_without_vat === 'sort_asc') ? 'ASC' : 'DESC';
+            
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                  ->orderByRaw("(orders.actual_total - orders.discount_price) / NULLIF(cakes.sessions, 0) $sortDirection")
+                  ->select('service_provider_slots.*');
+        }
+        if (isset($request->single_vat) && in_array($request->single_vat, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->single_vat === 'sort_asc') ? 'ASC' : 'DESC';
+            
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                  ->orderByRaw("orders.tax / NULLIF(cakes.sessions, 0) $sortDirection")
+                  ->select('service_provider_slots.*');
+        }
+        if (isset($request->single_session) && in_array($request->single_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->single_session === 'sort_asc') ? 'ASC' : 'DESC';
+            
+            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                  ->orderByRaw("(orders.actual_total - orders.discount_price) $sortDirection")
+                  ->select('service_provider_slots.*');
+        }
+        
         
         if (isset($request->sort_by_address) && in_array($request->sort_by_address, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_address === 'sort_asc') ? 'ASC' : 'DESC';
@@ -2190,6 +2267,99 @@ class ServiceProviderSlotController extends ApiBaseController
                 $query->orderBy('address_other_details', 'DESC');
             }
         }
+
+        if (!isset($request->sort_by_invoice_no) && 
+    !isset($request->sort_by_invoice_date) && 
+    !isset($request->sort_by_created_date) &&
+    !isset($request->sort_by_address) &&
+    !isset($request->sort_by_expiry_date) &&
+    !isset($request->sort_by_customer) &&
+    !isset($request->sort_by_trainee) &&
+    !isset($request->sort_by_trainer) &&
+    !isset($request->sort_by_category) &&
+    !isset($request->sort_by_session_id) &&
+    !isset($request->sort_by_eta) &&
+    !isset($request->sort_by_scheduled_date) &&
+    !isset($request->sort_by_comments) &&
+    !isset($request->sort_by_rating) &&
+    !isset($request->sort_by_note) &&
+    !isset($request->sort_by_package_name) &&
+    !isset($request->sort_by_sessions) &&
+    !isset($request->sort_by_se) &&
+    !isset($request->sort_by_remaning_session) &&
+    !isset($request->sort_by_status)
+) {
+    $query->orderBy('id', 'DESC');
+}
+        
+        // First get paginated results
+        $paginatedSlots = $query->paginate(50);
+
+        // Then transform the collection
+        $paginatedSlots->getCollection()->transform(function ($slot) {
+            if ($slot->order && $slot->order->orderitems->isNotEmpty()) {
+                $product = $slot->order->orderitems->first()->product;
+                $totalSessions = $product->sessions ?? 1;
+        
+                // Calculate remaining sessions
+                // $completedSessions = $slot->order->sessions->count();
+                // $remainingSessions = max(0, $totalSessions - $completedSessions);
+                
+                // Get current date
+                // $today = now()->format('Y-m-d');
+        
+                $slot->single_session_without_vat = round(($slot->order->actual_total - $slot->order->discount_price) / $totalSessions, 2);
+                $slot->single_vat = round($slot->order->tax / $totalSessions, 2);
+                $slot->total_vat = round($slot->order->tax, 2);
+                // $addonsTotal = 0;
+                // if ($product && $product->addons) {
+                //     $addonsTotal = $product->addons->sum('price');
+                // }
+               
+                // $slot->single_session =round($addonsTotal  / $totalSessions, 2);
+                $slot->single_session = round($slot->order->total_price / $totalSessions, 2);
+                $slot->total_exclude_vat = round($slot->order->actual_total-$slot->order->discount_price, 2);
+                // $slot->total_package = round($addonsTotal, 2);
+                $slot->total_package = round($slot->order->total_price, 2);
+                $slot->discount_price = round($slot->order->discount_price, 2);
+
+                // Apply multiplier if today > scheduled date
+        // if ($slot->date && $today > $slot->date) {
+        //     $slot->remaining_single_session *= 1;
+        //     $slot->remaining_total_exclude_vat *= 1;
+        // }
+        
+        // // Apply multiplier if today > expiry date
+        // if ($slot->order->expiry_date && $today > $slot->order->expiry_date) {
+        //     $slot->remaining_total *= $remainingSessions;
+        // }
+               
+                // Calculate VAT percentage
+                if ($slot->order->total_price > 0) { // Avoid division by zero
+                    $slot->vat_percentage = round(($slot->order->tax / $slot->order->total_price) * 100, 2);
+                } else {
+                    $slot->vat_percentage = 0;
+                }
+               
+            } else {
+                $slot->single_session_without_vat = round(0, 2);
+                $slot->single_vat = round(0, 2);
+                $slot->single_session = round(0, 2);
+                $slot->total_vat = round(0, 2);
+                $slot->total_exclude_vat = round(0, 2);
+                $slot->total_package = round(0, 2);
+                $slot->discount_price = round(0, 2);
+                // $slot->remaining_single_session = round(0, 2);
+                // $slot->remaining_total_exclude_vat = round(0, 2);
+                // $slot->remaining_total = round(0, 2);
+                $slot->vat_percentage = round(0, 2);
+            }
+            
+            return $slot;
+        });
+
+        
+       
         
         if($request->export == 'yes') {
             $orders = $query->get();
@@ -2198,7 +2368,8 @@ class ServiceProviderSlotController extends ApiBaseController
         // $sql = $query->toSql();
         // $bindings = $query->getBindings();
         // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
-       $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+    //    $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+    $data = $paginatedSlots->toArray();
 
 
         if($data) {
@@ -3057,8 +3228,8 @@ class ServiceProviderSlotController extends ApiBaseController
         // Validate input
         $validator = Validator::make($request->all(), [
             'trainer_id' => 'required|integer',
-            'date_from' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
-            'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            // 'date_from' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            // 'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
             'working_days' => 'required|array',
             'first_shift_start_time' => ['required', 'date_format:H:i'],
             'first_shift_end_time' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
@@ -4975,12 +5146,15 @@ class ServiceProviderSlotController extends ApiBaseController
         $data = ServiceProviderSlot::with('order','serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->session_id)->first();
         Log::info('sendData', [$data]);
         
-        if($request->latlong) {
+        if ($request->latlong && !empty($data->order->latlng) && strpos($data->order->latlng, ',') !== false) {
             $fromLat = $request->latlong['coords']['latitude'];
             $fromLng = $request->latlong['coords']['longitude'];
             $toLocation = explode(',', $data->order->latlng);
-            $toLat = $toLocation[0];
-            $toLng = $toLocation[1];
+            if (count($toLocation) >= 2)
+            {
+                $toLat = $toLocation[0];
+                $toLng = $toLocation[1];
+            }
             
             $travelTime = $this->distanceMatrixService->getTravelTime($fromLat, $fromLng, $toLat, $toLng);
             

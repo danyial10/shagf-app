@@ -1210,7 +1210,8 @@ class CakeController extends ApiBaseController
             $query->select('cake_id', 'price'); 
         }])
         ->where('status', 'active')
-        ->where('country_code_id', $country_code_id);
+        ->where('country_code_id', $country_code_id)
+        ->orderBy('title', 'asc');
         if($request->type == 'global') {
             $q->where('global_menu', 'yes');
         }

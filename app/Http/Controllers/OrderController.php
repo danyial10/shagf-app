@@ -72,6 +72,7 @@ class OrderController extends ApiBaseController
 {
     public function sellingPackage(Request $request)
     {
+
         Log::info("Selling Package");
     
         // Validate the request
@@ -142,19 +143,40 @@ class OrderController extends ApiBaseController
             $order = new Order();
             $order->user_id = $customer->id;
             $order->order_id = $generated_order_id;
-            $order->order_status_id = ($payment_option == "cod" || $price_after_discount == 0) ? 1 : 0;
-            $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
-            $order->total_price = $product_addon->price;
-            $order->actual_total = $price_after_discount ? $price_after_discount :$product_addon->price;
+            if ($payment_option == "cod") {
+                $order->order_status_id = 1; // Paid (COD)
+                $order->payment_status_id = "7"; // COD paid
+                $order->payment_option = 'Free';
+            } elseif ($payment_option == "online-payment") {
+                log::info("indie cond",[$price_after_discount]); 
+                log::info("price_after_discount",[$price_after_discount]);
+                log::info("paymentStatus",[$paymentStatus]);
+                $order->order_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 0 : (($price_after_discount == 0 || $price_after_discount !== null) ? 1 : $order->order_status_id);
+
+                log::info("status",[$order->order_status_id]);
+
+                // $order->payment_status_id = "1"; 
+                $order->payment_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 1 : (($price_after_discount == 0 || $price_after_discount !== null) ? 7 : $order->payment_status_id);
+                // $order->payment_option = $payment_option;
+                $order->payment_option = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount === 0)
+                ? "Free" : "online-payment";
+            }
+            // $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
+            // $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
+            $order->total_price = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
+            ? $price_after_discount : $product_addon->price;
+            $order->actual_total =$product_addon->price;
             $order->discount_price = $discount_value;
             $order->date_of_purchase = $date_of_purchase;
-            $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
+            // $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
             $order->address_other_details = $default_address->address ?? "";
             $order->store_id = $store->id;
             $order->store_name = $store->title;
+            $order->discount_code = $request->promo_code;
             $order->outlet_code = $store->outlet_code;
             $order->expiry_date = Carbon::now()->addDays($product_item->validity_days);
             $order->created_at = $created_at;
+
             $order->save();
     
             // Create the order item
@@ -174,20 +196,16 @@ class OrderController extends ApiBaseController
             DB::commit();
             if ($payment_option == "cod") {
                 return $this->processPackagePurchase($order);
-            } 
-            // elseif ($payment_option == "cod" && $paymentStatus == "paid") {
-            //     return $this->processPackagePurchase($order);
-            // }
-            elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
-                log::info("discount price",[$price_after_discount]);
-                if($price_after_discount == 0) {
-                    log::info("zero discount");
+            } elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
+                Log::info("Discount price", ['price' => $price_after_discount]);
+                
+                if ($price_after_discount === 0) {
+                    Log::info("Zero discount applied");
                     return $this->processPackagePurchase($order);
                 }
-                else {
-                    $send_via = $request->input('send_via', 'sms'); // Default to 'sms' if not provided
-                    return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
-                }
+                
+                $send_via = $request->input('send_via', 'sms');
+                return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
             }
         } catch (\Exception $e) {
             DB::rollBack();
@@ -206,9 +224,8 @@ class OrderController extends ApiBaseController
     
         // If no promo code is found, return null or an empty array
         if (!$promocode) {
-            return $this->sendNotOk('Invalid promo code', '400');
+            return $this->sendNotOk('Invalid promo code', '204');
         }
-    
         // Check if the promo code is valid based on the date range
         $today = Carbon::now()->toDateString();
         $isValidFrom = $promocode->valid_from <= $today;
@@ -337,12 +354,12 @@ class OrderController extends ApiBaseController
             }
     
             // $this->logPaymentLink($paymentLink);
-            // return $this->sendPaymentPendingResponse($paymentLink);
-            return response()->json([
-                'status' => 'pending',
-                'statuscode' => '308',
-                'message' => 'Order Added Successfully, Payment pending',
-            ]);
+            return $this->sendPaymentPendingResponse($paymentLink);
+            // return response()->json([
+            //     'status' => 'pending',
+            //     'statuscode' => '308',
+            //     'message' => 'Order Added Successfully, Payment pending',
+            // ]);
         }
     }
     
@@ -352,13 +369,15 @@ class OrderController extends ApiBaseController
 
          log::info("payment fatoorah",[ $order->id]);
       $paymentLink = env("APP_URL", 'NULL') . 'myfatoorah?order_id=' . $order->id;
-    // $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
+    //   $paymentLink = config('app.url') . '/myfatoorah?order_id=' . $order->id;
+    $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
 
     // Set the expiration time to 48 hours from now
-      $expiresAt = Carbon::now()->addHours(48);
+      $expiresAt = Carbon::now()->addHours(24);
 
     // Update the order with the expiration time
       $order->payment_link_expires_at = $expiresAt;
+      $order->payment_link = $paymentLink;
       $order->save();
 
      return $paymentLink;
@@ -446,32 +465,29 @@ class OrderController extends ApiBaseController
 
     public function SellingPackageApplyPromoCode(Request $request)
     {
-        Log::info("Applying Promo Code");
-
-        // Validate request
-        $request->validate([
+        $validatedData = $request->validate([
             'user_id' => 'required|exists:users,id',
             'package_id' => 'required|exists:cakes,id',
-            'promo_code' => 'required|exists:promo_codes,code'
+            'promo_code' => 'required|string' // First validate it's a string
         ]);
-
-        $userId = $request->user_id;
-        $cakeId = $request->package_id;
-        $promoCode = $request->promo_code;
-
-        // Fetch Promo Code
+    
+        $userId = $validatedData['user_id'];
+        $cakeId = $validatedData['package_id'];
+        $promoCode = $validatedData['promo_code'];
+    
+        // Check if promo code exists AND is active
         $promocode = PromoCode::where('code', $promoCode)
-            ->where('status', 'active')
-            ->first();
-
+                             ->where('status', 'active')
+                             ->first();
+    
         if (!$promocode) {
-            return response()->json(['status' => 'error', 'message' => 'Invalid or inactive promo code.'], 412);
+            return $this->sendNotOk('Invalid or inactive promo code.', 400);
         }
-
         // Validate promo code dates
         $today = Carbon::now()->toDateString();
         if ($promocode->valid_from > $today || $today > $promocode->valid_to) {
-            return response()->json(['status' => 'error', 'message' => 'Promo code is expired or not yet active.'], 304);
+            // return response()->json(['status' => 'error', 'message' => 'Promo code is expired or not yet active.'], 304);
+            return $this->sendNotOk('Promo code is expired or not yet active', 404);
         }
 
         // Check if promo code usage limit is exceeded
@@ -481,7 +497,8 @@ class OrderController extends ApiBaseController
             ->count();
 
         if ($used_count >= $promocode->no_of_times) {
-            return response()->json(['status' => 'error', 'message' => 'Promo code usage limit reached.'], 306);
+            // return response()->json(['status' => 'error', 'message' => 'Promo code usage limit reached.'], 306);
+            return $this->sendNotOk('Promo code usage limit reached', 404);
         }
 
         // Check if promo code is applicable to the package
@@ -490,7 +507,8 @@ class OrderController extends ApiBaseController
             ->exists();
 
         if (!$isPromoApplicable) {
-            return response()->json(['status' => 'error', 'message' => 'Promo code is not applicable for this package.'], 400);
+            // return response()->json(['status' => 'error', 'message' => 'Promo code is not applicable for this package.'], 400);
+            return $this->sendNotOk('Promo code is not applicable for this package', 404);
         }
 
         // Fetch product price
@@ -498,16 +516,19 @@ class OrderController extends ApiBaseController
         $product_addon = ProductAddon::where('cake_id', $cakeId)->first();
 
         if (!$product_item || !$product_addon) {
-            return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
+            // return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
+            return $this->sendNotOk('Package or price not found', 204);
         }
 
         $total_amount = $product_addon->price;
+
+       
 
         // Calculate discount
         $discountValue = $this->getPromocodeDiscount($promocode->id, $total_amount, $cakeId);
 
         // Return response with details
-        return response()->json([
+      return response()->json([
             'status' => 'success',
             'message' => 'Promo code applied successfully.',
             'data' => [
@@ -519,6 +540,63 @@ class OrderController extends ApiBaseController
                 'promo_code' => $promocode->code,
             ]
         ]);
+
+
+     
+    }
+
+
+    public function PendingSellingPackage(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|integer|exists:users,id'
+        ]);
+    
+        // if ($validator->fails()) {
+        //     return response()->json([
+        //         'success' => false,
+        //         'message' => 'Validation error',
+        //         'errors' => null
+        //     ], 400);
+        // }
+    
+        $orders = Order::where('user_id', $request->user_id)
+        ->where('order_status_id', 0)
+        ->where('payment_status_id', 1)
+        ->whereNotNull('payment_link')
+        ->with('paymentStatus:id,title') 
+        ->select([
+            'id',
+            'total_price',
+            'payment_link',
+            'payment_status_id',
+        ])
+        ->orderBy('created_at', 'desc')
+        ->get();
+    
+    if ($orders->isEmpty()) {
+        return response()->json([
+            'success' => true,
+            'message' => 'No pending selling packages found',
+            'data' => []
+        ]);
+    }
+    
+    // Format data to include status name directly
+    $formattedOrders = $orders->map(function ($order) {
+        return [
+            'payable_amount' => $order->total_price,
+            'paymentLink' => $order->payment_link,
+            'payment_status' => $order->paymentStatus ? $order->paymentStatus->title : null,
+        ];
+    });
+    
+    return response()->json([
+        'success' => true,
+        'message' => 'Pending selling packages retrieved successfully',
+        'data' => $formattedOrders
+    ]);
+    
     }
 
 
@@ -4378,18 +4456,34 @@ class OrderController extends ApiBaseController
     }
     
     public function adminPackagesCustomer($user_id) {
-        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions', 'orderitems.product')
+        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions', 'orderitems.product','zone')
             ->where('user_id', $user_id)
             ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
             ->orderBy('id', 'DESC');
             
         
        
-        $orders = $query->paginate(100)->toArray();
+        $orders = $query->paginate(100);
+        $ordersArray = $orders->toArray();
+
+    // Modify the 'zone_id' field structure
+    foreach ($ordersArray['data'] as &$order) {
+        if (isset($order['zone'])) {
+            $order['zone_id'] = [
+                'zone' => $order['zone']
+            ];
+        } else {
+            $order['zone_id'] = [
+                'zone' => null
+            ];
+        }
+
+        unset($order['zone']); // Optional: remove the original 'zone' field
+    }
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');
         // }
-        return $this->sendOk($orders, 'Orders fetched Successfully', '304');
+        return $this->sendOk($ordersArray, 'Orders fetched Successfully', '304');
     }
     
     public function adminOrderBuddies($order_id) {

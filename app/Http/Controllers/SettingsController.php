@@ -149,9 +149,12 @@ class SettingsController extends ApiBaseController
     public function showTerms(Request $request)
     {
         if($request->language == 'ar') {
+
             $details    =  Settings::where('attribute_name','Terms_ar')->first();
+           
         } else {
             $details    =  Settings::where('attribute_name','Terms')->first();
+           
         }
         
         if(!$details){
