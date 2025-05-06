@@ -1322,7 +1322,6 @@ class OrderStoreController extends ApiBaseController
             ->where('users.status', 'active')
             ->where('users.type', 7)
             ->where('service_provider_profiles.gender', $customerGender)
-            ->where('service_provider_profiles.city_id',$userprofile->city_id)
             ->get();
 
 
@@ -1569,7 +1568,7 @@ class OrderStoreController extends ApiBaseController
                         $order->remaining_capacity = $bestTrainer->remaining_capacity;
                         $order->distance = $bestTrainer->distance;
                         $order->address_id = $address_id;
-                        $order->zone_id = $bestTrainer->matched_zone_id ?? null;;
+                        $order->zone_id = null
                         
                         $order->save();
                     }
