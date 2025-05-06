@@ -2302,11 +2302,11 @@ class ServiceProviderSlotController extends ApiBaseController
                 $totalSessions = $product->sessions ?? 1;
         
                 // Calculate remaining sessions
-                // $completedSessions = $slot->order->sessions->count();
-                // $remainingSessions = max(0, $totalSessions - $completedSessions);
+                $completedSessions = $slot->order->sessions->count();
+                $remainingSessions = max(0, $totalSessions - $completedSessions);
                 
                 // Get current date
-                // $today = now()->format('Y-m-d');
+                $today = now()->format('Y-m-d');
         
                 $slot->single_session_without_vat = round(($slot->order->actual_total - $slot->order->discount_price) / $totalSessions, 2);
                 $slot->single_vat = round($slot->order->tax / $totalSessions, 2);
@@ -2324,15 +2324,20 @@ class ServiceProviderSlotController extends ApiBaseController
                 $slot->discount_price = round($slot->order->discount_price, 2);
 
                 // Apply multiplier if today > scheduled date
-        // if ($slot->date && $today > $slot->date) {
-        //     $slot->remaining_single_session *= 1;
-        //     $slot->remaining_total_exclude_vat *= 1;
-        // }
+        if ($slot->date && $today > $slot->date) {
+            $slot->remaining_single_session =  $slot->single_session;
+            $slot->remaining_total_exclude_vat =  $slot->single_session_without_vat;
+        }
         
-        // // Apply multiplier if today > expiry date
-        // if ($slot->order->expiry_date && $today > $slot->order->expiry_date) {
-        //     $slot->remaining_total *= $remainingSessions;
-        // }
+        log::info("remaining ouside conf",[$remainingSessions]);
+        log::info("remaining ouside conf sesssss",[$slot->single_session]);
+        // Apply multiplier if today > expiry date
+        if ($slot->order->expiry_date && $today > $slot->order->expiry_date) {
+            log::info("remaining inside ",[$remainingSessions]);
+        
+            $slot->remaining_total = round(($remainingSessions * $slot->order->total_price) / $totalSessions, 2);
+            log::info("remaining out ",[ $slot->remaining_total]);
+        }
                
                 // Calculate VAT percentage
                 if ($slot->order->total_price > 0) { // Avoid division by zero
@@ -2349,9 +2354,9 @@ class ServiceProviderSlotController extends ApiBaseController
                 $slot->total_exclude_vat = round(0, 2);
                 $slot->total_package = round(0, 2);
                 $slot->discount_price = round(0, 2);
-                // $slot->remaining_single_session = round(0, 2);
-                // $slot->remaining_total_exclude_vat = round(0, 2);
-                // $slot->remaining_total = round(0, 2);
+                $slot->remaining_single_session = round(0, 2);
+                $slot->remaining_total_exclude_vat = round(0, 2);
+                $slot->remaining_total = round(0, 2);
                 $slot->vat_percentage = round(0, 2);
             }
             
