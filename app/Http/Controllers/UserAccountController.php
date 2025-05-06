@@ -1271,6 +1271,26 @@ class UserAccountController extends ApiBaseController
             }
         }
 
+       
+if (isset($request->expired_amount) && in_array($request->expired_amount, ['sort_asc', 'sort_dsc'])) {
+    $sortDirection = $request->expired_amount === 'sort_asc' ? 'ASC' : 'DESC';
+    
+    // We'll need to get all users first to calculate and then sort
+    // This will be handled after the query execution
+    $shouldSortByExpiredAmount = true;
+    $expiredAmountSortDirection = $sortDirection;
+}
+
+if (isset($request->expired_package_amount) && in_array($request->expired_package_amount, ['sort_asc', 'sort_dsc'])) {
+    $sortDirection = $request->expired_package_amount === 'sort_asc' ? 'ASC' : 'DESC';
+    
+    // We'll need to get all users first to calculate and then sort
+    // This will be handled after the query execution
+    $shouldSortByExpiredPackageAmount = true;
+    $expiredPackageAmountSortDirection = $sortDirection;
+}
+
+
         
         if($request->export == 'yes') {
             $data = $query->get();
@@ -1284,12 +1304,85 @@ class UserAccountController extends ApiBaseController
             ->orderBy('id', 'DESC')
 //            ->where('status', '!=', 'registration-pending')
             ->paginate(20);
+
+
+$data->each(function ($user) {
+    $today = now()->format('Y-m-d');
+    
+    // Calculate expired sessions and their value (your existing code)
+    $expiredSessions = $user->sessions()
+        ->where('date', '<', $today)
+        ->where('status', 'scheduled')
+        ->get();
+    
+    $user->expired_sessions_count = $expiredSessions->count();
+    
+    $user->expired_amount = 0;
+    
+    foreach ($expiredSessions as $session) {
+        if ($session->order && $session->order->orderitems->isNotEmpty()) {
+            $totalSessions = $session->order->orderitems->first()->product->sessions ?? 1;
+            if ($totalSessions > 0) {
+                $user->expired_amount += $session->order->total_price / $totalSessions;
+            }
+        }
+    }
+    
+    // NEW: Calculate remaining session value when package is expired
+    $user->expired_package_amount = 0;
+    $user->remaining_sessions_count = 0;
+    
+    // Get all orders where expiry_date is before today and has remaining sessions
+    $expiredOrders = $user->orders()
+        ->where('expiry_date', '<', $today)
+        ->whereHas('orderitems.product', function($query) {
+            $query->where('sessions', '>', 0);
+        })
+        ->with(['orderitems.product', 'sessions' => function($query) {
+            $query->where('status', '!=', 'scheduled');
+        }])
+        ->get();
+    
+    foreach ($expiredOrders as $order) {
+        $totalSessions = $order->orderitems->first()->product->sessions ?? 0;
+        $usedSessions = $order->sessions->count();
+        $remainingSessions = $totalSessions - $usedSessions;
+        
+        if ($remainingSessions > 0) {
+            $user->remaining_sessions_count += $remainingSessions;
+            if ($totalSessions > 0) {
+                $user->expired_package_amount += ($order->total_price / $totalSessions) * $remainingSessions;
+            }
+        }
+    }
+    
+    $user->expired_amount = round($user->expired_amount, 2);
+    $user->expired_package_amount = round($user->expired_package_amount, 2);
+    
+    // Your existing calculations
+    $user->totalAmountSpent = $user->calculateTotalAmountSpent();
+});
+
+
+
+
       
         // Calculate totalAmountSpent and totalFreePackages for each user
         $data->each(function ($data) {
             $data->totalAmountSpent = $data->calculateTotalAmountSpent();
-        });
-        return  $this->sendOk($data,'users fetched Successfully','304');  
+        });                          
+        // Handle sorting by expired amounts if requested
+
+if (isset($shouldSortByExpiredAmount)) {
+    $sorted = $data->getCollection()->sortBy('expired_amount', SORT_REGULAR, $expiredAmountSortDirection === 'DESC');
+    $data->setCollection($sorted);
+}
+
+if (isset($shouldSortByExpiredPackageAmount)) {
+    $sorted = $data->getCollection()->sortBy('expired_package_amount', SORT_REGULAR, $expiredPackageAmountSortDirection === 'DESC');
+    $data->setCollection($sorted);
+}
+        return  $this->sendOk($data,'users fetched Successfully','304');                              
 
     }
     
