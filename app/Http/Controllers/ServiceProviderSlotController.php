@@ -2268,6 +2268,11 @@ class ServiceProviderSlotController extends ApiBaseController
             }
         }
 
+         if($request->export == 'yes') {
+            $orders = $query->get();
+            return $this->downloadSessionsList($orders);
+        }
+
         if (!isset($request->sort_by_invoice_no) && 
     !isset($request->sort_by_invoice_date) && 
     !isset($request->sort_by_created_date) &&
@@ -2366,16 +2371,14 @@ class ServiceProviderSlotController extends ApiBaseController
         
        
         
-        if($request->export == 'yes') {
-            $orders = $query->get();
-            return $this->downloadSessionsList($orders);
-        }
+       
         // $sql = $query->toSql();
         // $bindings = $query->getBindings();
         // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
     //    $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
-    $data = $paginatedSlots->toArray();
+    // $data = $paginatedSlots->toArray();
 
+        $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
         if($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
@@ -2825,9 +2828,11 @@ class ServiceProviderSlotController extends ApiBaseController
             
             // Start adding data from row 2
             $row = 2;
+
+            $sortedData = collect($data)->sortByDesc('id');
             
             // Iterate through each data item
-            foreach ($data as $value) {
+            foreach ($sortedData as $value) {
                 // Retrieve values using null coalescing operators
                 $sessionId = $value->id ?? '';
                 $customerName = $value->order->user->userprofile->name ?? '';
