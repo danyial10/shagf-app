@@ -1305,19 +1305,22 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 //            ->where('status', '!=', 'registration-pending')
             ->paginate(20);
 
-
 $data->each(function ($user) {
     $today = now()->format('Y-m-d');
+
+    $user->expired_sessions_count = 0;
+    $user->expired_amount = 0;
+    $user->expired_package_amount = 0;
+    $user->remaining_sessions_count = 0;
     
-    // Calculate expired sessions and their value (your existing code)
+    //  Calculate expired scheduled sessions
     $expiredSessions = $user->sessions()
         ->where('date', '<', $today)
         ->where('status', 'scheduled')
+        ->with(['order.orderitems.product'])
         ->get();
     
     $user->expired_sessions_count = $expiredSessions->count();
-    
-    $user->expired_amount = 0;
     
     foreach ($expiredSessions as $session) {
         if ($session->order && $session->order->orderitems->isNotEmpty()) {
@@ -1328,18 +1331,14 @@ $data->each(function ($user) {
         }
     }
     
-    // NEW: Calculate remaining session value when package is expired
-    $user->expired_package_amount = 0;
-    $user->remaining_sessions_count = 0;
-    
-    // Get all orders where expiry_date is before today and has remaining sessions
+    //  Calculate remaining session value from expired packages
     $expiredOrders = $user->orders()
         ->where('expiry_date', '<', $today)
         ->whereHas('orderitems.product', function($query) {
             $query->where('sessions', '>', 0);
         })
         ->with(['orderitems.product', 'sessions' => function($query) {
-            $query->where('status', '!=', 'scheduled');
+            $query->where('status', '!=', 'canceled'); // Count all non-canceled sessions as used
         }])
         ->get();
     
@@ -1356,17 +1355,16 @@ $data->each(function ($user) {
         }
     }
     
+    //  COMBINE BOTH VALUES - expired sessions + expired packages
+    $user->expired_package_amount += $user->expired_amount;
+    
+    // Round the values
     $user->expired_amount = round($user->expired_amount, 2);
     $user->expired_package_amount = round($user->expired_package_amount, 2);
     
-    // Your existing calculations
     $user->totalAmountSpent = $user->calculateTotalAmountSpent();
 });
 
-
-
-
-      
         // Calculate totalAmountSpent and totalFreePackages for each user
         $data->each(function ($data) {
             $data->totalAmountSpent = $data->calculateTotalAmountSpent();
@@ -1385,6 +1383,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         return  $this->sendOk($data,'users fetched Successfully','304');                              
 
     }
+
     
     public function downloadCustomersList($data)
     {
