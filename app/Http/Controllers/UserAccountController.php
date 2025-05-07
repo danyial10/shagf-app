@@ -1334,6 +1334,7 @@ $data->each(function ($user) {
     //  Calculate remaining session value from expired packages
     $expiredOrders = $user->orders()
         ->where('expiry_date', '<', $today)
+        ->where('order_status_id', 1) 
         ->whereHas('orderitems.product', function($query) {
             $query->where('sessions', '>', 0);
         })
