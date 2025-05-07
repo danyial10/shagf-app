@@ -1305,66 +1305,66 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 //            ->where('status', '!=', 'registration-pending')
             ->paginate(20);
 
-$data->each(function ($user) {
-    $today = now()->format('Y-m-d');
-
-    $user->expired_sessions_count = 0;
-    $user->expired_amount = 0;
-    $user->expired_package_amount = 0;
-    $user->remaining_sessions_count = 0;
-    
-    //  Calculate expired scheduled sessions
-    $expiredSessions = $user->sessions()
-        ->where('date', '<', $today)
-        ->where('status', 'scheduled')
-        ->with(['order.orderitems.product'])
-        ->get();
-    
-    $user->expired_sessions_count = $expiredSessions->count();
-    
-    foreach ($expiredSessions as $session) {
-        if ($session->order && $session->order->orderitems->isNotEmpty()) {
-            $totalSessions = $session->order->orderitems->first()->product->sessions ?? 1;
-            if ($totalSessions > 0) {
-                $user->expired_amount += $session->order->total_price / $totalSessions;
-            }
-        }
-    }
-    
-    //  Calculate remaining session value from expired packages
-    $expiredOrders = $user->orders()
-        ->where('expiry_date', '<', $today)
-        ->where('order_status_id', 1) 
-        ->whereHas('orderitems.product', function($query) {
-            $query->where('sessions', '>', 0);
-        })
-        ->with(['orderitems.product', 'sessions' => function($query) {
-            $query->where('status', '!=', 'canceled'); // Count all non-canceled sessions as used
-        }])
-        ->get();
-    
-    foreach ($expiredOrders as $order) {
-        $totalSessions = $order->orderitems->first()->product->sessions ?? 0;
-        $usedSessions = $order->sessions->count();
-        $remainingSessions = $totalSessions - $usedSessions;
-        
-        if ($remainingSessions > 0) {
-            $user->remaining_sessions_count += $remainingSessions;
-            if ($totalSessions > 0) {
-                $user->expired_package_amount += ($order->total_price / $totalSessions) * $remainingSessions;
-            }
-        }
-    }
-    
-    //  COMBINE BOTH VALUES - expired sessions + expired packages
-    $user->expired_package_amount += $user->expired_amount;
-    
-    // Round the values
-    $user->expired_amount = round($user->expired_amount, 2);
-    $user->expired_package_amount = round($user->expired_package_amount, 2);
-    
-    $user->totalAmountSpent = $user->calculateTotalAmountSpent();
-});
+            $data->each(function ($user) {
+                $today = now()->format('Y-m-d');
+            
+                $user->expired_sessions_count = 0;
+                $user->expired_amount = 0;
+                $user->expired_package_amount = 0;
+                $user->remaining_sessions_count = 0;
+                
+                $expiredSessions = $user->sessions()
+                    ->where('date', '<', $today)
+                    ->where('status', 'scheduled')
+                    ->whereHas('order', function($query) {
+                        $query->where('order_status_id', 1); // Only include sessions from orders with status_id = 1
+                    })
+                    ->with(['order.orderitems.product'])
+                    ->get();
+                
+                $user->expired_sessions_count = $expiredSessions->count();
+                
+                foreach ($expiredSessions as $session) {
+                    if ($session->order && $session->order->orderitems->isNotEmpty()) {
+                        $totalSessions = $session->order->orderitems->first()->product->sessions ?? 1;
+                        if ($totalSessions > 0) {
+                            $user->expired_amount += $session->order->total_price / $totalSessions;
+                        }
+                    }
+                }
+                
+                $expiredOrders = $user->orders()
+                    ->where('expiry_date', '<', $today)
+                    ->where('order_status_id', 1) // Only orders with status_id = 1
+                    ->whereHas('orderitems.product', function($query) {
+                        $query->where('sessions', '>', 0);
+                    })
+                    ->with(['orderitems.product', 'sessions' => function($query) {
+                        $query->where('status', '!=', 'canceled'); // Count all non-canceled sessions as used
+                    }])
+                    ->get();
+                
+                foreach ($expiredOrders as $order) {
+                    $totalSessions = $order->orderitems->first()->product->sessions ?? 0;
+                    $usedSessions = $order->sessions->count();
+                    $remainingSessions = $totalSessions - $usedSessions;
+                    
+                    if ($remainingSessions > 0) {
+                        $user->remaining_sessions_count += $remainingSessions;
+                        if ($totalSessions > 0) {
+                            $user->expired_package_amount += ($order->total_price / $totalSessions) * $remainingSessions;
+                        }
+                    }
+                }
+                
+                $user->expired_package_amount += $user->expired_amount;
+                
+                // Round the values
+                $user->expired_amount = round($user->expired_amount, 2);
+                $user->expired_package_amount = round($user->expired_package_amount, 2);
+                
+                $user->totalAmountSpent = $user->calculateTotalAmountSpent();
+            });
 
         // Calculate totalAmountSpent and totalFreePackages for each user
         $data->each(function ($data) {
