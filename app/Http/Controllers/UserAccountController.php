@@ -1312,6 +1312,10 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
                 $user->expired_amount = 0;
                 $user->expired_package_amount = 0;
                 $user->remaining_sessions_count = 0;
+
+                $user->totalAmountSpent = $user->orders()
+                ->where('order_status_id', 1)
+                ->sum('total_price');
                 
                 $expiredSessions = $user->sessions()
                     ->where('date', '<', $today)
@@ -1363,13 +1367,10 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
                 $user->expired_amount = round($user->expired_amount, 2);
                 $user->expired_package_amount = round($user->expired_package_amount, 2);
                 
-                $user->totalAmountSpent = $user->calculateTotalAmountSpent();
+                // $user->totalAmountSpent = $user->calculateTotalAmountSpent();
             });
 
-        // Calculate totalAmountSpent and totalFreePackages for each user
-        $data->each(function ($data) {
-            $data->totalAmountSpent = $data->calculateTotalAmountSpent();
-        });                          
+                           
         // Handle sorting by expired amounts if requested
 
 if (isset($shouldSortByExpiredAmount)) {
@@ -1381,6 +1382,10 @@ if (isset($shouldSortByExpiredPackageAmount)) {
     $sorted = $data->getCollection()->sortBy('expired_package_amount', SORT_REGULAR, $expiredPackageAmountSortDirection === 'DESC');
     $data->setCollection($sorted);
 }
+  // Calculate totalAmountSpent and totalFreePackages for each user
+//   $data->each(function ($data) {
+//     $data->totalAmountSpent = $data->calculateTotalAmountSpent();
+// });     
         return  $this->sendOk($data,'users fetched Successfully','304');                              
 
     }
