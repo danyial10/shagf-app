@@ -64,7 +64,7 @@ class User extends Authenticatable
 
     public function orders()
     {
-        return $this->hasMany('App\Order', 'user_id')->whereIn('order_status_id',[0,1]);
+        return $this->hasMany('App\Order', 'user_id')->where('order_status_id','>',0);
     }
     public function notifications()
     {
@@ -117,7 +117,7 @@ class User extends Authenticatable
     
     public function calculateTotalAmountSpent()
     {
-        return $this->orders->whereIn('order_status_id', [0,1])->sum('total_price');
+        return $this->orders->where('order_status_id', [1])->sum('total_price');
     }
     
     public function countPurchasedProduct($productId = 384)
