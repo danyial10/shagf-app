@@ -112,7 +112,7 @@ class User extends Authenticatable
 
     public function sessions()
     {
-        return $this->hasMany('App\ServiceProviderSlot', 'user_id')->where('status', '<>', 'cancelled');
+        return $this->hasMany('App\ServiceProviderSlot', 'user_id')->whereNotIn('status', ['free', 'cancelled']);
     }
     
     public function calculateTotalAmountSpent()
