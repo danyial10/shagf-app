@@ -395,67 +395,11 @@ class OrderController extends ApiBaseController
             ->where('service_provider_profiles.service_provider_id', $trainer_id)
             ->first();
 
-            if (!$trainer) {
-                return response()->json(['message' => 'Requested trainer not found or not eligible.'], 404);
-            }
-
-            $assignedZoneIds = Assignzone::where('service_provider_id', $trainer->service_provider_id)->pluck('zone_id')->toArray();
-            $allZones = Trainerzone::where('status', 'active')->get();
-
-            $shortestDistance = null;
-            $matchedZone = null;
-
-            foreach ($assignedZoneIds as $zoneId) {
-                $assignedZone = $allZones->firstWhere('id', $zoneId);
-                if ($assignedZone) {
-                    $distance = $this->getGoogleMapsDistance($assignedZone->latitude, $assignedZone->longitude, $userLat, $userLng);
-
-                    if ($distance !== null && ($shortestDistance === null || $distance < $shortestDistance)) {
-                        $shortestDistance = $distance;
-                        $matchedZone = $assignedZone;
-                    }
-                }
-            }
-
-            if (!$matchedZone) {
-                return response()->json(['message' => 'Trainer has no matching active zone.'], 404);
-            }
-
-            // Calculate scoring
-            $distance = $shortestDistance ?? 1000;
-            $maxDistance = $matchedZone->radius ?? 5;
-            $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
-
-            $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray();
-            $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
-            $goalPercentage = count($userGoals) > 0 ? ($matchedGoals / count($userGoals)) * 20 : 0;
-
-            $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
-
-            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)->count();
-            $usedSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
-                ->whereIn('status', ['scheduled', 'enroute', 'arrived'])->count();
-            $remainingCapacity = $totalSlots - $usedSlots;
-
-            $capacityPercentage = ($totalSlots > 0) ? ($remainingCapacity / $totalSlots) * 15 : 0;
-
-            $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
-
-            if ($remainingCapacity <= 0) {
-                return response()->json(['message' => 'Trainer has no remaining capacity.'], 400);
-            }
-
+            
             // Save to order
             $order = Order::find($orderId);
             if ($order) {
                 $order->service_provider_id = $trainer->service_provider_id;
-                $order->location_percentage = $locationPercentage;
-                $order->goal_percentage = $goalPercentage;
-                $order->age_percentage = $agePercentage;
-                $order->capacity_percentage = $capacityPercentage;
-                $order->remaining_capacity = $remainingCapacity;
-                $order->distance = $distance;
-                $order->zone_id = $matchedZone->id;
                 $order->save();
 
                 return response()->json([
