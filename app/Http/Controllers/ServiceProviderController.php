@@ -1633,5 +1633,16 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($data,'Trainer Zone view Fetched Successfully','200');
     }
 
+    public function gettrainer()
+    {
+        $data = User::select('id', 'email','status')->with(['serviceProviderProfile' => function($query) {
+                $query->select('service_provider_id', 'name');
+            }])
+            ->where('type', 7)
+            ->where('status','active')
+            ->get();
+
+        return $this->sendOk($data,'Trainer Fetched Successfully','200');
+    }
     
 }
