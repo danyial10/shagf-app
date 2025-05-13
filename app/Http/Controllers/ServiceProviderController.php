@@ -391,13 +391,11 @@ class ServiceProviderController extends ApiBaseController
             'nationality_id' => 'required',
             'image' => 'required',
             'gender' => 'required',
-            'longitude' => 'required',
-            'latitude' => 'required',
-            'radius' => 'required',
             'min_age' => 'required',
             'max_age' => 'required',
             'capacity' => 'integer|min:1|max:1000',
             'goals'   => 'required|array|min:1', // Validate goals as an optional array
+            'zone'   => 'required|array|min:1', // Validate goals as an optional array
         ]);
 
         if ($validator->fails()) {
@@ -428,10 +426,7 @@ class ServiceProviderController extends ApiBaseController
             'city_id' => $request->get('city_id'),
             'address' => $request->get('address'),
             'category' => $request->get('category'),
-            'latitude' => $request->get('latitude'),
-            'longitude' => $request->get('longitude'),
             'capacity' => $request->get('capacity'),
-            'radius' => $request->get('radius'),
             'min_age' => $request->get('min_age'),
             'max_age' => $request->get('max_age'),
             'allow_free_session' => "active",
@@ -969,13 +964,11 @@ class ServiceProviderController extends ApiBaseController
             'nationality_id' => 'required',
             'image' => 'required',
             'gender' => 'required',
-            'longitude' => 'required',
-            'radius' => 'required',
             'min_age' => 'required',
             'max_age' => 'required',
             'city_id' => 'nullable',
-            'latitude' => 'required',
             'goals' => 'required|array|min:1',
+            'zone' => 'required|array|min:1',
         ]);
 
         if ($validator->fails()) {
@@ -1022,10 +1015,7 @@ class ServiceProviderController extends ApiBaseController
             'city_id' => $request->get('city_id'),
             'address' => $request->get('address'),
             'category' => $request->get('category'),
-            'latitude' => $request->get('latitude'),
-            'longitude' => $request->get('longitude'),
             'capacity' => $request->get('capacity'),
-            'radius' => $request->get('radius'),
             'min_age' => $request->get('min_age'),
             'max_age' => $request->get('max_age'),
             'allow_free_session' => "active",
