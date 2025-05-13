@@ -260,8 +260,7 @@ class OrderController extends ApiBaseController
         $todayDate = Carbon::now()->subDays(7)->toDateString();
         $last30days = Carbon::now()->addDays(30)->toDateString();
 
-        if(empty($trainer_id)){
-           
+        if(empty($trainer_id) || ($trainer_id==-1)){
             $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
                 ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
                 ->select('service_provider_profiles.*')
