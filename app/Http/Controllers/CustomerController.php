@@ -816,18 +816,16 @@ class CustomerController extends ApiBaseController
 
         $end = !$notifications->hasMorePages(); // true if no more data
 
-    return $this->sendOK(
-        [
-            'data' => $notifications->items(),
-            'current_page' => $notifications->currentPage(),
-            'last_page' => $notifications->lastPage(),
-            'end' => $end
-        ],
-        'Notification fetched successfully',
-        '200'
-    );
-
-        // return  $this->sendOK($notifications,'Notification fetched successfully', '200');
+        return $this->sendOK(
+            [
+                'data' => $notifications->items(),
+                'current_page' => $notifications->currentPage(),
+                'last_page' => $notifications->lastPage(),
+                'end' => $end
+            ],
+            'Notification fetched successfully',
+            '200'
+        );
 
     }
 
