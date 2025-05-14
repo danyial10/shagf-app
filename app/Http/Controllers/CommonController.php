@@ -2798,8 +2798,9 @@ class CommonController extends ApiBaseController
         
         return $responseMessage;
     }
-    
-    return "Push notifications were not enabled for this message";
+
+        
+        return "Push notifications were not enabled for this message";
     }
 
     
