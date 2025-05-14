@@ -175,9 +175,10 @@ Route::prefix('customer')->group(function() {
         Route::post('set-language', 'CustomerController@setLanguage');
 
         Route::get('viewnotification','CustomerController@viewnotification');
-        Route::post('updateNotificationStatus/{id}','CustomerController@updateNotificationStatus');
-        Route::get('notificationdestroy/{id}','CustomerController@notificationdestroy');
+        Route::post('updateNotificationStatus','CustomerController@updateNotificationStatus');
+        Route::get('notificationdestroy','CustomerController@notificationdestroy');
         Route::get('singlenotificationview/{id}','CustomerController@singlenotificationview');
+        Route::get('newnotification','CustomerController@newnotification');
         
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
