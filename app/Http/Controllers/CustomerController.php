@@ -829,51 +829,68 @@ class CustomerController extends ApiBaseController
 
     }
 
-    public function updateNotificationStatus(Request $request,$id)
+    public function updateNotificationStatus(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
-        $notification = Notificationmessages::where('id', $request->id)
+        $ids = $request->input('id');
+        $markRead = $request->input('mark_read');
+
+        if (empty($ids)) {
+            return $this->sendNotOk('No notification IDs provided', '400');
+        }
+
+        $ids = is_array($ids) ? $ids : explode(',', $ids);
+
+        $notifications = Notificationmessages::whereIn('id', $ids)
             ->where('user_id', $user->id)
-            ->first();
+            ->get();
 
-        if (!$notification) {
-            return $this->sendError('Notification not found.', 404);
+        if ($notifications->isEmpty()) {
+            return $this->sendError('No matching notifications found.', 404);
         }
 
-        if($request->mark_read==true)
-        {
-            $notification->mark_read = $request->mark_read;
+        foreach ($notifications as $notification) {
+            $notification->mark_read = $markRead;
             $notification->save();
-
-            return $this->sendOK($notification, 'Notification read successfully.', 200); 
         }
-        else if($request->mark_read==false)
-        {
-            $notification->mark_read = $request->mark_read;
-            $notification->save();
 
-            return $this->sendOK($notification, 'Notification unread successfully.', 200); 
-        }
-        
+        $message = $markRead ? 'Notification(s) marked as read successfully.' : 'Notification(s) marked as unread successfully.';
+        return $this->sendOK($notifications, $message, 200);
     }
 
-    public function notificationdestroy($id)
+
+    public function notificationdestroy(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
-        $notification = Notificationmessages::where('id', $id)
-            ->where('user_id', $user->id)
-            ->first();
+        $ids = $request->input('id');
 
-        $deleted = $notification->delete();
+        if (empty($ids)) {
+            return $this->sendNotOk('No notification IDs provided', '400');
+        }
+
+        $ids = is_array($ids) ? $ids : explode(',', $ids);
+
+        $notifications = Notificationmessages::whereIn('id', $ids)
+            ->where('user_id', $user->id)
+            ->get();
+
+        if ($notifications->isEmpty()) {
+            return $this->sendNotOk('No matching notifications found', '404');
+        }
+
+        $deleted = Notificationmessages::whereIn('id', $notifications->pluck('id'))
+            ->delete();
+
         if ($deleted) {
-            return  $this->sendResponse('Notification deleted Successfully','200');
+            return $this->sendResponse('Notification(s) deleted successfully', '200');
         }
 
-       return  $this->sendNotOk('We Cannot Process Your Request','309');
-
+        return $this->sendNotOk('We cannot process your request', '309');
     }
+
+
 
     public function singlenotificationview($id)
     {
@@ -885,6 +902,29 @@ class CustomerController extends ApiBaseController
 
         return $this->sendOK($notification, 'Notification view successfully.', 200); 
 
+    }
+
+    public function newnotification()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $notifications = Notificationmessages::where('user_id', $user->id)
+                        ->whereDate('created_at', Carbon::today())
+                        ->orderBy('id', 'DESC')
+                        ->where('mark_read',0)
+                        ->paginate(10);
+
+        $end = !$notifications->hasMorePages(); // true if no more data
+
+        return $this->sendOK(
+            [
+                'data' => $notifications->items(),
+                'current_page' => $notifications->currentPage(),
+                'last_page' => $notifications->lastPage(),
+                'end' => $end
+            ],
+            'Notification fetched successfully',
+            '200'
+        );
     }
 
 
