@@ -837,7 +837,7 @@ class CustomerController extends ApiBaseController
         $markRead = $request->input('mark_read');
 
         if (empty($ids)) {
-            return $this->sendNotOk('No notification IDs provided', '400');
+            return $this->sendNotOk('No notification IDs provided', 400);
         }
 
         $ids = is_array($ids) ? $ids : explode(',', $ids);
@@ -850,14 +850,33 @@ class CustomerController extends ApiBaseController
             return $this->sendError('No matching notifications found.', 404);
         }
 
+        $updated = [];
+        $alreadyStatus = [];
+
         foreach ($notifications as $notification) {
-            $notification->mark_read = $markRead;
-            $notification->save();
+            if ($notification->mark_read == $markRead) {
+                $alreadyStatus[] = $notification->id;
+            } else {
+                $notification->mark_read = $markRead;
+                $notification->save();
+                $updated[] = $notification->id;
+            }
         }
 
-        $message = $markRead ? 'Notification(s) marked as read successfully.' : 'Notification(s) marked as unread successfully.';
-        return $this->sendOK($notifications, $message, 200);
+        $messageParts = [];
+        if (!empty($updated)) {
+            $messageParts[] = 'Notification(s) marked as ' . ($markRead ? 'read' : 'unread') . ' successfully: ' . implode(', ', $updated) . '.';
+        }
+
+        if (!empty($alreadyStatus)) {
+            $messageParts[] = 'Notification(s) already ' . ($markRead ? 'read' : 'unread');
+        }
+
+        $finalMessage = implode(' ', $messageParts);
+
+        return $this->sendOK(['updated' => $updated, 'already' => $alreadyStatus], $finalMessage, 200);
     }
+
 
 
     public function notificationdestroy(Request $request)
