@@ -809,8 +809,12 @@ class CustomerController extends ApiBaseController
     public function viewnotification()
     {
         $user = JWTAuth::parseToken()->toUser();
-        $notification = Notificationmessages::where('user_id',$user->id)->orderBy('id','DESC')->get();
-        return  $this->sendOK($notification,'Notification fetched successfully', '200');
+        $notifications = Notificationmessages::where('user_id', $user->id)
+                        ->whereDate('created_at', Carbon::today())
+                        ->orderBy('id', 'DESC')
+                        ->paginate(10);
+
+        return  $this->sendOK($notifications,'Notification fetched successfully', '200');
 
     }
 
