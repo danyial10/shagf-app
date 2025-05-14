@@ -835,14 +835,14 @@ class CustomerController extends ApiBaseController
             $notification->mark_read = $request->mark_read;
             $notification->save();
 
-            return $this->sendOK([], 'Notification read successfully.', 200); 
+            return $this->sendOK($notification, 'Notification read successfully.', 200); 
         }
         else if($request->mark_read==false)
         {
             $notification->mark_read = $request->mark_read;
             $notification->save();
 
-            return $this->sendOK([], 'Notification unread successfully.', 200); 
+            return $this->sendOK($notification, 'Notification unread successfully.', 200); 
         }
         
     }
