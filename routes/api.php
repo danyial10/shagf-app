@@ -176,7 +176,7 @@ Route::prefix('customer')->group(function() {
 
         Route::get('viewnotification','CustomerController@viewnotification');
         Route::post('updateNotificationStatus','CustomerController@updateNotificationStatus');
-        Route::get('notificationdestroy','CustomerController@notificationdestroy');
+        Route::post('notificationdestroy','CustomerController@notificationdestroy');
         Route::get('singlenotificationview/{id}','CustomerController@singlenotificationview');
         Route::get('newnotification','CustomerController@newnotification');
         
