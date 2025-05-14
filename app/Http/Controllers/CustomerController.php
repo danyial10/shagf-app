@@ -865,7 +865,7 @@ class CustomerController extends ApiBaseController
 
         $messageParts = [];
         if (!empty($updated)) {
-            $messageParts[] = 'Notification(s) marked as ' . ($markRead ? 'read' : 'unread') . ' successfully: ' . implode(', ', $updated) . '.';
+            $messageParts[] = 'Notification(s) marked as ' . ($markRead ? 'read' : 'unread') . ' successfully: ' ;
         }
 
         if (!empty($alreadyStatus)) {
