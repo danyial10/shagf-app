@@ -2382,8 +2382,6 @@ class ServiceProviderSlotController extends ApiBaseController
        
         
        
-=======
->>>>>>> 068114989e0ab5c761d0863aec7e414310425296
         // $sql = $query->toSql();
         // $bindings = $query->getBindings();
         // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
