@@ -68,7 +68,7 @@ class AdminController extends ApiBaseController
      */
 
 
-    public function adminLogin(Request $request){
+    public function adminLogin1(Request $request){
 		$validator = Validator::make($request->all(), [
             'mobileno' => 'required',
             'password'  => 'required',
@@ -116,6 +116,53 @@ class AdminController extends ApiBaseController
             'user' => $user,
             'user_type' => $usertype,
         ],
+
+	]);
+	}
+
+	public function adminLogin(Request $request){
+		$validator = Validator::make($request->all(), [
+            'mobileno' => 'required',
+            'password'  => 'required',
+
+         ]);
+			$mobileno= $request->mobileno;
+			$password = $request->password;
+
+
+         if($validator->fails())
+         {
+
+             return  $this->sendError('Validation Failed',$validator->messages());
+
+		 }
+		 $user = User::where('mobileno', $mobileno)->where('password',$password)->first();
+
+
+		 if(!$user){
+			return  $this->sendNotOk('Invalid Credintials','309');
+		 }
+		 if($user->type == '0'){
+			return  $this->sendNotOk('Invalid Credintials','307');
+		 }
+		 if($user->status == 'inactive'){
+			return  $this->sendNotOk('You can login after approving the credintials','305');
+		 }
+
+
+		try {
+		    $token = JWTAuth::fromUser($user);
+		} catch (JWTAuthException $e) {
+		    return $this->sendNotOk('Failed to create a token', '303');
+		}
+		
+		return response()->json([
+
+			'status' => 'ok',
+			'statuscode'    => '402',
+			'message' => 'user logged in successfully',
+			'token' => $token,
+			'data'    => $user,
 
 	]);
 	}
