@@ -5619,7 +5619,7 @@ class ServiceProviderSlotController extends ApiBaseController
             ], 401);
         }
 
-        // Check if a record with the given user_id exists
+       
         $existingLocation = UserLocation::where('user_id', $user->id)->first();
 
         if ($existingLocation) {
