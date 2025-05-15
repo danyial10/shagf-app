@@ -1311,7 +1311,7 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
         $data = $query
             ->orderBy('id', 'DESC')
             ->paginate(20);
-<<<<<<< HEAD
+
 
             $data->each(function ($user) {
                 $today = now()->format('Y-m-d');
@@ -1395,13 +1395,13 @@ if (isset($shouldSortByExpiredPackageAmount)) {
 //     $data->totalAmountSpent = $data->calculateTotalAmountSpent();
 // });     
         return  $this->sendOk($data,'users fetched Successfully','304');                              
-=======
+
       
         $data->each(function ($data) {
             $data->totalAmountSpent = $data->calculateTotalAmountSpent();
         });
         return  $this->sendOk($data,'users fetched Successfully','304');  
->>>>>>> 068114989e0ab5c761d0863aec7e414310425296
+
 
     }
 
