@@ -2629,7 +2629,9 @@ class CommonController extends ApiBaseController
         
         return true;
     }
-    public function SendPromotionalNotification($data) {
+
+    public function SendPromotionalNotification($data) 
+    {
         Log::info('SendPromotionalNotification', [$data]);
 
         $smsProvider = $data['customer']['countrycode']['sms_provider'];
@@ -2675,129 +2677,138 @@ class CommonController extends ApiBaseController
             }
         }
         
-     if ($data['email'] === 'active' && isset($data['customer']['email'])) {
-        try {
-            $mail_sent = Mail::send(new SendTransactionMail($params));
-            Log::info("mail sent", [$mail_sent]);
-        } catch (\Exception $e) {
-            Log::info("mail sent error", [$e->getMessage()]);
+        if ($data['email'] === 'active' && isset($data['customer']['email'])) {
+            try {
+                $mail_sent = Mail::send(new SendTransactionMail($params));
+                Log::info("mail sent", [$mail_sent]);
+            } catch (\Exception $e) {
+                Log::info("mail sent error", [$e->getMessage()]);
+            }
         }
-    }
 
 
        
-       // if ($data['push'] === 'active' && isset($data['customer_tokens'][1])){
-           
-           
-       //      $fcmTokens = $data['customer_tokens'][1];
+           // if ($data['push'] === 'active' && isset($data['customer_tokens'][1])){
+               
+               
+           //      $fcmTokens = $data['customer_tokens'][1];
 
-       //      $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));;
-       //      $notification = Notification::create($data['subject'], $data['message']);
-       //      $messaging = $firebase->createMessaging();
+           //      $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));;
+           //      $notification = Notification::create($data['subject'], $data['message']);
+           //      $messaging = $firebase->createMessaging();
 
-       //     $message =  CloudMessage::withTarget('token', $fcmTokens)
-       //      ->withNotification($notification);
+           //     $message =  CloudMessage::withTarget('token', $fcmTokens)
+           //      ->withNotification($notification);
 
-       //      $messaging->send($message);
+           //      $messaging->send($message);
 
-       //  }
+           //  }
 
-       if ($data['push'] === 'active') {
-        // Firebase setup
-        $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
-        $notification = Notification::create($data['subject'], $data['message']);
-        $messaging = $firebase->createMessaging();
+        if ($data['push'] === 'active') {
+            // Firebase setup
+            $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
+            $notification = Notification::create($data['subject'], $data['message']);
+            $messaging = $firebase->createMessaging();
     
-        $results = [
-            'android' => ['sent' => false, 'message' => 'No Android token provided'],
-            'ios' => ['sent' => false, 'message' => 'No iOS token provided']
-        ];
+            $results = [
+                'android' => ['sent' => false, 'message' => 'No Android token provided'],
+                'ios' => ['sent' => false, 'message' => 'No iOS token provided']
+            ];
     
-        // Fetch the Android token (first token in the array)
-        $androidToken = null;
-        if (!empty($data['customer_tokens'][0])) {
-            // Get the Android token from the database
-            $androidToken = DB::table('device_tokens')
-                ->where('user_id', $data['customer']['id'])
-                ->where('device', 'android')
-                ->where('token', $data['customer_tokens'][0])
-                ->value('token');
-        }
-    
-        // Fetch the iOS token (second token in the array)
-        $iosToken = null;
-        if (!empty($data['customer_tokens'][1])) {
-            // Get the iOS token from the database
-            $iosToken = DB::table('device_tokens')
-                ->where('user_id', $data['customer']['id'])
-                ->where('device', 'ios')
-                ->where('token', $data['customer_tokens'][1])
-                ->value('token');
-        }
-    
-        // Send notification to Android device
-        if ($androidToken) {
-            try {
-                $message = CloudMessage::withTarget('token', $androidToken)
-                    ->withNotification($notification);
-                
-                $messaging->send($message);
-                $results['android'] = [
-                    'sent' => true,
-                    'message' => 'Android notification sent successfully'
-                ];
-                logger('Successfully sent notification to Android device', ['token' => $androidToken]);
-            } catch (\Kreait\Firebase\Exception\Messaging\NotFound $e) {
-                $results['android'] = [
-                    'sent' => false,
-                    'message' => 'Android token not found or invalid'
-                ];
-                logger('Android token not found or invalid', ['token' => $androidToken, 'error' => $e->getMessage()]);
-                DB::table('device_tokens')->where('token', $androidToken)->delete();
-            } catch (\Exception $e) {
-                $results['android'] = [
-                    'sent' => false,
-                    'message' => 'Failed to send Android notification: ' . $e->getMessage()
-                ];
-                logger('Error sending to Android device', ['token' => $androidToken, 'error' => $e->getMessage()]);
+            // Fetch the Android token (first token in the array)
+            $androidToken = null;
+            if (!empty($data['customer_tokens'][0])) {
+                // Get the Android token from the database
+                $androidToken = DB::table('device_tokens')
+                    ->where('user_id', $data['customer']['id'])
+                    ->where('device', 'android')
+                    ->where('token', $data['customer_tokens'][0])
+                    ->value('token');
             }
-        }
     
-        // Send notification to iOS device
-        if ($iosToken) {
-            try {
-                $message = CloudMessage::withTarget('token', $iosToken)
-                    ->withNotification($notification);
-                
-                $messaging->send($message);
-                $results['ios'] = [
-                    'sent' => true,
-                    'message' => 'iOS notification sent successfully'
-                ];
-                logger('Successfully sent notification to iOS device', ['token' => $iosToken]);
-            } catch (\Kreait\Firebase\Exception\Messaging\NotFound $e) {
-                $results['ios'] = [
-                    'sent' => false,
-                    'message' => 'iOS token not found or invalid'
-                ];
-                logger('iOS token not found or invalid', ['token' => $iosToken, 'error' => $e->getMessage()]);
-                DB::table('device_tokens')->where('token', $iosToken)->delete();
-            } catch (\Exception $e) {
-                $results['ios'] = [
-                    'sent' => false,
-                    'message' => 'Failed to send iOS notification: ' . $e->getMessage()
-                ];
-                logger('Error sending to iOS device', ['token' => $iosToken, 'error' => $e->getMessage()]);
+            // Fetch the iOS token (second token in the array)
+            $iosToken = null;
+            if (!empty($data['customer_tokens'][1])) {
+                // Get the iOS token from the database
+                $iosToken = DB::table('device_tokens')
+                    ->where('user_id', $data['customer']['id'])
+                    ->where('device', 'ios')
+                    ->where('token', $data['customer_tokens'][1])
+                    ->value('token');
             }
-        }
     
-        // Generate a summary message
-        $responseMessage = "Notification Status:\n";
-        $responseMessage .= "- Android: " . $results['android']['message'] . "\n";
-        $responseMessage .= "- iOS: " . $results['ios']['message'];
+            // Send notification to Android device
+            if ($androidToken) {
+                try {
+                    $message = CloudMessage::withTarget('token', $androidToken)
+                        ->withNotification($notification);
+                    
+                    $messaging->send($message);
+                    $results['android'] = [
+                        'sent' => true,
+                        'message' => 'Android notification sent successfully'
+                    ];
+                    logger('Successfully sent notification to Android device', ['token' => $androidToken]);
+                } catch (\Kreait\Firebase\Exception\Messaging\NotFound $e) {
+                    $results['android'] = [
+                        'sent' => false,
+                        'message' => 'Android token not found or invalid'
+                    ];
+                    logger('Android token not found or invalid', ['token' => $androidToken, 'error' => $e->getMessage()]);
+                    DB::table('device_tokens')->where('token', $androidToken)->delete();
+                } catch (\Exception $e) {
+                    $results['android'] = [
+                        'sent' => false,
+                        'message' => 'Failed to send Android notification: ' . $e->getMessage()
+                    ];
+                    logger('Error sending to Android device', ['token' => $androidToken, 'error' => $e->getMessage()]);
+                }
+            }
+    
+            // Send notification to iOS device
+            if ($iosToken) {
+                try {
+                    $message = CloudMessage::withTarget('token', $iosToken)
+                        ->withNotification($notification);
+                    
+                    $messaging->send($message);
+                    $results['ios'] = [
+                        'sent' => true,
+                        'message' => 'iOS notification sent successfully'
+                    ];
+                    logger('Successfully sent notification to iOS device', ['token' => $iosToken]);
+                } catch (\Kreait\Firebase\Exception\Messaging\NotFound $e) {
+                    $results['ios'] = [
+                        'sent' => false,
+                        'message' => 'iOS token not found or invalid'
+                    ];
+                    logger('iOS token not found or invalid', ['token' => $iosToken, 'error' => $e->getMessage()]);
+                    DB::table('device_tokens')->where('token', $iosToken)->delete();
+                } catch (\Exception $e) {
+                    $results['ios'] = [
+                        'sent' => false,
+                        'message' => 'Failed to send iOS notification: ' . $e->getMessage()
+                    ];
+                    logger('Error sending to iOS device', ['token' => $iosToken, 'error' => $e->getMessage()]);
+                }
+            }
+    
+            // Generate a summary message
+            $responseMessage = "Notification Status:\n";
+            $responseMessage .= "- Android: " . $results['android']['message'] . "\n";
+            $responseMessage .= "- iOS: " . $results['ios']['message'];
+
+            DB::table('notification_message')->insert([
+                'user_id' => $data['customer']['id'],
+                'title' => $params['subject'],
+                'message' => $params['message'],
+                'mark_read' => false,
+            ]);
+            
+            return $responseMessage;
+
         
-        return $responseMessage;
-    }
+        }
 
         
         return "Push notifications were not enabled for this message";
