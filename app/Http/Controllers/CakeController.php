@@ -1561,342 +1561,187 @@ class CakeController extends ApiBaseController
     }
 
     public function editProductPackage(Request $request)
-    {       //   Log::Debug( "update",$request->all());
+{
+    $messages = [
+        'product_items.min' => 'The Qty and Price Field is required.',
+        'product_items.required' => 'Please add at least one Item.',
+        'product_items.*.qty.required' => 'The Price Field is required.',
+        'image.required' => 'Please upload an Image',
+        'category_id.required' => 'The Food Category Field is required.',
+        'available_days.required' => 'Please select available Weekdays',
+        'product_addons.required_if' => 'Please select at least one product option',
+    ];
 
-        // return $request->all();
-        $messages = [
-            // 'cake_attributes.required' => 'The Qty and Price Field is required.',
-            'product_items.min' => 'The Qty and Price Field is required.',
-            'product_items.required' => 'Please add atleast one Item.',
+    $validator = Validator::make($request->all(), [
+        'title' => 'required|max:255|string',
+        'title_ar' => 'required|max:255|string',
+        'slug' => 'required|max:255|string',
+        'type' => 'required',
+        'image' => ['required', 'regex:/\.(jpg|jpeg|png|gif)(?:[\?\#].*)?$/i'],
+        'description' => 'required',
+        'description_ar' => 'required',
+        'is_popular' => 'required|in:yes,no',
+        'status' => 'required|in:active,inactive',
+        'product_addons.*.price' => 'required',
+        'product_items.*.qty' => 'required',
+        'available_days' => 'required',
+        'sessions' => 'required',
+        'validity_days' => 'required',
+        'buddies' => 'required',
+        'product_addons' => 'required_if:type,==,Single',
+    ], $messages);
 
-            'product_items.*.qty.required' => 'The  Price Field is required.',
-            //  'product_items.*.item.required' => 'Select a Item.',
-            'image.required' => 'Please upload an Image',
-            'category_id.required' => 'The  Food Category Field is required.',
-            'available_days.required' => 'Please select available Weekdays',
-            'product_addons.required_if' => 'Please select atleast one product option',
-            //'categories.required_if' => 'Please select atleast one Category',
+    if ($validator->fails()) {
+        return $this->sendError('Validation Failed', $validator->messages());
+    }
 
-        ];
-        $validator = Validator::make($request->all(), [
+    $slugexist = Cake::where('slug', $request->slug)
+        ->where('id', '!=', $request->cake_id)
+        ->count();
 
-            'title' => 'required|max:255|string',
-            'title_ar' => 'required|max:255|string',
-            'slug' => 'required|max:255|string',
-            'type' => 'required',
-            'image' => ['required', 'regex:/\.(jpg|jpeg|png|gif)(?:[\?\#].*)?$/i'],
-            'description' => 'required',
-            'description_ar' => 'required',
-            'is_popular' => 'required|in:yes,no',
-            'status' => 'required|in:active,inactive',
-            // 'price'        => 'required',
+    if ($slugexist > 0) {
+        return $this->sendNotOk('Slug Already exist', '308');
+    }
 
-            //  'code'        => 'required',
-            //  'category_id' => 'required|integer',
-            //'product_items' => 'required|min:1',
-            //    'product_addons.*.id'                 => 'required|numeric',
-            'product_addons.*.price' => 'required',
-            //   'product_items.*.item'                 => 'required',
-            'product_items.*.qty' => 'required',
-            'available_days' => 'required',
-            'sessions' => 'required',
-            'validity_days' => 'required',
-            'buddies' => 'required',
-            "product_addons" => "required_if:type,==,Single",
-            //'categories' => 'required_if:category_deleted,==,yes',
-        ], $messages);
+    $loginuser = JWTAuth::parseToken()->authenticate();
+    $usertype = UserType::where('id', $loginuser->type)->first();
+    $name = $usertype->name;
+    $permission = Userpermission::where('user_type', $name)->first();
 
-        if ($validator->fails()) {
-            return $this->sendError('Validation Failed', $validator->messages());
-        }
+    $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
 
-        $slugexist= Cake::select('id')->where('slug','=',$request->slug)->where('id','!=',$request->cake_id)->count();
-        if($slugexist>0)
-        {
-          return  $this->sendNotOk('Slug Already exist', '308');
-        }
-        
-        $loginuser = JWTAuth::parseToken()->authenticate();
+    if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+        return $this->sendResponse('Unauthorized user', '301');
+    }
 
-        $usertype = UserType::where('id',$loginuser->type)->first();
-        
-        $name = $usertype->name;
+    $country_code_id = $request->country_code_id ? $request->country_code_id : 0;
 
-        // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+    $package = Cake::find($request->cake_id);
+    $package->title = $request->title;
+    $package->title_ar = $request->title_ar;
+    $package->type = $request->type;
+    $package->code = $request->code;
+    $package->image = $request->image;
+    $package->description = $request->description;
+    $package->description_ar = htmlspecialchars($request->description_ar, ENT_QUOTES, 'UTF-8');
+    $package->status = $request->status;
+    $package->slug = $request->slug;
+    $package->brand_id = $request->brand_id;
+    $package->available_from = $request->available_from;
+    $package->available_to = $request->available_to;
+    $package->from_time = $request->opening_time;
+    $package->to_time = $request->closing_time;
+    $package->from_time_section = $request->opening_time_section;
+    $package->to_time_section = $request->closing_time_section;
+    $package->is_popular = $request->is_popular;
+    $package->price = $request->price;
+    $package->country_code_id = $country_code_id;
+    $package->global_menu = $request->global_menu;
+    $package->sessions = $request->sessions;
+    $package->validity_days = $request->validity_days;
+    $package->buddies = $request->buddies;
+    $package->weight = $request->weight ? $request->weight : 0;
+    $package->gender = $request->gender ? $request->gender : 'male';
 
-  
-       if ($permission) {
-            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
-        } else {
-            $permissionsArray = [];
+    $packageSaved = $package->save();
+    if ($packageSaved && isset($request->available_days)) {
+        $package->available()->sync($request->available_days);
+    }
 
-        $package = Cake::find($request->cake_id);
-        $package->title = $request->title;
-        $package->title_ar = $request->title_ar;
-        $package->type = $request->type;
-        $package->code = $request->code;
-        // if ($request->has('image'))  {
-        //     $file = $request->file('image');
-        //     $fileName = time() . '.' . $file->getClientOriginalExtension();
-        //     $request->file('image')->storeAs("public/images/cakes/", $fileName);
-        //     $package->image = "images/cakes/$fileName";
-        // }
-        $package->image = $request->image;
-        $package->description = $request->description;
-        $package->description_ar = htmlspecialchars($request->description_ar, ENT_QUOTES, 'UTF-8');
-        $package->status = $request->status;
-        $package->slug = $request->slug;
-        $package->brand_id = $request->brand_id;
-        $package->available_from = $request->available_from;
-        $package->available_to = $request->available_to;
-        $package->from_time = $request->opening_time;
-        $package->to_time = $request->closing_time;
-        $package->from_time_section = $request->opening_time_section;
-        $package->to_time_section = $request->closing_time_section;
-        $package->is_popular = $request->is_popular;
-        $package->price = $request->price;
-        $package->country_code_id = $country_code_id;
-        $package->global_menu = $request->global_menu;
-        $package->sessions = $request->sessions;
-        $package->validity_days = $request->validity_days;
-        $package->buddies = $request->buddies;
-        $package->weight = $request->weight ? $request->weight : 0;
-        $package->gender = $request->gender ? $request->gender : 'male';
-        //  $package->cake_category_id = $request->category_id;
-        $packageSaved = $package->save();
-        if ($packageSaved) {
-            if (isset($request->available_days)) {
-                $package->available()->sync($request->available_days);
-            }
-        }
-        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
-        }
-            $country_code_id = $request->country_code_id ? $request->country_code_id : 0;
-
-            $package = Cake::find($request->cake_id);
-            $package->title = $request->title;
-            $package->title_ar = $request->title_ar;
-            $package->type = $request->type;
-            $package->code = $request->code;
-            // if ($request->has('image'))  {
-            //     $file = $request->file('image');
-            //     $fileName = time() . '.' . $file->getClientOriginalExtension();
-            //     $request->file('image')->storeAs("public/images/cakes/", $fileName);
-            //     $package->image = "images/cakes/$fileName";
-            // }
-            $package->image = $request->image;
-            $package->description = $request->description;
-            $package->description_ar = $request->description_ar;
-            $package->status = $request->status;
-            $package->slug = $request->slug;
-            $package->brand_id = $request->brand_id;
-            $package->available_from = $request->available_from;
-            $package->available_to = $request->available_to;
-            $package->from_time = $request->opening_time;
-            $package->to_time = $request->closing_time;
-            $package->from_time_section = $request->opening_time_section;
-            $package->to_time_section = $request->closing_time_section;
-            $package->is_popular = $request->is_popular;
-            $package->price = $request->price;
-            $package->country_code_id = $country_code_id;
-            $package->global_menu = $request->global_menu;
-            $package->sessions = $request->sessions;
-            $package->validity_days = $request->validity_days;
-            $package->buddies = $request->buddies;
-            $package->weight = $request->weight ? $request->weight : 0;
-            $package->gender = $request->gender ? $request->gender : 'male';
-            //  $package->cake_category_id = $request->category_id;
-            $packageSaved = $package->save();
-            if ($packageSaved) {
-                if (isset($request->available_days)) {
-                    $package->available()->sync($request->available_days);
+    if ($packageSaved) {
+        // Product Items
+        if ($request->product_items) {
+            foreach ($request->product_items as $product_item) {
+                if (isset($product_item['id'])) {
+                    $productItem = ProductItem::find($product_item['id']);
+                } else {
+                    $productItem = new ProductItem;
                 }
-            }
-
-            if ($packageSaved) {
+                $productItem->item_id = $product_item['item_details']['id'];
+                $productItem->qty = $product_item['qty'];
 
                 if ($request->type == "Single") {
-
-                    if ($request->product_items) {
-
-                        foreach ($request->product_items as $product_item) {
-
-                            if (isset($product_item['id'])) {
-                                $productItem = ProductItem::find($product_item['id']);
-                                $productItem->item_id = $product_item['item_details']['id'];
-                                $productItem->qty = $product_item['qty'];
-                                $commonItem = CommonItem::find($product_item['item_details']['id']);
-                                $commonItem->title = $request->title;
-                                if ($package->image) {
-                                    $commonItem->image = $package->image;
-                                }
-                                $commonItem->save();
-                            } else {
-                                // $productItem = new ProductItem;
-                                // $productItem->item_id = $product_item['item_details']['id'];
-                                // //return $productItem->item_id;
-                                // $productItem->qty = $product_item['qty'];
-                            }
-
-                            $savedProductItem = $package->item_list()->save($productItem);
-
-                            // if ($savedProductItem) {
-
-                            //     if (isset($product_item['item_attributes'])) {
-
-                            //         foreach ($product_item['item_attributes'] as $attribute) {
-                            //             if (isset($attribute['id'])) {
-                            //                 $productAttribute = ProductItemAttribute::find($attribute['id']);
-                            //                 $productAttribute->common_attribute_id = $attribute['attribute_details']['id'];
-                            //             } else {
-                            //                 $productAttribute = new ProductItemAttribute;
-                            //                 $productAttribute->common_attribute_id = $attribute['attribute_details']['id'];
-                            //             }
-
-                            //             $savedProductAttribute = $savedProductItem->item_attributes()->save($productAttribute);
-
-                            //             foreach ($attribute['attribute_values'] as $attribute_value) {
-                            //                 if (isset($attribute_value['id'])) {
-                            //                     $attributeValue = ProductItemAttributeValue::find($attribute_value['id']);
-                            //                     $attributeValue->common_value_id = $attribute_value['attribute_value_details']['id'];
-                            //                 } else {
-                            //                     $attributeValue = new ProductItemAttributeValue;
-                            //                     $attributeValue->common_value_id = $attribute_value['attribute_value_details']['id'];
-                            //                     $attributeValue->price = $attribute_value['price'];
-                            //                 }
-
-                            //                 $savedAttributeValue = $savedProductAttribute->attribute_values()->save($attributeValue);
-                            //             }
-                            //         }
-                            //     }
-                            // }
-                        }
+                    $commonItem = CommonItem::find($product_item['item_details']['id']);
+                    $commonItem->title = $request->title;
+                    if ($package->image) {
+                        $commonItem->image = $package->image;
                     }
-                } else {
-                    if ($request->product_items) {
-
-                        foreach ($request->product_items as $product_item) {
-
-                            if (isset($product_item['id'])) {
-                                $productItem = ProductItem::find($product_item['id']);
-                                $productItem->item_id = $product_item['item_details']['id'];
-                                $productItem->qty = $product_item['qty'];
-                            } else {
-                                $productItem = new ProductItem;
-                                $productItem->item_id = $product_item['item_details']['id'];
-                                //return $productItem->item_id;
-                                $productItem->qty = $product_item['qty'];
-                            }
-
-                            $savedProductItem = $package->item_list()->save($productItem);
-
-                            if ($savedProductItem) {
-
-                                if (isset($product_item['item_attributes'])) {
-
-                                    foreach ($product_item['item_attributes'] as $attribute) {
-                                        if (isset($attribute['id'])) {
-                                            $productAttribute = ProductItemAttribute::find($attribute['id']);
-                                            $productAttribute->common_attribute_id = $attribute['attribute_details']['id'];
-                                        } else {
-                                            $productAttribute = new ProductItemAttribute;
-                                            $productAttribute->common_attribute_id = $attribute['attribute_details']['id'];
-                                        }
-
-                                        $savedProductAttribute = $savedProductItem->item_attributes()->save($productAttribute);
-
-                                        foreach ($attribute['attribute_values'] as $attribute_value) {
-                                            if (isset($attribute_value['id'])) {
-                                                $attributeValue = ProductItemAttributeValue::find($attribute_value['id']);
-                                                $attributeValue->common_value_id = $attribute_value['attribute_value_details']['id'];
-                                            } else {
-                                                $attributeValue = new ProductItemAttributeValue;
-                                                $attributeValue->common_value_id = $attribute_value['attribute_value_details']['id'];
-                                                $attributeValue->price = $attribute_value['price'];
-                                            }
-
-                                            $savedAttributeValue = $savedProductAttribute->attribute_values()->save($attributeValue);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    $commonItem->save();
                 }
 
-                //delete Products Options
+                $savedProductItem = $package->item_list()->save($productItem);
 
-                if ($request->deleted_addon) {
-                    ProductAddon::destroy($request->deleted_addon);
-                }
-
-                if ($request->product_addons) {
-                    foreach ($request->product_addons as $addon) {
-
-                        if (isset($addon['id'])) {
-                            $productAddon = ProductAddon::find($addon['id']);
-
-                            $productAddon->common_addon_id = $addon['addon_details']['id'];
-                            $productAddon->price = $addon['price'];
-                            $productAddon->code = $addon['code'];
-                            $productAddon->mrp = $addon['mrp'];
-                            $productAddon->points = $addon['points'];
-                            //  return $productAddon;
+                if (isset($product_item['item_attributes'])) {
+                    foreach ($product_item['item_attributes'] as $attribute) {
+                        if (isset($attribute['id'])) {
+                            $productAttribute = ProductItemAttribute::find($attribute['id']);
                         } else {
-
-                            if (isset($addon['addon_details']['id'])) {
-                                $productAddon = new ProductAddon;
-                                $productAddon->common_addon_id = $addon['addon_details']['id'];
-                                $productAddon->price = $addon['price'];
-                                $productAddon->code = $addon['code'];
-                                $productAddon->mrp = $addon['mrp'];
-                                $productAddon->points = $addon['points'];
-                            } else {
-                                $commonAddon = new CommonAddon;
-                                $commonAddon->title = $addon['title'];
-                                $commonAddon->country_code_id = $country_code_id;
-                                $commonAddon->status = 'active';
-                                if ($commonAddon->save()) {
-                                   
-                                    $productAddon = new ProductAddon;
-                                    $productAddon->common_addon_id = $commonAddon->id;
-                                    $productAddon->price = $addon['price'];
-                                    $productAddon->code = $addon['code'];
-                                    $productAddon->mrp = $addon['mrp'];
-                                    $productAddon->points = $addon['points'];
-                                }
-                            }
+                            $productAttribute = new ProductItemAttribute;
                         }
+                        $productAttribute->common_attribute_id = $attribute['attribute_details']['id'];
+                        $savedProductAttribute = $savedProductItem->item_attributes()->save($productAttribute);
 
-                        $addonSaved = $package->addons()->save($productAddon);
+                        foreach ($attribute['attribute_values'] as $attribute_value) {
+                            if (isset($attribute_value['id'])) {
+                                $attributeValue = ProductItemAttributeValue::find($attribute_value['id']);
+                            } else {
+                                $attributeValue = new ProductItemAttributeValue;
+                            }
+                            $attributeValue->common_value_id = $attribute_value['attribute_value_details']['id'];
+                            if (!isset($attribute_value['id'])) {
+                                $attributeValue->price = $attribute_value['price'];
+                            }
+                            $savedProductAttribute->attribute_values()->save($attributeValue);
+                        }
                     }
                 }
-                
-                if (isset($request->category_id)) {
-                    $categories[] = $request->category_id;
-                    $package->categories()->sync($categories);
-                }
-
-                /*if ($request->category_deleted == true) {
-                    foreach ($request->deleted_categories as $deleted) {
-                        $package->categories()->detach($deleted['id']);
-                    }
-                    if ($request->categories) {
-                        $package->categories()->attach($request->categories);
-                    }
-                } else {
-                    if ($request->categories) {
-                        $package->categories()->attach($request->categories);
-                    }
-                }*/
-                return $this->sendOk($package, 'Pacakge Updated Successfully', '304');
             }
+        }
 
-            return $this->sendNotOk('We Cannot Process Your Request', '308');
-        
+        // Deleted Addons
+        if ($request->deleted_addon) {
+            ProductAddon::destroy($request->deleted_addon);
+        }
+
+        // Addons
+        if ($request->product_addons) {
+            foreach ($request->product_addons as $addon) {
+                if (isset($addon['id'])) {
+                    $productAddon = ProductAddon::find($addon['id']);
+                } elseif (isset($addon['addon_details']['id'])) {
+                    $productAddon = new ProductAddon;
+                } else {
+                    $commonAddon = new CommonAddon;
+                    $commonAddon->title = $addon['title'];
+                    $commonAddon->country_code_id = $country_code_id;
+                    $commonAddon->status = 'active';
+                    $commonAddon->save();
+                    $productAddon = new ProductAddon;
+                    $productAddon->common_addon_id = $commonAddon->id;
+                }
+
+                $productAddon->common_addon_id = $addon['addon_details']['id'] ?? $productAddon->common_addon_id;
+                $productAddon->price = $addon['price'];
+                $productAddon->code = $addon['code'];
+                $productAddon->mrp = $addon['mrp'];
+                $productAddon->points = $addon['points'];
+
+                $package->addons()->save($productAddon);
+            }
+        }
+
+        // Categories
+        if (isset($request->category_id)) {
+            $categories[] = $request->category_id;
+            $package->categories()->sync($categories);
+        }
+
+        return $this->sendOk($package, 'Package Updated Successfully', '304');
     }
+
+    return $this->sendNotOk('We Cannot Process Your Request', '308');
+}
+
 
     public function uploadCsv2(Request $request)
     {
