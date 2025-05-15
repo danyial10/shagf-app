@@ -714,7 +714,19 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('deviceInfo/{id}', 'DeviceInformationController@deviceInfo');
     Route::get('userView/{id}', 'UserAccountController@userView');
+    Route::get('Viewuserrole', 'UserAccountController@Viewuserrole');
+    Route::post('saverole', 'UserAccountController@saverole');
+    Route::post('editrole/{id}', 'UserAccountController@editrole');
+    Route::post('savePermission', 'UserAccountController@savePermission');
+    Route::get('viewPermission', 'UserAccountController@viewPermission');
+    Route::post('updatePermission', 'UserAccountController@updatePermission');
     Route::get('userDestroy/{id}', 'UserAccountController@userDestroy');
+    Route::post('saveuser', 'UserAccountController@saveuser');
+    Route::post('updateuser/{id}', 'UserAccountController@updateuser');
+    Route::get('viewuser', 'UserAccountController@viewuser');
+    Route::get('userdetail/{id}', 'UserAccountController@userdetail');
+    Route::post('statusUpdateuser/{id}', 'UserAccountController@statusUpdateuser');
+    Route::get('deleteuser/{id}', 'UserAccountController@deleteuser');
 
     Route::post('userEdit/{id}', 'UserAccountController@userEdit');
     Route::post('customeradd', 'UserAccountController@customeradd');

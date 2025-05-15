@@ -9,6 +9,8 @@ use App\Cake;
 use Illuminate\Http\Request;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 use App\SubCategory;
+use App\UserType;
+use App\Userpermission;
 use App\Brand;
 use JWTAuth;
 use App\Branch;
@@ -862,6 +864,24 @@ class CakeCategoryController extends ApiBaseController
             return  $this->sendError('Validation Failed', $validator->messages());
         }
 
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
         
 
         $cake_category = new Cake_category;
@@ -940,6 +960,25 @@ class CakeCategoryController extends ApiBaseController
      */
     public function cakeCategoriesUpdate(Request $request, $id)
     {
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
         // return $request->all();
         $validator = Validator::make($request->all(), [
 

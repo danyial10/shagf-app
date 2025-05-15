@@ -17,6 +17,8 @@ use Hash;
 use Excel;
 use JWTAuthException;
 use App\User;
+use App\UserType;
+use App\Userpermission;
 use App\Country_code;
 use Validator;
 use Illuminate\Support\Facades\Log;
@@ -402,15 +404,10 @@ class ServiceProviderController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
 
-        $service_provider = new User();
-        $service_provider->mobileno = $request->get('mobileno');
-        $service_provider->email = $request->get('email');
-        $service_provider->country_code_id = $request->get('country_code_id');
-        $service_provider->type = 7;
-        $service_provider->password = bcrypt(md5($request->password));
-        $service_provider->status = 'active';
-        $service_provider->save();
-
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
         $service_provider->serviceProviderProfile()->create([
             'name' => $request->get('name'),
             'name_ar' => $request->get('name_ar'),
@@ -432,37 +429,86 @@ class ServiceProviderController extends ApiBaseController
             'allow_free_session' => "active",
         ]);
 
-        $quickBloxActive = SettingsModule::query()
-            ->where('name', 'quickblox')
-            ->where('status', 'active')->first();
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
 
-        if ($quickBloxActive) {
-            try {
-                $data = (new QuickBlox())->createUser($service_provider);
-                $qbloxId = $data['user_response']['user']['id'] ?? null;
-
-                $service_provider->userExternals()->create([
-                    "uuid" => $qbloxId,
-                    "vendor" => "qblox",
-                ]);
-
-            } catch (\Exception $e) {
-                Log::info("quickblox error" . $e->getMessage(), [$e]);
-                logger()->error($e->getMessage(), ["exception" => $e]);
-            }
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
         }
 
-        // Add goals for the service provider
-        $goals = $request->get('goals'); // Get goals from request
-        if (is_array($goals)) {
-            foreach ($goals as $goal) {
-                $userGoal = new ServiceProviderGoal();
-                $userGoal->goal_id = $goal;
-                $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
-                $userGoal->save();
-            }
-        }
 
+            $service_provider = new User();
+            $service_provider->mobileno = $request->get('mobileno');
+            $service_provider->email = $request->get('email');
+            $service_provider->country_code_id = $request->get('country_code_id');
+            $service_provider->type = 7;
+            $service_provider->password = bcrypt(md5($request->password));
+            $service_provider->status = 'active';
+            $service_provider->save();
+
+            $service_provider->serviceProviderProfile()->create([
+                'name' => $request->get('name'),
+                'name_ar' => $request->get('name_ar'),
+                'email' => $request->get('email'),
+                'designation' => '',
+                'description' => $request->get('description'),
+                'type' => $request->get('type'),
+                'gender' => $request->get('gender'),
+                'photo' => $request->get('image'),
+                'govt_id' => $request->get('govt_id'),
+                'dob' => $request->get('dob'),
+                'country_code_id' => $request->get('nationality_id'),
+                'address' => $request->get('address'),
+                'category' => $request->get('category'),
+                'latitude' => $request->get('latitude'),
+                'longitude' => $request->get('longitude'),
+                'capacity' => $request->get('capacity'),
+                'radius' => $request->get('radius'),
+                'min_age' => $request->get('min_age'),
+                'max_age' => $request->get('max_age'),
+                'allow_free_session' => "active",
+            ]);
+
+            $quickBloxActive = SettingsModule::query()
+                ->where('name', 'quickblox')
+                ->where('status', 'active')->first();
+
+            if ($quickBloxActive) {
+                try {
+                    $data = (new QuickBlox())->createUser($service_provider);
+                    $qbloxId = $data['user_response']['user']['id'] ?? null;
+
+                    $service_provider->userExternals()->create([
+                        "uuid" => $qbloxId,
+                        "vendor" => "qblox",
+                    ]);
+
+                } catch (\Exception $e) {
+                    Log::info("quickblox error" . $e->getMessage(), [$e]);
+                    logger()->error($e->getMessage(), ["exception" => $e]);
+                }
+            }
+
+            // Add goals for the service provider
+            $goals = $request->get('goals'); // Get goals from request
+            if (is_array($goals)) {
+                foreach ($goals as $goal) {
+                    $userGoal = new ServiceProviderGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
+                    $userGoal->save();
+                }
+            }
+
+            if (!$service_provider) {
+                return $this->sendNotOk('Service Provider not stored', '305');
+            }
         $zones = $request->get('zone'); // Get goals from request
         if (is_array($zones)) {
             foreach ($zones as $zone) {
@@ -487,10 +533,9 @@ class ServiceProviderController extends ApiBaseController
             return $this->sendNotOk('Service Provider not stored', '305');
         }
 
-        return $this->sendOk($service_provider, 'Service Provider stored successfully', '304');
+            return $this->sendOk($service_provider, 'Service Provider stored successfully', '304');
+        
     }
-
-
 
     public function adminViewServiceProvider4($id)
     {
@@ -991,15 +1036,11 @@ class ServiceProviderController extends ApiBaseController
         //     }
         // }
 
-        $service_provider = User::findOrFail($id);
-        $service_provider->mobileno = $request->get('mobileno');
-        $service_provider->email = $request->get('email');
-        $service_provider->country_code_id = $request->get('country_code_id');
-        $service_provider->type = 7;
-        $service_provider->password = bcrypt(md5($request->password));
-        $service_provider->status = $request->status;
-        $service_provider->save();
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
         $service_provider->serviceProviderProfile()->update([
             'name' => $request->get('name'),
             'name_ar' => $request->get('name_ar'),
@@ -1021,20 +1062,69 @@ class ServiceProviderController extends ApiBaseController
             'allow_free_session' => "active",
         ]);
 
-        // Update goals
-        $goals = $request->get('goals'); // Get goals from request
-        if (is_array($goals)) {
-            // Remove existing goals
-            ServiceProviderGoal::where('service_provider_id', $service_provider->id)->delete();
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
 
-            // Add new goals
-            foreach ($goals as $goal) {
-                $userGoal = new ServiceProviderGoal();
-                $userGoal->goal_id = $goal;
-                $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
-                $userGoal->save();
-            }
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
         }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+            $service_provider = User::findOrFail($id);
+            $service_provider->mobileno = $request->get('mobileno');
+            $service_provider->email = $request->get('email');
+            $service_provider->country_code_id = $request->get('country_code_id');
+            $service_provider->type = 7;
+            $service_provider->password = bcrypt(md5($request->password));
+            $service_provider->status = $request->status;
+            $service_provider->save();
+
+            $service_provider->serviceProviderProfile()->update([
+                'name' => $request->get('name'),
+                'name_ar' => $request->get('name_ar'),
+                'email' => $request->get('email'),
+                'designation' => '',
+                'description' => $request->get('description'),
+                'type' => $request->get('type'),
+                'gender' => $request->get('gender'),
+                'photo' => $request->get('image'),
+                'govt_id' => $request->get('govt_id'),
+                'dob' => $request->get('dob'),
+                'country_code_id' => $request->get('nationality_id'),
+                'address' => $request->get('address'),
+                'category' => $request->get('category'),
+                'latitude' => $request->get('latitude'),
+                'longitude' => $request->get('longitude'),
+                'capacity' => $request->get('capacity'),
+                'radius' => $request->get('radius'),
+                'min_age' => $request->get('min_age'),
+                'max_age' => $request->get('max_age'),
+                'allow_free_session' => "active",
+            ]);
+
+            // Update goals
+            $goals = $request->get('goals'); // Get goals from request
+            if (is_array($goals)) {
+                // Remove existing goals
+                ServiceProviderGoal::where('service_provider_id', $service_provider->id)->delete();
+
+                // Add new goals
+                foreach ($goals as $goal) {
+                    $userGoal = new ServiceProviderGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
+                    $userGoal->save();
+                }
+            }
+
+            if (!$service_provider) {
+                return $this->sendNotOk('Service provider not updated', '305');
+            }
+            return $this->sendOk($service_provider, 'Service provider updated successfully', '304');
 
         $zones = $request->get('zone'); // Get goals from request
          if (is_array($zones)) {
@@ -1084,15 +1174,34 @@ class ServiceProviderController extends ApiBaseController
         // Find the user
         $user = User::findOrFail($id);
 
-        // Ensure the service provider profile exists
-        $user->status = $user->status === 'active' ? 'inactive' : 'active';
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-        // Save the updated user status
-        if ($user->save()) {
-            return $this->sendOk($user, 'Status Updated Successfully', '309');
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
         }
 
-        return $this->sendNotOk('We Cannot Process Your Request', '308');
+            // Ensure the service provider profile exists
+            $user->status = $user->status === 'active' ? 'inactive' : 'active';
+
+            // Save the updated user status
+            if ($user->save()) {
+                return $this->sendOk($user, 'Status Updated Successfully', '309');
+            }
+
+            return $this->sendNotOk('We Cannot Process Your Request', '308');
     }
 
     public function allowfreesession(Request $request, $service_provider_id)
@@ -1106,13 +1215,32 @@ class ServiceProviderController extends ApiBaseController
         }
         $tariner = ServiceProviderProfile::where('service_provider_id',$service_provider_id)->first();
 
-        $tariner->allow_free_session = $request->allow_free_session;
- 
-        if ($tariner->save()) {
-            return $this->sendOk($tariner, 'Allow Free Session Updated Successfully', '309');
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
         }
 
-        return $this->sendNotOk('We Cannot Process Your Request', '308');
+            $tariner->allow_free_session = $request->allow_free_session;
+     
+            if ($tariner->save()) {
+                return $this->sendOk($tariner, 'Allow Free Session Updated Successfully', '309');
+            }
+
+            return $this->sendNotOk('We Cannot Process Your Request', '308');
     }
     
     public function adminDeleteServiceProvider($id)
@@ -1548,6 +1676,7 @@ class ServiceProviderController extends ApiBaseController
         }
         
         $user = JWTAuth::parseToken()->toUser(); 
+
         $token = $request->token;
         $id = $user->id; 
         
@@ -1579,6 +1708,25 @@ class ServiceProviderController extends ApiBaseController
 
          if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
         }
 
         $zone = new Trainerzone();
@@ -1615,6 +1763,26 @@ class ServiceProviderController extends ApiBaseController
             return  $this->sendNotOK('Trainer zone not found', 404);
             
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+
 
         $zone->latitude = $request->latitude;
         $zone->longitude = $request->longitude;

@@ -10,6 +10,8 @@ use App\Mail\PromotionaMessagelMail;
 use App\Otp_log;
 use App\PromotionalMessage;
 use App\SettingsSmsProvider;
+use App\UserType;
+use App\Userpermission;
 use App\User;
 use App\User_files;
 use App\Notificationmessages;
@@ -34,7 +36,7 @@ class CustomerController extends ApiBaseController
             $user->email = $request->name;
             $user->save();
             
-            $bsuccess1 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess1', $lang);
+            $bsuccess1 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess2', $lang);
             return  $this->sendResponse($bsuccess1, '200');
         }
         
@@ -473,6 +475,25 @@ class CustomerController extends ApiBaseController
             'notification_types.*' => 'string|in:push,sms,email' // Valid notification types
         ]);
 
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+
         $type = $validated['type'];
         $description = $validated['description'];
         $title = $validated['title'];
@@ -785,6 +806,7 @@ class CustomerController extends ApiBaseController
     }
     public function resetPassword(Request $request)
     {
+
         $validator = Validator::make($request->all(), [
             'customer_id' => 'required|integer',
             'new_password' => 'required|string|min:8',
@@ -793,15 +815,38 @@ class CustomerController extends ApiBaseController
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->errors());
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
         $user = User::find($request->customer_id);
+
 
         if (!$user) {
             return response()->json(['message' => 'User not found'], 404);
         }
-        $user->password = bcrypt(md5($request->new_password));
-        $user->save();
 
-        return response()->json(['message' => 'Password reset successfully']);
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+        
+
+            $user->password = bcrypt(md5($request->new_password));
+            $user->save();
+             return  $this->sendResponse('Password reset successfully','200');
+
+            // return response()->json(['message' => 'Password reset successfully']);
 
 
     }

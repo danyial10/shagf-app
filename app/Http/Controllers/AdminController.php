@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 use Hash;
 use App\Admin;
+use App\Usermanagment;
 use Auth;
 use Illuminate\Http\Request;
 use App\Country_code;
@@ -11,6 +12,7 @@ use Config;
 use JWTAuth;
 use JWTAuthException;
 use App\User;
+use App\UserType;
 use Validator;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 class AdminController extends ApiBaseController
@@ -76,13 +78,15 @@ class AdminController extends ApiBaseController
 			$password = $request->password;
 
 
-         if($validator->fails())
-         {
+        if($validator->fails())
+        {
 
              return  $this->sendError('Validation Failed',$validator->messages());
 
-		 }
-		 $user = User::where('mobileno', $mobileno)->where('password',$password)->first();
+		}
+		$user = User::where('mobileno', $mobileno)->where('password',$password)->where('role','role')->first();
+
+		$usertype = UserType::where('id',$user->type)->first();
 
 
 		 if(!$user){
@@ -92,7 +96,7 @@ class AdminController extends ApiBaseController
 			return  $this->sendNotOk('Invalid Credintials','307');
 		 }
 		 if($user->status == 'inactive'){
-			return  $this->sendNotOk('You can login after approving the credintials','305');
+			return  $this->sendNotOk('User status is inactive','305');
 		 }
 
 
@@ -108,7 +112,10 @@ class AdminController extends ApiBaseController
 			'statuscode'    => '402',
 			'message' => 'user logged in successfully',
 			'token' => $token,
-			'data'    => $user,
+			'data' => [
+            'user' => $user,
+            'user_type' => $usertype,
+        ],
 
 	]);
 	}
