@@ -2270,20 +2270,20 @@ class ServiceProviderSlotController extends ApiBaseController
                 $query->orderBy('address_other_details', 'DESC');
             }
         }
-<<<<<<< HEAD
+
 
          if($request->export == 'yes') {
-=======
+
         
 
         if ($request->export == 'yes') {
 
->>>>>>> 068114989e0ab5c761d0863aec7e414310425296
+
             $orders = $query->get();
             return $this->downloadSessionsList($orders);
         }
 
-<<<<<<< HEAD
+
         if (!isset($request->sort_by_invoice_no) && 
     !isset($request->sort_by_invoice_date) && 
     !isset($request->sort_by_created_date) &&
