@@ -143,9 +143,9 @@ class AdminController extends ApiBaseController
 		 if(!$user){
 			return  $this->sendNotOk('Invalid Credintials','309');
 		 }
-		 if($user->type == '0'){
-			return  $this->sendNotOk('Invalid Credintials','307');
-		 }
+		 // if($user->type == '0'){
+		// 	return  $this->sendNotOk('Invalid Credintials','307');
+		 // }
 		 if($user->status == 'inactive'){
 			return  $this->sendNotOk('You can login after approving the credintials','305');
 		 }
