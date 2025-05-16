@@ -127,7 +127,7 @@ class PromoCodeController extends ApiBaseController
     $loginuser = JWTAuth::parseToken()->authenticate();
     $usertype = UserType::where('id', $loginuser->type)->first();
     $name = $usertype->name;
-    $permission = Userpermission::where('user_type', $name)->first();
+    $permission = Userpermission::where('user_type', $name)->where('section','couponcode')->first();
 
     if ($permission) {
         $permissionsArray = json_decode($permission->permission, true);
@@ -226,7 +226,7 @@ class PromoCodeController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','couponcode')->first();
 
   
        if ($permission) {
@@ -654,7 +654,7 @@ class PromoCodeController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','couponcode')->first();
 
   
        if ($permission) {
@@ -763,7 +763,7 @@ class PromoCodeController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','couponcode')->first();
 
   
        if ($permission) {

@@ -4889,7 +4889,7 @@ class OrderController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','sales')->first();
 
   
        if ($permission) {
@@ -5013,16 +5013,18 @@ class OrderController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $salesPermission = Userpermission::where('user_type', $name)->where('section', 'sales')->first();
+        $sessionPermission = Userpermission::where('user_type', $name)->where('section', 'session')->first();
 
-  
-       if ($permission) {
-            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
-        } else {
-            $permissionsArray = [];
-        }
-        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+        $salesPermissionsArray = $salesPermission ? json_decode($salesPermission->permission, true) : [];
+        $sessionPermissionsArray = $sessionPermission ? json_decode($sessionPermission->permission, true) : [];
+
+        // Check if edit is true in either section
+        $canEdit = (!empty($salesPermissionsArray['edit']) && $salesPermissionsArray['edit']) ||
+                   (!empty($sessionPermissionsArray['edit']) && $sessionPermissionsArray['edit']);
+
+        if (!$canEdit) {
+            return $this->sendResponse('Unauthorized user', 301);
         }
             if($request->expiry_date < Carbon::today()) {
                 $order->order_status_id = 3;
@@ -5059,7 +5061,7 @@ class OrderController extends ApiBaseController
                 }
                 
                 // send notification end
-            return $this->sendOk($order, 'Trainer updated Successfully', '304');
+            return $this->sendOk($order, 'Expiry updated Successfully', '304');
        
     }
     
