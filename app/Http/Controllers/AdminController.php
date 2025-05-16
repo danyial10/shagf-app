@@ -68,7 +68,7 @@ class AdminController extends ApiBaseController
      */
 
 
-    public function adminLogin(Request $request){
+    public function adminLogin1(Request $request){
 		$validator = Validator::make($request->all(), [
             'mobileno' => 'required',
             'password'  => 'required',
@@ -121,7 +121,7 @@ class AdminController extends ApiBaseController
 	]);
 	}
 
-	public function adminLogin1(Request $request){
+	public function adminLogin(Request $request){
 		$validator = Validator::make($request->all(), [
             'mobileno' => 'required',
             'password'  => 'required',
