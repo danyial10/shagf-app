@@ -2227,7 +2227,6 @@ class ServiceProviderSlotController extends ApiBaseController
                 $query->orderBy('address_other_details', 'DESC');
             }
         }
-<<<<<<< HEAD
 
          if($request->export == 'yes') {
             $orders = $query->get();
@@ -2333,13 +2332,12 @@ class ServiceProviderSlotController extends ApiBaseController
        
         
        
-=======
-        
+
         if($request->export == 'yes') {
             $orders = $query->get();
             return $this->downloadSessionsList($orders);
         }
->>>>>>> fdb5a5a5cbdf7ca920c20980be7d80c587617fe8
+
         // $sql = $query->toSql();
         // $bindings = $query->getBindings();
         // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
