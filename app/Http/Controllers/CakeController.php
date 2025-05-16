@@ -572,6 +572,23 @@ class CakeController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','packages')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendResponse('Unauthorized user', '301');
+        }
+
         if(($loginuser->type== 1) || ($loginuser->type== 2))
         {
 
@@ -1408,7 +1425,7 @@ class CakeController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','packages')->first();
 
   
        if ($permission) {
@@ -1606,7 +1623,7 @@ class CakeController extends ApiBaseController
     $loginuser = JWTAuth::parseToken()->authenticate();
     $usertype = UserType::where('id', $loginuser->type)->first();
     $name = $usertype->name;
-    $permission = Userpermission::where('user_type', $name)->first();
+    $permission = Userpermission::where('user_type', $name)->where('section','packages')->first();
 
     $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
 

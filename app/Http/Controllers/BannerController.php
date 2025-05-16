@@ -198,7 +198,7 @@ class BannerController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','banner')->first();
 
   
        if ($permission) {
@@ -320,7 +320,7 @@ class BannerController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','banner')->first();
 
   
        if ($permission) {
@@ -429,7 +429,7 @@ class BannerController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','banner')->first();
 
   
        if ($permission) {

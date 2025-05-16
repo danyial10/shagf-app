@@ -871,7 +871,7 @@ class CakeCategoryController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','package_categories')->first();
 
   
        if ($permission) {
@@ -968,7 +968,7 @@ class CakeCategoryController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','package_categories')->first();
 
   
        if ($permission) {
