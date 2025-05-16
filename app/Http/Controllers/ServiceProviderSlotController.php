@@ -1863,24 +1863,10 @@ class ServiceProviderSlotController extends ApiBaseController
     // Admin 
     
     public function adminBookingsList(Request $request) {
-        $query = ServiceProviderSlot::with([
-            'order', 
-            'order.orderitems', 
-            'order.orderstatus', 
-            'order.user.userprofile', 
-            'order.user.countrycode', 
-            'order.paymentStatus', 
-            'order.orderitems.product', 
-            'order.orderitems.product.categories', 
-            'order.orderitems.product.addons',
-            'serviceProvider', 
-            'serviceProvider.serviceProviderProfile',
-            'order.sessions',
-            'userAddress'
-        ])
-        ->where('service_provider_slots.status', '<>', 'free');
-        // ->orderBy('id', 'DESC');  // Apply ordering at query level
+        $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions','userAddress')
+            ->where('service_provider_slots.status', '<>', 'free');
 
+        
         if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -1980,33 +1966,6 @@ class ServiceProviderSlotController extends ApiBaseController
                   ")
                   ->select('service_provider_slots.*'); // Ensure correct selection
         }
-
-        if (isset($request->single_session_without_vat) && in_array($request->single_session_without_vat, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = ($request->single_session_without_vat === 'sort_asc') ? 'ASC' : 'DESC';
-            
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
-                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
-                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
-                  ->orderByRaw("(orders.actual_total - orders.discount_price) / NULLIF(cakes.sessions, 0) $sortDirection")
-                  ->select('service_provider_slots.*');
-        }
-        if (isset($request->single_vat) && in_array($request->single_vat, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = ($request->single_vat === 'sort_asc') ? 'ASC' : 'DESC';
-            
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
-                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
-                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
-                  ->orderByRaw("orders.tax / NULLIF(cakes.sessions, 0) $sortDirection")
-                  ->select('service_provider_slots.*');
-        }
-        if (isset($request->single_session) && in_array($request->single_session, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = ($request->single_session === 'sort_asc') ? 'ASC' : 'DESC';
-            
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
-                  ->orderByRaw("(orders.actual_total - orders.discount_price) $sortDirection")
-                  ->select('service_provider_slots.*');
-        }
-        
         
         if (isset($request->sort_by_address) && in_array($request->sort_by_address, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_address === 'sort_asc') ? 'ASC' : 'DESC';
@@ -2372,13 +2331,17 @@ class ServiceProviderSlotController extends ApiBaseController
        
         
        
+
+        if($request->export == 'yes') {
+            $orders = $query->get();
+            return $this->downloadSessionsList($orders);
+        }
+
         // $sql = $query->toSql();
         // $bindings = $query->getBindings();
         // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
-    //    $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
-    $data = $paginatedSlots->toArray();
+       $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
-        // $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
         if($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
