@@ -3923,13 +3923,16 @@ public function userArea($user_id){
             return $this->sendError('Validation Failed', $validator->messages());
         }
 
-        $existingUser = User::where('email', $request->email)
-                            ->orWhere('mobileno', $request->mobileno)
-                            ->first();
-
-        if ($existingUser) {
-            return $this->sendError('User already exists with this email or mobile number', [], 400);
-        }
+        $existingUser = User::whereIn('type', [1, 2, 3, 4,5,8,9,10,11,12,13,14,15,16,17])
+        ->where(function($query) use ($request) {
+            $query->where('email', $request->email)
+                  ->orWhere('mobileno', $request->mobileno);
+        })
+        ->first();
+    
+    if ($existingUser) {
+        return $this->sendError('User already exists with this email or mobile number', [], 400);
+    }
 
         // Proceed to add the user if no match is found
         $user = new User();
