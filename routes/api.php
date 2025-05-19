@@ -474,6 +474,8 @@ Route::prefix('admin')->group( function () {
     Route::get('translations-pages', 'LanguagesTranslationController@adminTranslationsPages');
     Route::post('update-translations-page', 'LanguagesTranslationController@adminUpdateTranslationsPage');
     Route::post('add-translations-page', 'LanguagesTranslationController@adminAddTranslationsPage');
+    Route::get('viewPermission', 'UserAccountController@viewPermission');
+    
 
     // SMS Customization
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');
@@ -718,7 +720,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('saverole', 'UserAccountController@saverole');
     Route::post('editrole/{id}', 'UserAccountController@editrole');
     Route::post('savePermission', 'UserAccountController@savePermission');
-    Route::get('viewPermission', 'UserAccountController@viewPermission');
     Route::post('updatePermission', 'UserAccountController@updatePermission');
     Route::get('userDestroy/{id}', 'UserAccountController@userDestroy');
     Route::post('saveuser', 'UserAccountController@saveuser');
