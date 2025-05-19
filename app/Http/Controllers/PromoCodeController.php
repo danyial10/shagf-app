@@ -136,7 +136,7 @@ class PromoCodeController extends ApiBaseController
     }
 
     if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-        return $this->sendResponse("You don't have permission to access this module.", '301');
+        return $this->sendNotOk("You don't have permission to access this module.",'302');;
     }
 
     $promocode = new PromoCode;
@@ -235,7 +235,7 @@ class PromoCodeController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
         $created = [];
@@ -569,7 +569,7 @@ class PromoCodeController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
        
        $deleted = $promo->delete();
@@ -663,7 +663,7 @@ class PromoCodeController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
  
             $promo->status = $request->status;
@@ -772,7 +772,7 @@ class PromoCodeController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
             // Update promocode fields

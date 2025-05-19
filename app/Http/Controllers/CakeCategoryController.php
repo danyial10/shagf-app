@@ -880,7 +880,7 @@ class CakeCategoryController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
         
 
@@ -977,7 +977,7 @@ class CakeCategoryController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
         // return $request->all();
         $validator = Validator::make($request->all(), [
