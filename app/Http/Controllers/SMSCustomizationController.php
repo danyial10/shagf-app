@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\SMStext;
+use App\UserType;
+use App\Userpermission;
+use JWTAuth;
 use Illuminate\Http\Request;
 use Validator;
 
@@ -45,6 +48,24 @@ class SMSCustomizationController extends ApiBaseController
              return  $this->sendError('Validation Failed',$validator->messages());
          }
         $data = SMStext::find($request->id);
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','sms_notifications')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
 
         $data->translation = $request->translation;
         $data->translation_ar = $request->translation_ar;
