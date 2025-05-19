@@ -491,7 +491,7 @@ class CustomerController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
 
         $type = $validated['type'];
@@ -838,7 +838,7 @@ class CustomerController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
         
 

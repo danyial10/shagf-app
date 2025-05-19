@@ -1611,7 +1611,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         }
         else
         {
-            return  $this->sendNotOk('Unauthorized User','309');  
+            return  $this->sendNotOk("You don't have permission to access this module.",'309');  
         }  
 
     }
@@ -1652,7 +1652,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
 
             $user->status = $request->status;
@@ -1717,7 +1717,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
             $saved = $user->save();
 
@@ -1758,7 +1758,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
         
             if(isset($request->phone_notify)){
@@ -1961,7 +1961,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
 
             // Proceed to add the user if no match is found
@@ -2050,7 +2050,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
          $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
      
          if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-             return $this->sendResponse('Unauthorized user', '301');
+             return $this->sendResponse("You don't have permission to access this module.", '301');
          }
      
          // Update User Status
@@ -3872,7 +3872,7 @@ public function userArea($user_id){
             'section'   => 'required|array', 
             'edit'      => 'required|array', 
             'view'      => 'required|array', 
-            'delete'      => 'required|array', 
+            'export'      => 'required|array', 
             'user_type' => 'required|string', 
         ]);
 
@@ -3884,7 +3884,7 @@ public function userArea($user_id){
             $permissionData = json_encode([
                 'view' => $request->view[$index] ?? false, 
                 'edit' => $request->edit[$index] ?? false,
-                'delete' => $request->delete[$index] ?? false
+                'export' => $request->export[$index] ?? false
             ]);
 
             // Check if the record exists

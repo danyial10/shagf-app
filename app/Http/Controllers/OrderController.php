@@ -115,7 +115,7 @@ class OrderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
     
         DB::beginTransaction();
@@ -4898,7 +4898,7 @@ class OrderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
         
             $order->service_provider_id = $request->trainer_id;
@@ -5024,7 +5024,7 @@ class OrderController extends ApiBaseController
                    (!empty($sessionPermissionsArray['edit']) && $sessionPermissionsArray['edit']);
 
         if (!$canEdit) {
-            return $this->sendResponse('Unauthorized user', 301);
+            return $this->sendResponse("You don't have permission to access this module.", 301);
         }
             if($request->expiry_date < Carbon::today()) {
                 $order->order_status_id = 3;

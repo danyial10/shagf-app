@@ -439,7 +439,7 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
 
 
@@ -1072,7 +1072,7 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
             $service_provider = User::findOrFail($id);
             $service_provider->mobileno = $request->get('mobileno');
@@ -1190,7 +1190,7 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
 
             // Ensure the service provider profile exists
@@ -1231,7 +1231,7 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
 
             $tariner->allow_free_session = $request->allow_free_session;
@@ -1717,7 +1717,7 @@ class ServiceProviderController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','service_zones')->first();
 
   
        if ($permission) {
@@ -1726,7 +1726,7 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
 
         $zone = new Trainerzone();
@@ -1771,7 +1771,7 @@ class ServiceProviderController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','service_zones')->first();
 
   
        if ($permission) {
@@ -1780,7 +1780,7 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
 
 

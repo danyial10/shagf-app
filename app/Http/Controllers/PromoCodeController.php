@@ -136,7 +136,7 @@ class PromoCodeController extends ApiBaseController
     }
 
     if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-        return $this->sendResponse('Unauthorized user', '301');
+        return $this->sendResponse("You don't have permission to access this module.", '301');
     }
 
     $promocode = new PromoCode;
@@ -235,7 +235,7 @@ class PromoCodeController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
 
         $created = [];
@@ -569,7 +569,7 @@ class PromoCodeController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
        
        $deleted = $promo->delete();
@@ -663,7 +663,7 @@ class PromoCodeController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
  
             $promo->status = $request->status;
@@ -772,7 +772,7 @@ class PromoCodeController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
 
             // Update promocode fields
