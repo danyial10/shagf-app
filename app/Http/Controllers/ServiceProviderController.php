@@ -408,26 +408,7 @@ class ServiceProviderController extends ApiBaseController
         $usertype = UserType::where('id',$loginuser->type)->first();
         
         $name = $usertype->name;
-        $service_provider->serviceProviderProfile()->create([
-            'name' => $request->get('name'),
-            'name_ar' => $request->get('name_ar'),
-            'email' => $request->get('email'),
-            'designation' => '',
-            'description' => $request->get('description'),
-            'type' => $request->get('type'),
-            'gender' => $request->get('gender'),
-            'photo' => $request->get('image'),
-            'govt_id' => $request->get('govt_id'),
-            'dob' => $request->get('dob'),
-            'country_code_id' => $request->get('nationality_id'),
-            'city_id' => $request->get('city_id'),
-            'address' => $request->get('address'),
-            'category' => $request->get('category'),
-            'capacity' => $request->get('capacity'),
-            'min_age' => $request->get('min_age'),
-            'max_age' => $request->get('max_age'),
-            'allow_free_session' => "active",
-        ]);
+
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
         $permission = Userpermission::where('user_type', $name)->where('section','trainer')->first();
@@ -1051,27 +1032,6 @@ class ServiceProviderController extends ApiBaseController
         $usertype = UserType::where('id',$loginuser->type)->first();
         
         $name = $usertype->name;
-        $service_provider->serviceProviderProfile()->update([
-            'name' => $request->get('name'),
-            'name_ar' => $request->get('name_ar'),
-            'email' => $request->get('email'),
-            'designation' => '',
-            'description' => $request->get('description'),
-            'type' => $request->get('type'),
-            'gender' => $request->get('gender'),
-            'photo' => $request->get('image'),
-            'govt_id' => $request->get('govt_id'),
-            'dob' => $request->get('dob'),
-            'country_code_id' => $request->get('nationality_id'),
-            'city_id' => $request->get('city_id'),
-            'address' => $request->get('address'),
-            'category' => $request->get('category'),
-            'capacity' => $request->get('capacity'),
-            'min_age' => $request->get('min_age'),
-            'max_age' => $request->get('max_age'),
-            'allow_free_session' => "active",
-        ]);
-
         // Retrieve user permissions (assuming $permission is assigned somewhere)
         $permission = Userpermission::where('user_type', $name)->where('section','trainer')->first();
 
