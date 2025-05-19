@@ -207,7 +207,7 @@ class BannerController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
             $banner = new Banner;
             $banner->type = $request->type;
@@ -329,7 +329,7 @@ class BannerController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
         // Updating the banner fields if provided
         if (isset($request->type)) {
@@ -438,7 +438,7 @@ class BannerController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse('Unauthorized user', '301');
+            return $this->sendResponse("You don't have permission to access this module.", '301');
         }
            $banner->status = $request->status;
            $saved = $banner->save();
