@@ -106,7 +106,7 @@ class OrderController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','selling_package')->first();
 
   
        if ($permission) {
