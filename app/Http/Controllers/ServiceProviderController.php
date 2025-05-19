@@ -439,7 +439,7 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
 
@@ -1072,7 +1072,7 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
             $service_provider = User::findOrFail($id);
             $service_provider->mobileno = $request->get('mobileno');
@@ -1190,7 +1190,7 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
             // Ensure the service provider profile exists
@@ -1231,7 +1231,7 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
             $tariner->allow_free_session = $request->allow_free_session;
@@ -1726,7 +1726,7 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
         $zone = new Trainerzone();
@@ -1780,7 +1780,9 @@ class ServiceProviderController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            
+            return $this->sendNotOk("You don't have permission to access this module.",'302');
+            // return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
 

@@ -586,7 +586,7 @@ class CakeController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
         if(($loginuser->type== 1) || ($loginuser->type== 2))
@@ -1434,7 +1434,7 @@ class CakeController extends ApiBaseController
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
             $package = new Cake;
@@ -1628,7 +1628,7 @@ class CakeController extends ApiBaseController
     $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
 
     if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-        return $this->sendResponse("You don't have permission to access this module.", '301');
+        return $this->sendNotOk("You don't have permission to access this module.",'302');;
     }
 
     $country_code_id = $request->country_code_id ? $request->country_code_id : 0;

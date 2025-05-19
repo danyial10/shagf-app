@@ -1652,7 +1652,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
             $user->status = $request->status;
@@ -1717,7 +1717,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
             $saved = $user->save();
 
@@ -1758,7 +1758,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
         
             if(isset($request->phone_notify)){
@@ -1961,7 +1961,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             $permissionsArray = [];
         }
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendResponse("You don't have permission to access this module.", '301');
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
             // Proceed to add the user if no match is found
@@ -2050,7 +2050,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
          $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
      
          if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-             return $this->sendResponse("You don't have permission to access this module.", '301');
+             return $this->sendNotOk("You don't have permission to access this module.",'302');;
          }
      
          // Update User Status
