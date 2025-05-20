@@ -501,6 +501,12 @@ Route::prefix('admin')->group( function () {
     Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
     Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
     Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
+    //cake
+    Route::post('cakeStore', 'CakeController@cakeStore');
+    Route::post('cakeUpdate/{id}', 'CakeController@cakeUpdate');
+    Route::get('cakeDestroy/{id}', 'CakeController@cakeDestroy');
+    Route::get('cakeShow/{id}', 'CakeController@cakeShow');
+    Route::post('cakeStatusUpdate/{id}', 'CakeController@cakeStatusUpdate');
 
     // SMS Customization
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');
@@ -648,11 +654,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('cakeCategoriesStore', 'CakeCategoryController@cakeCategoriesStore');
     Route::post('cakeCategoriesUpdate/{id}', 'CakeCategoryController@cakeCategoriesUpdate');
     Route::post('cakeCategoriesStatusUpdate/{id}', 'CakeCategoryController@cakeCategoriesStatusUpdate');
-    Route::post('cakeStore', 'CakeController@cakeStore');
-    Route::post('cakeUpdate/{id}', 'CakeController@cakeUpdate');
-    Route::get('cakeDestroy/{id}', 'CakeController@cakeDestroy');
-    Route::get('cakeShow/{id}', 'CakeController@cakeShow');
-    Route::post('cakeStatusUpdate/{id}', 'CakeController@cakeStatusUpdate');
+    
     Route::post('addonStatusUpdate/{id}', 'CakeController@addonStatusUpdate');
     Route::get('cakeList', 'CakeController@cakeList');
     Route::get('activeProductList', 'CakeController@activeProductList');
