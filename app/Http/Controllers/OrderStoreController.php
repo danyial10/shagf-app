@@ -2027,6 +2027,9 @@ class OrderStoreController extends ApiBaseController
 private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge, $excludeAssigned = true)
 {
     Log::info("findBestTrainer start", [$excludeAssigned]);
+
+     $past7Days = Carbon::now()->subDays(7)->toDateString();
+     $next30days = Carbon::now()->addDays(30)->toDateString();
     
     // Get the last assigned trainer for this user from orders table
     $lastAssignedTrainerId = Order::where('user_id', $user->id)
@@ -2111,7 +2114,7 @@ private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $
 
             // Total slots created in the last 30 days
         $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
-            ->whereBetween('created_at', [now()->subDays(30), now()])
+            ->whereBetween('created_at', [$past7Days, $next30days])
          ->count();
 
          log::info("totalSlots",[$totalSlots]);
@@ -2119,7 +2122,7 @@ private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $
         // Remaining capacity (slots not in 'scheduled', 'enroute', or 'arrived' status)
         $remainingCapacity = $totalSlots - ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
          ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-         ->whereBetween('created_at', [now()->subDays(30), now()])
+         ->whereBetween('created_at',[$past7Days, $next30days])
          ->count();
 
              log::info("remainingCapacity",[$remainingCapacity]);
@@ -2223,6 +2226,9 @@ private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $
  private function autoAsignTrainerOutSideZone($user, $customerGender, $userGoals, $userAge, $orderId = null)
 {
     Log::info("outsidezoneeee", [$user]);
+
+     $past7Days = Carbon::now()->subDays(7)->toDateString();
+     $next30days = Carbon::now()->addDays(30)->toDateString();
     
     // Get the last assigned trainer ID for this user
     $lastAssignedTrainerId = Order::where('user_id', $user->id)
@@ -2270,17 +2276,17 @@ private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $
         $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
 
        
-            // Total slots created in the last 30 days
+             // Total slots created in the last 30 days
         $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
-            ->whereBetween('created_at', [now()->subDays(30), now()])
+            ->whereBetween('created_at', [$past7Days, $next30days])
          ->count();
 
-         log::info("totalSlots outside",[$totalSlots]);
+         log::info("totalSlots",[$totalSlots]);
 
         // Remaining capacity (slots not in 'scheduled', 'enroute', or 'arrived' status)
         $remainingCapacity = $totalSlots - ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
          ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-         ->whereBetween('created_at', [now()->subDays(30), now()])
+         ->whereBetween('created_at',[$past7Days, $next30days])
          ->count();
          
              log::info("remainingCapacity outside",[$remainingCapacity]);
