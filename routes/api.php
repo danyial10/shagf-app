@@ -457,8 +457,6 @@ Route::prefix('admin')->group( function () {
     
     // slots
     Route::get('bookings', 'ServiceProviderSlotController@adminBookingsList');
-    Route::get('activesession', 'ServiceProviderSlotController@activesession');
-    Route::get('inactivesession', 'ServiceProviderSlotController@inactivesession');
     Route::get('packages/{user_id}', 'OrderController@adminPackagesCustomer');
     Route::get('slots/{trainer_id}', 'ServiceProviderSlotController@adminTrainerSlots');
     Route::post('reschedule-session', 'ServiceProviderSlotController@adminRescheduleSession');
@@ -512,6 +510,16 @@ Route::prefix('admin')->group( function () {
     Route::post('cakeCategoriesStatusUpdate/{id}', 'CakeCategoryController@cakeCategoriesStatusUpdate');
     Route::get('activeProductList', 'CakeController@activeProductList');
     Route::get('inactiveProductList', 'CakeController@inactiveProductList');
+
+    //session
+
+    Route::get('activesession', 'ServiceProviderSlotController@activesession');
+    Route::get('inactivesession', 'ServiceProviderSlotController@inactivesession');
+
+    //sales
+
+    Route::get('activesubscrption', 'OrderController@activesubscrption');
+    Route::get('inactivesubscrption', 'OrderController@inactivesubscrption');
 
     //image upload
 
@@ -770,8 +778,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('pendingorderLists', 'OrderController@pendingorderLists');
     Route::get('paymentfailedorderLists', 'OrderController@paymentfailedorderLists');
-    Route::get('activesubscrption', 'OrderController@activesubscrption');
-    Route::get('inactivesubscrption', 'OrderController@inactivesubscrption');
     Route::get('cancelledorderLists', 'OrderController@cancelledorderLists');
     Route::get('pastorderLists', 'OrderController@pastorderLists');
 
