@@ -4992,6 +4992,17 @@ class ServiceProviderSlotController extends ApiBaseController
         if($data) {
             $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
             $data['limit'] = $contact_trainer_restriction->attribute_value;
+
+            if (isset($data->order) && isset($data->order->user) && isset($data->order->user->userprofile)) {
+            if (empty($data->order->name)) {
+                $data->order->name = $data->order->user->userprofile->name;
+            }
+            if (empty($data->order->mobile)) {
+                $data->order->mobile = $data->order->user->mobileno;
+            }
+        }
+
+
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No sessions', '302');
