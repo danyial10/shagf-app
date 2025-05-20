@@ -507,6 +507,9 @@ Route::prefix('admin')->group( function () {
     Route::get('cakeDestroy/{id}', 'CakeController@cakeDestroy');
     Route::get('cakeShow/{id}', 'CakeController@cakeShow');
     Route::post('cakeStatusUpdate/{id}', 'CakeController@cakeStatusUpdate');
+    Route::post('cakeCategoriesStore', 'CakeCategoryController@cakeCategoriesStore');
+    Route::post('cakeCategoriesUpdate/{id}', 'CakeCategoryController@cakeCategoriesUpdate');
+    Route::post('cakeCategoriesStatusUpdate/{id}', 'CakeCategoryController@cakeCategoriesStatusUpdate');
 
     //image upload
 
@@ -655,9 +658,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
    
     Route::get('foodCategoriesbyID/{id}', 'CakeCategoryController@foodCategoriesbyID');
     Route::get('cakeCategoriesDestroy/{id}', 'CakeCategoryController@cakeCategoriesDestroy');
-    Route::post('cakeCategoriesStore', 'CakeCategoryController@cakeCategoriesStore');
-    Route::post('cakeCategoriesUpdate/{id}', 'CakeCategoryController@cakeCategoriesUpdate');
-    Route::post('cakeCategoriesStatusUpdate/{id}', 'CakeCategoryController@cakeCategoriesStatusUpdate');
+    
     
     Route::post('addonStatusUpdate/{id}', 'CakeController@addonStatusUpdate');
     Route::get('cakeList', 'CakeController@cakeList');

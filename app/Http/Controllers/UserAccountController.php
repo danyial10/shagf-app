@@ -1643,7 +1643,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
 
   
        if ($permission) {
@@ -1708,7 +1708,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','customer')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
 
   
        if ($permission) {
@@ -1749,7 +1749,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','customer')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
 
   
        if ($permission) {
@@ -1952,7 +1952,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','customer')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
 
   
        if ($permission) {
@@ -2046,7 +2046,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
          $usertype = UserType::where('id', $loginuser->type)->first();
          $name = $usertype->name;
      
-         $permission = Userpermission::where('user_type', $name)->where('section','customer')->first();
+         $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
          $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
      
          if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
