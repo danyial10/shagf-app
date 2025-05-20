@@ -4988,6 +4988,14 @@ class ServiceProviderSlotController extends ApiBaseController
         if($data) {
             $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
             $data['limit'] = $contact_trainer_restriction->attribute_value;
+             if (isset($data->order) && isset($data->order->user) && isset($data->order->user->userprofile)) {
+            if (empty($data->order->name)) {
+                $data->order->name = $data->order->user->userprofile->name;
+            }
+            if (empty($data->order->mobile)) {
+                $data->order->mobile = $data->order->user->mobileno;
+            }
+        }
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No sessions', '302');
@@ -5067,6 +5075,15 @@ class ServiceProviderSlotController extends ApiBaseController
         $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
         $data = $query->take(15)->orderBy('date')->orderBy('time')->get()->map(function ($item) use($contact_trainer_restriction) {
             $item['limit'] = $contact_trainer_restriction->attribute_value;
+
+            if (isset($item->order) && isset($item->order->user) && isset($item->order->user->userprofile)) {
+                if (empty($item->order->name)) {
+                    $item->order->name = $item->order->user->userprofile->name;
+                }
+                if (empty($item->order->mobile)) {
+                    $item->order->mobile = $item->order->user->mobileno;
+                }
+            }
             return $item;
         });
 
