@@ -84,7 +84,15 @@ class AdminController extends ApiBaseController
              return  $this->sendError('Validation Failed',$validator->messages());
 
 		}
-		$user = User::where('mobileno', $mobileno)->where('password',$password)->where('role','role')->first();
+		if($isset($mobileno))
+		{
+			$user = User::where('mobileno', $mobileno)->where('password',$password)->where('role','role')->first();
+		}
+		elseif(isset($email))
+		{
+			$user = User::where('mobileno', $mobileno)->where('password',$password)->where('role','role')->first();
+		}
+		
 
 
 		$usertype = UserType::where('id',$user->type)->first();

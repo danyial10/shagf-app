@@ -495,7 +495,7 @@ Route::prefix('admin')->group( function () {
     Route::post('editProductPackage', 'CakeController@editProductPackage');
 
     // cutomer 
-
+    Route::get('userView/{id}', 'UserAccountController@userView');
     Route::post('userEdit/{id}', 'UserAccountController@userEdit');
     Route::post('customeradd', 'UserAccountController@customeradd');
     Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
@@ -734,7 +734,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('pendingusersearchList/{id}', 'UserAccountController@pendingusersearchList');
 
     Route::get('deviceInfo/{id}', 'DeviceInformationController@deviceInfo');
-    Route::get('userView/{id}', 'UserAccountController@userView');
     Route::get('Viewuserrole', 'UserAccountController@Viewuserrole');
     Route::post('saverole', 'UserAccountController@saverole');
     Route::post('editrole/{id}', 'UserAccountController@editrole');
