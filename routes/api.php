@@ -494,6 +494,14 @@ Route::prefix('admin')->group( function () {
     Route::post('addNewProductPackage', 'CakeController@addNewProductPackage');
     Route::post('editProductPackage', 'CakeController@editProductPackage');
 
+    // cutomer 
+
+    Route::post('userEdit/{id}', 'UserAccountController@userEdit');
+    Route::post('customeradd', 'UserAccountController@customeradd');
+    Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
+    Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
+    Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
+
     // SMS Customization
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');
     Route::post('adminUpdatesmsPage', 'SMSCustomizationController@adminUpdatesmsPage');
@@ -740,16 +748,11 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('statusUpdateuser/{id}', 'UserAccountController@statusUpdateuser');
     Route::get('deleteuser/{id}', 'UserAccountController@deleteuser');
 
-    Route::post('userEdit/{id}', 'UserAccountController@userEdit');
-    Route::post('customeradd', 'UserAccountController@customeradd');
     Route::post('addressUpdate/{id}', 'UserAccountController@addressUpdate');
     Route::get('addressdelete/{id}', 'UserAccountController@addressdelete');
     Route::get('userAddressView/{id}', 'UserAccountController@userAddressView');
-    Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
     Route::post('addressadd/{id}', 'UserAccountController@addressadd');
     
-    Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
-    Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
     Route::get('orderList', 'OrderController@orderList');
     Route::get('orderLists', 'OrderController@orderLists');
     Route::get('pendingorderList', 'OrderController@pendingorderList');
