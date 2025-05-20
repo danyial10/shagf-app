@@ -508,6 +508,10 @@ Route::prefix('admin')->group( function () {
     Route::get('cakeShow/{id}', 'CakeController@cakeShow');
     Route::post('cakeStatusUpdate/{id}', 'CakeController@cakeStatusUpdate');
 
+    //image upload
+
+    Route::post('insertImage', 'CommonController@insertImage');
+
     // SMS Customization
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');
     Route::post('adminUpdatesmsPage', 'SMSCustomizationController@adminUpdatesmsPage');
@@ -778,7 +782,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('adminDetails', 'AdminController@adminDetails');
     Route::get('orderDestroy/{id}', 'OrderController@orderDestroy');
 
-    Route::post('insertImage', 'CommonController@insertImage');
     Route::get('deleteCakeAttribute/{id}', 'Cakecontroller@deleteCakeAttribute');
     Route::get('orderView/{id}', 'OrderController@orderView');
     Route::get('DisplayDeliveryCharge', 'SettingsController@DisplayDeliveryCharge');
