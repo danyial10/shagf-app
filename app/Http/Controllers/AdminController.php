@@ -86,19 +86,22 @@ class AdminController extends ApiBaseController
 		}
 		$user = User::where('mobileno', $mobileno)->where('password',$password)->where('role','role')->first();
 
+		 if(!$user){
+			return  $this->sendNotOk('Invalid Credintials','309');
+		 }
+
+		 if($user->status == 'inactive'){
+			return  $this->sendNotOk('User status is inactive','305');
+		 }
 
 		$usertype = UserType::where('id',$user->type)->first();
 
 
-		 if(!$user){
-			return  $this->sendNotOk('Invalid Credintials','309');
-		 }
+		
 		 // if($user->type == '0'){
 		// 	return  $this->sendNotOk('Invalid Credintials','307');
 		 // }
-		 if($user->status == 'inactive'){
-			return  $this->sendNotOk('User status is inactive','305');
-		 }
+		 
 
 
 		try {
