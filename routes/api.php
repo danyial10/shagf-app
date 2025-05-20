@@ -482,6 +482,11 @@ Route::prefix('admin')->group( function () {
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
     Route::get('fullCitiesList', 'CityController@fullCitiesList');
+    //Banner
+    Route::post('bannerStore', 'BannerController@bannerStore');
+    Route::get('bannerShow/{id}', 'BannerController@bannerShow');
+    Route::post('bannerEdit/{id}', 'BannerController@bannerEdit');
+    Route::post('bannerStatusUpdate/{id}', 'BannerController@bannerStatusUpdate');
 
     // SMS Customization
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');
@@ -668,10 +673,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('foodBannersList', 'BannerController@foodBannersList');
     Route::get('cakeBannersList', 'BannerController@cakeBannersList');
-    Route::post('bannerStore', 'BannerController@bannerStore');
-    Route::get('bannerShow/{id}', 'BannerController@bannerShow');
-    Route::post('bannerEdit/{id}', 'BannerController@bannerEdit');
-    Route::post('bannerStatusUpdate/{id}', 'BannerController@bannerStatusUpdate');
+    
     Route::get('bannerDestroy/{id}', 'BannerController@bannerDestroy');
    //Meta management
     Route::get('metaList', 'MetaDataController@metaList');
