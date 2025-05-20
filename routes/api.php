@@ -524,6 +524,9 @@ Route::prefix('admin')->group( function () {
     // citites
 
     Route::get('CitiesShow/{id}', 'CityController@CitiesShow');
+    Route::post('cityStore', 'CityController@cityStore');
+    Route::post('citiesUpdate/{id}', 'CityController@citiesUpdate');
+    Route::post('CityStatusUpdate/{id}', 'CityController@CityStatusUpdate');
 
     //image upload
 
