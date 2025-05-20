@@ -1494,7 +1494,7 @@ class OrderStoreController extends ApiBaseController
                 $usedOrderSlots = Order::where('service_provider_id', $trainer->service_provider_id)
                     ->whereIn('payment_status_id', [2, 7])
                     ->whereBetween('created_at', [$last30days, $todayDate])
-                    ->whereDoesntHave('orderitems.cake', function ($query) {
+                    ->whereHas('orderitems.cake', function ($query) {
                         $query->where('title', 'Free trial (one session)');
                     })
                     ->count();
@@ -2109,13 +2109,20 @@ private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $
 
         $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
 
+            // Total slots created in the last 30 days
         $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
-            ->count();
+            ->whereBetween('created_at', [now()->subDays(30), now()])
+         ->count();
 
+         log::info("totalSlots",[$totalSlots]);
+
+        // Remaining capacity (slots not in 'scheduled', 'enroute', or 'arrived' status)
         $remainingCapacity = $totalSlots - ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
-            ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-            ->count();
+         ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+         ->whereBetween('created_at', [now()->subDays(30), now()])
+         ->count();
 
+             log::info("remainingCapacity",[$remainingCapacity]);
         $capacityPercentage = ($totalSlots > 0) ? ($remainingCapacity / $totalSlots) * 15 : 0;
 
         $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
@@ -2189,7 +2196,7 @@ private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $
 
         // Sort by percentage, then by 7-day assignment count, then by last assignment time
         usort($filteredTrainers, function($a, $b) {
-            if (abs($a['total_percentage'] - $b['total_percentage']) <= 5) { // Consider percentages close (within 5%)
+            if (abs($a['total_percentage'] - $b['total_percentage']) <= 6) { // Consider percentages close (within 10%)
                 if ($a['seven_day_assignment_count'] == $b['seven_day_assignment_count']) {
                     return $a['last_assigned_at'] <=> $b['last_assigned_at'];
                 }
@@ -2262,12 +2269,21 @@ private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $
 
         $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
 
+       
+            // Total slots created in the last 30 days
         $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
-            ->count();
+            ->whereBetween('created_at', [now()->subDays(30), now()])
+         ->count();
 
+         log::info("totalSlots outside",[$totalSlots]);
+
+        // Remaining capacity (slots not in 'scheduled', 'enroute', or 'arrived' status)
         $remainingCapacity = $totalSlots - ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
-            ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-            ->count();
+         ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+         ->whereBetween('created_at', [now()->subDays(30), now()])
+         ->count();
+         
+             log::info("remainingCapacity outside",[$remainingCapacity]);
 
         $capacityPercentage = ($totalSlots > 0) ? ($remainingCapacity / $totalSlots) * 15 : 0;
 
