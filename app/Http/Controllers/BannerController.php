@@ -5,9 +5,12 @@ use App\Branch;
 use App\Cake;
 use Validator;
 use App\Banner;
+use App\UserType;
+use App\Userpermission;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use DB;
+use JWTAuth;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 class BannerController extends ApiBaseController
 {
@@ -169,6 +172,7 @@ class BannerController extends ApiBaseController
         {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
+
         $banner = new Banner;
         $banner->type = $request->type;
         // if ($request->has('image'))  {
@@ -186,34 +190,69 @@ class BannerController extends ApiBaseController
         // $banner->from_date = $request->from_date;
         // $banner->to_date = $request->to_date;
 
-        $banner->from_date = $request->from_date ?: now();  // Set current date-time if null
-        $banner->to_date = $request->to_date ?: now();
-        if($request->type=="food"){
-            $banner->destination_id = "0";
-            $banner->destination_type = "nil";
-        }else{
-            $banner->destination_type=$request->destination_type;
-                if($request->destination_type=="specific"){
 
-                    $banner->destination_id = $request->destination_id;
-                }else if($request->destination_type=="category"){
-                  $banner->destination_id = $request->destination_id;
-                }else if($request->destination_type=="external"){
-                  $banner->destination_id = $request->destination_id;
-                }
-                else{
-                    $banner->destination_id = "0";
-                }
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','banner')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
         }
-        $saved = $banner->save();
-
-
-
-        if ($saved) {
-            return  $this->sendOk($banner,'banner Added Successfully','304');
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
+            $banner = new Banner;
+            $banner->type = $request->type;
+            // if ($request->has('image'))  {
+            //     $file = $request->file('image');
+            //     $fileName = time() . '.' . $file->getClientOriginalExtension();
+            //     $request->file('image')->storeAs("public/images/banners/", $fileName);
+            //     $banner->image = "images/banners/$fileName";
+            // }
+            $banner->image = "images/banners/" . $request->image;
+            $banner->status = $request->status;
+            $banner->layout = $request->layout;
+            $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
+            $banner->global_banner = $request->global_banner;
+            // $banner->from_date = $request->from_date;
+            // $banner->to_date = $request->to_date;
 
-       return  $this->sendNotOk('We Cannot Process Your Request','308');
+            $banner->from_date = $request->from_date ?: now();  // Set current date-time if null
+            $banner->to_date = $request->to_date ?: now();
+            if($request->type=="food"){
+                $banner->destination_id = "0";
+                $banner->destination_type = "nil";
+            }else{
+                $banner->destination_type=$request->destination_type;
+                    if($request->destination_type=="specific"){
+
+                        $banner->destination_id = $request->destination_id;
+                    }else if($request->destination_type=="category"){
+                      $banner->destination_id = $request->destination_id;
+                    }else if($request->destination_type=="external"){
+                      $banner->destination_id = $request->destination_id;
+                    }
+                    else{
+                        $banner->destination_id = "0";
+                    }
+            }
+            $saved = $banner->save();
+
+
+
+            if ($saved) {
+                return  $this->sendOk($banner,'banner Added Successfully','304');
+            }
+
+           return  $this->sendNotOk('We Cannot Process Your Request','308');
 
     }
 
@@ -260,92 +299,92 @@ class BannerController extends ApiBaseController
     public function bannerEdit(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
-
-            'type' 						=> 'max:255|string',
-            'image' => [ 'regex:/\.(jpg|jpeg|png|gif)(?:[\?\#].*)?$/i'],
-            'status'        => 'in:active,inactive',
-            'country_code_id' => 'required|integer'
+            'type'              => 'max:255|string',
+            'image'             => ['regex:/\.(jpg|jpeg|png|gif)(?:[\?\#].*)?$/i'],
+            'status'            => 'in:active,inactive',
+            'country_code_id'   => 'required|integer'
         ]);
 
-        if($validator->fails())
-        {
-            return  $this->sendError('Validation Failed',$validator->messages());
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
         }
+
         $banner = Banner::find($id);
-
-        if(!$banner){
-            return  $this->sendNotOk('Invalid ID','304');
+        if (!$banner) {
+            return $this->sendNotOk('Invalid ID', '304');
         }
 
-        if(isset($request->type))
-        {
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','banner')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+        // Updating the banner fields if provided
+        if (isset($request->type)) {
             $banner->type = $request->type;
         }
-
-        // if ($request->has('image'))  {
-        //     $file = $request->file('image');
-        //     $fileName = time() . '.' . $file->getClientOriginalExtension();
-        //     $request->file('image')->storeAs("public/images/banners/", $fileName);
-        //     $banner->image = "images/banners/$fileName";
-        // }
-        
-        $banner->image = $request->image;
-        $banner->global_banner = $request->global_banner;
-
-        if(isset($request->status))
-        {
+        if (isset($request->status)) {
             $banner->status = $request->status;
         }
-        if(isset($request->layout))
-        {
+        if (isset($request->layout)) {
             $banner->layout = $request->layout;
         }
-        if(isset($request->from_date))
-        {
+        if (isset($request->from_date)) {
             $banner->from_date = $request->from_date;
         }
-        if(isset($request->to_date))
-        {
+        if (isset($request->to_date)) {
             $banner->to_date = $request->to_date;
         }
-        if(isset($request->always))
-        {
+        if (isset($request->always)) {
             $banner->always = $request->always;
         }
-        if(isset($request->country_code_id))
-        {
-            $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
+        if (isset($request->country_code_id)) {
+            $banner->country_code_id = $request->country_code_id ?: 0;
         }
-        if(isset($request->destination_id)){
 
-            if($request->type=="food"){
+        if (isset($request->destination_id)) {
+            if ($request->type == "food") {
                 $banner->destination_id = "0";
                 $banner->destination_type = "nil";
-            }else{
+            } else {
                 $banner->destination_type = $request->destination_type;
-                    if($request->destination_type=="specific"){
-
-
-                        $banner->destination_id = $request->destination_id;
-                    }elseif($request->destination_type=="category"){
-                      $banner->destination_id = $request->destination_id;
-                    }else if($request->destination_type=="external"){
-                  $banner->destination_id = $request->destination_id;
-                } else{
-                        $banner->destination_id = "0";
-                    }
+                if ($request->destination_type == "specific" || $request->destination_type == "category" || $request->destination_type == "external") {
+                    $banner->destination_id = $request->destination_id;
+                } else {
+                    $banner->destination_id = "0";
+                }
             }
         }
 
-       $saved = $banner->save();
-
-        if ($saved) {
-            return  $this->sendOk($banner,'banner Updated Successfully','304');
+        if (isset($request->image)) {
+            $banner->image = $request->image;
         }
 
-       return  $this->sendNotOk('We Cannot Process Your Request','308');
+        if (isset($request->global_banner)) {
+            $banner->global_banner = $request->global_banner;
+        }
 
+        $saved = $banner->save();
+
+        if ($saved) {
+            return $this->sendOk($banner, 'Banner Updated Successfully', '304');
+        }
+
+        return $this->sendNotOk('We Cannot Process Your Request', '308');
     }
+
 
     /*
     *Delivery Partner status update
@@ -364,8 +403,8 @@ class BannerController extends ApiBaseController
            }
 
     */
-   public function bannerStatusUpdate(Request $request, $id)
-   {
+    public function bannerStatusUpdate(Request $request, $id)
+    {
        $validator = Validator::make($request->all(), [
 
 
@@ -383,14 +422,33 @@ class BannerController extends ApiBaseController
            return  $this->sendNotOk('Invalid ID','304');
        }
 
-       $banner->status = $request->status;
-       $saved = $banner->save();
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-       if ($saved) {
-           return  $this->sendOk($banner,'banner status Updated Successfully','309');
-       }
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
 
-      return  $this->sendNotOk('We Cannot Process Your Request','308');
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','banner')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+           $banner->status = $request->status;
+           $saved = $banner->save();
+
+           if ($saved) {
+               return  $this->sendOk($banner,'banner status Updated Successfully','309');
+           }
+
+          return  $this->sendNotOk('We Cannot Process Your Request','308');
+
 
    }
 

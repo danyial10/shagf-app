@@ -175,9 +175,10 @@ Route::prefix('customer')->group(function() {
         Route::post('set-language', 'CustomerController@setLanguage');
 
         Route::get('viewnotification','CustomerController@viewnotification');
-        Route::post('updateNotificationStatus/{id}','CustomerController@updateNotificationStatus');
-        Route::get('notificationdestroy/{id}','CustomerController@notificationdestroy');
+        Route::post('updateNotificationStatus','CustomerController@updateNotificationStatus');
+        Route::post('notificationdestroy','CustomerController@notificationdestroy');
         Route::get('singlenotificationview/{id}','CustomerController@singlenotificationview');
+        Route::get('newnotification','CustomerController@newnotification');
         
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
@@ -473,6 +474,46 @@ Route::prefix('admin')->group( function () {
     Route::get('translations-pages', 'LanguagesTranslationController@adminTranslationsPages');
     Route::post('update-translations-page', 'LanguagesTranslationController@adminUpdateTranslationsPage');
     Route::post('add-translations-page', 'LanguagesTranslationController@adminAddTranslationsPage');
+    Route::get('viewPermission', 'UserAccountController@viewPermission');
+    Route::get('FullProductList', 'CakeController@FullProductList');
+    Route::get('BannersList', 'BannerController@BannersList');
+    Route::get('usersLists', 'UserAccountController@usersLists');
+    Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
+    Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
+    Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
+    Route::get('fullCitiesList', 'CityController@fullCitiesList');
+    //Banner
+    Route::post('bannerStore', 'BannerController@bannerStore');
+    Route::get('bannerShow/{id}', 'BannerController@bannerShow');
+    Route::post('bannerEdit/{id}', 'BannerController@bannerEdit');
+    Route::post('bannerStatusUpdate/{id}', 'BannerController@bannerStatusUpdate');
+
+   // Products
+
+    Route::get('DisplayAllProductDetails/{id}', 'ProductItemController@DisplayAllProductDetails');
+    Route::post('addNewProductPackage', 'CakeController@addNewProductPackage');
+    Route::post('editProductPackage', 'CakeController@editProductPackage');
+
+    // cutomer 
+    Route::get('userView/{id}', 'UserAccountController@userView');
+    Route::post('userEdit/{id}', 'UserAccountController@userEdit');
+    Route::post('customeradd', 'UserAccountController@customeradd');
+    Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
+    Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
+    Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
+    //cake
+    Route::post('cakeStore', 'CakeController@cakeStore');
+    Route::post('cakeUpdate/{id}', 'CakeController@cakeUpdate');
+    Route::get('cakeDestroy/{id}', 'CakeController@cakeDestroy');
+    Route::get('cakeShow/{id}', 'CakeController@cakeShow');
+    Route::post('cakeStatusUpdate/{id}', 'CakeController@cakeStatusUpdate');
+    Route::post('cakeCategoriesStore', 'CakeCategoryController@cakeCategoriesStore');
+    Route::post('cakeCategoriesUpdate/{id}', 'CakeCategoryController@cakeCategoriesUpdate');
+    Route::post('cakeCategoriesStatusUpdate/{id}', 'CakeCategoryController@cakeCategoriesStatusUpdate');
+
+    //image upload
+
+    Route::post('insertImage', 'CommonController@insertImage');
 
     // SMS Customization
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');
@@ -517,6 +558,7 @@ Route::prefix('admin')->group( function () {
     Route::post('addtrainerzone','ServiceProviderController@addtrainerzone');
     Route::post('updatetrainerzone/{id}','ServiceProviderController@updatetrainerzone');
     Route::post('add-service-provider', 'ServiceProviderController@adminAddServiceProvider');
+    Route::get('gettrainer', 'ServiceProviderController@gettrainer');
     Route::get('service-provider/{id}', 'ServiceProviderController@adminViewServiceProvider');
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
@@ -613,20 +655,13 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('updateScheduledDateTime/{id}', 'OrderController@updateScheduledDateTime');
     // change orders scheduled date and time
 
-    Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
+   
     Route::get('foodCategoriesbyID/{id}', 'CakeCategoryController@foodCategoriesbyID');
     Route::get('cakeCategoriesDestroy/{id}', 'CakeCategoryController@cakeCategoriesDestroy');
-    Route::post('cakeCategoriesStore', 'CakeCategoryController@cakeCategoriesStore');
-    Route::post('cakeCategoriesUpdate/{id}', 'CakeCategoryController@cakeCategoriesUpdate');
-    Route::post('cakeCategoriesStatusUpdate/{id}', 'CakeCategoryController@cakeCategoriesStatusUpdate');
-    Route::post('cakeStore', 'CakeController@cakeStore');
-    Route::post('cakeUpdate/{id}', 'CakeController@cakeUpdate');
-    Route::get('cakeDestroy/{id}', 'CakeController@cakeDestroy');
-    Route::get('cakeShow/{id}', 'CakeController@cakeShow');
-    Route::post('cakeStatusUpdate/{id}', 'CakeController@cakeStatusUpdate');
+    
+    
     Route::post('addonStatusUpdate/{id}', 'CakeController@addonStatusUpdate');
     Route::get('cakeList', 'CakeController@cakeList');
-    Route::get('FullProductList', 'CakeController@FullProductList');
     Route::get('activeProductList', 'CakeController@activeProductList');
     Route::get('inactiveProductList', 'CakeController@inactiveProductList');
     Route::post('FullProductListFilter', 'CakeController@FullProductListFilter');
@@ -659,11 +694,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('foodBannersList', 'BannerController@foodBannersList');
     Route::get('cakeBannersList', 'BannerController@cakeBannersList');
-    Route::get('BannersList', 'BannerController@BannersList');
-    Route::post('bannerStore', 'BannerController@bannerStore');
-    Route::get('bannerShow/{id}', 'BannerController@bannerShow');
-    Route::post('bannerEdit/{id}', 'BannerController@bannerEdit');
-    Route::post('bannerStatusUpdate/{id}', 'BannerController@bannerStatusUpdate');
+    
     Route::get('bannerDestroy/{id}', 'BannerController@bannerDestroy');
    //Meta management
     Route::get('metaList', 'MetaDataController@metaList');
@@ -702,7 +733,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('usersList', 'UserAccountController@usersList');
     Route::get('pendingusersList', 'UserAccountController@pendingusersList');
 
-    Route::get('usersLists', 'UserAccountController@usersLists');
     Route::get('pendinguserList', 'UserAccountController@pendinguserList');
     Route::get('downloadUserList', 'UserAccountController@downloadUserList');
     Route::post('generateotp', 'UserAccountController@generateotp');
@@ -711,19 +741,24 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('pendingusersearchList/{id}', 'UserAccountController@pendingusersearchList');
 
     Route::get('deviceInfo/{id}', 'DeviceInformationController@deviceInfo');
-    Route::get('userView/{id}', 'UserAccountController@userView');
+    Route::get('Viewuserrole', 'UserAccountController@Viewuserrole');
+    Route::post('saverole', 'UserAccountController@saverole');
+    Route::post('editrole/{id}', 'UserAccountController@editrole');
+    Route::post('savePermission', 'UserAccountController@savePermission');
+    Route::post('updatePermission', 'UserAccountController@updatePermission');
     Route::get('userDestroy/{id}', 'UserAccountController@userDestroy');
+    Route::post('saveuser', 'UserAccountController@saveuser');
+    Route::post('updateuser/{id}', 'UserAccountController@updateuser');
+    Route::get('viewuser', 'UserAccountController@viewuser');
+    Route::get('userdetail/{id}', 'UserAccountController@userdetail');
+    Route::post('statusUpdateuser/{id}', 'UserAccountController@statusUpdateuser');
+    Route::get('deleteuser/{id}', 'UserAccountController@deleteuser');
 
-    Route::post('userEdit/{id}', 'UserAccountController@userEdit');
-    Route::post('customeradd', 'UserAccountController@customeradd');
     Route::post('addressUpdate/{id}', 'UserAccountController@addressUpdate');
     Route::get('addressdelete/{id}', 'UserAccountController@addressdelete');
     Route::get('userAddressView/{id}', 'UserAccountController@userAddressView');
-    Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
     Route::post('addressadd/{id}', 'UserAccountController@addressadd');
     
-    Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
-    Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
     Route::get('orderList', 'OrderController@orderList');
     Route::get('orderLists', 'OrderController@orderLists');
     Route::get('pendingorderList', 'OrderController@pendingorderList');
@@ -734,7 +769,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('pendingorderLists', 'OrderController@pendingorderLists');
     Route::get('paymentfailedorderLists', 'OrderController@paymentfailedorderLists');
-    Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
     Route::get('activesubscrption', 'OrderController@activesubscrption');
     Route::get('inactivesubscrption', 'OrderController@inactivesubscrption');
     Route::get('cancelledorderLists', 'OrderController@cancelledorderLists');
@@ -749,7 +783,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('adminDetails', 'AdminController@adminDetails');
     Route::get('orderDestroy/{id}', 'OrderController@orderDestroy');
 
-    Route::post('insertImage', 'CommonController@insertImage');
     Route::get('deleteCakeAttribute/{id}', 'Cakecontroller@deleteCakeAttribute');
     Route::get('orderView/{id}', 'OrderController@orderView');
     Route::get('DisplayDeliveryCharge', 'SettingsController@DisplayDeliveryCharge');
@@ -767,7 +800,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('getBundleCouponCode', 'PromoCodeController@getBundleCouponCode');
     Route::post('uploadPdf', 'PromoCodeController@uploadPdf');
     Route::get('getPromoCodePdf/{id}', 'PromoCodeController@getPromoCodePdf');
-    Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::get('childCodeDestroy/{id}', 'PromoCodeController@childCodeDestroy');
     Route::post('PromoCodeStatusUpdate/{id}', 'PromoCodeController@PromoCodeStatusUpdate');
@@ -783,7 +815,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('updateAndroidVersion', 'SettingsController@updateAndroidVersion');
     Route::post('updateCallUs', 'SettingsController@updateCallUs');
     Route::post('updateTerms', 'SettingsController@updateTerms');
-    Route::get('fullCitiesList', 'CityController@fullCitiesList');
     Route::get('CakeNameList', 'CakeController@CakeNameList');
     Route::get('citySelectList', 'CityController@citySelectList');
     Route::get('CitiesShow/{id}', 'CityController@CitiesShow');
@@ -825,8 +856,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('cakeCategoriesSelectList', 'CakeCategoryController@cakeCategoriesSelectList');
     Route::get('cakeCategoriesList', 'CakeCategoryController@cakeCategoriesList');
-    Route::post('addNewProductPackage', 'CakeController@addNewProductPackage');
-    Route::post('editProductPackage', 'CakeController@editProductPackage');
+    
     Route::post('bulk-update-available-days', 'CakeController@bulkUpdateAvailableDays');
     Route::get('commonItemList', 'CommonItemController@commonItemList');
     Route::get('commonItemAttributeList', 'CommonItemController@commonItemAttributeList');
@@ -840,7 +870,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('itemDestroybyId/{id}', 'ProductItemController@itemDestroybyId');
 
     Route::get('DisplayAllProductOptions/{id}', 'ProductItemController@DisplayAllProductOptions');
-    Route::get('DisplayAllProductDetails/{id}', 'ProductItemController@DisplayAllProductDetails');
+    
 
     Route::get('DisplayAllProductOptionsWithCategory/{id}', 'ProductItemController@DisplayAllProductOptionsWithCategory');
     Route::get('DisplayOrderbyID/{id}', 'OrderController@DisplayOrderbyID');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 use Hash;
 use App\Admin;
+use App\Usermanagment;
 use Auth;
 use Illuminate\Http\Request;
 use App\Country_code;
@@ -11,6 +12,7 @@ use Config;
 use JWTAuth;
 use JWTAuthException;
 use App\User;
+use App\UserType;
 use Validator;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 class AdminController extends ApiBaseController
@@ -76,6 +78,59 @@ class AdminController extends ApiBaseController
 			$password = $request->password;
 
 
+        if($validator->fails())
+        {
+
+             return  $this->sendError('Validation Failed',$validator->messages());
+
+		}
+		$user = User::where('mobileno', $mobileno)->where('password',$password)->where('role','role')->first();
+
+
+		$usertype = UserType::where('id',$user->type)->first();
+
+
+		 if(!$user){
+			return  $this->sendNotOk('Invalid Credintials','309');
+		 }
+		 // if($user->type == '0'){
+		// 	return  $this->sendNotOk('Invalid Credintials','307');
+		 // }
+		 if($user->status == 'inactive'){
+			return  $this->sendNotOk('User status is inactive','305');
+		 }
+
+
+		try {
+		    $token = JWTAuth::fromUser($user);
+		} catch (JWTAuthException $e) {
+		    return $this->sendNotOk('Failed to create a token', '303');
+		}
+		
+		return response()->json([
+
+			'status' => 'ok',
+			'statuscode'    => '402',
+			'message' => 'user logged in successfully',
+			'token' => $token,
+			'data' => [
+            'user' => $user,
+            'user_type' => $usertype,
+        ],
+
+	]);
+	}
+
+	public function adminLogin1(Request $request){
+		$validator = Validator::make($request->all(), [
+            'mobileno' => 'required',
+            'password'  => 'required',
+
+         ]);
+			$mobileno= $request->mobileno;
+			$password = $request->password;
+
+
          if($validator->fails())
          {
 
@@ -88,9 +143,9 @@ class AdminController extends ApiBaseController
 		 if(!$user){
 			return  $this->sendNotOk('Invalid Credintials','309');
 		 }
-		 if($user->type == '0'){
-			return  $this->sendNotOk('Invalid Credintials','307');
-		 }
+		 // if($user->type == '0'){
+		// 	return  $this->sendNotOk('Invalid Credintials','307');
+		 // }
 		 if($user->status == 'inactive'){
 			return  $this->sendNotOk('You can login after approving the credintials','305');
 		 }

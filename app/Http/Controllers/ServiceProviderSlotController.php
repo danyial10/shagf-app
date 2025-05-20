@@ -15,6 +15,8 @@ use App\User_profile;
 use App\UserLocation;
 use App\UserGoal;
 use App\Device_token;
+use App\UserType;
+use App\Userpermission;
 use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
 use App\Gymdetail;
@@ -1864,24 +1866,10 @@ class ServiceProviderSlotController extends ApiBaseController
     // Admin 
     
     public function adminBookingsList(Request $request) {
-        $query = ServiceProviderSlot::with([
-            'order', 
-            'order.orderitems', 
-            'order.orderstatus', 
-            'order.user.userprofile', 
-            'order.user.countrycode', 
-            'order.paymentStatus', 
-            'order.orderitems.product', 
-            'order.orderitems.product.categories', 
-            'order.orderitems.product.addons',
-            'serviceProvider', 
-            'serviceProvider.serviceProviderProfile',
-            'order.sessions',
-            'userAddress'
-        ])
-        ->where('service_provider_slots.status', '<>', 'free');
-        // ->orderBy('id', 'DESC');  // Apply ordering at query level
+        $query = ServiceProviderSlot::with('order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile', 'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product', 'order.orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile','order.sessions','userAddress')
+            ->where('service_provider_slots.status', '<>', 'free');
 
+        
         if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -1981,33 +1969,6 @@ class ServiceProviderSlotController extends ApiBaseController
                   ")
                   ->select('service_provider_slots.*'); // Ensure correct selection
         }
-
-        if (isset($request->single_session_without_vat) && in_array($request->single_session_without_vat, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = ($request->single_session_without_vat === 'sort_asc') ? 'ASC' : 'DESC';
-            
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
-                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
-                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
-                  ->orderByRaw("(orders.actual_total - orders.discount_price) / NULLIF(cakes.sessions, 0) $sortDirection")
-                  ->select('service_provider_slots.*');
-        }
-        if (isset($request->single_vat) && in_array($request->single_vat, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = ($request->single_vat === 'sort_asc') ? 'ASC' : 'DESC';
-            
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
-                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
-                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
-                  ->orderByRaw("orders.tax / NULLIF(cakes.sessions, 0) $sortDirection")
-                  ->select('service_provider_slots.*');
-        }
-        if (isset($request->single_session) && in_array($request->single_session, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = ($request->single_session === 'sort_asc') ? 'ASC' : 'DESC';
-            
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
-                  ->orderByRaw("(orders.actual_total - orders.discount_price) $sortDirection")
-                  ->select('service_provider_slots.*');
-        }
-        
         
         if (isset($request->sort_by_address) && in_array($request->sort_by_address, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_address === 'sort_asc') ? 'ASC' : 'DESC';
@@ -2294,9 +2255,9 @@ class ServiceProviderSlotController extends ApiBaseController
     !isset($request->sort_by_se) &&
     !isset($request->sort_by_remaning_session) &&
     !isset($request->sort_by_status)
-) {
-    $query->orderBy('id', 'DESC');
-}
+    ) {
+        $query->orderBy('id', 'DESC');
+    }
         
         // First get paginated results
         $paginatedSlots = $query->paginate(50);
@@ -2373,13 +2334,17 @@ class ServiceProviderSlotController extends ApiBaseController
        
         
        
+
+        if($request->export == 'yes') {
+            $orders = $query->get();
+            return $this->downloadSessionsList($orders);
+        }
+
         // $sql = $query->toSql();
         // $bindings = $query->getBindings();
         // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
-    //    $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
-    $data = $paginatedSlots->toArray();
+       $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
-        // $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
         if($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
@@ -3367,6 +3332,25 @@ class ServiceProviderSlotController extends ApiBaseController
         if($request->status == 'completed')
             $data->completed_on = Carbon::now();
         $data->status = $request->status;
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','sessions')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
         
         if($data->save()) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
@@ -4357,6 +4341,26 @@ class ServiceProviderSlotController extends ApiBaseController
         $data_new->order_id = $data_old->order_id;
         $data_new->address_id = $data_old->address_id;
         $data_new->user_id = $data_old->user_id;
+
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
          
         if($data_new->save()) {
             //Log::info('reschedule data saved', [$data]);
@@ -4989,6 +4993,17 @@ class ServiceProviderSlotController extends ApiBaseController
         if($data) {
             $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
             $data['limit'] = $contact_trainer_restriction->attribute_value;
+
+            if (isset($data->order) && isset($data->order->user) && isset($data->order->user->userprofile)) {
+            if (empty($data->order->name)) {
+                $data->order->name = $data->order->user->userprofile->name;
+            }
+            if (empty($data->order->mobile)) {
+                $data->order->mobile = $data->order->user->mobileno;
+            }
+        }
+
+
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No sessions', '302');
@@ -5068,6 +5083,15 @@ class ServiceProviderSlotController extends ApiBaseController
         $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
         $data = $query->take(15)->orderBy('date')->orderBy('time')->get()->map(function ($item) use($contact_trainer_restriction) {
             $item['limit'] = $contact_trainer_restriction->attribute_value;
+
+            if (isset($item->order) && isset($item->order->user) && isset($item->order->user->userprofile)) {
+                if (empty($item->order->name)) {
+                    $item->order->name = $item->order->user->userprofile->name;
+                }
+                if (empty($item->order->mobile)) {
+                    $item->order->mobile = $item->order->user->mobileno;
+                }
+            }
             return $item;
         });
 
@@ -5813,6 +5837,221 @@ class ServiceProviderSlotController extends ApiBaseController
                 'nearest_gyms' => $gymDetails,
             ],
         ]);
+    } 
+
+    public function sessiontransfer1(Request $request)
+    {
+        $user = JWTAuth::parseToken()->authenticate();
+        $number = $request->mobileno;
+        $transferCount = (int) $request->transfer_count;
+
+        $recipient = User::where('mobileno', $number)->first();
+
+        if (!$recipient || $transferCount <= 0) {
+            return $this->sendNotOk('Invalid mobile number or transfer count', '302');
+        }
+
+        $recipientId = $recipient->id;
+
+        
+        $trialOrderIds = DB::table('order_items')
+            ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+            ->where('cakes.title', 'Free trial session')
+            ->pluck('order_items.order_id')
+            ->toArray();
+
+        $availableSessions = ServiceProviderSlot::with('orders.sessions')
+            ->where('user_id', $user->id)
+            ->where('order_id',$request->order_id)
+            ->whereNotIn('status', ['scheduled', 'confirmed', 'completed', 'arrived', 'enroute'])
+            ->where(function ($query) use ($trialOrderIds) {
+                if (!empty($trialOrderIds)) {
+                    $query->whereNotIn('order_id', $trialOrderIds); 
+                }
+            })
+            ->get();
+
+       
+        $availableSessions->count() == $transferCount;
+
+        if ($availableSessions->count() < $transferCount) {
+            return $this->sendNotOk('Not enough available sessions to transfer.', '302');
+        }
+
+
+        foreach ($availableSessions as $session) {
+            $session->user_id = $recipientId;
+            $session->order_id = $request->order_id;
+            $session->save();
+        }
+
+        // Return response
+        $data = [
+            'transferred_to_user_id' => $recipientId,
+        ];
+
+        return $this->sendOk($data, 'Sessions transferred successfully', 200);
     }
+
+    public function sessiontransfer2(Request $request)
+    {
+        $user = JWTAuth::parseToken()->authenticate();
+        $user_id = $user->id;
+        $mobileNumber = $request->mobileno;
+        $transferCount = (int) $request->transfer_count;
+
+        // Validate recipient
+        $recipient = User::where('mobileno', $mobileNumber)->first();
+        if (!$recipient || $transferCount <= 0) {
+            return $this->sendNotOk('Invalid mobile number or transfer count', '302');
+        }
+
+        $recipientId = $recipient->id;
+
+        // Get all trial session order IDs
+        $trialOrderIds = DB::table('order_items')
+            ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+            ->where('cakes.title', 'Free trial session')
+            ->pluck('order_items.order_id')
+            ->toArray();
+
+        // Get the order and its items and sessions (excluding trial)
+        $order = Order::with(['sessions', 'orderItems.cake'])
+            ->where('user_id', $user_id)
+            ->where('id', $request->order_id)
+            ->whereNotIn('id', $trialOrderIds)
+            ->first();
+
+        if (!$order) {
+            return $this->sendNotOk('Order not found or is a trial session order', '302');
+        }
+
+        // Total allowed sessions from cakes (product-level session count)
+        $totalCakeSessions = $order->orderItems->sum(function ($item) {
+            return $item->cake ? $item->cake->sessions : 0;
+        });
+
+
+        // Sessions already created under this order
+        $usedSessionsCount = $order->sessions->count();
+
+        $availableQuota = $totalCakeSessions - $usedSessionsCount;
+
+        if ($availableQuota < $transferCount) {
+            return $this->sendNotOk('Not enough session quota available for transfer.', '302');
+        }
+
+        // From already created sessions, filter which ones can be reassigned
+        $availableSessions = $order->sessions
+            ->where('user_id', $user_id)
+            ->whereNotIn('status', ['scheduled', 'confirmed', 'completed', 'arrived', 'enroute']);
+
+        if ($totalCakeSessions< $transferCount) {
+            return $this->sendNotOk('Not enough unscheduled sessions to transfer.', '302');
+        }
+
+        // Transfer sessions
+        $sessionsToTransfer = $availableSessions->take($transferCount);
+        foreach ($sessionsToTransfer as $session) {
+            $session->user_id = $recipientId;
+            $session->save();
+        }
+
+        // Update product session count if required
+        foreach ($order->orderItems as $item) {
+            $cake = $item->cake;
+            if ($cake && $cake->title !== 'Free trial session') {
+                $cake->sessions = max(0, $cake->sessions - $transferCount);
+                $cake->save();
+            }
+        }
+
+        return $this->sendOk([
+            'transferred_to_user_id' => $recipientId,
+            'transferred_session_count' => $transferCount,
+            'remaining_sessions_with_old_user' => $availableSessions->count() - $transferCount,
+        ], 'Sessions transferred successfully', 200);
+    }
+
+    public function sessiontransfer(Request $request)
+    {
+        $user = JWTAuth::parseToken()->authenticate();
+        $user_id = $user->id;
+        $mobileNumber = $request->mobileno;
+        $transferCount = (int) $request->transfer_count;
+
+        // Validate recipient
+        $recipient = User::where('mobileno', $mobileNumber)->first();
+        if (!$recipient || $transferCount <= 0) {
+            return $this->sendNotOk('Invalid mobile number or transfer count', '302');
+        }
+
+        $recipientId = $recipient->id;
+
+        // Get all trial session order IDs
+        $trialOrderIds = DB::table('order_items')
+            ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+            ->where('cakes.title', 'Free trial session')
+            ->pluck('order_items.order_id')
+            ->toArray();
+
+        // Get the order and related sessions/items
+        $order = Order::with(['sessions', 'orderItems.cake'])
+            ->where('user_id', $user_id)
+            ->where('id', $request->order_id)
+            ->whereNotIn('id', $trialOrderIds)
+            ->first();
+
+        if (!$order) {
+            return $this->sendNotOk('Order not found or is a trial session order', '302');
+        }
+
+        // Get total sessions from cake
+        $totalSessions = $order->orderItems->sum(function ($item) {
+            return $item->cake ? $item->cake->sessions : 0;
+        });
+
+        // Get all sessions related to this order
+        $orderSessions = $order->sessions;
+
+        // Count sessions that are already assigned/booked
+        $bookedSessions = $orderSessions
+            ->whereIn('status', ['scheduled', 'confirmed', 'completed', 'arrived', 'enroute'])
+            ->count();
+
+        // Sessions available for transfer: unassigned and unbooked
+        $unassignedSessions = $orderSessions->filter(function($session) {
+            return is_null($session->user_id)
+                && !in_array($session->status, ['scheduled', 'confirmed', 'completed', 'arrived', 'enroute']);
+        });
+
+        $remainingSessions = $totalSessions - $bookedSessions;
+        
+        if ($remainingSessions < $transferCount) {
+            return $this->sendNotOk('Not enough unassigned sessions available for transfer.', '302');
+        }
+
+        // Transfer sessions
+        $sessionsToTransfer = $unassignedSessions->take($transferCount);
+
+        foreach ($sessionsToTransfer as $session) {
+            $session->user_id = $recipientId;
+            $session->save();
+        }
+
+        $remainingAfterTransfer = $remainingSessions - $transferCount;
+
+        return $this->sendOk([
+            'transferred_to_user_id' => $recipientId,
+            'total_sessions' => $totalSessions,
+            'booked_sessions' => $bookedSessions,
+            'remaining_before_transfer' => $remainingSessions,
+            'transferred_session_count' => $transferCount,
+            'remaining_after_transfer' => $remainingAfterTransfer,
+        ], 'Sessions transferred successfully', 200);
+    }
+
+
+
    
 }

@@ -36,8 +36,14 @@ use App\Branch;
 use App\CartGroup;
 use App\Subscription;
 use App\User;
+use App\UserType;
+use App\Userpermission;
 use App\DriverProfile;
 use App\User_profile;
+use App\UserGoal;
+use App\Assignzone;
+use App\Trainerzone;
+use App\ServiceProviderProfile;
 use App\LoyaltyPointsLog;
 use App\DeliveryArea;
 use App\RedeemLog;
@@ -92,6 +98,25 @@ class OrderController extends ApiBaseController
         if ($validator->fails()) {
             return response()->json(['error' => $validator->messages()], 400);
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','selling_package')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
     
         DB::beginTransaction();
         try {
@@ -106,7 +131,11 @@ class OrderController extends ApiBaseController
                 Log::error("Customer not found for user_id: " . $request->user_id);
                 return response()->json(['error' => 'Customer not found.'], 404);
             }
-    
+            
+            $user_address_id = $request->user_address_id;
+            $user_id = $request->user_id;
+            $trainer_id = $request->trainer_id;
+
             $store = Branch::with(['city', 'city.country'])->find($request->store);
             $default_address = user_address::with('country')->where('id', $request->user_address_id)->first();
     
@@ -134,9 +163,9 @@ class OrderController extends ApiBaseController
             $product_item = Cake::find($cakeId);
             $product_addon = ProductAddon::where('cake_id', $cakeId)->first();
 
-          if (!$product_item || !$product_addon) {
-                 return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
-             }
+            if (!$product_item || !$product_addon) {
+                return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
+            }
     
             // Create the orderss
           
@@ -177,7 +206,17 @@ class OrderController extends ApiBaseController
             $order->expiry_date = Carbon::now()->addDays($product_item->validity_days);
             $order->created_at = $created_at;
 
+
             $order->save();
+
+            $createdOrderId = $order->id;
+
+
+            if ($product_item->title === "Free trial (one session)") {
+                log::info("auto assign function",[$product_item->title]);
+
+                $this->autoAssignTrainerselling($createdOrderId, $request,$user_address_id,$user_id,$trainer_id);
+            }
     
             // Create the order item
             $ordered_item = new Order_item();
@@ -214,6 +253,232 @@ class OrderController extends ApiBaseController
         }
     }
 
+    public function autoAssignTrainerselling($orderId, Request $request, $user_address_id,$user_id,$trainer_id)
+    {
+        $user = User::where("id",$user_id)->first();
+
+        $userprofile = User_profile::where("user_id", $user->id)->first();
+        
+        $customerGender = $userprofile->gender;
+
+        $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
+        $userAddresses = User_address::where('user_id', $user->id)->get();
+        if ($userAddresses->isEmpty()) {
+            return response()->json(['message' => 'User has no registered addresses.'], 404);
+        }
+
+        $selectedAddress = $userAddresses->firstWhere('id', $user_address_id);
+        if (!$selectedAddress) {
+            return response()->json(['message' => 'Invalid address selected.'], 400);
+        }
+
+        $userLat = $selectedAddress->latitude;
+        $userLng = $selectedAddress->longitude;
+        $age = $userprofile->dob;
+        $formattedDob = date('Y-m-d', strtotime($age));
+        $userAge = \Carbon\Carbon::parse($formattedDob)->age;
+
+        $todayDate = Carbon::now()->subDays(7)->toDateString();
+        $last30days = Carbon::now()->addDays(30)->toDateString();
+
+        if(empty($trainer_id) || ($trainer_id==-1)){
+            $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
+                ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
+                ->select('service_provider_profiles.*')
+                ->where('users.status', 'active')
+                ->where('users.type', 7)
+                ->where('service_provider_profiles.gender', $customerGender)
+                ->get();
+
+            $bestTrainer = null;
+            $highestPercentage = 0;
+
+            foreach ($trainers as $trainer) {
+                // Get assigned zones for the trainer
+                $assignedZoneIds = Assignzone::where('service_provider_id', $trainer->service_provider_id)->pluck('zone_id')->toArray();
+
+                $allZones = Trainerzone::where('status', 'active')->get();
+
+                $shortestDistance = null;
+                $matchedZone = null;
+
+                // Find the closest zone from the assigned zones
+                foreach ($assignedZoneIds as $zoneId) {
+
+                    // Get the zone from the database
+                    $assignedZone = $allZones->firstWhere('id', $zoneId);
+                    if ($assignedZone) {
+                        // Calculate distance between user and the zone
+                        $distance = $this->getGoogleMapsDistance($assignedZone->latitude, $assignedZone->longitude, $userLat, $userLng);
+
+                        // Select the closest assigned zone
+                        if ($distance !== null && ($shortestDistance === null || $distance < $shortestDistance)) {
+                            $shortestDistance = $distance;
+                            $matchedZone = $assignedZone;  // Assign the closest zone to the matchedZone variable
+                        }
+                    }
+                }
+
+                // If no assigned zone is found, skip this trainer
+                if (!$matchedZone) {
+                    continue;
+                }
+
+                // Get the trainers within the matched zone
+                $zoneTrainerIds = Assignzone::where('zone_id', $matchedZone->id)->pluck('service_provider_id')->toArray();
+                $zoneTrainerProfiles = ServiceProviderProfile::whereIn('service_provider_id', $zoneTrainerIds)
+                    ->where('gender', $customerGender)
+                    ->where('allow_free_session', '!=', 'inactive')
+                    ->get();
+
+                    $zoneTrainer = $zoneTrainerProfiles->first();
+
+                    if (!$zoneTrainer) {
+                        continue; // Skip if no trainer found in zone
+                    }
+
+                    $trainerGender = $zoneTrainer->gender;
+
+                    if ($trainerGender !== $customerGender) {
+                        continue; // Skip mismatched gender
+                    }
+
+                    // Calculate percentages based on the user's preferences and trainer profile
+                    $distance = $shortestDistance ?? 1000;
+                    $maxDistance = $matchedZone ? ($matchedZone->radius ?? 0) : ($zoneTrainer->radius ?? 5);
+                    $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
+
+                    $trainerGoals = $zoneTrainer->serviceProviderGoals->pluck('goal_id')->toArray() ?? [];
+                    $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
+                    $goalPercentage = count($userGoals) > 0 ? ($matchedGoals / count($userGoals)) * 20 : 0;
+
+                    $agePercentage = ($userAge >= $zoneTrainer->min_age && $userAge <= $zoneTrainer->max_age) ? 15 : 0;
+
+                    // Calculate capacity percentage
+                    $totalSlots = ServiceProviderSlot::where('service_provider_id', $zoneTrainer->service_provider_id)
+                        ->count();
+
+                    $remainingCapacity = $totalSlots - ServiceProviderSlot::where('service_provider_id', $zoneTrainer->service_provider_id)
+                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                        ->count();
+
+                    $capacityPercentage = ($totalSlots > 0) ? ($remainingCapacity / $totalSlots) * 15 : 0;
+
+                    // Total percentage for ranking the trainers
+                    $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
+
+                    // Track the best trainer
+                    if ($totalPercentage > $highestPercentage) {
+                        $highestPercentage = $totalPercentage;
+                        $bestTrainer = clone $zoneTrainer;
+
+                        $bestTrainer->location_percentage = $locationPercentage;
+                        $bestTrainer->goal_percentage = $goalPercentage;
+                        $bestTrainer->age_percentage = $agePercentage;
+                        $bestTrainer->capacity_percentage = $capacityPercentage;
+                        $bestTrainer->remaining_capacity = $remainingCapacity;
+                        $bestTrainer->distance = $distance;
+                        $bestTrainer->matched_zone_id = $matchedZone->id ?? null;
+                    }
+
+            }
+
+            if ($bestTrainer) {
+                $order = Order::find($orderId);
+                if ($order) {
+                    $order->service_provider_id = $bestTrainer->service_provider_id;
+                    $order->location_percentage = $bestTrainer->location_percentage;
+                    $order->goal_percentage = $bestTrainer->goal_percentage;
+                    $order->age_percentage = $bestTrainer->age_percentage;
+                    $order->capacity_percentage = $bestTrainer->capacity_percentage;
+                    $order->remaining_capacity = $bestTrainer->remaining_capacity;
+                    $order->distance = $bestTrainer->distance;
+                    $order->zone_id = $bestTrainer->matched_zone_id;
+                    $order->save();
+                }
+
+                return response()->json([
+                    'message' => 'Trainer assigned successfully!',
+                    'order' => $order,
+                    'trainer' => $bestTrainer,
+                ], 200);
+            }
+        }
+
+        else
+        {
+            
+            $trainer = ServiceProviderProfile::with('serviceProviderGoals')
+            ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
+            ->select('service_provider_profiles.*')
+            ->where('users.status', 'active')
+            ->where('users.type', 7)
+            ->where('service_provider_profiles.service_provider_id', $trainer_id)
+            ->first();
+
+            
+            // Save to order
+            $order = Order::find($orderId);
+            if ($order) {
+                $order->service_provider_id = $trainer->service_provider_id;
+                $order->save();
+
+                return response()->json([
+                    'message' => 'Trainer assigned successfully!',
+                    'order' => $order,
+                    'trainer' => $trainer,
+                ], 200);
+            }
+
+            return response()->json(['message' => 'Order not found.'], 404);
+        }
+
+        return response()->json(['message' => 'No suitable trainers found.'], 404);
+    }
+
+    private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
+    {
+        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Keep your key secure
+
+        $cacheKey = 'distance_' . md5("$originLat,$originLng|$destLat,$destLng");
+
+        if (cache()->has($cacheKey)) {
+            return cache()->get($cacheKey);
+        }
+
+        $client = new \GuzzleHttp\Client();
+        $url = 'https://maps.googleapis.com/maps/api/distancematrix/json';
+
+        try {
+            $response = $client->request('GET', $url, [
+                'query' => [
+                    'origins' => "$originLat,$originLng",
+                    'destinations' => "$destLat,$destLng",
+                    'key' => $apiKey,
+                ],
+                'timeout' => 5,             // total request timeout
+                'connect_timeout' => 2,     // time to connect to server
+            ]);
+
+            $body = json_decode($response->getBody(), true);
+
+            if (
+                isset($body['rows'][0]['elements'][0]['status']) &&
+                $body['rows'][0]['elements'][0]['status'] === 'OK'
+            ) {
+                $distance = $body['rows'][0]['elements'][0]['distance']['value'] / 1000; // in KM
+
+                // Cache the result
+                cache()->put($cacheKey, $distance, now()->addMinutes(60));
+
+                return $distance;
+            }
+        } catch (\Exception $e) {
+            \Log::error('Google Distance API error: ' . $e->getMessage());
+        }
+
+        return null;
+    }
 
     private function getPromocodeDiscount($code, $total, $cakeId = null)
     {
@@ -2082,10 +2347,14 @@ class OrderController extends ApiBaseController
             
         }
         
-        if($request->export == 'yes') {
+
+        if ($request->export == 'yes') {
+
             $orders = $query->get();
             return $this->downloadOrderList($orders);
         }
+
+
        
        $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
@@ -4594,110 +4863,133 @@ class OrderController extends ApiBaseController
     }
 
     public function adminUpdateTrainer(Request $request) {
-    $validator = Validator::make($request->all(), [
-        'order_id' => 'required|exists:orders,id',
-        'trainer_id' => 'required'
-    ]);
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|exists:orders,id',
+            'trainer_id' => 'required'
+        ]);
 
-    if ($validator->fails()) {
-        return $this->sendError('Validation Failed', $validator->messages());
-    }
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
     
-    $order = Order::with('orderitems', 'user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
+        $order = Order::with('orderitems', 'user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
     
-    $trainer_sessions = ServiceProviderSlot::whereIn('status', array('scheduled', 'enroute', 'completed', 'confirmed'))
-        ->where('service_provider_id', $order->service_provider_id)->first();
+        $trainer_sessions = ServiceProviderSlot::whereIn('status', array('scheduled', 'enroute', 'completed', 'confirmed'))
+            ->where('service_provider_id', $order->service_provider_id)->first();
+            
+        // If trainer already has sessions, handle the case
+        // Uncomment and modify if needed
+        // if($trainer_sessions)
+        // return  $this->sendNotOk('Trainer already has sessions. Try rescheduling from sessions page','309');
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+         $usertype = UserType::where('id',$loginuser->type)->first();
         
-    // If trainer already has sessions, handle the case
-    // Uncomment and modify if needed
-    // if($trainer_sessions)
-    // return  $this->sendNotOk('Trainer already has sessions. Try rescheduling from sessions page','309');
-    
-    $order->service_provider_id = $request->trainer_id;
-    $order->save();
-    
-    // Fetch user data
-    $user = $order->user;
-    $userName = $user->userprofile->name;
-    
-    // Prepare subscription data
-    $itemNames = $order->orderitems->pluck('item_name')->toArray();
-    
-    $subscriptionData = [
-        'user_id' => $user->id,
-        'name' => $userName,  
-        'email' => $user->email, 
-        'package_name' => implode(', ', $itemNames),
-        'expiry_date' => $order->expiry_date, // Use expiry date from the Order table
-        'date_of_purchase' => $order->date_of_purchase,
-        'order_id'=>$order->id
-    ];
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','sales')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+        
+            $order->service_provider_id = $request->trainer_id;
+            $order->save();
+            
+            // Fetch user data
+            $user = $order->user;
+            $userName = $user->userprofile->name;
+            
+            // Prepare subscription data
+            $itemNames = $order->orderitems->pluck('item_name')->toArray();
+            
+            $subscriptionData = [
+                'user_id' => $user->id,
+                'name' => $userName,  
+                'email' => $user->email, 
+                'package_name' => implode(', ', $itemNames),
+                'expiry_date' => $order->expiry_date, // Use expiry date from the Order table
+                'date_of_purchase' => $order->date_of_purchase,
+                'order_id'=>$order->id
+            ];
 
    
 
-    $subscription = Subscription::where('user_id', $user->id)->first();
+            $subscription = Subscription::where('user_id', $user->id)->first();
 
-    if ($subscription) {
-        // If subscription exists, update it
-        $subscription->service_provider_id = $order->service_provider_id;
-        $subscription->order_id = $subscriptionData['order_id'];
-        $subscription->name = $subscriptionData['name'];
-        $subscription->email = $subscriptionData['email'];
-        $subscription->package_name = $subscriptionData['package_name'];
-        $subscription->expiry_date = $subscriptionData['expiry_date'];
-        $subscription->date_of_purchase = $subscriptionData['date_of_purchase'];
-       
-        $subscription->save();
-    } else {
-        // If subscription doesn't exist, create a new one
-        $subscription = new Subscription();
-        $subscription->user_id = $user->id;
-        $subscription->service_provider_id = $order->service_provider_id;
-        $subscription->name = $subscriptionData['name'];
-        $subscription->email = $subscriptionData['email'];
-        $subscription->package_name = $subscriptionData['package_name']; 
-        $subscription->expiry_date = $subscriptionData['expiry_date'];
-        $subscription->date_of_purchase = $subscriptionData['date_of_purchase'];
-        $subscription->order_id = $subscriptionData['order_id'];
-        $subscription->save();
-    }
+            if ($subscription) 
+            {
+                // If subscription exists, update it
+                $subscription->service_provider_id = $order->service_provider_id;
+                $subscription->order_id = $subscriptionData['order_id'];
+                $subscription->name = $subscriptionData['name'];
+                $subscription->email = $subscriptionData['email'];
+                $subscription->package_name = $subscriptionData['package_name'];
+                $subscription->expiry_date = $subscriptionData['expiry_date'];
+                $subscription->date_of_purchase = $subscriptionData['date_of_purchase'];
+               
+                $subscription->save();
+            } 
+            else 
+            {
+                // If subscription doesn't exist, create a new one
+                $subscription = new Subscription();
+                $subscription->user_id = $user->id;
+                $subscription->service_provider_id = $order->service_provider_id;
+                $subscription->name = $subscriptionData['name'];
+                $subscription->email = $subscriptionData['email'];
+                $subscription->package_name = $subscriptionData['package_name']; 
+                $subscription->expiry_date = $subscriptionData['expiry_date'];
+                $subscription->date_of_purchase = $subscriptionData['date_of_purchase'];
+                $subscription->order_id = $subscriptionData['order_id'];
+                $subscription->save();
+            }
 
-    // Send notifications (keep this as it is)
-    $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
-    
-    $orderNew = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
-    $customer_name = $orderNew->user->userprofile->name;
-    $trainer_name = $orderNew->serviceProvider->serviceProviderProfile->name;
-    $customer_care_email = "customercare@shagfapp.com";
-    $package_name = $order->orderitems[0]->item_name;
-    
-    $sendData['subject'] = "Shagf - Trainer Assigned";
-    if ($order->user->userprofile->language == 'ar') {
-        $message = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
-    } else {
-        $message = "Hello $customer_name, We have assigned $trainer_name as a trainer for your package. For any further assistance, please contact us at $customer_care_email";
-    }
+            // Send notifications (keep this as it is)
+            $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+            
+            $orderNew = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
+            $customer_name = $orderNew->user->userprofile->name;
+            $trainer_name = $orderNew->serviceProvider->serviceProviderProfile->name;
+            $customer_care_email = "customercare@shagfapp.com";
+            $package_name = $order->orderitems[0]->item_name;
+            
+            $sendData['subject'] = "Shagf - Trainer Assigned";
+            if ($order->user->userprofile->language == 'ar') {
+                $message = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+            } else {
+                $message = "Hello $customer_name, We have assigned $trainer_name as a trainer for your package. For any further assistance, please contact us at $customer_care_email";
+            }
 
-    if (isset($message)) {
-        $sendData['sms'] = true;
-        $sendData['email'] = true;
-        $sendData['push'] = true;
-        $sendData['customer'] = $order->user;
-        $sendData['message'] = $message;
-        $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            if (isset($message)) {
+                $sendData['sms'] = true;
+                $sendData['email'] = true;
+                $sendData['push'] = true;
+                $sendData['customer'] = $order->user;
+                $sendData['message'] = $message;
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
 
-        $sendDataTrainer['mobile'] = $orderNew->serviceProvider->mobileno;
-        $sendDataTrainer['sms'] = true;
-        $sendDataTrainer['email'] = false;
-        $sendDataTrainer['push'] = true;
-        $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $request->trainer_id)->pluck('token')->toArray();
-        $messageTrainer = "Hello $trainer_name, Client $customer_name has been assigned to you for the Package $package_name. Please contact Customer Care for any Further Assistance.";
-        $sendDataTrainer['message'] = $messageTrainer;
-        $sendDataTrainer['subject'] = "Shagf - Package Assigned";
-        (new CommonController())->SendTrainerNotification($sendDataTrainer);
-    }
-    
-    return $this->sendOk($order, 'Trainer updated Successfully', '304');
+                $sendDataTrainer['mobile'] = $orderNew->serviceProvider->mobileno;
+                $sendDataTrainer['sms'] = true;
+                $sendDataTrainer['email'] = false;
+                $sendDataTrainer['push'] = true;
+                $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $request->trainer_id)->pluck('token')->toArray();
+                $messageTrainer = "Hello $trainer_name, Client $customer_name has been assigned to you for the Package $package_name. Please contact Customer Care for any Further Assistance.";
+                $sendDataTrainer['message'] = $messageTrainer;
+                $sendDataTrainer['subject'] = "Shagf - Package Assigned";
+                (new CommonController())->SendTrainerNotification($sendDataTrainer);
+            }
+            
+            return $this->sendOk($order, 'Trainer updated Successfully', '304');
+
     }
 
     public function adminUpdateExpiry(Request $request) {
@@ -4713,42 +5005,64 @@ class OrderController extends ApiBaseController
         $order = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile', 'orderitems')->where('id', $request->order_id)->first();
         // if($order->expiry_date > $request->expiry_date)
         //     return  $this->sendNotOk('New expiry date should be greater than current expiry date','309');
-        if($request->expiry_date < Carbon::today()) {
-            $order->order_status_id = 3;
-        } else {
-            $order->order_status_id = 1;
-        }
-            
-        $order->expiry_date = $request->expiry_date;
-        $order->save();
-        // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
-            $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
-            
-            $customer_name = $order->user->userprofile->name;
-            $trainer_name =$order->serviceProvider->serviceProviderProfile->name;
-            $customer_care_email = "customercare@shagfapp.com";
-            $package_name = $order->orderitems[0]->item_name;
-            $invoice_date = $order->date_of_purchase;
-            $new_end_date = $request->expiry_date;
-            
-            $sendData['subject'] = "Shagf - Expiry Updated";
-                if($order->user->userprofile->language == 'ar') {
-                    $message = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
-                } else {
-                    $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
-                }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+         $usertype = UserType::where('id',$loginuser->type)->first();
         
-            if(isset($message)) {
-                $sendData['sms'] = true;
-                $sendData['email'] = true;
-                $sendData['push'] = true;
-                $sendData['customer'] = $order->user;
-                $sendData['message'] = $message;
-                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $salesPermission = Userpermission::where('user_type', $name)->where('section', 'sales')->first();
+        $sessionPermission = Userpermission::where('user_type', $name)->where('section', 'session')->first();
+
+        $salesPermissionsArray = $salesPermission ? json_decode($salesPermission->permission, true) : [];
+        $sessionPermissionsArray = $sessionPermission ? json_decode($sessionPermission->permission, true) : [];
+
+        // Check if edit is true in either section
+        $canEdit = (!empty($salesPermissionsArray['edit']) && $salesPermissionsArray['edit']) ||
+                   (!empty($sessionPermissionsArray['edit']) && $sessionPermissionsArray['edit']);
+
+        if (!$canEdit) {
+            return $this->sendResponse("You don't have permission to access this module.", 301);
+        }
+            if($request->expiry_date < Carbon::today()) {
+                $order->order_status_id = 3;
+            } else {
+                $order->order_status_id = 1;
             }
             
-            // send notification end
-        return $this->sendOk($order, 'Trainer updated Successfully', '304');
+            $order->expiry_date = $request->expiry_date;
+            $order->save();
+            // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+                $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+                
+                $customer_name = $order->user->userprofile->name;
+                $trainer_name =$order->serviceProvider->serviceProviderProfile->name;
+                $customer_care_email = "customercare@shagfapp.com";
+                $package_name = $order->orderitems[0]->item_name;
+                $invoice_date = $order->date_of_purchase;
+                $new_end_date = $request->expiry_date;
+                
+                $sendData['subject'] = "Shagf - Expiry Updated";
+                    if($order->user->userprofile->language == 'ar') {
+                        $message = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                    } else {
+                        $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
+                    }
+            
+                if(isset($message)) {
+                    $sendData['sms'] = true;
+                    $sendData['email'] = true;
+                    $sendData['push'] = true;
+                    $sendData['customer'] = $order->user;
+                    $sendData['message'] = $message;
+                    $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                }
+                
+                // send notification end
+            return $this->sendOk($order, 'Expiry updated Successfully', '304');
+       
     }
     
     public function generateZATCAQRCode($orders)
@@ -4810,5 +5124,6 @@ class OrderController extends ApiBaseController
             return $this->sendOk($init, 'refund initiated Successfully', '304');
         }
     }
+
 }
 
