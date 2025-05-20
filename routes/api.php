@@ -521,6 +521,10 @@ Route::prefix('admin')->group( function () {
     Route::get('activesubscrption', 'OrderController@activesubscrption');
     Route::get('inactivesubscrption', 'OrderController@inactivesubscrption');
 
+    // citites
+
+    Route::get('CitiesShow/{id}', 'CityController@CitiesShow');
+
     //image upload
 
     Route::post('insertImage', 'CommonController@insertImage');
@@ -824,11 +828,9 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('updateTerms', 'SettingsController@updateTerms');
     Route::get('CakeNameList', 'CakeController@CakeNameList');
     Route::get('citySelectList', 'CityController@citySelectList');
-    Route::get('CitiesShow/{id}', 'CityController@CitiesShow');
+    
     Route::get('cityDestroy/{id}', 'CityController@cityDestroy');
-    Route::post('cityStore', 'CityController@cityStore');
-    Route::post('citiesUpdate/{id}', 'CityController@citiesUpdate');
-    Route::post('CityStatusUpdate/{id}', 'CityController@CityStatusUpdate');
+    
     
     Route::get('branchList', 'BranchController@branchList');
     Route::get('branchesShow/{id}', 'BranchController@branchesShow');
