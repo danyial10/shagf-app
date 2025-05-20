@@ -475,7 +475,13 @@ Route::prefix('admin')->group( function () {
     Route::post('update-translations-page', 'LanguagesTranslationController@adminUpdateTranslationsPage');
     Route::post('add-translations-page', 'LanguagesTranslationController@adminAddTranslationsPage');
     Route::get('viewPermission', 'UserAccountController@viewPermission');
-    
+    Route::get('FullProductList', 'CakeController@FullProductList');
+    Route::get('BannersList', 'BannerController@BannersList');
+    Route::get('usersLists', 'UserAccountController@usersLists');
+    Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
+    Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
+    Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
+    Route::get('fullCitiesList', 'CityController@fullCitiesList');
 
     // SMS Customization
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');
@@ -617,7 +623,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('updateScheduledDateTime/{id}', 'OrderController@updateScheduledDateTime');
     // change orders scheduled date and time
 
-    Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
+   
     Route::get('foodCategoriesbyID/{id}', 'CakeCategoryController@foodCategoriesbyID');
     Route::get('cakeCategoriesDestroy/{id}', 'CakeCategoryController@cakeCategoriesDestroy');
     Route::post('cakeCategoriesStore', 'CakeCategoryController@cakeCategoriesStore');
@@ -630,7 +636,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('cakeStatusUpdate/{id}', 'CakeController@cakeStatusUpdate');
     Route::post('addonStatusUpdate/{id}', 'CakeController@addonStatusUpdate');
     Route::get('cakeList', 'CakeController@cakeList');
-    Route::get('FullProductList', 'CakeController@FullProductList');
     Route::get('activeProductList', 'CakeController@activeProductList');
     Route::get('inactiveProductList', 'CakeController@inactiveProductList');
     Route::post('FullProductListFilter', 'CakeController@FullProductListFilter');
@@ -663,7 +668,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('foodBannersList', 'BannerController@foodBannersList');
     Route::get('cakeBannersList', 'BannerController@cakeBannersList');
-    Route::get('BannersList', 'BannerController@BannersList');
     Route::post('bannerStore', 'BannerController@bannerStore');
     Route::get('bannerShow/{id}', 'BannerController@bannerShow');
     Route::post('bannerEdit/{id}', 'BannerController@bannerEdit');
@@ -706,7 +710,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('usersList', 'UserAccountController@usersList');
     Route::get('pendingusersList', 'UserAccountController@pendingusersList');
 
-    Route::get('usersLists', 'UserAccountController@usersLists');
     Route::get('pendinguserList', 'UserAccountController@pendinguserList');
     Route::get('downloadUserList', 'UserAccountController@downloadUserList');
     Route::post('generateotp', 'UserAccountController@generateotp');
@@ -749,7 +752,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('pendingorderLists', 'OrderController@pendingorderLists');
     Route::get('paymentfailedorderLists', 'OrderController@paymentfailedorderLists');
-    Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
     Route::get('activesubscrption', 'OrderController@activesubscrption');
     Route::get('inactivesubscrption', 'OrderController@inactivesubscrption');
     Route::get('cancelledorderLists', 'OrderController@cancelledorderLists');
@@ -782,7 +784,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('getBundleCouponCode', 'PromoCodeController@getBundleCouponCode');
     Route::post('uploadPdf', 'PromoCodeController@uploadPdf');
     Route::get('getPromoCodePdf/{id}', 'PromoCodeController@getPromoCodePdf');
-    Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::get('childCodeDestroy/{id}', 'PromoCodeController@childCodeDestroy');
     Route::post('PromoCodeStatusUpdate/{id}', 'PromoCodeController@PromoCodeStatusUpdate');
@@ -798,7 +799,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('updateAndroidVersion', 'SettingsController@updateAndroidVersion');
     Route::post('updateCallUs', 'SettingsController@updateCallUs');
     Route::post('updateTerms', 'SettingsController@updateTerms');
-    Route::get('fullCitiesList', 'CityController@fullCitiesList');
     Route::get('CakeNameList', 'CakeController@CakeNameList');
     Route::get('citySelectList', 'CityController@citySelectList');
     Route::get('CitiesShow/{id}', 'CityController@CitiesShow');
