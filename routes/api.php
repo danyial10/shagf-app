@@ -488,6 +488,12 @@ Route::prefix('admin')->group( function () {
     Route::post('bannerEdit/{id}', 'BannerController@bannerEdit');
     Route::post('bannerStatusUpdate/{id}', 'BannerController@bannerStatusUpdate');
 
+   // Products
+
+    Route::get('DisplayAllProductDetails/{id}', 'ProductItemController@DisplayAllProductDetails');
+    Route::post('addNewProductPackage', 'CakeController@addNewProductPackage');
+    Route::post('editProductPackage', 'CakeController@editProductPackage');
+
     // SMS Customization
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');
     Route::post('adminUpdatesmsPage', 'SMSCustomizationController@adminUpdatesmsPage');
@@ -842,8 +848,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('cakeCategoriesSelectList', 'CakeCategoryController@cakeCategoriesSelectList');
     Route::get('cakeCategoriesList', 'CakeCategoryController@cakeCategoriesList');
-    Route::post('addNewProductPackage', 'CakeController@addNewProductPackage');
-    Route::post('editProductPackage', 'CakeController@editProductPackage');
+    
     Route::post('bulk-update-available-days', 'CakeController@bulkUpdateAvailableDays');
     Route::get('commonItemList', 'CommonItemController@commonItemList');
     Route::get('commonItemAttributeList', 'CommonItemController@commonItemAttributeList');
@@ -857,7 +862,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('itemDestroybyId/{id}', 'ProductItemController@itemDestroybyId');
 
     Route::get('DisplayAllProductOptions/{id}', 'ProductItemController@DisplayAllProductOptions');
-    Route::get('DisplayAllProductDetails/{id}', 'ProductItemController@DisplayAllProductDetails');
+    
 
     Route::get('DisplayAllProductOptionsWithCategory/{id}', 'ProductItemController@DisplayAllProductOptionsWithCategory');
     Route::get('DisplayOrderbyID/{id}', 'OrderController@DisplayOrderbyID');
