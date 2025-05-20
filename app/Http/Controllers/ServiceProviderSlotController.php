@@ -2330,16 +2330,6 @@ class ServiceProviderSlotController extends ApiBaseController
             return $slot;
         });
 
-        
-       
-        
-       
-
-        if($request->export == 'yes') {
-            $orders = $query->get();
-            return $this->downloadSessionsList($orders);
-        }
-
         // $sql = $query->toSql();
         // $bindings = $query->getBindings();
         // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
