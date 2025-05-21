@@ -88,7 +88,7 @@ class AdminController extends ApiBaseController
 
 
 		 if(!$user){
-			return  $this->sendNotOk('Your email and password is not match','309');
+			return  $this->sendNotOk('Your username and password is not match','309');
 		 }
 
 		 if($user->status == 'inactive'){
