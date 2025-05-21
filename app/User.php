@@ -155,6 +155,11 @@ class User extends Authenticatable
         return $this->hasMany(User_files::class, 'user_id', 'id')->where('image_type', 'body');
     }
 
+    public function roletype() {
+        return $this->belongsTo(UserType::class, 'type');
+    }
+
+
 
 
 }
