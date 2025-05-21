@@ -4011,6 +4011,13 @@ public function userArea($user_id){
             $query->where('id', $request->s_id);
         }
 
+        if ($request->filled('s_mobileno')) {
+            $query->where('mobileno', $request->s_mobileno);
+        }
+        if ($request->filled('s_email')) {
+            $query->where('email', $request->s_email);
+        }
+
         $userview = $query->get();
 
         return $this->sendOk($userview, 'User fetched successfully', 200);
