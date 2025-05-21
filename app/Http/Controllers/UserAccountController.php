@@ -1295,16 +1295,7 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 
 
         
-        $loginuser = JWTAuth::parseToken()->authenticate();
-        $usertype = UserType::where('id',$loginuser->type)->first();
-        
-        $name = $usertype->name;
-
-        // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','promotional_messages')->first();
-
-  
-       
+    
 
         if ($request->export == 'yes') {
 
@@ -1315,14 +1306,6 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
                 $data->totalAmountSpent = $data->calculateTotalAmountSpent();
             });
 
-            if ($permission) {
-                $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
-            } else {
-                $permissionsArray = [];
-            }
-            if (empty($permissionsArray['edit'])) {
-                return $this->sendNotOk("You don't have permission to access this module.", '302');
-            }
             return $this->downloadCustomersList($data);
         }
 
@@ -3995,7 +3978,7 @@ public function userArea($user_id){
     {
         $query = User::where('role','role')->where('type', '!=', 1)
             ->select('id', 'email', 'mobileno', 'type', 'status', 'role')
-            ->with(['userProfile' => function ($query) {
+            ->with(['roletype','userProfile' => function ($query) {
                 $query->select('user_id', 'name', 'dob', 'gender', 'description', 'nationality');
             }]);
 
@@ -4018,13 +4001,74 @@ public function userArea($user_id){
             $query->where('email', $request->s_email);
         }
 
+        if ($request->export == 'yes') {
+            $data = $query->get();
+            return $this->downloadcustomer($data);
+        }
+
         $data = $query
-            ->latest()
+            ->orderBy('id', 'DESC')
             ->paginate(15);
 
         return $this->sendOk($data, 'User fetched successfully', 200);
     }
   
+    public function downloadcustomer($data)
+    {
+         return Excel::create('odds', function ($excel) use ($data) {
+            $excel->sheet('mySheet', function ($sheet) use ($data) {
+            // Define header rows
+            $headers = [
+                'A1' => 'Customer ID',
+                'B1' => 'Customer Name',
+                'C1' => 'Customer Mobile',
+                'D1' => 'Customer Email',
+                'E1' => 'Gender',
+                'F1' => 'Nationality',
+                'G1' => 'Date Of Birth',
+                'H1' => 'Role Type',
+                'I1' => 'Status',
+            ];
+            
+            // Add headers to the sheet
+            foreach ($headers as $cell => $header) {
+                $sheet->cell($cell, $header);
+            }
+            
+            // Start adding data from row 2
+            $row = 2;
+            
+            // Iterate through each data item
+            foreach ($data as $value) {
+                // Retrieve values using null-safe methods
+                $customerId = $value->id ?? '';
+                $customerName = $value->userprofile->name ?? '';
+                $customerMobile = '+' . ($value->countrycode->country_code ?? '') . ($value->mobileno ?? '');
+                $customerEmail = $value->email ?? '';
+                $gender = $value->userprofile->gender ?? '';
+                $nationality = $value->userprofile->nationality ?? '';
+                $createdOn = $value->created_at ?? '';
+                $dob = $value->userprofile->dob ?? '';
+                $role_type = $value->roletype->name ?? '';
+                $status = $value->status ?? '';
+                // Fill in the sheet cells
+                $sheet->cell('A' . $row, (string)$customerId);
+                $sheet->cell('B' . $row, (string)$customerName);
+                $sheet->cell('C' . $row, (string)$customerMobile);
+                $sheet->cell('D' . $row, (string)$customerEmail);
+                $sheet->cell('E' . $row, (string)$gender);
+                $sheet->cell('F' . $row, (string)$nationality);
+                $sheet->cell('G' . $row, (string)$dob);
+                $sheet->cell('H' . $row, (string)$role_type);
+                $sheet->cell('I' . $row, (string)$status);
+                
+                // Increment the row counter
+                $row++;
+            }
+        });
+
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
 
     public function updateuser(Request $request, $id)
     {           
