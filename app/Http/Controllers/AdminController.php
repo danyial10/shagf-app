@@ -91,7 +91,7 @@ class AdminController extends ApiBaseController
 
 
 		 if(!$user){
-			return  $this->sendNotOk('Invalid Credintials','309');
+			return  $this->sendNotOk('Your mobileno and password is not match','309');
 		 }
 		 // if($user->type == '0'){
 		// 	return  $this->sendNotOk('Invalid Credintials','307');
