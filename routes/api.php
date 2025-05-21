@@ -528,6 +528,15 @@ Route::prefix('admin')->group( function () {
     Route::post('citiesUpdate/{id}', 'CityController@citiesUpdate');
     Route::post('CityStatusUpdate/{id}', 'CityController@CityStatusUpdate');
 
+    //Promocode
+
+    Route::post('PromoCodeStore', 'PromoCodeController@PromoCodeStore');
+    Route::post('BundlePromoCodeStore', 'PromoCodeController@BundlePromoCodeStore');
+    Route::post('PromoCodeStatusUpdate/{id}', 'PromoCodeController@PromoCodeStatusUpdate');
+    Route::get('PromocodeView/{id}', 'PromoCodeController@PromocodeView');
+    Route::post('promoCodeEdit/{id}', 'PromoCodeController@promoCodeEdit');
+
+
     //image upload
 
     Route::post('insertImage', 'CommonController@insertImage');
@@ -808,17 +817,12 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('cakepromotionsList', 'NotificationController@cakepromotionsList');
     Route::get('cakepromotionsShow/{id}', 'NotificationController@cakepromotionsShow');
     Route::get('activeCakeSelectList', 'NotificationController@activeCakeSelectList');
-    Route::post('PromoCodeStore', 'PromoCodeController@PromoCodeStore');
-    Route::post('BundlePromoCodeStore', 'PromoCodeController@BundlePromoCodeStore');
     Route::post('exportToExcel', 'PromoCodeController@exportToExcel');
     Route::get('getBundleCouponCode', 'PromoCodeController@getBundleCouponCode');
     Route::post('uploadPdf', 'PromoCodeController@uploadPdf');
     Route::get('getPromoCodePdf/{id}', 'PromoCodeController@getPromoCodePdf');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::get('childCodeDestroy/{id}', 'PromoCodeController@childCodeDestroy');
-    Route::post('PromoCodeStatusUpdate/{id}', 'PromoCodeController@PromoCodeStatusUpdate');
-    Route::get('PromocodeView/{id}', 'PromoCodeController@PromocodeView');
-    Route::post('promoCodeEdit/{id}', 'PromoCodeController@promoCodeEdit');
     Route::post('childCodeEdit/{id}', 'PromoCodeController@childCodeEdit');
     Route::post('updateCakeAttribute/{id}', 'CakeController@updateCakeAttribute');
     Route::post('addCustomization', 'SizeController@addCustomization');
