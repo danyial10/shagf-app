@@ -3849,6 +3849,7 @@ public function userArea($user_id){
         return $this->sendOk($user, 'User fetched successfully', '200');
     }
 
+
     public function viewPermission(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -3972,18 +3973,31 @@ public function userArea($user_id){
     }
 
 
-    public function viewuser()
-    {   
-        $userview = User::where('role', 'role')
-                    ->where('type', '!=', 1)
-            ->select('id', 'email', 'mobileno', 'type', 'status','role') 
+   public function viewuser(Request $request)
+    {
+        $query = User::where('role','role')->where('type', '!=', 1)
+            ->select('id', 'email', 'mobileno', 'type', 'status', 'role')
             ->with(['userProfile' => function ($query) {
-                $query->select('user_id','name', 'dob', 'gender', 'description','nationality'); 
-            }])
-            ->get();
+                $query->select('user_id', 'name', 'dob', 'gender', 'description', 'nationality');
+            }]);
 
-        return $this->sendOk($userview, 'User fetched successfully', 200);  
-    }   
+        // Filter by userProfile.name if provided
+        if ($request->filled('s_name')) {
+            $query->whereHas('userProfile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', '%' . $request->s_name . '%');
+            });
+        }
+
+        // Filter by user ID if provided
+        if ($request->filled('s_id')) {
+            $query->where('id', $request->s_id);
+        }
+
+        $userview = $query->get();
+
+        return $this->sendOk($userview, 'User fetched successfully', 200);
+    }
+  
 
     public function updateuser(Request $request, $id)
     {           
