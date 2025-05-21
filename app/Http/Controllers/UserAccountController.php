@@ -2144,16 +2144,21 @@ if (isset($shouldSortByExpiredPackageAmount)) {
              }
          }
      
-         // Save Goals
-         $goals = $request->goals;
-         if (is_array($goals)) {
-             foreach ($goals as $goal) {
-                 $userGoal = new UserGoal();
-                 $userGoal->goal_id = $goal;
-                 $userGoal->user_id = $user->id;
-                 $userGoal->save();
-             }
-         }
+
+        $goals = $request->get('goals'); // Get goals from request
+            if (is_array($goals)) {
+                // Remove existing goals
+                UserGoal::where('user_id', $user->id)->delete();
+
+                // Add new goals
+                foreach ($goals as $goal) {
+                    $userGoal = new UserGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->user_id = $user->id; // Link to service_provider_id
+                    $userGoal->save();
+                }
+            }
+        
      
          if (!$saved) {
              return $this->sendNotOk('Something went wrong', '301');
