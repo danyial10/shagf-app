@@ -510,6 +510,7 @@ Route::prefix('admin')->group( function () {
     Route::post('cakeCategoriesStatusUpdate/{id}', 'CakeCategoryController@cakeCategoriesStatusUpdate');
     Route::get('activeProductList', 'CakeController@activeProductList');
     Route::get('inactiveProductList', 'CakeController@inactiveProductList');
+    Route::get('CakeNameList', 'CakeController@CakeNameList');
 
     //session
 
@@ -833,7 +834,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('updateAndroidVersion', 'SettingsController@updateAndroidVersion');
     Route::post('updateCallUs', 'SettingsController@updateCallUs');
     Route::post('updateTerms', 'SettingsController@updateTerms');
-    Route::get('CakeNameList', 'CakeController@CakeNameList');
     Route::get('citySelectList', 'CityController@citySelectList');
     
     Route::get('cityDestroy/{id}', 'CityController@cityDestroy');
