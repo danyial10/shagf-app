@@ -1296,14 +1296,33 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 
         
         $loginuser = JWTAuth::parseToken()->authenticate();
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','promotional_messages')->first();
+
+  
+       
 
         if ($request->export == 'yes') {
+
+
 
             $data = $query->get();
             $data->each(function ($data) {
                 $data->totalAmountSpent = $data->calculateTotalAmountSpent();
             });
 
+            if ($permission) {
+                $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+            } else {
+                $permissionsArray = [];
+            }
+            if (empty($permissionsArray['edit'])) {
+                return $this->sendNotOk("You don't have permission to access this module.", '302');
+            }
             return $this->downloadCustomersList($data);
         }
 
@@ -1729,22 +1748,19 @@ if (isset($shouldSortByExpiredPackageAmount)) {
     }   
 
 
-
-   public function notificationUpdate(Request $request, $id)
+    public function notificationUpdate(Request $request, $id)
    {   
        
         // $user = User::find($id);
-
-        $loginuser = JWTAuth::parseToken()->authenticate();
-
-        
+       
         $userProfile = User_profile::where('user_id',$id)->first();
 
         if(!$userProfile){
-            return  $this->sendNotOk('Invalid ID','304');
-        }
+           return  $this->sendNotOk('Invalid ID','304');
+       }
 
-        $usertype = UserType::where('id',$loginuser->type)->first();
+       $loginuser = JWTAuth::parseToken()->authenticate();
+       $usertype = UserType::where('id',$loginuser->type)->first();
         
         $name = $usertype->name;
 
@@ -1760,36 +1776,31 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
             return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
-        
-            if(isset($request->phone_notify)){
-              $userProfile->phone_notify = $request->phone_notify;
-            }
-            else
-            {
-               $userProfile->phone_notify = $userProfile->phone_notify; 
-            }
-            if(isset($request->email_notify)){
-              $userProfile->email_notify = $request->email_notify;
-            }
-            else
-            {
-                $userProfile->email_notify = $userProfile->email_notify;
-            }
-            if(isset($request->push_notify)){
-              $userProfile->push_notify = $request->push_notify;
-            }
-            else
-            {
-                $userProfile->push_notify = $userProfile->push_notify;
-            }
-       
-            $userProfile = $userProfile->save();
 
-            if ($userProfile) {
-               return  $this->sendOk($userProfile,'Notification Updated Successfully','309');  
-            }
-            return  $this->sendNotOk('We Cannot Process Your Request','308');  
-    
+        if(isset($request->phone_notify)){
+          $userProfile->phone_notify = $request->phone_notify;
+        }
+        else
+        {
+           $userProfile->phone_notify = $userProfile->phone_notify; 
+        }
+        if(isset($request->email_notify)){
+          $userProfile->email_notify = $request->email_notify;
+        }
+        else
+        {
+            $userProfile->email_notify = $userProfile->email_notify;
+        }
+        if(isset($request->push_notify)){
+          $userProfile->push_notify = $request->push_notify;
+        }
+        else
+        {
+            $userProfile->push_notify = $userProfile->push_notify;
+        }
+       
+       
+        $userProfile->save();
 
         if ($userProfile) {
          return $this->sendOk([
@@ -1798,7 +1809,11 @@ if (isset($shouldSortByExpiredPackageAmount)) {
              'push_notify' => $userProfile->push_notify,
          ], 'Notification Updated Successfully', '309');
         }
-}
+ 
+
+      return  $this->sendNotOk('We Cannot Process Your Request','308');  
+
+   }
 
     public function notificationUpdatecustomer(Request $request)
     {   

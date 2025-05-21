@@ -24,8 +24,7 @@ class CountryCodeController extends ApiBaseController
      */
     public function listAllCountryCodes()
     {
-        $country_codes = Country_code::where('status', 'active')
-        ->orderBy('deliverable', 'DESC')
+        $country_codes = Country_code::orderBy('deliverable', 'DESC')
         ->get();
 
         //$country_codes = $country_codes->map->only(['id', 'country_name', 'country_code', 'sms_provider', 'payment_gateway']);
@@ -38,8 +37,8 @@ class CountryCodeController extends ApiBaseController
     }
 
     public function countries() {        
-        $country_codes['countries'] = Country_code::where('status', 'active')
-        ->orderBy('deliverable', 'DESC')
+        $country_codes['countries'] = Country_code::
+        orderBy('deliverable', 'DESC')
         ->get();
         $ip = \Request::ip();
         $position = Location::get($ip);
