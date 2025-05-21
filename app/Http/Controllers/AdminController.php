@@ -96,8 +96,9 @@ class AdminController extends ApiBaseController
 
 		$usertype = UserType::where('id',$user->type)->first();
 
-
-		
+		 if(!$user){
+			return  $this->sendNotOk('Your mobileno and password is not match','309');
+		 }
 		 // if($user->type == '0'){
 		// 	return  $this->sendNotOk('Invalid Credintials','307');
 		 // }
