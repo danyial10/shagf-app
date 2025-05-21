@@ -88,7 +88,7 @@ class AdminController extends ApiBaseController
 
 
 		 if(!$user){
-			return  $this->sendNotOk('Invalid Credintials','309');
+			return  $this->sendNotOk('Your email and password is not match','309');
 		 }
 
 		 if($user->status == 'inactive'){
@@ -98,9 +98,7 @@ class AdminController extends ApiBaseController
 		$usertype = UserType::where('id',$user->type)->first();
 
 
-		 if(!$user){
-			return  $this->sendNotOk('Your email and password is not match','309');
-		 }
+		
 
 		 // if(!$user){
 		// 	return  $this->sendNotOk('Invalid Credintials','309');
