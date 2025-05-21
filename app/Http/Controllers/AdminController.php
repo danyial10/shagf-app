@@ -170,22 +170,30 @@ class AdminController extends ApiBaseController
 
 
 
-	public function logout(Request $request) {
+	public function logout(Request $request)
+	{
+	    try {
+	        // Check if the token is present in the request header
+	        if (!JWTAuth::getToken()) {
 
+	        	return response()->json([
+	            'status' => true,
+	            'message' => 'You have successfully logged out.'
+	        ], 200);
+	            
+	        }
 
-
-        try {
-            $token=JWTAuth::getToken();
-
-			JWTAuth::invalidate($token);
-            return response()->json(['status' => 'ok', 'message'=> "You have successfully logged out."]);
-        } catch (JWTException $e) {
-            // something went wrong whilst attempting to encode the token
-            return response()->json(['success' => false, 'error' => 'Failed to logout, please try again.'], 500);
-		}
-
-
+	        // Invalidate the token if found and valid
+	        
+	    } catch (\Tymon\JWTAuth\Exceptions\TokenInvalidException $e) {
+	        return response()->json([
+	            'status' => false,
+	            'message' => 'Invalid token. Please login again.'
+	        ], 401);
+	    } 
 	}
+
+
 
 
 	public function getAuthenticatedUser()
