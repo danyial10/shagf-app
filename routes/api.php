@@ -480,6 +480,7 @@ Route::prefix('admin')->group( function () {
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
     Route::get('fullCitiesList', 'CityController@fullCitiesList');
+     Route::post('generateotp', 'UserAccountController@generateotp');
     //Banner
     Route::post('bannerStore', 'BannerController@bannerStore');
     Route::get('bannerShow/{id}', 'BannerController@bannerShow');
@@ -761,7 +762,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
 
     Route::get('pendinguserList', 'UserAccountController@pendinguserList');
     Route::get('downloadUserList', 'UserAccountController@downloadUserList');
-    Route::post('generateotp', 'UserAccountController@generateotp');
 
     Route::get('userssearchLists/{id}', 'UserAccountController@userssearchLists');
     Route::get('pendingusersearchList/{id}', 'UserAccountController@pendingusersearchList');
