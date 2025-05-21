@@ -1091,10 +1091,6 @@ class ServiceProviderController extends ApiBaseController
                 }
             }
 
-            if (!$service_provider) {
-                return $this->sendNotOk('Service provider not updated', '305');
-            }
-            return $this->sendOk($service_provider, 'Service provider updated successfully', '304');
 
         $zones = $request->get('zone'); // Get goals from request
          if (is_array($zones)) {
@@ -1106,6 +1102,7 @@ class ServiceProviderController extends ApiBaseController
                 $assignzone = new Assignzone();
                 $assignzone->zone_id = $zone;
                 $assignzone->service_provider_id = $service_provider->id; // Link to service_provider_id
+                
                 $assignzone->save();
             }
         }
