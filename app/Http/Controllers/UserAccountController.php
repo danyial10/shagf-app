@@ -4018,9 +4018,11 @@ public function userArea($user_id){
             $query->where('email', $request->s_email);
         }
 
-        $userview = $query->get();
+        $data = $query
+            ->latest()
+            ->paginate(15);
 
-        return $this->sendOk($userview, 'User fetched successfully', 200);
+        return $this->sendOk($data, 'User fetched successfully', 200);
     }
   
 
