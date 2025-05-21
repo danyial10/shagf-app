@@ -2204,6 +2204,19 @@ if (isset($shouldSortByExpiredPackageAmount)) {
 
         $smsProvider = $country_codes_details->smsProvider;
 
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id', $loginuser->type)->first();
+        $name = $usertype->name;
+     
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+        $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+     
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+             return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
         switch ($smsProvider) {
                 case(\App\SettingsSmsProvider::MSG91):
                     $response = (new \App\Helpers\Msg91)->sendOtp($mobileno, $country_codes_details->country_code);
