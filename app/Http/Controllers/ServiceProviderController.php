@@ -1018,15 +1018,6 @@ class ServiceProviderController extends ApiBaseController
         // }
 
 
-        $service_provider = User::findOrFail($id);
-        $service_provider->mobileno = $request->get('mobileno');
-        $service_provider->email = $request->get('email');
-        $service_provider->country_code_id = $request->get('country_code_id');
-        $service_provider->type = 7;
-        $service_provider->password = bcrypt(md5($request->password));
-        $service_provider->status = $request->status;
-        $service_provider->save();
-
         $loginuser = JWTAuth::parseToken()->authenticate();
 
         $usertype = UserType::where('id',$loginuser->type)->first();
@@ -1091,10 +1082,6 @@ class ServiceProviderController extends ApiBaseController
                 }
             }
 
-            if (!$service_provider) {
-                return $this->sendNotOk('Service provider not updated', '305');
-            }
-            return $this->sendOk($service_provider, 'Service provider updated successfully', '304');
 
         $zones = $request->get('zone'); // Get goals from request
          if (is_array($zones)) {
@@ -1106,6 +1093,7 @@ class ServiceProviderController extends ApiBaseController
                 $assignzone = new Assignzone();
                 $assignzone->zone_id = $zone;
                 $assignzone->service_provider_id = $service_provider->id; // Link to service_provider_id
+                
                 $assignzone->save();
             }
         }

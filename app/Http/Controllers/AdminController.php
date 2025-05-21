@@ -87,18 +87,35 @@ class AdminController extends ApiBaseController
 		$user = User::where('mobileno', $mobileno)->where('password',$password)->where('role','role')->first();
 
 
-		$usertype = UserType::where('id',$user->type)->first();
-
-
 		 if(!$user){
-			return  $this->sendNotOk('Invalid Credintials','309');
+			return  $this->sendNotOk('Your username and password is not match','309');
 		 }
-		 // if($user->type == '0'){
-		// 	return  $this->sendNotOk('Invalid Credintials','307');
-		 // }
+
 		 if($user->status == 'inactive'){
 			return  $this->sendNotOk('User status is inactive','305');
 		 }
+
+		$usertype = UserType::where('id',$user->type)->first();
+
+
+		
+
+		 // if(!$user){
+		// 	return  $this->sendNotOk('Invalid Credintials','309');
+		 // }
+
+		 if($user->status == 'inactive'){
+			return  $this->sendNotOk('User status is inactive','305');
+		 }
+
+
+		$usertype = UserType::where('id',$user->type)->first();
+
+		
+		 // if($user->type == '0'){
+		// 	return  $this->sendNotOk('Invalid Credintials','307');
+		 // }
+		 
 
 
 		try {
@@ -170,22 +187,30 @@ class AdminController extends ApiBaseController
 
 
 
-	public function logout(Request $request) {
+	public function logout(Request $request)
+	{
+	    try {
+	        // Check if the token is present in the request header
+	        if (!JWTAuth::getToken()) {
 
+	        	return response()->json([
+	            'status' => true,
+	            'message' => 'You have successfully logged out.'
+	        ], 200);
+	            
+	        }
 
-
-        try {
-            $token=JWTAuth::getToken();
-
-			JWTAuth::invalidate($token);
-            return response()->json(['status' => 'ok', 'message'=> "You have successfully logged out."]);
-        } catch (JWTException $e) {
-            // something went wrong whilst attempting to encode the token
-            return response()->json(['success' => false, 'error' => 'Failed to logout, please try again.'], 500);
-		}
-
-
+	        // Invalidate the token if found and valid
+	        
+	    } catch (\Tymon\JWTAuth\Exceptions\TokenInvalidException $e) {
+	        return response()->json([
+	            'status' => false,
+	            'message' => 'Invalid token. Please login again.'
+	        ], 401);
+	    } 
 	}
+
+
 
 
 	public function getAuthenticatedUser()

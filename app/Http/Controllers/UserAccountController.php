@@ -1295,9 +1295,11 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 
 
         
-        $loginuser = JWTAuth::parseToken()->authenticate();
+    
 
         if ($request->export == 'yes') {
+
+
 
             $data = $query->get();
             $data->each(function ($data) {
@@ -1729,22 +1731,19 @@ if (isset($shouldSortByExpiredPackageAmount)) {
     }   
 
 
-
-   public function notificationUpdate(Request $request, $id)
+    public function notificationUpdate(Request $request, $id)
    {   
        
         // $user = User::find($id);
-
-        $loginuser = JWTAuth::parseToken()->authenticate();
-
-        
+       
         $userProfile = User_profile::where('user_id',$id)->first();
 
         if(!$userProfile){
-            return  $this->sendNotOk('Invalid ID','304');
-        }
+           return  $this->sendNotOk('Invalid ID','304');
+       }
 
-        $usertype = UserType::where('id',$loginuser->type)->first();
+       $loginuser = JWTAuth::parseToken()->authenticate();
+       $usertype = UserType::where('id',$loginuser->type)->first();
         
         $name = $usertype->name;
 
@@ -1760,36 +1759,31 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
             return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
-        
-            if(isset($request->phone_notify)){
-              $userProfile->phone_notify = $request->phone_notify;
-            }
-            else
-            {
-               $userProfile->phone_notify = $userProfile->phone_notify; 
-            }
-            if(isset($request->email_notify)){
-              $userProfile->email_notify = $request->email_notify;
-            }
-            else
-            {
-                $userProfile->email_notify = $userProfile->email_notify;
-            }
-            if(isset($request->push_notify)){
-              $userProfile->push_notify = $request->push_notify;
-            }
-            else
-            {
-                $userProfile->push_notify = $userProfile->push_notify;
-            }
-       
-            $userProfile = $userProfile->save();
 
-            if ($userProfile) {
-               return  $this->sendOk($userProfile,'Notification Updated Successfully','309');  
-            }
-            return  $this->sendNotOk('We Cannot Process Your Request','308');  
-    
+        if(isset($request->phone_notify)){
+          $userProfile->phone_notify = $request->phone_notify;
+        }
+        else
+        {
+           $userProfile->phone_notify = $userProfile->phone_notify; 
+        }
+        if(isset($request->email_notify)){
+          $userProfile->email_notify = $request->email_notify;
+        }
+        else
+        {
+            $userProfile->email_notify = $userProfile->email_notify;
+        }
+        if(isset($request->push_notify)){
+          $userProfile->push_notify = $request->push_notify;
+        }
+        else
+        {
+            $userProfile->push_notify = $userProfile->push_notify;
+        }
+       
+       
+        $userProfile->save();
 
         if ($userProfile) {
          return $this->sendOk([
@@ -1798,7 +1792,11 @@ if (isset($shouldSortByExpiredPackageAmount)) {
              'push_notify' => $userProfile->push_notify,
          ], 'Notification Updated Successfully', '309');
         }
-}
+ 
+
+      return  $this->sendNotOk('We Cannot Process Your Request','308');  
+
+   }
 
     public function notificationUpdatecustomer(Request $request)
     {   
@@ -2129,16 +2127,21 @@ if (isset($shouldSortByExpiredPackageAmount)) {
              }
          }
      
-         // Save Goals
-         $goals = $request->goals;
-         if (is_array($goals)) {
-             foreach ($goals as $goal) {
-                 $userGoal = new UserGoal();
-                 $userGoal->goal_id = $goal;
-                 $userGoal->user_id = $user->id;
-                 $userGoal->save();
-             }
-         }
+
+        $goals = $request->get('goals'); // Get goals from request
+            if (is_array($goals)) {
+                // Remove existing goals
+                UserGoal::where('user_id', $user->id)->delete();
+
+                // Add new goals
+                foreach ($goals as $goal) {
+                    $userGoal = new UserGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->user_id = $user->id; // Link to service_provider_id
+                    $userGoal->save();
+                }
+            }
+        
      
          if (!$saved) {
              return $this->sendNotOk('Something went wrong', '301');
@@ -2188,6 +2191,19 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         $country_codes_details=Country_code::find($country_code);
 
         $smsProvider = $country_codes_details->smsProvider;
+
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id', $loginuser->type)->first();
+        $name = $usertype->name;
+     
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+        $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+     
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+             return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
 
         switch ($smsProvider) {
                 case(\App\SettingsSmsProvider::MSG91):
@@ -3834,6 +3850,7 @@ public function userArea($user_id){
         return $this->sendOk($user, 'User fetched successfully', '200');
     }
 
+
     public function viewPermission(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -3957,18 +3974,101 @@ public function userArea($user_id){
     }
 
 
-    public function viewuser()
-    {   
-        $userview = User::where('role', 'role')
-                    ->where('type', '!=', 1)
-            ->select('id', 'email', 'mobileno', 'type', 'status','role') 
-            ->with(['userProfile' => function ($query) {
-                $query->select('user_id','name', 'dob', 'gender', 'description','nationality'); 
-            }])
-            ->get();
+   public function viewuser(Request $request)
+    {
+        $query = User::where('role','role')->where('type', '!=', 1)
+            ->select('id', 'email', 'mobileno', 'type', 'status', 'role')
+            ->with(['roletype','userProfile' => function ($query) {
+                $query->select('user_id', 'name', 'dob', 'gender', 'description', 'nationality');
+            }]);
 
-        return $this->sendOk($userview, 'User fetched successfully', 200);  
-    }   
+        // Filter by userProfile.name if provided
+        if ($request->filled('s_name')) {
+            $query->whereHas('userProfile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', '%' . $request->s_name . '%');
+            });
+        }
+
+        // Filter by user ID if provided
+        if ($request->filled('s_id')) {
+            $query->where('id', $request->s_id);
+        }
+
+        if ($request->filled('s_mobileno')) {
+            $query->where('mobileno', $request->s_mobileno);
+        }
+        if ($request->filled('s_email')) {
+            $query->where('email', $request->s_email);
+        }
+
+        if ($request->export == 'yes') {
+            $data = $query->get();
+            return $this->downloadcustomer($data);
+        }
+
+        $data = $query
+            ->orderBy('id', 'DESC')
+            ->paginate(15);
+
+        return $this->sendOk($data, 'User fetched successfully', 200);
+    }
+  
+    public function downloadcustomer($data)
+    {
+         return Excel::create('odds', function ($excel) use ($data) {
+            $excel->sheet('mySheet', function ($sheet) use ($data) {
+            // Define header rows
+            $headers = [
+                'A1' => 'Customer ID',
+                'B1' => 'Customer Name',
+                'C1' => 'Customer Mobile',
+                'D1' => 'Customer Email',
+                'E1' => 'Gender',
+                'F1' => 'Nationality',
+                'G1' => 'Date Of Birth',
+                'H1' => 'Role Type',
+                'I1' => 'Status',
+            ];
+            
+            // Add headers to the sheet
+            foreach ($headers as $cell => $header) {
+                $sheet->cell($cell, $header);
+            }
+            
+            // Start adding data from row 2
+            $row = 2;
+            
+            // Iterate through each data item
+            foreach ($data as $value) {
+                // Retrieve values using null-safe methods
+                $customerId = $value->id ?? '';
+                $customerName = $value->userprofile->name ?? '';
+                $customerMobile = '+' . ($value->countrycode->country_code ?? '') . ($value->mobileno ?? '');
+                $customerEmail = $value->email ?? '';
+                $gender = $value->userprofile->gender ?? '';
+                $nationality = $value->userprofile->nationality ?? '';
+                $createdOn = $value->created_at ?? '';
+                $dob = $value->userprofile->dob ?? '';
+                $role_type = $value->roletype->name ?? '';
+                $status = $value->status ?? '';
+                // Fill in the sheet cells
+                $sheet->cell('A' . $row, (string)$customerId);
+                $sheet->cell('B' . $row, (string)$customerName);
+                $sheet->cell('C' . $row, (string)$customerMobile);
+                $sheet->cell('D' . $row, (string)$customerEmail);
+                $sheet->cell('E' . $row, (string)$gender);
+                $sheet->cell('F' . $row, (string)$nationality);
+                $sheet->cell('G' . $row, (string)$dob);
+                $sheet->cell('H' . $row, (string)$role_type);
+                $sheet->cell('I' . $row, (string)$status);
+                
+                // Increment the row counter
+                $row++;
+            }
+        });
+
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
 
     public function updateuser(Request $request, $id)
     {           
