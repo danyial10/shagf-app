@@ -2819,10 +2819,14 @@ class ServiceProviderSlotController extends ApiBaseController
                 'P1' => 'Scheduled Date',
                 'Q1' => 'Total Sessions',
                 'R1' => 'Remaining Sessions',
-                'S1' => 'Status',
-                'T1' => 'ETA',
-                'U1' => 'Rating',
-                'V1' => 'Comments',
+                'S1' => 'Session Price (Incl. Vat)',
+                'T1' => 'Session Price (Excl. Vat) ',
+                'U1' => 'VAT Price',
+                'V1' => 'Package Price (Incl. Vat) ',
+                'W1' => 'Status',
+                'X1' => 'ETA',
+                'Y1' => 'Rating',
+                'Z1' => 'Comments',
             ];
             
             // Add headers to the sheet
@@ -2856,6 +2860,16 @@ class ServiceProviderSlotController extends ApiBaseController
                 $scheduledDate = $value->date . ' at ' . $value->time ?? '';
                 $totalSessions = $value->order->orderitems[0]->product->sessions ?? '';
                 $remainingSessions = ($value->order->orderitems[0]->product->sessions ?? 0) - count($value->order->sessions ?? []);
+                $sessionPriceInclVat = $value->order && $value->order->orderitems->isNotEmpty()
+                    ? round($value->order->total_price / $totalSessions, 2)
+                    : 0.00;
+                $sessionPriceExclVat = $value->order && $value->order->orderitems->isNotEmpty()
+                    ? round(($value->order->actual_total - $value->order->discount_price) / $totalSessions, 2)
+                    : 0.00;
+                $vatPrice = $value->order && $value->order->orderitems->isNotEmpty()
+                    ? round($value->order->tax / $totalSessions, 2)
+                    : 0.00;
+                $total_package = $value->order->total_price ?? '';
                 $status = $value->status ?? '';
                 $eta = 'NA';
                 $rating = $value->rating ?? '';
@@ -2880,10 +2894,14 @@ class ServiceProviderSlotController extends ApiBaseController
                 $sheet->cell('P' . $row, (string)$scheduledDate);
                 $sheet->cell('Q' . $row, (string)$totalSessions);
                 $sheet->cell('R' . $row, (string)$remainingSessions);
-                $sheet->cell('S' . $row, (string)$status);
-                $sheet->cell('T' . $row, (string)$eta);
-                $sheet->cell('U' . $row, (string)$rating);
-                $sheet->cell('V' . $row, (string)$comments);
+                $sheet->cell('S' . $row, (string)$sessionPriceInclVat);
+                $sheet->cell('T' . $row, (string)$sessionPriceExclVat);
+                $sheet->cell('U' . $row, (string)$vatPrice);
+                $sheet->cell('V' . $row, (string)$total_package);
+                $sheet->cell('W' . $row, (string)$status);
+                $sheet->cell('X' . $row, (string)$eta);
+                $sheet->cell('Y' . $row, (string)$rating);
+                $sheet->cell('Z' . $row, (string)$comments);
                 
                 // Increment the row counter
                 $row++;
