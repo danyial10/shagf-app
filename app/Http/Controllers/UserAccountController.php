@@ -3934,6 +3934,9 @@ public function userArea($user_id){
             'mobileno'      => 'required|max:15',
             'password'      => 'required|min:6',
             'country_code_id'      => 'required',
+            'nationality'      => 'required',
+            'type'      => 'required',
+            'dob'      => 'required',
         ]);
 
         if ($validator->fails()) {
@@ -4076,7 +4079,10 @@ public function userArea($user_id){
             'name'          => 'required|max:255|string',
             'email'         => 'required|email|max:255',
             'mobileno'      => 'required|max:15',
-            'password'      => 'required|min:6',
+            'country_code_id'      => 'required',
+            'nationality'      => 'required',
+            'type'      => 'required',
+            'dob'      => 'required',
         ]);
 
         if ($validator->fails()) {
@@ -4105,10 +4111,10 @@ public function userArea($user_id){
             $user->country_code_id = $request->country_code_id;
         }
 
-        if(isset($request->password))
-        {
-            $user->password = md5($request->password);
-        }
+        // if(isset($request->password))
+        // {
+        //     $user->password = md5($request->password);
+        // }
 
         if(isset($request->status))
         {
