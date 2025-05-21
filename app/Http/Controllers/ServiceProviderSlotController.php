@@ -2937,6 +2937,7 @@ class ServiceProviderSlotController extends ApiBaseController
             ->orderBy('time');
 
 
+
         if ($request->date_from && $request->date_to) {
             $query->whereBetween('date', [
                 Carbon::parse($request->date_from)->format('Y-m-d'),
@@ -4351,9 +4352,8 @@ class ServiceProviderSlotController extends ApiBaseController
         $validator = Validator::make($request->all(), [
             'session_id' => 'required|integer',
             'trainer_id' => 'required|integer',
-            // 'date' => 'required|date|after:' . Carbon::now(),
             'date' => 'required|date',
-            'time' => 'required'
+            'time' => 'required|',
         ]);
 
         
@@ -4367,13 +4367,15 @@ class ServiceProviderSlotController extends ApiBaseController
        
         
         $data_new = ServiceProviderSlot::where('id', $request->time)->first();
-
+        if (!$data_new) {
+            return $this->sendError('Time Field is required.', 404);
+        }
         Log::info('reschedule data old', [$data_old]);
         Log::info('reschedule data new', [$data_new]);
         $current_trainer_id = $data_old->service_provider_id;
         $old_date = $data_old->date;
         $old_time = $data_old->time;
-        //$data->service_provider_id = $request->trainer_id;
+        // $data->service_provider_id = $request->trainer_id;
         $data_new->status = $data_old->status;
         $data_new->order_id = $data_old->order_id;
         $data_new->address_id = $data_old->address_id;
