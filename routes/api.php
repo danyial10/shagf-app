@@ -539,6 +539,11 @@ Route::prefix('admin')->group( function () {
     Route::get('PromocodeView/{id}', 'PromoCodeController@PromocodeView');
     Route::post('promoCodeEdit/{id}', 'PromoCodeController@promoCodeEdit');
 
+    // address
+
+    Route::post('addressUpdate/{id}', 'UserAccountController@addressUpdate');
+    Route::get('addressdelete/{id}', 'UserAccountController@addressdelete');
+    Route::post('addressadd/{id}', 'UserAccountController@addressadd');
 
     //image upload
 
@@ -781,10 +786,7 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::post('statusUpdateuser/{id}', 'UserAccountController@statusUpdateuser');
     Route::get('deleteuser/{id}', 'UserAccountController@deleteuser');
 
-    Route::post('addressUpdate/{id}', 'UserAccountController@addressUpdate');
-    Route::get('addressdelete/{id}', 'UserAccountController@addressdelete');
     Route::get('userAddressView/{id}', 'UserAccountController@userAddressView');
-    Route::post('addressadd/{id}', 'UserAccountController@addressadd');
     
     Route::get('orderList', 'OrderController@orderList');
     Route::get('orderLists', 'OrderController@orderLists');
