@@ -478,6 +478,7 @@ Route::prefix('admin')->group( function () {
     Route::get('usersLists', 'UserAccountController@usersLists');
     Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
+    Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
     Route::get('fullCitiesList', 'CityController@fullCitiesList');
      Route::post('generateotp', 'UserAccountController@generateotp');
@@ -822,7 +823,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('getBundleCouponCode', 'PromoCodeController@getBundleCouponCode');
     Route::post('uploadPdf', 'PromoCodeController@uploadPdf');
     Route::get('getPromoCodePdf/{id}', 'PromoCodeController@getPromoCodePdf');
-    Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::get('childCodeDestroy/{id}', 'PromoCodeController@childCodeDestroy');
     Route::post('childCodeEdit/{id}', 'PromoCodeController@childCodeEdit');
     Route::post('updateCakeAttribute/{id}', 'CakeController@updateCakeAttribute');
