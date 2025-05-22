@@ -2300,6 +2300,17 @@ if (isset($shouldSortByExpiredPackageAmount)) {
        if (!$address) {
         return  $this->sendNotOk('Invalid address id','301');
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+         $usertype = UserType::where('id', $loginuser->type)->first();
+         $name = $usertype->name;
+     
+         $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+         $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+     
+         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+             return $this->sendNotOk("You don't have permission to access this module.",'302');;
+         }
       
         if(isset($request->area)){
           $address->area_id = $request->area;
@@ -2352,6 +2363,17 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         if($count_sessions > 0) {
              return $this->sendNotOk('This address is associate with sessions', '301');
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+         $usertype = UserType::where('id', $loginuser->type)->first();
+         $name = $usertype->name;
+     
+         $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+         $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+     
+         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+             return $this->sendNotOk("You don't have permission to access this module.",'302');;
+         }
             
         if($user_address->delete()){
             return  $this->sendResponse('User Address deleted Successfully','309');  
@@ -2375,6 +2397,17 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+         $usertype = UserType::where('id', $loginuser->type)->first();
+         $name = $usertype->name;
+     
+         $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+         $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+     
+         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+             return $this->sendNotOk("You don't have permission to access this module.",'302');;
+         }
 
         // Find existing address for the user or create a new instance
         $address = User_address::where('user_id', $id)->first();
