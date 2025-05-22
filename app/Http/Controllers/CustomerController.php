@@ -630,6 +630,9 @@ class CustomerController extends ApiBaseController
             ];
             $customerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $customerVariables);
             $customizeTitleMessage = PlaceholderHelper::replacePlaceholders($title, $customizeTitle);
+
+            $customerProfile = $user->userprofile;
+
             // $trainerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $trainerVariables);
 
             log::info("customize message",[$customerCustomizeMessage]);
@@ -652,7 +655,7 @@ class CustomerController extends ApiBaseController
                         $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
                         $sendData['sms'] = "";
                         $sendData['email'] = "";
-                        $sendData['push'] = 'active';
+                        $sendData['push'] = $customerProfile->push_notify;
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
                         $sendData['subject'] = $customizeTitleMessage;
