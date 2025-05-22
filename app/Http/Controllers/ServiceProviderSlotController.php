@@ -5127,7 +5127,11 @@ class ServiceProviderSlotController extends ApiBaseController
             $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
             $data['limit'] = $contact_trainer_restriction->attribute_value;
 
+
             if (isset($data->order) && isset($data->order->user) && isset($data->order->user->userprofile)) {
+
+        
+
             if (empty($data->order->name)) {
                 $data->order->name = $data->order->user->userprofile->name;
             }
