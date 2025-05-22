@@ -2001,6 +2001,10 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             $userProfile->map_link = $request->map_link;
             $userProfile->address = $request->address;
             $userProfile->gender = $request->gender;
+            $userProfile->push_notify = "active";
+            $userProfile->email_notify = "active";
+            $userProfile->phone_notify = "active";
+            $userProfile->gender = $request->gender;
             $userProfile->referral_code = $this->generateRandomString(6);
             $userProfile->save();
 
