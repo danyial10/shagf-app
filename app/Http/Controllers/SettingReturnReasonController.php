@@ -81,7 +81,7 @@ class SettingReturnReasonController extends ApiBaseController
             return  $this->sendError('Validation Failed',$validator->messages());
         }  
         
-        $goal = Goal::find($goal_id);
+        $goal = SettingReturnReason::find($goal_id);
         if(!$goal){
             return  $this->sendNotOk('Invalid ID','304');
         }
