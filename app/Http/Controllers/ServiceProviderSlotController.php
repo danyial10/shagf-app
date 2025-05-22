@@ -3265,7 +3265,7 @@ class ServiceProviderSlotController extends ApiBaseController
             // 'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
             'working_days' => 'required|array',
             'first_shift_start_time' => ['required', 'date_format:H:i'],
-            'first_shift_end_time' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
+            'first_shift_end_time' => ['required', , function ($attribute, $value, $fail) use ($request) {
                 if (!empty($request->first_shift_start_time)) {
                     $start = Carbon::createFromFormat('H:i', $request->first_shift_start_time);
                     $end = Carbon::createFromFormat('H:i', $value);
@@ -3289,6 +3289,25 @@ class ServiceProviderSlotController extends ApiBaseController
 
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
         // Convert shift times to array
@@ -4909,6 +4928,25 @@ class ServiceProviderSlotController extends ApiBaseController
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
+
+         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
         
         $data = ServiceProviderSlot::where('id', $request->slot_id)->first();
         if($data->status != 'free') {
@@ -4929,6 +4967,25 @@ class ServiceProviderSlotController extends ApiBaseController
         
         if($data->status != 'free') {
             return  $this->sendError('Slot already boooked');
+        }
+
+         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
         
         $data->delete();
