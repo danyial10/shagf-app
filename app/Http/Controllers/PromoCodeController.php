@@ -603,7 +603,7 @@ class PromoCodeController extends ApiBaseController
         } else {
             $permissionsArray = [];
         }
-        if (!isset($permissionsArray['export']) || !$permissionsArray['export']) {
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
             return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
