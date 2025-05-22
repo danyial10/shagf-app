@@ -59,6 +59,7 @@ class SettingReturnReasonController extends ApiBaseController
 
         $goal->name = $request->title;
         $goal->name_ar = $request->title_ar;
+        $goal->status = $request->status;
         
         $saved = $goal->save();
         
@@ -148,6 +149,7 @@ class SettingReturnReasonController extends ApiBaseController
         $goal = new SettingReturnReason;
         $goal->name = $request->name;
         $goal->name_ar = $request->name_ar;
+        $goal->status = $request->status;
         $saved = $goal->save();
 
        
