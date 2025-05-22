@@ -589,8 +589,6 @@ class CakeController extends ApiBaseController
             return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
-        if(($loginuser->type== 1) || ($loginuser->type== 2))
-        {
 
             $cake->status = $cake->status === 'active' ? 'inactive' : 'active';
             $saved = $cake->save();
@@ -600,11 +598,7 @@ class CakeController extends ApiBaseController
             }
 
             return $this->sendNotOk('We Cannot Process Your Request', '308');
-        }
-        else
-        {
-            return  $this->sendNotOk("You don't have permission to access this module.",'309');  
-        }
+       
     }
     public function addonStatusUpdate(Request $request, $id)
     {
