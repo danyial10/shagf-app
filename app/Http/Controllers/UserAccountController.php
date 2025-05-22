@@ -4000,7 +4000,7 @@ public function userArea($user_id){
    public function viewuser(Request $request)
     {
         $query = User::where('role','role')->where('type', '!=', 1)
-            ->select('id', 'email', 'mobileno', 'type', 'status', 'role')
+            ->select('id', 'email', 'mobileno', 'type', 'status', 'role','created_at')
             ->with(['roletype','userProfile' => function ($query) {
                 $query->select('user_id', 'name', 'dob', 'gender', 'description', 'nationality');
             }]);

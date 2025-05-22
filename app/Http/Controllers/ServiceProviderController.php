@@ -411,7 +411,7 @@ class ServiceProviderController extends ApiBaseController
 
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','trainer')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
 
   
        if ($permission) {
@@ -1024,7 +1024,7 @@ class ServiceProviderController extends ApiBaseController
         
         $name = $usertype->name;
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','trainer')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
 
   
        if ($permission) {
@@ -1139,7 +1139,7 @@ class ServiceProviderController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','trainer')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
 
   
        if ($permission) {
@@ -1180,7 +1180,7 @@ class ServiceProviderController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','trainer')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
 
   
        if ($permission) {
