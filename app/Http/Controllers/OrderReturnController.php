@@ -119,7 +119,7 @@ class OrderReturnController extends ApiBaseController
       
     }
     public function getAllReturnReason(){
-        $reason = SettingReturnReason::get();
+        $reason = SettingReturnReason::where('status','active')->get();
         if ($reason->isEmpty()) {
             return  $this->sendNotOk('There is no data','303');
         }
