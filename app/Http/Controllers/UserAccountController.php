@@ -3929,41 +3929,47 @@ public function userArea($user_id){
     public function saveuser(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name'          => 'required|max:255|string',
-            'email'         => 'required|email|max:255',
-            'mobileno'      => 'required|max:15',
-            'password'      => 'required|min:6',
-            'country_code_id'      => 'required',
+            'name'             => 'required|max:255|string',
+            'email'            => 'required|email|max:255',
+            'mobileno'         => 'required|max:15',
+            'password'         => 'required|min:6',
+            'country_code_id'  => 'required',
             'nationality'      => 'required',
-            'type'      => 'required',
-            'dob'      => 'required',
+            'type'             => 'required',
+            'dob'              => 'required',
         ]);
 
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
 
-        $existingUser = User::whereIn('type', [1, 2, 3, 4,5,8,9,10,11,12,13,14,15,16,17])
-        ->where(function($query) use ($request) {
-            $query->where('email', $request->email)
-                  ->orWhere('mobileno', $request->mobileno);
-        })
-        ->first();
-    
-    if ($existingUser) {
-        return $this->sendError('User already exists with this email or mobile number', [], 400);
-    }
+        $emailExists = User::whereIn('type', [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
+            ->where('email', $request->email)
+            ->exists();
 
-        // Proceed to add the user if no match is found
+        $mobileExists = User::whereIn('type', [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
+            ->where('mobileno', $request->mobileno)
+            ->exists();
+
+        if ($emailExists && $mobileExists) {
+            return $this->sendError('Email and Mobile number already exist', [], 400);
+        } elseif ($emailExists) {
+            return $this->sendError('Email already exists', [], 400);
+        } elseif ($mobileExists) {
+            return $this->sendError('Mobile number already exists', [], 400);
+        }
+
+        // Create new user
         $user = new User();
         $user->email = $request->email;
         $user->mobileno = $request->mobileno;
         $user->country_code_id = $request->country_code_id;
         $user->type = $request->type;
         $user->role = "role";
-        $user->status = $request->status;
-        $user->password = md5($request->password);
+        $user->status = $request->status ?? 1; // Optional: default status if not provided
+        $user->password = md5($request->password); // Consider using bcrypt for better security
         $user->save();
+
         $userProfile = new User_profile();
         $userProfile->user_id = $user->id;
         $userProfile->name = $request->name;
@@ -3975,6 +3981,7 @@ public function userArea($user_id){
 
         return $this->sendResponse('User added successfully', 200);
     }
+
 
 
    public function viewuser(Request $request)

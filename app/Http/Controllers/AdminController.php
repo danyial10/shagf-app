@@ -127,7 +127,7 @@ class AdminController extends ApiBaseController
 		return response()->json([
 
 			'status' => 'ok',
-			'statuscode'    => '402',
+			'statuscode'    => '200',
 			'message' => 'user logged in successfully',
 			'token' => $token,
 			'data' => [
