@@ -127,7 +127,7 @@ class PromoCodeController extends ApiBaseController
     $loginuser = JWTAuth::parseToken()->authenticate();
     $usertype = UserType::where('id', $loginuser->type)->first();
     $name = $usertype->name;
-    $permission = Userpermission::where('user_type', $name)->where('section','couponcode')->first();
+    $permission = Userpermission::where('user_type', $name)->where('section','coupon_codes')->first();
 
     if ($permission) {
         $permissionsArray = json_decode($permission->permission, true);
@@ -226,7 +226,7 @@ class PromoCodeController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','couponcode')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','coupon_codes')->first();
 
   
        if ($permission) {
@@ -308,7 +308,7 @@ class PromoCodeController extends ApiBaseController
      * @param  \App\PromoCode  $promoCode
      * @return \Illuminate\Http\Response
      */
-    public function getBundleCouponCode(Request $request)
+    public function getBundlecouponcode(Request $request)
     {
         $query = PromoCode::query();
          if (isset($request->search_by_promo_code)) {
@@ -588,6 +588,25 @@ class PromoCodeController extends ApiBaseController
             return $this->sendNotOk('Invalid id', '308');   
         }
 
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','coupon_codes')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['export']) || !$permissionsArray['export']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
         // Delete all child promocodes first
         foreach ($promo->children as $child) {
             $child->delete();
@@ -654,7 +673,7 @@ class PromoCodeController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','couponcode')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','coupon_codes')->first();
 
   
        if ($permission) {
@@ -763,7 +782,7 @@ class PromoCodeController extends ApiBaseController
         $name = $usertype->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','couponcode')->first();
+        $permission = Userpermission::where('user_type', $name)->where('section','coupon_codes')->first();
 
   
        if ($permission) {
@@ -1237,8 +1256,8 @@ class PromoCodeController extends ApiBaseController
                         $cartGroup->save();
                     }
                 } else {
-                    $couponCodeMessage = $this->getTranslations($page_id = 'page43', $label = 'notValid', $lang);
-                    return  $this->sendNotOk($couponCodeMessage, '304');
+                    $couponcodeMessage = $this->getTranslations($page_id = 'page43', $label = 'notValid', $lang);
+                    return  $this->sendNotOk($couponcodeMessage, '304');
                 }
             } else {
                 return $this->sendNotOk('Invalid promo code', '304');
