@@ -1601,7 +1601,24 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             return  $this->sendNotOk('Invalid ID','304');
         }
 
-        if($loginuser->type==1){
+         $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+
             $user->status = $request->status;
             $saved = $user->save();
 
@@ -1610,11 +1627,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             }
 
             return  $this->sendNotOk('We Cannot Process Your Request','308');
-        }
-        else
-        {
-            return  $this->sendNotOk("You don't have permission to access this module.",'309');  
-        }  
+        
 
     }
 
