@@ -14,7 +14,7 @@ class HelpRequestController extends ApiBaseController
      */
     public function adminHelpRequests()
     {
-        $data = HelpRequest::get();
+        $data = HelpRequest::orderBy('id', 'desc')->get();
         
         return $this->sendOk($data, 'requests fetched.','301'); 
     }
