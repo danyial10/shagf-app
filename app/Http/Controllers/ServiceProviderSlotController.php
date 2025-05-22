@@ -3264,7 +3264,7 @@ class ServiceProviderSlotController extends ApiBaseController
             // 'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
             'working_days' => 'required|array',
             'first_shift_start_time' => ['required', 'date_format:H:i'],
-            'first_shift_end_time' => ['required', , function ($attribute, $value, $fail) use ($request) {
+            'first_shift_end_time' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
                 if (!empty($request->first_shift_start_time)) {
                     $start = Carbon::createFromFormat('H:i', $request->first_shift_start_time);
                     $end = Carbon::createFromFormat('H:i', $value);
