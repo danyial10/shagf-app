@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 use Hash;
 use App\Admin;
+use App\Usermanagment;
 use Auth;
 use Illuminate\Http\Request;
 use App\Country_code;
@@ -11,6 +12,7 @@ use Config;
 use JWTAuth;
 use JWTAuthException;
 use App\User;
+use App\UserType;
 use Validator;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 class AdminController extends ApiBaseController
@@ -76,6 +78,76 @@ class AdminController extends ApiBaseController
 			$password = $request->password;
 
 
+        if($validator->fails())
+        {
+
+             return  $this->sendError('Validation Failed',$validator->messages());
+
+		}
+		$user = User::where('mobileno', $mobileno)->where('password',$password)->where('role','role')->first();
+
+
+		 if(!$user){
+			return  $this->sendNotOk('Your username and password is not match','309');
+		 }
+
+		 if($user->status == 'inactive'){
+			return  $this->sendNotOk('User status is inactive','305');
+		 }
+
+		$usertype = UserType::where('id',$user->type)->first();
+
+
+		
+
+		 // if(!$user){
+		// 	return  $this->sendNotOk('Invalid Credintials','309');
+		 // }
+
+		 if($user->status == 'inactive'){
+			return  $this->sendNotOk('User status is inactive','305');
+		 }
+
+
+		$usertype = UserType::where('id',$user->type)->first();
+
+		
+		 // if($user->type == '0'){
+		// 	return  $this->sendNotOk('Invalid Credintials','307');
+		 // }
+		 
+
+
+		try {
+		    $token = JWTAuth::fromUser($user);
+		} catch (JWTAuthException $e) {
+		    return $this->sendNotOk('Failed to create a token', '303');
+		}
+		
+		return response()->json([
+
+			'status' => 'ok',
+			'statuscode'    => '200',
+			'message' => 'user logged in successfully',
+			'token' => $token,
+			'data' => [
+            'user' => $user,
+            'user_type' => $usertype,
+        ],
+
+	]);
+	}
+
+	public function adminLogin1(Request $request){
+		$validator = Validator::make($request->all(), [
+            'mobileno' => 'required',
+            'password'  => 'required',
+
+         ]);
+			$mobileno= $request->mobileno;
+			$password = $request->password;
+
+
          if($validator->fails())
          {
 
@@ -88,9 +160,9 @@ class AdminController extends ApiBaseController
 		 if(!$user){
 			return  $this->sendNotOk('Invalid Credintials','309');
 		 }
-		 if($user->type == '0'){
-			return  $this->sendNotOk('Invalid Credintials','307');
-		 }
+		 // if($user->type == '0'){
+		// 	return  $this->sendNotOk('Invalid Credintials','307');
+		 // }
 		 if($user->status == 'inactive'){
 			return  $this->sendNotOk('You can login after approving the credintials','305');
 		 }
@@ -115,22 +187,30 @@ class AdminController extends ApiBaseController
 
 
 
-	public function logout(Request $request) {
+	public function logout(Request $request)
+	{
+	    try {
+	        // Check if the token is present in the request header
+	        if (!JWTAuth::getToken()) {
 
+	        	return response()->json([
+	            'status' => true,
+	            'message' => 'You have successfully logged out.'
+	        ], 200);
+	            
+	        }
 
-
-        try {
-            $token=JWTAuth::getToken();
-
-			JWTAuth::invalidate($token);
-            return response()->json(['status' => 'ok', 'message'=> "You have successfully logged out."]);
-        } catch (JWTException $e) {
-            // something went wrong whilst attempting to encode the token
-            return response()->json(['success' => false, 'error' => 'Failed to logout, please try again.'], 500);
-		}
-
-
+	        // Invalidate the token if found and valid
+	        
+	    } catch (\Tymon\JWTAuth\Exceptions\TokenInvalidException $e) {
+	        return response()->json([
+	            'status' => false,
+	            'message' => 'Invalid token. Please login again.'
+	        ], 401);
+	    } 
 	}
+
+
 
 
 	public function getAuthenticatedUser()

@@ -6,7 +6,8 @@ use App\ServiceableLocation;
 use App\Branch;
 use App\User_address;
 use App\Settings;
-
+use App\UserType;
+use App\Userpermission;
 use Illuminate\Http\Request;
 use Validator;
 use DB;
@@ -84,6 +85,26 @@ class ServiceableLocationController extends ApiBaseController
             return  $this->sendError('Validation Failed',$validator->messages());
         } 
 
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','service_locations')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
         $serviceableLocation = ServiceableLocation::create($request->all());
 
         return  $this->sendOk($serviceableLocation,'data fetched Successfully','302');
@@ -124,6 +145,25 @@ class ServiceableLocationController extends ApiBaseController
         ]);
 
         $serviceableLocation = ServiceableLocation::find($id);
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','service_locations')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
         
         if (!$serviceableLocation) {
             return  $this->sendNotOk('error','302');
