@@ -15,6 +15,8 @@ use App\User_profile;
 use App\UserLocation;
 use App\UserGoal;
 use App\Device_token;
+use App\UserType;
+use App\Userpermission;
 use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
 use App\Gymdetail;
@@ -2388,6 +2390,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
+
     public function activesession(Request $request) 
     {
         $query = ServiceProviderSlot::with(
@@ -2816,10 +2819,14 @@ class ServiceProviderSlotController extends ApiBaseController
                 'P1' => 'Scheduled Date',
                 'Q1' => 'Total Sessions',
                 'R1' => 'Remaining Sessions',
-                'S1' => 'Status',
-                'T1' => 'ETA',
-                'U1' => 'Rating',
-                'V1' => 'Comments',
+                'S1' => 'Session Price (Incl. Vat)',
+                'T1' => 'Session Price (Excl. Vat) ',
+                'U1' => 'VAT Price',
+                'V1' => 'Package Price (Incl. Vat) ',
+                'W1' => 'Status',
+                'X1' => 'ETA',
+                'Y1' => 'Rating',
+                'Z1' => 'Comments',
             ];
             
             // Add headers to the sheet
@@ -2853,6 +2860,16 @@ class ServiceProviderSlotController extends ApiBaseController
                 $scheduledDate = $value->date . ' at ' . $value->time ?? '';
                 $totalSessions = $value->order->orderitems[0]->product->sessions ?? '';
                 $remainingSessions = ($value->order->orderitems[0]->product->sessions ?? 0) - count($value->order->sessions ?? []);
+                $sessionPriceInclVat = $value->order && $value->order->orderitems->isNotEmpty()
+                    ? round($value->order->total_price / $totalSessions, 2)
+                    : 0.00;
+                $sessionPriceExclVat = $value->order && $value->order->orderitems->isNotEmpty()
+                    ? round(($value->order->actual_total - $value->order->discount_price) / $totalSessions, 2)
+                    : 0.00;
+                $vatPrice = $value->order && $value->order->orderitems->isNotEmpty()
+                    ? round($value->order->tax / $totalSessions, 2)
+                    : 0.00;
+                $total_package = $value->order->total_price ?? '';
                 $status = $value->status ?? '';
                 $eta = 'NA';
                 $rating = $value->rating ?? '';
@@ -2877,10 +2894,14 @@ class ServiceProviderSlotController extends ApiBaseController
                 $sheet->cell('P' . $row, (string)$scheduledDate);
                 $sheet->cell('Q' . $row, (string)$totalSessions);
                 $sheet->cell('R' . $row, (string)$remainingSessions);
-                $sheet->cell('S' . $row, (string)$status);
-                $sheet->cell('T' . $row, (string)$eta);
-                $sheet->cell('U' . $row, (string)$rating);
-                $sheet->cell('V' . $row, (string)$comments);
+                $sheet->cell('S' . $row, (string)$sessionPriceInclVat);
+                $sheet->cell('T' . $row, (string)$sessionPriceExclVat);
+                $sheet->cell('U' . $row, (string)$vatPrice);
+                $sheet->cell('V' . $row, (string)$total_package);
+                $sheet->cell('W' . $row, (string)$status);
+                $sheet->cell('X' . $row, (string)$eta);
+                $sheet->cell('Y' . $row, (string)$rating);
+                $sheet->cell('Z' . $row, (string)$comments);
                 
                 // Increment the row counter
                 $row++;
@@ -2933,6 +2954,7 @@ class ServiceProviderSlotController extends ApiBaseController
             ->whereIn('status', ['free', 'scheduled'])
             ->orderBy('date')
             ->orderBy('time');
+
 
 
         if ($request->date_from && $request->date_to) {
@@ -3269,6 +3291,25 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
 
+         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
         // Convert shift times to array
         $shifts = [];
         if (!empty($request->first_shift_start_time) && !empty($request->first_shift_end_time)) {
@@ -3367,6 +3408,25 @@ class ServiceProviderSlotController extends ApiBaseController
         if($request->status == 'completed')
             $data->completed_on = Carbon::now();
         $data->status = $request->status;
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','sessions')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
         
         if($data->save()) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
@@ -4330,9 +4390,8 @@ class ServiceProviderSlotController extends ApiBaseController
         $validator = Validator::make($request->all(), [
             'session_id' => 'required|integer',
             'trainer_id' => 'required|integer',
-            // 'date' => 'required|date|after:' . Carbon::now(),
             'date' => 'required|date',
-            'time' => 'required'
+            'time' => 'required|',
         ]);
 
         
@@ -4346,17 +4405,39 @@ class ServiceProviderSlotController extends ApiBaseController
        
         
         $data_new = ServiceProviderSlot::where('id', $request->time)->first();
-
+        if (!$data_new) {
+            return $this->sendError('Time Field is required.', 404);
+        }
         Log::info('reschedule data old', [$data_old]);
         Log::info('reschedule data new', [$data_new]);
         $current_trainer_id = $data_old->service_provider_id;
         $old_date = $data_old->date;
         $old_time = $data_old->time;
-        //$data->service_provider_id = $request->trainer_id;
+        // $data->service_provider_id = $request->trainer_id;
         $data_new->status = $data_old->status;
         $data_new->order_id = $data_old->order_id;
         $data_new->address_id = $data_old->address_id;
         $data_new->user_id = $data_old->user_id;
+
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
          
         if($data_new->save()) {
             //Log::info('reschedule data saved', [$data]);
@@ -4847,6 +4928,25 @@ class ServiceProviderSlotController extends ApiBaseController
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
+
+         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
         
         $data = ServiceProviderSlot::where('id', $request->slot_id)->first();
         if($data->status != 'free') {
@@ -4867,6 +4967,25 @@ class ServiceProviderSlotController extends ApiBaseController
         
         if($data->status != 'free') {
             return  $this->sendError('Slot already boooked');
+        }
+
+         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
         
         $data->delete();
@@ -4965,6 +5084,25 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendOk([], 'ALL Slots deleted successfully', '200');
         }
 
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
         $ids = $request->input('ids');
         $data = ServiceProviderSlot::whereIn('id',$ids)->delete();
         return $this->sendOk([], 'Selected Slots deleted successfully', '200');
@@ -4989,6 +5127,17 @@ class ServiceProviderSlotController extends ApiBaseController
         if($data) {
             $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
             $data['limit'] = $contact_trainer_restriction->attribute_value;
+
+            if (isset($data->order) && isset($data->order->user) && isset($data->order->user->userprofile)) {
+            if (empty($data->order->name)) {
+                $data->order->name = $data->order->user->userprofile->name;
+            }
+            if (empty($data->order->mobile)) {
+                $data->order->mobile = $data->order->user->mobileno;
+            }
+        }
+
+
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No sessions', '302');
@@ -5068,6 +5217,15 @@ class ServiceProviderSlotController extends ApiBaseController
         $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
         $data = $query->take(15)->orderBy('date')->orderBy('time')->get()->map(function ($item) use($contact_trainer_restriction) {
             $item['limit'] = $contact_trainer_restriction->attribute_value;
+
+            if (isset($item->order) && isset($item->order->user) && isset($item->order->user->userprofile)) {
+                if (empty($item->order->name)) {
+                    $item->order->name = $item->order->user->userprofile->name;
+                }
+                if (empty($item->order->mobile)) {
+                    $item->order->mobile = $item->order->user->mobileno;
+                }
+            }
             return $item;
         });
 

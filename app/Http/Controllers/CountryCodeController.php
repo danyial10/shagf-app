@@ -3,13 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Country_code;
-
+use App\UserType;
+use App\Userpermission;
 use Illuminate\Http\Request;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 use Stevebauman\Location\Facades\Location;
 use Illuminate\Support\Facades\Log;
 use Validator;
 use DB;
+use Tymon\JWTAuth\Facades\JWTAuth;
 
 class CountryCodeController extends ApiBaseController
 {
@@ -24,8 +26,7 @@ class CountryCodeController extends ApiBaseController
      */
     public function listAllCountryCodes()
     {
-        $country_codes = Country_code::where('status', 'active')
-        ->orderBy('deliverable', 'DESC')
+        $country_codes = Country_code::orderBy('deliverable', 'DESC')
         ->get();
 
         //$country_codes = $country_codes->map->only(['id', 'country_name', 'country_code', 'sms_provider', 'payment_gateway']);
@@ -38,8 +39,8 @@ class CountryCodeController extends ApiBaseController
     }
 
     public function countries() {        
-        $country_codes['countries'] = Country_code::where('status', 'active')
-        ->orderBy('deliverable', 'DESC')
+        $country_codes['countries'] = Country_code::
+        orderBy('deliverable', 'DESC')
         ->get();
         $ip = \Request::ip();
         $position = Location::get($ip);
@@ -222,6 +223,25 @@ class CountryCodeController extends ApiBaseController
          $data = Country_code::find($id);
          if(!$data){
             return  $this->sendNotOk('Invalid ID','304');
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','countries')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
  
         $data->status = $request->status;

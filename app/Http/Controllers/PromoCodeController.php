@@ -8,7 +8,11 @@ use App\Cake;
 use App\Order;
 use App\CartGroup;
 use App\CartNew;
+
 use App\ChildPromocode;
+
+use App\UserType;
+use App\Userpermission;
 use DB;
 use File;
 use Validator;
@@ -98,86 +102,95 @@ class PromoCodeController extends ApiBaseController
      */
     
     public function PromoCodeStore(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'code' => 'required',
-            'status' => 'in:active,inactive',
-            'type' => 'in:percentage,flat',
-            'value' => 'required|numeric',
-            'valid_from' => 'required|date',
-            'valid_to' => 'required|date',
-            'no_of_times' => 'required|integer',
-            'product_id' => 'required|array|min:1',// Ensure product_id is an array if provided
-        ]);
+{
+    $validator = Validator::make($request->all(), [
+        'code' => 'required',
+        'status' => 'in:active,inactive',
+        'type' => 'in:percentage,flat',
+        'value' => 'required|numeric',
+        'valid_from' => 'required|date',
+        'valid_to' => 'required|date',
+        'no_of_times' => 'required|integer',
+        'product_id' => 'required|array|min:1',
+    ]);
 
-        if ($validator->fails()) {
-            return $this->sendError('Validation Failed', $validator->messages());
-        }  
-
-        $code_exist = PromoCode::where('code', $request->code)->first();
-        if ($code_exist) {
-            return $this->sendNotOk('This Promocode Already exists, Please try another one', '301');
-        }
-
-        // Retrieve the current maximum ID and increment by 1
-        $newId = PromoCode::max('id') + 1;
-
-        $promocode = new PromoCode;
-        $promocode->id = $newId;  // Manually assign the new ID
-        $promocode->code = $request->code;
-        $promocode->status = $request->status;
-        $promocode->type = $request->type;
-        $promocode->value = $request->value;
-        $promocode->valid_from = date('y-m-d', strtotime($request->valid_from));
-        $promocode->valid_to = date('y-m-d', strtotime($request->valid_to));
-        $promocode->no_of_times = $request->no_of_times;
-        $promocode->minimum_order_amount = $request->minimum_order_amount;
-        $promocode->note1 = $request->note1;
-        $promocode->maximum_discount_amount = $request->maximum_discount_amount;
-        $promocode->first_time_user = $request->first_time_user ? $request->first_time_user : "NO";
-        $promocode->featured = $request->featured ? $request->featured : 'no';
-        $promocode->pdf_file1 = "promocodepdf/" . $request->pdf_file1;
-        
-        if ($promocode->save()) {
-            $promoCodeId = $newId;
-
-            // Sync product associations in 'cakepromocodeproduct' table
-            if (isset($request->product_id) && is_array($request->product_id)) {
-                 $cakeIds = $request->product_id;
-                
-                // Insert new associations
-                $data = [];
-                foreach ($cakeIds as $cake_id) {
-                    $data[] = [
-                        'promo_code_id' => $promoCodeId,  // Correctly insert the promo_code_id
-                        'cake_id' => $cake_id
-                    ];
-                }
-
-                // Insert the associations into the 'cakepromocodeproduct' table
-                DB::table('cakepromocodeproduct')->insert($data);
-            }
-
-            if ($request->generate_child_codes && is_numeric($request->child_code_count)) {
-                $childCount = (int)$request->child_code_count;
-                $childPromoCodes = [];
-
-                for ($i = 0; $i < $childCount; $i++) {
-                    $childPromoCodes[] = [
-                        'parent_promo_code_id' => $promoCodeId,
-                        'child_code' => strtoupper(substr(str_shuffle('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4))
-                    ];
-                }
-
-                DB::table('child_promocodes')->insert($childPromoCodes);
-            }
-
-            // Load related products and return success response
-            return $this->sendOk($promocode, 'Promocode added Successfully', '304');
-        }
-
-        return $this->sendNotOk('Failed to add Promocode', '400');
+    if ($validator->fails()) {
+        return $this->sendError('Validation Failed', $validator->messages());
     }
+
+    $code_exist = PromoCode::where('code', $request->code)->first();
+    if ($code_exist) {
+        return $this->sendNotOk('This Promocode Already exists, Please try another one', '301');
+    }
+
+    $newId = PromoCode::max('id') + 1;
+    $loginuser = JWTAuth::parseToken()->authenticate();
+    $usertype = UserType::where('id', $loginuser->type)->first();
+    $name = $usertype->name;
+    $permission = Userpermission::where('user_type', $name)->where('section','coupon_codes')->first();
+
+    if ($permission) {
+        $permissionsArray = json_decode($permission->permission, true);
+    } else {
+        $permissionsArray = [];
+    }
+
+    if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+        return $this->sendNotOk("You don't have permission to access this module.",'302');;
+    }
+
+    $promocode = new PromoCode;
+    $promocode->id = $newId;
+    $promocode->code = $request->code;
+    $promocode->status = $request->status;
+    $promocode->type = $request->type;
+    $promocode->value = $request->value;
+    $promocode->valid_from = date('y-m-d', strtotime($request->valid_from));
+    $promocode->valid_to = date('y-m-d', strtotime($request->valid_to));
+    $promocode->no_of_times = $request->no_of_times;
+    $promocode->minimum_order_amount = $request->minimum_order_amount;
+    $promocode->note1 = $request->note1;
+    $promocode->maximum_discount_amount = $request->maximum_discount_amount;
+    $promocode->first_time_user = $request->first_time_user ? $request->first_time_user : "NO";
+    $promocode->featured = $request->featured ? $request->featured : 'no';
+    $promocode->pdf_file1 = "promocodepdf/" . $request->pdf_file1;
+
+    if ($promocode->save()) {
+        $promoCodeId = $newId;
+
+        if (isset($request->product_id) && is_array($request->product_id)) {
+            $cakeIds = $request->product_id;
+            $data = [];
+            foreach ($cakeIds as $cake_id) {
+                $data[] = [
+                    'promo_code_id' => $promoCodeId,
+                    'cake_id' => $cake_id
+                ];
+            }
+
+            DB::table('cakepromocodeproduct')->insert($data);
+        }
+
+        if ($request->generate_child_codes && is_numeric($request->child_code_count)) {
+            $childCount = (int)$request->child_code_count;
+            $childPromoCodes = [];
+
+            for ($i = 0; $i < $childCount; $i++) {
+                $childPromoCodes[] = [
+                    'parent_promo_code_id' => $promoCodeId,
+                    'child_code' => strtoupper(substr(str_shuffle('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4))
+                ];
+            }
+
+            DB::table('child_promocodes')->insert($childPromoCodes);
+        }
+
+        return $this->sendOk($promocode, 'Promocode added Successfully', '304');
+    }
+
+    return $this->sendNotOk('Failed to add Promocode', '400');
+}
+
 
 
     public function BundlePromoCodeStore(Request $request)
@@ -202,8 +215,32 @@ class PromoCodeController extends ApiBaseController
             return $this->sendNotOk('This Promocode Already exists, Please try another one', '301');
         }
 
+
         // Retrieve the current maximum ID and increment by 1
         $newId = PromoCode::max('id') + 1;
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','coupon_codes')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+        $created = [];
+        $skipped = [];
+
 
         $promocode = new PromoCode;
         $promocode->id = $newId;  // Manually assign the new ID
@@ -271,7 +308,7 @@ class PromoCodeController extends ApiBaseController
      * @param  \App\PromoCode  $promoCode
      * @return \Illuminate\Http\Response
      */
-    public function getBundleCouponCode(Request $request)
+    public function getBundlecouponcode(Request $request)
     {
         $query = PromoCode::query();
          if (isset($request->search_by_promo_code)) {
@@ -507,11 +544,34 @@ class PromoCodeController extends ApiBaseController
     {
         
        $promo = PromoCode::find($id);
+
        $promocode = ChildPromoode::where('parent_promo_code_id',$id)->first();
+
+
        if(!$promo)
        {
         return  $this->sendNotOk('Invalid id','308');   
        }
+
+       $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+       
        $deleted = $promo->delete();
         if ($deleted) {
             return  $this->sendResponse('Promocode Deleted Successfully','200');  
@@ -526,6 +586,25 @@ class PromoCodeController extends ApiBaseController
 
         if (!$promo) {
             return $this->sendNotOk('Invalid id', '308');   
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','coupon_codes')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
         // Delete all child promocodes first
@@ -586,15 +665,35 @@ class PromoCodeController extends ApiBaseController
          if(!$promo){
             return  $this->sendNotOk('Invalid ID','304');
         }
- 
-        $promo->status = $request->status;
-        $saved = $promo->save();
- 
-        if ($saved) {
-            return  $this->sendOk($promo,'promocode status Updated Successfully','309');  
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','coupon_codes')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
  
-       return  $this->sendNotOk('We Cannot Process Your Request','308');  
+            $promo->status = $request->status;
+            $saved = $promo->save();
+     
+            if ($saved) {
+                return  $this->sendOk($promo,'promocode status Updated Successfully','309');  
+            }
+     
+           return  $this->sendNotOk('We Cannot Process Your Request','308'); 
+        
  
     }
 
@@ -676,64 +775,85 @@ class PromoCodeController extends ApiBaseController
             $promocode->code = $request->code;
         }
 
-        // Update promocode fields
-        $promocode->status = $request->status ?? $promocode->status;
-        $promocode->type = $request->type ?? $promocode->type;
-        $promocode->value = $request->value ?? $promocode->value;
-        $promocode->valid_from = $request->valid_from ? date('Y-m-d', strtotime($request->valid_from)) : $promocode->valid_from;
-        $promocode->valid_to = $request->valid_to ? date('Y-m-d', strtotime($request->valid_to)) : $promocode->valid_to;
-        $promocode->no_of_times = $request->no_of_times ?? $promocode->no_of_times;
-        $promocode->minimum_order_amount = $request->minimum_order_amount ?? $promocode->minimum_order_amount;
-        $promocode->maximum_discount_amount = $request->maximum_discount_amount ?? $promocode->maximum_discount_amount;
-        $promocode->note1 = $request->note1;
-        $promocode->featured = $request->featured ?? 'no';
-        $promocode->pdf_file1 = $request->pdf_file1 ? "promocodepdf/" . $request->pdf_file1 : $promocode->pdf_file1;
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-        // Save the PromoCode and handle associated products
-        if ($promocode->save()) {
-            $promoCodeId = $promocode->id;
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
 
-            // Handle product associations only if product_id is provided
-            if ($request->has('product_id')) {
-                $cakeIds = $request->product_id;
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','coupon_codes')->first();
 
-                if (!empty($cakeIds)) {
-                    // Get existing product associations
-                    $existingCakeIds = DB::table('cakepromocodeproduct')
-                        ->where('promo_code_id', $promoCodeId)
-                        ->pluck('cake_id')
-                        ->toArray();
-
-                    // Identify and remove products no longer associated
-                    $productsToRemove = array_diff($existingCakeIds, $cakeIds);
-                    if (!empty($productsToRemove)) {
-                        DB::table('cakepromocodeproduct')
-                            ->where('promo_code_id', $promoCodeId)
-                            ->whereIn('cake_id', $productsToRemove)
-                            ->delete();
-                    }
-
-                    // Add new product associations
-                    foreach ($cakeIds as $cake_id) {
-                        DB::table('cakepromocodeproduct')->updateOrInsert(
-                            ['promo_code_id' => $promoCodeId, 'cake_id' => $cake_id],
-                            ['created_at' => now(), 'updated_at' => now()]
-                        );
-                    }
-                } else {
-                    // Remove all associated products if product_id is empty
-                    DB::table('cakepromocodeproduct')
-                        ->where('promo_code_id', $promoCodeId)
-                        ->delete();
-                }
-            }
-
-            // Return success response with updated promocode
-            return $this->sendOk($promocode->load('products'), 'Promocode Updated Successfully', '304');
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
-        // Return failure response if saving fails
-        return $this->sendNotOk('Failed to update promocode', '500');
+            // Update promocode fields
+            $promocode->status = $request->status ?? $promocode->status;
+            $promocode->type = $request->type ?? $promocode->type;
+            $promocode->value = $request->value ?? $promocode->value;
+            $promocode->valid_from = $request->valid_from ? date('Y-m-d', strtotime($request->valid_from)) : $promocode->valid_from;
+            $promocode->valid_to = $request->valid_to ? date('Y-m-d', strtotime($request->valid_to)) : $promocode->valid_to;
+            $promocode->no_of_times = $request->no_of_times ?? $promocode->no_of_times;
+            $promocode->minimum_order_amount = $request->minimum_order_amount ?? $promocode->minimum_order_amount;
+            $promocode->maximum_discount_amount = $request->maximum_discount_amount ?? $promocode->maximum_discount_amount;
+            $promocode->note1 = $request->note1;
+            $promocode->featured = $request->featured ?? 'no';
+            $promocode->pdf_file1 = $request->pdf_file1 ? "promocodepdf/" . $request->pdf_file1 : $promocode->pdf_file1;
+
+            // Save the PromoCode and handle associated products
+            if ($promocode->save()) {
+                $promoCodeId = $promocode->id;
+
+                // Handle product associations only if product_id is provided
+                if ($request->has('product_id')) {
+                    $cakeIds = $request->product_id;
+
+                    if (!empty($cakeIds)) {
+                        // Get existing product associations
+                        $existingCakeIds = DB::table('cakepromocodeproduct')
+                            ->where('promo_code_id', $promoCodeId)
+                            ->pluck('cake_id')
+                            ->toArray();
+
+                        // Identify and remove products no longer associated
+                        $productsToRemove = array_diff($existingCakeIds, $cakeIds);
+                        if (!empty($productsToRemove)) {
+                            DB::table('cakepromocodeproduct')
+                                ->where('promo_code_id', $promoCodeId)
+                                ->whereIn('cake_id', $productsToRemove)
+                                ->delete();
+                        }
+
+                        // Add new product associations
+                        foreach ($cakeIds as $cake_id) {
+                            DB::table('cakepromocodeproduct')->updateOrInsert(
+                                ['promo_code_id' => $promoCodeId, 'cake_id' => $cake_id],
+                                ['created_at' => now(), 'updated_at' => now()]
+                            );
+                        }
+                    } else {
+                        // Remove all associated products if product_id is empty
+                        DB::table('cakepromocodeproduct')
+                            ->where('promo_code_id', $promoCodeId)
+                            ->delete();
+                    }
+                }
+
+                // Return success response with updated promocode
+                return $this->sendOk($promocode->load('products'), 'Promocode Updated Successfully', '304');
+            }
+
+            // Return failure response if saving fails
+            return $this->sendNotOk('Failed to update promocode', '500');
+
+        
     }
     public function childCodeEdit(Request $request, $id)
     {
@@ -1136,8 +1256,8 @@ class PromoCodeController extends ApiBaseController
                         $cartGroup->save();
                     }
                 } else {
-                    $couponCodeMessage = $this->getTranslations($page_id = 'page43', $label = 'notValid', $lang);
-                    return  $this->sendNotOk($couponCodeMessage, '304');
+                    $couponcodeMessage = $this->getTranslations($page_id = 'page43', $label = 'notValid', $lang);
+                    return  $this->sendNotOk($couponcodeMessage, '304');
                 }
             } else {
                 return $this->sendNotOk('Invalid promo code', '304');
@@ -1283,5 +1403,5 @@ class PromoCodeController extends ApiBaseController
         ]);
     }
 
-
 }
+
