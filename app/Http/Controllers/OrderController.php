@@ -2540,7 +2540,11 @@ class OrderController extends ApiBaseController
                 $sheet->cell('W1', 'Payment Mode');
                 $sheet->cell('X1', 'Active Sessions');
                 $sheet->cell('Y1', 'Remaining Sessions');
-                $sheet->cell('Z1', 'Subscription Status'); // New column for active/inactive status
+                $sheet->cell('Z1', 'Used Sessions');
+                $sheet->cell('AA1', 'Scheduled Sessions');
+                $sheet->cell('AB1', 'Subscription Status');
+                $sheet->cell('AC1', 'Subscription Type');
+                $sheet->cell('AD1', 'Previous Subscription Type');
 
                 $rowIndex = 2;
                 $today = now()->format('Y-m-d'); // Get today's date
@@ -2551,13 +2555,33 @@ class OrderController extends ApiBaseController
                 foreach ($sortedData as $value) {
                     $orderItems = $value->orderitems[0] ?? null;
                     $product = $orderItems->product ?? null;
-                    $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->count();
+                    $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                    ->count();
 
                     $scheduleSession = ServiceProviderSlot::where('order_id', $value->id)
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived', 'confirmed', 'completed', 'rejected'])->count();
+                        ->whereIn('status', ['confirmed', 'completed', 'rejected'])->count();
 
                     $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
                     $remainingSessions = $totalSessions - $scheduleSession;
+                    $orderCount = Order::where('user_id', $value->user_id)->where('id', '<=', $value->id)->count();
+                    $subscriptionType = $orderCount > 1 ? 'Renewal' : 'New';
+
+                    $previousOrder = Order::where('user_id', $value->user_id)->where('id', '<', $value->id)->orderBy('id', 'desc')->first();
+                    $previousSubscriptionType = $previousOrder ? (Order::where('user_id', $value->user_id)->where('id', '<=', $previousOrder->id)->count() > 1 ? 'Renewal' : 'New') : 'None';
+
+                      // Get previous package type
+                $previousOrder = Order::with(['orderitems.product.categories'])
+                    ->where('user_id', $value->user_id)
+                    ->where('id', '<', $value->id)
+                    ->orderBy('id', 'desc')
+                    ->first();
+                $previousPackageType = 'None';
+                if ($previousOrder && $previousOrder->orderitems->isNotEmpty()) {
+                    $previousProduct = $previousOrder->orderitems[0]->product ?? null;
+                    if ($previousProduct && $previousProduct->categories->isNotEmpty()) {
+                        $previousPackageType = $previousProduct->categories->pluck('title')->implode(' + ');
+                    }
+                }
 
                     $totalPrice = $value->total_price ?? 0.0; // Package Price
                     $discountPrice = $value->discount_price ?? 0.0; // Discount Amount
@@ -2600,7 +2624,11 @@ class OrderController extends ApiBaseController
                     $sheet->cell('W' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
                     $sheet->cell('X' . $rowIndex, (string)$activeSessions);
                     $sheet->cell('Y' . $rowIndex, (string)$remainingSessions);
-                    $sheet->cell('Z' . $rowIndex, $subscriptionStatus); // Active/Inactive status
+                    $sheet->cell('Z' . $rowIndex, (string)$scheduleSession);
+                    $sheet->cell('AA' . $rowIndex, (string)$activeSessions);
+                    $sheet->cell('AB' . $rowIndex, $subscriptionStatus); // Active/Inactive status
+                    $sheet->cell('AC' . $rowIndex, $subscriptionType); 
+                    $sheet->cell('AD' . $rowIndex, $previousPackageType); 
 
                     $rowIndex++;
                 }
