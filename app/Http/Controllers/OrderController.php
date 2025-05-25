@@ -2567,21 +2567,18 @@ class OrderController extends ApiBaseController
                     $subscriptionType = $orderCount > 1 ? 'Renewal' : 'New';
 
                     $previousOrder = Order::where('user_id', $value->user_id)->where('id', '<', $value->id)->orderBy('id', 'desc')->first();
-                    $previousSubscriptionType = $previousOrder ? (Order::where('user_id', $value->user_id)->where('id', '<=', $previousOrder->id)->count() > 1 ? 'Renewal' : 'New') : 'None';
+                    $previousSubscriptionType = $previousOrder ? (Order::where('user_id', $value->user_id)->where('id', '<=', $previousOrder->id)->count() > 1 ? 'Renewal' : 'New') : 'NA';
 
-                      // Get previous package type
-                $previousOrder = Order::with(['orderitems.product.categories'])
-                    ->where('user_id', $value->user_id)
-                    ->where('id', '<', $value->id)
-                    ->orderBy('id', 'desc')
-                    ->first();
-                $previousPackageType = 'None';
-                if ($previousOrder && $previousOrder->orderitems->isNotEmpty()) {
-                    $previousProduct = $previousOrder->orderitems[0]->product ?? null;
-                    if ($previousProduct && $previousProduct->categories->isNotEmpty()) {
-                        $previousPackageType = $previousProduct->categories->pluck('title')->implode(' + ');
+                   // Get previous package name
+                    $previousOrder = Order::with(['orderitems.product'])->where('user_id', $value->user_id)
+                         ->where('id', '<', $value->id)->orderBy('id', 'desc')->first();
+                    $previousPackageType = 'NA';
+                    if ($previousOrder && $previousOrder->orderitems->isNotEmpty()) {
+                     $previousProduct = $previousOrder->orderitems[0]->product ?? null;
+                      if ($previousProduct) {
+                            $previousPackageType = $previousProduct->package_name ?? $previousProduct->title ?? 'NA';
+                         }
                     }
-                }
 
                     $totalPrice = $value->total_price ?? 0.0; // Package Price
                     $discountPrice = $value->discount_price ?? 0.0; // Discount Amount
