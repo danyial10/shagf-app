@@ -32,6 +32,7 @@ Route::prefix('customer')->group(function() {
     Route::post('reset-password','CustomerController@resetPassword');
 
     //starting date freezing and transfer api
+     Route::post('account-freeze-session-wise','CustomerController@freezeAccountSessionWise');
     
     // Init
     Route::get('settings', 'SettingsController@commonSettings');

@@ -225,7 +225,18 @@ class ServiceProviderSlotController extends ApiBaseController
         $lang = $user->userprofile->language;
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
-        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
+        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id); 
+        
+       
+         $today = Carbon::today();
+      if ($data->order->freeze_end_date && Carbon::parse($data->order->freeze_end_date)->gte($today)) {
+            $freezeMessage = $this->getTranslations($page_id = 'page24', $label = 'notSchFreezePeriod', $lang);
+            return $this->sendNotOk($freezeMessage, '302');
+      }
+
+
+        
+        
 
 
 
@@ -604,6 +615,12 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         $logged_in_user_id = auth()->id();
         $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
+            $today = Carbon::today();
+         if ($data_old->order->freeze_end_date && Carbon::parse($data_old->order->freeze_end_date)->gte($today)) {
+            $freezeMessage = $this->getTranslations($page_id = 'page24', $label = 'notReSchFreezePeriod', $lang);
+            return $this->sendNotOk($freezeMessage, '302');
+      }
+
 
         // Check if the session status is "complete" or "confirm"
         if (in_array($data_old->status, ['completed', 'confirmed','enroute','arrived','cancelled','rejected'])) {
