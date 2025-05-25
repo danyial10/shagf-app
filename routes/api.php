@@ -30,6 +30,9 @@ Route::prefix('customer')->group(function() {
     //get all promotioanl message
     Route::get('promotional-messages','CustomerController@getPromotionalMessages');
     Route::post('reset-password','CustomerController@resetPassword');
+
+    //starting date freezing and transfer api
+    
     // Init
     Route::get('settings', 'SettingsController@commonSettings');
     Route::get('languages', 'LanguagesTranslationController@downloadLanguages');
