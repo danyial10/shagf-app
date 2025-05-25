@@ -2576,7 +2576,7 @@ class OrderController extends ApiBaseController
                     if ($previousOrder && $previousOrder->orderitems->isNotEmpty()) {
                      $previousProduct = $previousOrder->orderitems[0]->product ?? null;
                       if ($previousProduct) {
-                            $previousPackageType = $previousProduct->package_name ?? $previousProduct->title ?? 'NA';
+                            $previousPackageType = $previousProduct->title ?? $previousProduct->title ?? 'NA';
                          }
                     }
 
