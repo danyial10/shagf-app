@@ -2520,7 +2520,7 @@ class CommonController extends ApiBaseController
             }
         }
 
-        
+       
         DB::table('notification_message')->insert([
                 'user_id' => $data['customer']['id'],
                 'title' => $params['subject'],
