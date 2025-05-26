@@ -285,6 +285,7 @@ class ServiceProviderSlotController extends ApiBaseController
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
             
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+
             
             if (empty($sendData['customer_tokens'])) {
                 // If customer tokens are not found, log the message and skip sending notification
@@ -433,7 +434,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 $sendData['sms'] = $customerProfile['sms_notify']; 
                 $sendData['email'] = $customerProfile['email_notify']; 
-                $sendData['push'] = $customerProfile['push_notify']; 
+                $sendData['push'] = true; 
+
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
                 $sendData['subject'] = "Shagf - New session scheduled";
@@ -962,7 +964,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 $sendData['sms'] = $customerProfile['sms_notify']; 
                 $sendData['email'] = $customerProfile['email_notify']; 
-                $sendData['push'] = $customerProfile['push_notify']; 
+                $sendData['push'] = true; 
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
                 // dd($sendData);
