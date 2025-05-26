@@ -263,17 +263,17 @@ class ServiceProviderSlotController extends ApiBaseController
              ->orderBy('time', 'asc') 
          ->get();
 
-    // if ($todaysSessions->isNotEmpty()) {
-    //      foreach ($todaysSessions as $session) {
-    //         $sessionTime = Carbon::parse($session->time)->format('H:i:s'); // Convert to 24-hour format
+    if ($todaysSessions->isNotEmpty()) {
+         foreach ($todaysSessions as $session) {
+            $sessionTime = Carbon::parse($session->time)->format('H:i:s'); // Convert to 24-hour format
         
-    //          // If current time is AFTER the session's scheduled time → Block new scheduling
-    //           if ($currentTime < $sessionTime) {
-    //             $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
-    //             return $this->sendNotOk($book_today_only_message, '302');
-    //         }
-    //      }
-    // }
+             // If current time is AFTER the session's scheduled time → Block new scheduling
+              if ($currentTime < $sessionTime) {
+                $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
+                return $this->sendNotOk($book_today_only_message, '302');
+            }
+         }
+    }
 
         $data->status = "scheduled";
         $data->order_id = $request->order_id;
