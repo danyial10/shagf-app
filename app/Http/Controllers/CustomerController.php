@@ -922,7 +922,11 @@ class CustomerController extends ApiBaseController
 
         $finalMessage = implode(' ', $messageParts);
 
-        return $this->sendOK(['updated' => "Update Notification", 'already' => "Already Read notification"], $finalMessage, 200);
+        return $this->sendOK([
+            'id' => count($updated) === 1 ? $updated[0] : $updated,
+            'already' => count($alreadyStatus) === 1 ? $alreadyStatus[0] : $alreadyStatus
+        ], $finalMessage, 200);
+
     }
 
 
