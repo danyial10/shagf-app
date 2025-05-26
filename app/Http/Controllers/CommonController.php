@@ -2526,6 +2526,7 @@ class CommonController extends ApiBaseController
                 'title' => $params['subject'],
                 'message' => $params['message'],
                 'mark_read' => false,
+                'type'=>"booking",
             ]);
 
 
@@ -2861,6 +2862,7 @@ class CommonController extends ApiBaseController
                 'title' => $params['subject'],
                 'message' => $params['message'],
                 'mark_read' => false,
+                'type'=>"promotion",
             ]);
 
 
