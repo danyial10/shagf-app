@@ -655,7 +655,7 @@ class CustomerController extends ApiBaseController
                         $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
                         $sendData['sms'] = "";
                         $sendData['email'] = "";
-                        $sendData['push'] = $customerProfile->push_notify;
+                        $sendData['push'] = true;
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
                         $sendData['subject'] = $customizeTitleMessage;
