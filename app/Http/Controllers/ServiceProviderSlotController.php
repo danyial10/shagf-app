@@ -4760,7 +4760,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 $sendData['sms'] = $customerProfile['sms_notify']; 
                 $sendData['email'] = $customerProfile['email_notify']; 
-                $sendData['push'] = $customerProfile['push_notify']; 
+                $sendData['push'] = true; 
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
                 // dd($sendData);
