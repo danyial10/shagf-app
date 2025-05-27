@@ -1053,7 +1053,7 @@ public function freezeAccountSessionWise1(Request $request)
     //     'data' => $responses
     // ]);
 }
-public function freezeAccountSessionWise(Request $request)
+public function freezeAccountSessionWisev1(Request $request)
 {
     $user = JWTAuth::parseToken()->toUser();
     $today = Carbon::today();
@@ -1127,6 +1127,84 @@ public function freezeAccountSessionWise(Request $request)
     }
     $accountFrozenMessage = $this->getTranslations($page_id = 'page46', $label = 'FrozeSucc', $lang);
     return $this->sendOk($responses, $accountFrozenMessage, 200);
+}
+public function freezeAccountSessionWise(Request $request)
+{
+    $user = JWTAuth::parseToken()->toUser();
+    $today = Carbon::today();
+
+    Log::info("new freeze code for order", [$user, $request->order_id]);
+    $lang = $user->userprofile->language;
+
+    // Validate the order_id from the payload
+    $request->validate([
+        'order_id' => 'required|integer|exists:orders,id'
+    ]);
+
+    // Fetch the specific order
+    $order = Order::with(['orderitems.product'])
+        ->where('user_id', $user->id)
+        ->where('id', $request->order_id)
+        ->where('expiry_date', '>=', $today)
+        ->first();
+
+    // Check if order exists and is valid
+    if (!$order) {
+        $noOrderFoundMessage = $this->getTranslations($page_id = 'page46', $label = 'noOrderFound', $lang);
+        return $this->sendNotOk($noOrderFoundMessage, 204);
+    }
+
+    // Process the order
+    if ($order->orderitems->isNotEmpty()) {
+        $product = $order->orderitems[0]->product;
+        if ($product && isset($product->sessions)) {
+            $freezeDuration = $product->sessions; // Number of sessions = freeze days
+            $newExpiryDate = Carbon::parse($order->expiry_date)->addDays($freezeDuration);
+            $order->expiry_date = $newExpiryDate;
+            $freezeEndDate = $today->copy()->addDays($freezeDuration);
+            $order->freeze_end_date = $freezeEndDate;
+            $order->save();
+
+            // Prepare response data
+            $data = [
+                'order_id' => $order->id,
+                'newExpiryDate' => $order->expiry_date->toDateString(),
+                'freezeEndDate' => $order->freeze_end_date->toDateString(),
+                'freezeDuration' => $freezeDuration,
+            ];
+
+            // Get dynamic success message
+            $frozeSuccMessage = $this->getTranslations($page_id = 'page46', $label = 'FrozeSucc', $lang);
+            $frozeSuccMessage = str_replace(
+                ['{order_id}', '{expiry_date}', '{freeze_end_date}', '{freeze_duration}'],
+                [$order->id, $data['newExpiryDate'], $data['freezeEndDate'], $freezeDuration],
+                $frozeSuccMessage
+            );
+
+            return $this->sendOk([
+                'order_id' => $order->id,
+                'status' => 'ok',
+                'message' => $frozeSuccMessage,
+                'data' => $data
+            ], $frozeSuccMessage, 200);
+        } else {
+            $noProductMessage = $this->getTranslations($page_id = 'page46', $label = 'noValidProduct', $lang);
+            $noProductMessage = str_replace('{order_id}', $order->id, $noProductMessage);
+            return $this->sendNotOk([
+                'order_id' => $order->id,
+                'status' => 'notok',
+                'message' => $noProductMessage
+            ], 400);
+        }
+    } else {
+        $noOrderFoundMessage = $this->getTranslations($page_id = 'page46', $label = 'noValidProduct', $lang);
+        $noOrderFoundMessage = str_replace('{order_id}', $order->id, $noOrderFoundMessage);
+        return $this->sendNotOk([
+            'order_id' => $order->id,
+            'status' => 'notok',
+            'message' => $noOrderFoundMessage
+        ], 400);
+    }
 }
 
 
