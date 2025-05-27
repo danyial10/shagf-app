@@ -1128,7 +1128,7 @@ public function freezeAccountSessionWisev1(Request $request)
     $accountFrozenMessage = $this->getTranslations($page_id = 'page46', $label = 'FrozeSucc', $lang);
     return $this->sendOk($responses, $accountFrozenMessage, 200);
 }
-public function freezeAccountSessionWise(Request $request)
+public function freezeAccountSessionWisev2(Request $request)
 {
     $user = JWTAuth::parseToken()->toUser();
     $today = Carbon::today();
@@ -1204,6 +1204,170 @@ public function freezeAccountSessionWise(Request $request)
             'status' => 'notok',
             'message' => $noOrderFoundMessage
         ], 400);
+    }
+}
+public function freezeAccountSessionWise(Request $request)
+{
+    $user = JWTAuth::parseToken()->toUser();
+    $today = Carbon::today();
+    $lang = $user->userprofile->language;
+    
+    $request->validate([
+        'order_id' => 'required|integer|exists:orders,id',
+        'action' => 'required|in:freeze,unfreeze'
+    ]);
+
+    // Fetch the specific order with order items and product
+    $order = Order::with(['orderitems.product'])
+        ->where('user_id', $user->id)
+        ->where('id', $request->order_id)
+        ->where('expiry_date', '>=', $today)
+        ->first();
+
+    // Check if order exists and is valid
+    if (!$order) {
+        $noOrderFoundMessage = $this->getTranslations('page46', 'noOrderFound', $lang);
+        return $this->sendNotOk($noOrderFoundMessage, 204);
+    }
+
+    // Check if order has order items and a valid product
+    if ($order->orderitems->isEmpty() || !$order->orderitems[0]->product || !isset($order->orderitems[0]->product->sessions)) {
+        $noProductMessage = $this->getTranslations('page46', 'noValidProduct', $lang);
+        $noProductMessage = str_replace('{order_id}', $order->id, $noProductMessage);
+        return $this->sendNotOk([
+            'order_id' => $order->id,
+            'status' => 'notok',
+            'message' => $noProductMessage
+        ], 400);
+    }
+
+    $product = $order->orderitems[0]->product;
+    $totalFreezeDays = $product->sessions; // Total freeze days based on sessions (e.g., 12 for a 1-month package)
+    $usedFreezeDays = $order->freeze_used_days ?? 0; // Track used freeze days
+    $remainingFreezeDays = $totalFreezeDays - $usedFreezeDays; // Calculate remaining freeze days
+    $freezeCycles = $order->freeze_cycles ?? 0; // Track number of freeze cycles
+
+    if ($request->action === 'freeze') {
+        // Check if freeze cycles limit (3) is reached
+        if ($freezeCycles >= 3) {
+            $maxFreezeLimitMessage = $this->getTranslations('page46', 'maxFreezeLimit', $lang);
+            $maxFreezeLimitMessage = str_replace('{order_id}', $order->id, $maxFreezeLimitMessage);
+            return $this->sendNotOk([
+                'order_id' => $order->id,
+                'status' => 'notok',
+                'message' => $maxFreezeLimitMessage
+            ], 400);
+        }
+
+        // Check if there are remaining freeze days
+        if ($remainingFreezeDays <= 0) {
+            $noFreezeDaysMessage = $this->getTranslations('page46', 'noFreezeDays', $lang);
+            $noFreezeDaysMessage = str_replace('{order_id}', $order->id, $noFreezeDaysMessage);
+            return $this->sendNotOk([
+                'order_id' => $order->id,
+                'status' => 'notok',
+                'message' => $noFreezeDaysMessage
+            ], 400);
+        }
+
+        // Check if order is already frozen
+        if ($order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
+            $alreadyFrozenMessage = $this->getTranslations('page46', 'alreadyFrozen', $lang);
+            $alreadyFrozenMessage = str_replace('{order_id}', $order->id, $alreadyFrozenMessage);
+            return $this->sendNotOk([
+                'order_id' => $order->id,
+                'status' => 'notok',
+                'message' => $alreadyFrozenMessage
+            ], 400);
+        }
+
+        // Log freeze action
+        Log::info("Freezing order", ['order_id' => $order->id, 'user_id' => $user->id, 'freeze_days' => $remainingFreezeDays]);
+
+        // Update expiry date and freeze end date
+        $newExpiryDate = Carbon::parse($order->expiry_date)->addDays($remainingFreezeDays);
+        $freezeEndDate = $today->copy()->addDays($remainingFreezeDays);
+        $order->expiry_date = $newExpiryDate;
+        $order->freeze_end_date = $freezeEndDate;
+        $order->freeze_cycles = $freezeCycles + 1; // Increment freeze cycle
+        $order->freeze_used_days = $totalFreezeDays; // Mark all freeze days as used
+        $order->save();
+
+        // Prepare response data
+        $data = [
+            'order_id' => $order->id,
+            'newExpiryDate' => $order->expiry_date->toDateString(),
+            'freezeEndDate' => $order->freeze_end_date->toDateString(),
+            'freezeDuration' => $remainingFreezeDays,
+            'freezeCyclesUsed' => $order->freeze_cycles,
+            'remainingFreezeDays' => 0
+        ];
+
+        // Get dynamic success message
+        $frozeSuccMessage = $this->getTranslations('page46', 'FrozeSucc', $lang);
+        $frozeSuccMessage = str_replace(
+            ['{order_id}', '{expiry_date}', '{freeze_end_date}', '{freeze_duration}', '{freeze_cycles}'],
+            [$order->id, $data['newExpiryDate'], $data['freezeEndDate'], $remainingFreezeDays, $order->freeze_cycles],
+            $frozeSuccMessage
+        );
+
+        return $this->sendOk([
+            'order_id' => $order->id,
+            'status' => 'ok',
+            'message' => $frozeSuccMessage,
+            'data' => $data
+        ], $frozeSuccMessage, 200);
+    } elseif ($request->action === 'unfreeze') {
+        // Check if order is currently frozen
+        if (!$order->freeze_end_date || Carbon::parse($order->freeze_end_date)->lt($today)) {
+            $notFrozenMessage = $this->getTranslations('page46', 'notFrozen', $lang);
+            $notFrozenMessage = str_replace('{order_id}', $order->id, $notFrozenMessage);
+            return $this->sendNotOk([
+                'order_id' => $order->id,
+                'status' => 'notok',
+                'message' => $notFrozenMessage
+            ], 400);
+        }
+
+        // Calculate days used in current freeze
+        $freezeStartDate = Carbon::parse($order->freeze_end_date)->subDays($remainingFreezeDays);
+        $daysUsed = $today->diffInDays($freezeStartDate);
+        $daysToSubtract = $remainingFreezeDays - $daysUsed;
+
+        // Adjust expiry date and reset freeze-related fields
+        $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($daysToSubtract);
+        $order->expiry_date = $newExpiryDate;
+        $order->freeze_end_date = null;
+        $order->freeze_used_days = $usedFreezeDays + $daysUsed; // Update used freeze days
+        $order->save();
+
+        // Prepare response data
+        $data = [
+            'order_id' => $order->id,
+            'newExpiryDate' => $order->expiry_date->toDateString(),
+            'freezeEndDate' => null,
+            'daysUsed' => $daysUsed,
+            'remainingFreezeDays' => $totalFreezeDays - $order->freeze_used_days,
+            'freezeCyclesUsed' => $order->freeze_cycles
+        ];
+
+        // Log unfreeze action
+        Log::info("Unfreezing order", ['order_id' => $order->id, 'user_id' => $user->id, 'days_used' => $daysUsed]);
+
+        // Get dynamic success message for unfreeze
+        $unfreezeSuccMessage = $this->getTranslations('page46', 'UnfreezeSucc', $lang);
+        $unfreezeSuccMessage = str_replace(
+            ['{order_id}', '{expiry_date}', '{days_used}', '{remaining_freeze_days}', '{freeze_cycles}'],
+            [$order->id, $data['newExpiryDate'], $daysUsed, $data['remainingFreezeDays'], $order->freeze_cycles],
+            $unfreezeSuccMessage
+        );
+
+        return $this->sendOk([
+            'order_id' => $order->id,
+            'status' => 'ok',
+            'message' => $unfreezeSuccMessage,
+            'data' => $data
+        ], $unfreezeSuccMessage, 200);
     }
 }
 
