@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Cake;
+use App\CakeSessionGoal;
 use App\Cake_attribute;
 use App\Cake_category;
 use App\CommonAddon;
@@ -1834,7 +1835,8 @@ class CakeController extends ApiBaseController
         $package->global_menu = "no";
         $package->sessions = $request->sessions;
         $package->validity_days = $request->validity_days;
-        $package->buddies = $request->buddies;
+        $package->buddies = is_array($request->buddies) ? implode(',', $request->buddies) : $request->buddies;
+
         $package->weight = $request->weight ? $request->weight : 0;
         $package->gender = $request->gender ? $request->gender : 'male';
 
