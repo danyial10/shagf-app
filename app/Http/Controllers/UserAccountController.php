@@ -9,6 +9,8 @@ use App\Otp_log;
 use App\SettingsModule;
 use App\SettingsSmsProvider;
 use App\User_profile;
+use App\UserType;
+use App\Userpermission;
 use App\Admin;
 use App\Http\Requests;
 use App\User;
@@ -23,6 +25,7 @@ use App\UserGoal;
 use App\Mail\RegisterOtp;
 use App\Device_token;
 use App\ServiceProviderSlot;
+use App\Usermanagment;
 
 use DB;
 use Auth;
@@ -1104,10 +1107,10 @@ class UserAccountController extends ApiBaseController
            
           
             }
-    }
+        }
 
-    return $this->sendNotOk('Invalid OTP','304');
-}
+        return $this->sendNotOk('Invalid OTP','304');
+    }
     /**
      * Display a listing of the resource. - Users
      *
@@ -1271,27 +1274,139 @@ class UserAccountController extends ApiBaseController
             }
         }
 
+       
+if (isset($request->expired_amount) && in_array($request->expired_amount, ['sort_asc', 'sort_dsc'])) {
+    $sortDirection = $request->expired_amount === 'sort_asc' ? 'ASC' : 'DESC';
+    
+    // We'll need to get all users first to calculate and then sort
+    // This will be handled after the query execution
+    $shouldSortByExpiredAmount = true;
+    $expiredAmountSortDirection = $sortDirection;
+}
+
+if (isset($request->expired_package_amount) && in_array($request->expired_package_amount, ['sort_asc', 'sort_dsc'])) {
+    $sortDirection = $request->expired_package_amount === 'sort_asc' ? 'ASC' : 'DESC';
+    
+    // We'll need to get all users first to calculate and then sort
+    // This will be handled after the query execution
+    $shouldSortByExpiredPackageAmount = true;
+    $expiredPackageAmountSortDirection = $sortDirection;
+}
+
+
         
-        if($request->export == 'yes') {
+    
+
+        if ($request->export == 'yes') {
+
+
+
             $data = $query->get();
             $data->each(function ($data) {
                 $data->totalAmountSpent = $data->calculateTotalAmountSpent();
             });
+
             return $this->downloadCustomersList($data);
         }
+
         
         $data = $query
             ->orderBy('id', 'DESC')
-//            ->where('status', '!=', 'registration-pending')
             ->paginate(20);
+
+
+            $data->each(function ($user) {
+                $today = now()->format('Y-m-d');
+            
+                $user->expired_sessions_count = 0;
+                $user->expired_amount = 0;
+                $user->expired_package_amount = 0;
+                $user->remaining_sessions_count = 0;
+
+                $user->totalAmountSpent = $user->orders()
+                ->where('order_status_id', 1)
+                ->sum('total_price');
+                
+                $expiredSessions = $user->sessions()
+                    ->where('date', '<', $today)
+                    ->where('status', 'scheduled')
+                    ->whereHas('order', function($query) {
+                        $query->where('order_status_id', 1); // Only include sessions from orders with status_id = 1
+                    })
+                    ->with(['order.orderitems.product'])
+                    ->get();
+                
+                $user->expired_sessions_count = $expiredSessions->count();
+                
+                foreach ($expiredSessions as $session) {
+                    if ($session->order && $session->order->orderitems->isNotEmpty()) {
+                        $totalSessions = $session->order->orderitems->first()->product->sessions ?? 1;
+                        if ($totalSessions > 0) {
+                            $user->expired_amount += $session->order->total_price / $totalSessions;
+                        }
+                    }
+                }
+                
+                $expiredOrders = $user->orders()
+                    ->where('expiry_date', '<', $today)
+                    ->where('order_status_id', 1) // Only orders with status_id = 1
+                    ->whereHas('orderitems.product', function($query) {
+                        $query->where('sessions', '>', 0);
+                    })
+                    ->with(['orderitems.product', 'sessions' => function($query) {
+                        $query->where('status', '!=', 'canceled'); // Count all non-canceled sessions as used
+                    }])
+                    ->get();
+                
+                foreach ($expiredOrders as $order) {
+                    $totalSessions = $order->orderitems->first()->product->sessions ?? 0;
+                    $usedSessions = $order->sessions->count();
+                    $remainingSessions = $totalSessions - $usedSessions;
+                    
+                    if ($remainingSessions > 0) {
+                        $user->remaining_sessions_count += $remainingSessions;
+                        if ($totalSessions > 0) {
+                            $user->expired_package_amount += ($order->total_price / $totalSessions) * $remainingSessions;
+                        }
+                    }
+                }
+                
+                $user->expired_package_amount += $user->expired_amount;
+                
+                // Round the values
+                $user->expired_amount = round($user->expired_amount, 2);
+                $user->expired_package_amount = round($user->expired_package_amount, 2);
+                
+                // $user->totalAmountSpent = $user->calculateTotalAmountSpent();
+            });
+
+                           
+        // Handle sorting by expired amounts if requested
+
+if (isset($shouldSortByExpiredAmount)) {
+    $sorted = $data->getCollection()->sortBy('expired_amount', SORT_REGULAR, $expiredAmountSortDirection === 'DESC');
+    $data->setCollection($sorted);
+}
+
+if (isset($shouldSortByExpiredPackageAmount)) {
+    $sorted = $data->getCollection()->sortBy('expired_package_amount', SORT_REGULAR, $expiredPackageAmountSortDirection === 'DESC');
+    $data->setCollection($sorted);
+}
+  // Calculate totalAmountSpent and totalFreePackages for each user
+//   $data->each(function ($data) {
+//     $data->totalAmountSpent = $data->calculateTotalAmountSpent();
+// });     
+        return  $this->sendOk($data,'users fetched Successfully','304');                              
+
       
-        // Calculate totalAmountSpent and totalFreePackages for each user
         $data->each(function ($data) {
             $data->totalAmountSpent = $data->calculateTotalAmountSpent();
         });
         return  $this->sendOk($data,'users fetched Successfully','304');  
 
+
     }
+
     
     public function downloadCustomersList($data)
     {
@@ -1464,8 +1579,8 @@ class UserAccountController extends ApiBaseController
            }
 
     */
-   public function usersStatusUpdate(Request $request, $id)
-   {   
+    public function usersStatusUpdate(Request $request, $id)
+    {   
        $validator = Validator::make($request->all(), [
           
            
@@ -1474,26 +1589,109 @@ class UserAccountController extends ApiBaseController
            
        ]);
 
-       if($validator->fails())
-       {
+        if($validator->fails())
+        {
            return  $this->sendError('Validation Failed',$validator->messages());
-       }  
+        }  
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
         $user = User::find($id);
         if(!$user){
-           return  $this->sendNotOk('Invalid ID','304');
-       }
+            return  $this->sendNotOk('Invalid ID','304');
+        }
 
-       $user->status = $request->status;
-       $saved = $user->save();
+         $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
 
-       if ($saved) {
-           return  $this->sendOk($user,'user status Updated Successfully','309');  
-       }
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
 
-      return  $this->sendNotOk('We Cannot Process Your Request','308');  
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
 
-   }
 
+            $user->status = $request->status;
+            $saved = $user->save();
+
+            if ($saved) {
+               return  $this->sendOk($user,'user status Updated Successfully','309');  
+            }
+
+            return  $this->sendNotOk('We Cannot Process Your Request','308');
+        
+
+    }
+
+    public function statusUpdateuser(Request $request, $id)
+    {   
+       $validator = Validator::make($request->all(), [
+          
+           
+           'status'        => 'in:active,inactive',
+          
+           
+       ]);
+
+        if($validator->fails())
+        {
+           return  $this->sendError('Validation Failed',$validator->messages());
+        }  
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $user = User::find($id);
+        if(!$user){
+            return  $this->sendNotOk('Invalid ID','304');
+        }
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+            $user->status = $request->status;
+            $saved = $user->save();
+
+            if ($saved) {
+               return  $this->sendOk($user,'user status Updated Successfully','309');  
+            }
+
+            return  $this->sendNotOk('We Cannot Process Your Request','308'); 
+
+    }
+
+    public function deleteuser($id)
+    {   
+        
+        $user = User::find($id);
+         if(!$user){
+            return  $this->sendNotOk('Invalid ID','304');
+        }
+        if($user->delete()){
+            return  $this->sendResponse('user deleted Successfully','309');  
+        }
+    }
 
     public function usersunverifiedUpdate(Request $request, $id)
     {   
@@ -1510,6 +1708,8 @@ class UserAccountController extends ApiBaseController
             return $this->sendNotOk('Invalid ID', '304');
         }
 
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
         $user->status = $request->status;
 
         if ($request->status == 'verified') {
@@ -1518,18 +1718,33 @@ class UserAccountController extends ApiBaseController
             $user->registration_step = 1;
         }
 
-        $saved = $user->save();
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
 
-        if ($saved) {
-            return $this->sendOk($user, 'User status updated successfully', '309');  
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
         }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+            $saved = $user->save();
+
+            if ($saved) {
+                return $this->sendOk($user, 'User status updated successfully', '309');  
+            }
 
         return $this->sendNotOk('We cannot process your request', '308');  
     }   
 
 
-
-   public function notificationUpdate(Request $request, $id)
+    public function notificationUpdate(Request $request, $id)
    {   
        
         // $user = User::find($id);
@@ -1540,6 +1755,24 @@ class UserAccountController extends ApiBaseController
            return  $this->sendNotOk('Invalid ID','304');
        }
 
+       $loginuser = JWTAuth::parseToken()->authenticate();
+       $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
         if(isset($request->phone_notify)){
           $userProfile->phone_notify = $request->phone_notify;
         }
@@ -1563,19 +1796,23 @@ class UserAccountController extends ApiBaseController
         }
        
        
-       $userProfile = $userProfile->save();
+        $userProfile->save();
 
-       if ($userProfile) {
-           return  $this->sendOk($userProfile,'Notification Updated Successfully','309');  
-       }
+        if ($userProfile) {
+         return $this->sendOk([
+             'phone_notify' => $userProfile->phone_notify,
+             'email_notify' => $userProfile->email_notify,
+             'push_notify' => $userProfile->push_notify,
+         ], 'Notification Updated Successfully', '309');
+        }
+ 
 
       return  $this->sendNotOk('We Cannot Process Your Request','308');  
 
    }
 
-   public function notificationUpdatecustomer(Request $request)
-   {   
-       
+    public function notificationUpdatecustomer(Request $request)
+    {   
         // $user = User::find($id);
         $user= JWTAuth::parseToken()->authenticate();
         $userProfile = User_profile::where('user_id',$user->id)->first();
@@ -1584,6 +1821,8 @@ class UserAccountController extends ApiBaseController
            return  $this->sendNotOk('Invalid ID','304');
        }
 
+
+
         if(isset($request->phone_notify)){
           $userProfile->phone_notify = $request->phone_notify;
         }
@@ -1615,7 +1854,7 @@ class UserAccountController extends ApiBaseController
 
       return  $this->sendNotOk('We Cannot Process Your Request','308');  
 
-   }
+    }
 
     /*
     *display user
@@ -1627,8 +1866,8 @@ class UserAccountController extends ApiBaseController
     *
 
     */
-   public function userView($id)
-   {   
+    public function userView($id)
+    {   
        
       
         $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal','userfilemedical','userfilebody')
@@ -1659,7 +1898,7 @@ class UserAccountController extends ApiBaseController
            return  $this->sendOk($user,'user fetched Successfully','309');  
         
 
-   }
+    }
 
    /*
     *delete user
@@ -1717,47 +1956,71 @@ class UserAccountController extends ApiBaseController
             }
         }
 
-        // Proceed to add the user if no match is found
-        $user = new User();
-        $user->email = $request->email;
-        $user->status = $request->status;
-        $user->mobileno = $request->mobileno;
-        $user->registration_step = 4;
-        $user->type = 6;
-        $user->password = bcrypt(md5($request->password));
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-        $country_code = $request->country_code_id;
-        $country_codes_details = Country_code::find($country_code);
-        $user->countrycode()->associate($country_codes_details);
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
 
-        $user->save();
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
 
-        // Create User Profile
-        $userProfile = new User_profile();
-        $userProfile->user_id = $user->id;
-        $userProfile->name = $request->name;
-        $userProfile->email = $user->email;
-        $userProfile->language = $request->language ?? 'en';
-        $userProfile->dob = $request->dob;
-        $userProfile->loyality_card = $request->loyality_card;
-        $userProfile->map_link = $request->map_link;
-        $userProfile->address = $request->address;
-        $userProfile->gender = $request->gender;
-        $userProfile->referral_code = $this->generateRandomString(6);
-        $userProfile->save();
-
-        // Save goals
-        $goals = $request->goals;
-        if (is_array($goals)) {
-            foreach ($goals as $goal) {
-                $userGoal = new UserGoal();
-                $userGoal->goal_id = $goal;
-                $userGoal->user_id = $user->id;
-                $userGoal->save();
-            }
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
-        return $this->sendResponse('Customer added successfully', 201);
+            // Proceed to add the user if no match is found
+            $user = new User();
+            $user->email = $request->email;
+            $user->status = $request->status;
+            $user->mobileno = $request->mobileno;
+            $user->registration_step = 4;
+            $user->type = 6;
+            $user->password = bcrypt(md5($request->password));
+
+            $country_code = $request->country_code_id;
+            $country_codes_details = Country_code::find($country_code);
+            $user->countrycode()->associate($country_codes_details);
+
+            $user->save();
+
+            // Create User Profile
+            $userProfile = new User_profile();
+            $userProfile->user_id = $user->id;
+            $userProfile->name = $request->name;
+            $userProfile->email = $user->email;
+            $userProfile->language = $request->language ?? 'en';
+            $userProfile->dob = $request->dob;
+            $userProfile->loyality_card = $request->loyality_card;
+            $userProfile->map_link = $request->map_link;
+            $userProfile->address = $request->address;
+            $userProfile->gender = $request->gender;
+            $userProfile->push_notify = "active";
+            $userProfile->email_notify = "active";
+            $userProfile->phone_notify = "active";
+            $userProfile->gender = $request->gender;
+            $userProfile->referral_code = $this->generateRandomString(6);
+            $userProfile->save();
+
+            // Save goals
+            $goals = $request->goals;
+            if (is_array($goals)) {
+                foreach ($goals as $goal) {
+                    $userGoal = new UserGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->user_id = $user->id;
+                    $userGoal->save();
+                }
+            }
+
+            return $this->sendResponse('Customer added successfully', 201);
+
     }
 
 
@@ -1773,126 +2036,137 @@ class UserAccountController extends ApiBaseController
           
 
      */
-    public function userEdit(Request $request,$id)
-    {           
-        $validator = Validator::make($request->all(), [
-           
-            'name' 						=> 'max:255|string',
-            'email'=> 'email',
-            'status'        => 'in:active,inactive',
-            'dob' =>'date',
-           
-        ]);
 
-        if($validator->fails())
-        {
-            return  $this->sendError('Validation Failed',$validator->messages());
-        } 
 
-       $user = User::find($id);
-       if (!$user) {
-        return  $this->sendNotOk('Invalid User id','301');
-        }
-        if(isset($request->status)){
-            $user->status = $request->status;
-            $user->save();
-        }
-        
-
-       $userprofile = $user->userprofile;
-       if(!$userprofile){
-        return  $this->sendNotOk('Invalid User ','304');
-       }
-      
-       
-        if(isset($request->name)){
-          $userprofile->name = $request->name;
-        }
-        if(isset($request->email)){
-            $userprofile->email = $request->email;
-          }
-        if(isset($request->dob)){
-         $formatted_dob  = date('y-m-d', strtotime($request->dob));
-            $userprofile->dob = $formatted_dob;
-          }
-        if(isset($request->loyality_card)){
-            $userprofile->loyality_card = $request->loyality_card;
-        }
-        if(isset($request->map_link)){
-            $userprofile->map_link = $request->map_link;
-        }
-        if(isset($request->address)){
-            $userprofile->address = $request->address;
-        }
-
-       if (isset($request->phone_notify)) {
-            $userprofile->phone_notify = $request->phone_notify;
-        } else {
-            $userprofile->phone_notify = 'inactive';
-        }
-
-        if (isset($request->email_notify)) {
-            $userprofile->email_notify = $request->email_notify;
-        } else {
-            $userprofile->email_notify = 'inactive';
-        }
-
-        if (isset($request->push_notify)) {
-            $userprofile->push_notify = $request->push_notify;
-        } else {
-            $userprofile->push_notify = 'inactive';
-        }
-       
+     public function userEdit(Request $request, $id)
+     {
+         $validator = Validator::make($request->all(), [
+             'name'   => 'max:255|string',
+             'email'  => 'email',
+             'status' => 'in:active,inactive',
+             'dob'    => 'date',
+         ]);
+     
+         if ($validator->fails()) {
+             return $this->sendError('Validation Failed', $validator->messages());
+         }
+     
+         $loginuser = JWTAuth::parseToken()->authenticate();
+         $user = User::find($id);
+     
+         if (!$user) {
+             return $this->sendNotOk('Invalid User ID', '301');
+         }
+     
+         $usertype = UserType::where('id', $loginuser->type)->first();
+         $name = $usertype->name;
+     
+         $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+         $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+     
+         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+             return $this->sendNotOk("You don't have permission to access this module.",'302');;
+         }
+     
+         // Update User Status
+         if (isset($request->status)) {
+             $user->status = $request->status;
+             $user->save();
+         }
+     
+         $userprofile = $user->userprofile;
+         if (!$userprofile) {
+             return $this->sendNotOk('Invalid User', '304');
+         }
+     
+         // Update User Profile Data
+         if (isset($request->name)) {
+             $userprofile->name = $request->name;
+         }
+         if (isset($request->email)) {
+             $userprofile->email = $request->email;
+         }
+         if (isset($request->dob)) {
+             $userprofile->dob = date('Y-m-d', strtotime($request->dob));
+         }
+         if (isset($request->loyality_card)) {
+             $userprofile->loyality_card = $request->loyality_card;
+         }
+         if (isset($request->map_link)) {
+             $userprofile->map_link = $request->map_link;
+         }
+         if (isset($request->address)) {
+             $userprofile->address = $request->address;
+         }
+     
+         // Notification Settings
+         $userprofile->phone_notify = $request->phone_notify ?? 'inactive';
+         $userprofile->email_notify = $request->email_notify ?? 'inactive';
+         $userprofile->push_notify  = $request->push_notify ?? 'inactive';
+     
          $saved = $userprofile->save();
+     
+         // Update User Addresses
+         if ($request->has('user_address')) {
+             foreach ($request->user_address as $value) {
+                 $useraddress = User_address::find($value['id']);
+                 if ($useraddress) {
+                     if (isset($value['name'])) {
+                         $useraddress->name = $value['name'];
+                     }
+                     if (isset($value['flat_name'])) {
+                         $useraddress->flat_name = $value['flat_name'];
+                     }
+                     if (isset($value['address'])) {
+                         $useraddress->address = $value['address'];
+                     }
+                     if (isset($value['address_line_2'])) {
+                         $useraddress->address_line_2 = $value['address_line_2'];
+                     }
+                     if (isset($value['city'])) {
+                         $useraddress->city = $value['city'];
+                     }
+                     if (isset($value['pin'])) {
+                         $useraddress->pin = $value['pin'];
+                     }
+                     if (isset($value['mobile'])) {
+                         $useraddress->mobile = $value['mobile'];
+                     }
+                     if (isset($value['latitude'])) {
+                         $useraddress->latitude = $value['latitude'];
+                     }
+                     if (isset($value['longitude'])) {
+                         $useraddress->longitude = $value['longitude'];
+                     }
+     
+                     $useraddress->save();
+                 }
+             }
+         }
+     
 
-       
-            $useraddress = $request->user_address;
+        $goals = $request->get('goals'); // Get goals from request
+            if (is_array($goals)) {
+                // Remove existing goals
+                UserGoal::where('user_id', $user->id)->delete();
 
-            if(isset($request->user_address)){
-                foreach($useraddress as $Key=>$value){
-                    $address_id = $value['id'];
-                    $useraddress = User_address::find($address_id);
-
-                    if(isset($value['name'])){
-                        $useraddress->name = $value['name'];
-                    }
-                    if(isset($value['flat_name'])){
-                        $useraddress->flat_name = $value['flat_name'];
-
-                    }
-                    if(isset($value['address'])){
-                        $useraddress->address = $value['address'];
-
-                    }
-
-                    if(isset($value['address_line_2'])){
-                        $useraddress->address_line_2 = $value['address_line_2'];
-                    }
-
-                    if(isset($value['city'])){
-                        $useraddress->city = $value['city'];
-                    }
-                    if(isset($value['pin'])){
-                        $useraddress->pin = $value['pin'];
-                    }
-                    if(isset($value['mobile'])){
-                        $useraddress->mobile = $value['mobile'];
-                    }
-                    
-                     
-                    $useraddress->save();
+                // Add new goals
+                foreach ($goals as $goal) {
+                    $userGoal = new UserGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->user_id = $user->id; // Link to service_provider_id
+                    $userGoal->save();
                 }
-                
-           }
-        if(!$saved){
-            return  $this->sendNotOk('Something went Wrong','301');
-        }
-       
+            }
         
-        return  $this->sendResponse('User details updated Successfully','304');  
-        
-
-    }
+     
+         if (!$saved) {
+             return $this->sendNotOk('Something went wrong', '301');
+         }
+     
+         return $this->sendResponse('User details updated successfully', '304');
+     }
+     
 
      /*
     *display userAddressView
@@ -1934,6 +2208,19 @@ class UserAccountController extends ApiBaseController
         $country_codes_details=Country_code::find($country_code);
 
         $smsProvider = $country_codes_details->smsProvider;
+
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id', $loginuser->type)->first();
+        $name = $usertype->name;
+     
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+        $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+     
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+             return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
 
         switch ($smsProvider) {
                 case(\App\SettingsSmsProvider::MSG91):
@@ -2017,6 +2304,17 @@ class UserAccountController extends ApiBaseController
        if (!$address) {
         return  $this->sendNotOk('Invalid address id','301');
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+         $usertype = UserType::where('id', $loginuser->type)->first();
+         $name = $usertype->name;
+     
+         $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+         $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+     
+         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+             return $this->sendNotOk("You don't have permission to access this module.",'302');;
+         }
       
         if(isset($request->area)){
           $address->area_id = $request->area;
@@ -2069,6 +2367,17 @@ class UserAccountController extends ApiBaseController
         if($count_sessions > 0) {
              return $this->sendNotOk('This address is associate with sessions', '301');
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+         $usertype = UserType::where('id', $loginuser->type)->first();
+         $name = $usertype->name;
+     
+         $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+         $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+     
+         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+             return $this->sendNotOk("You don't have permission to access this module.",'302');;
+         }
             
         if($user_address->delete()){
             return  $this->sendResponse('User Address deleted Successfully','309');  
@@ -2092,6 +2401,17 @@ class UserAccountController extends ApiBaseController
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+         $usertype = UserType::where('id', $loginuser->type)->first();
+         $name = $usertype->name;
+     
+         $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+         $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+     
+         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+             return $this->sendNotOk("You don't have permission to access this module.",'302');;
+         }
 
         // Find existing address for the user or create a new instance
         $address = User_address::where('user_id', $id)->first();
@@ -3494,5 +3814,407 @@ public function userArea($user_id){
                     'data'    => $user,
         ]);
     }
+
+
+    public function Viewuserrole()
+    {   
+       
+        $user = UserType::whereNotIn('name', ['super admin', 'admin','customer','service provider'])->get();
+        return  $this->sendOk($user,'user fetched Successfully','309');  
+    }
+
+    public function saverole(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name'    => 'required|max:255|string', // Name is required
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Check if the email or mobile number already exists
+        $existingUser = UserType::where('name', $request->name)->first();
+
+        if ($existingUser) {
+            if ($existingUser->name === $request->name) {
+                return $this->sendNotOk('The Role has already exists.', '304');
+            }
+        }
+
+        // Proceed to add the user if no match is found
+        $user = new UserType();
+        $user->name = $request->name;
+        $user->status = $request->status;
+        $user->save();
+        return $this->sendResponse('Role added successfully', 200);
+    }
+
+    public function editrole(Request $request,$id)
+    {           
+        $validator = Validator::make($request->all(), [
+           
+            'name'                      => 'max:255|string',
+            'status'        => 'in:active,inactive',
+           
+        ]);
+
+        if($validator->fails())
+        {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        } 
+
+       $user = UserType::find($id);
+       if (!$user) {
+        return  $this->sendNotOk('Invalid Role id','301');
+        }
+
+        if(isset($request->name))
+        {
+            $user->name = $request->name;
+        }
+
+        if(isset($request->status))
+        {
+            $user->status = $request->status;
+        }
+
+        
+        $user->save();
+        
+       
+        return  $this->sendResponse('Role details updated Successfully','200');  
+        
+
+    }
+
+    public function userdetail($id)
+    {
+        
+        $user = User::with('userProfile')->find($id);
+
+        if (!$user) {
+            return $this->sendNotOk('User Type not found', '404');
+        }
+
+        return $this->sendOk($user, 'User fetched successfully', '200');
+    }
+
+
+    public function viewPermission(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_type' => 'required|string'
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $permissions = Userpermission::where('user_type', $request->user_type)->get();
+
+        $formattedPermissions = [];
+        foreach ($permissions as $permission) {
+            $formattedPermissions[$permission->id] = [
+                'section' => $permission->section,
+                'permission' => json_decode($permission->permission, true)
+            ];
+        }
+
+        return response()->json([
+            "status" => "ok",
+            "statuscode" => 200,
+            "message" => "Permissions fetched Successfully",
+            "data" => [
+                "user_type" => $request->user_type,
+                "permissions" => $formattedPermissions
+            ]
+        ]);
+    }
+
+
+    public function savePermission(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'section'   => 'required|array', 
+            'edit'      => 'required|array', 
+            'view'      => 'required|array', 
+            'export'      => 'required|array', 
+            'user_type' => 'required|string', 
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        foreach ($request->section as $index => $sectionName) {
+            $permissionData = json_encode([
+                'view' => $request->view[$index] ?? false, 
+                'edit' => $request->edit[$index] ?? false,
+                'export' => $request->export[$index] ?? false
+            ]);
+
+            // Check if the record exists
+            $userPermission = Userpermission::where('section', $sectionName)
+                                            ->where('user_type', $request->user_type)
+                                            ->first();
+
+            if ($userPermission) {
+                // Update existing record
+                $userPermission->permission = $permissionData;
+                $userPermission->save();
+            } else {
+                // Create a new record
+                $userPermission = new Userpermission();
+                $userPermission->section = $sectionName;
+                $userPermission->user_type = $request->user_type;
+                $userPermission->permission = $permissionData;
+                $userPermission->save();
+            }
+        }
+
+        return $this->sendResponse('Permissions updated successfully', 200);
+    }
+
+    public function saveuser(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name'             => 'required|max:255|string',
+            'email'            => 'required|email|max:255',
+            'mobileno'         => 'required|max:15',
+            'password'         => 'required|min:6',
+            'country_code_id'  => 'required',
+            'nationality'      => 'required',
+            'type'             => 'required',
+            'dob'              => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $emailExists = User::whereIn('type', [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
+            ->where('email', $request->email)
+            ->exists();
+
+        $mobileExists = User::whereIn('type', [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
+            ->where('mobileno', $request->mobileno)
+            ->exists();
+
+        if ($emailExists && $mobileExists) {
+            return $this->sendError('Email and Mobile number already exist', [], 400);
+        } elseif ($emailExists) {
+            return $this->sendError('Email already exists', [], 400);
+        } elseif ($mobileExists) {
+            return $this->sendError('Mobile number already exists', [], 400);
+        }
+
+        // Create new user
+        $user = new User();
+        $user->email = $request->email;
+        $user->mobileno = $request->mobileno;
+        $user->country_code_id = $request->country_code_id;
+        $user->type = $request->type;
+        $user->role = "role";
+        $user->status = $request->status ?? 1; // Optional: default status if not provided
+        $user->password = md5($request->password); // Consider using bcrypt for better security
+        $user->save();
+
+        $userProfile = new User_profile();
+        $userProfile->user_id = $user->id;
+        $userProfile->name = $request->name;
+        $userProfile->dob = $request->dob;
+        $userProfile->description = $request->description;
+        $userProfile->nationality = $request->nationality;
+        $userProfile->gender = $request->gender;
+        $userProfile->save();
+
+        return $this->sendResponse('User added successfully', 200);
+    }
+
+
+
+   public function viewuser(Request $request)
+    {
+        $query = User::where('role','role')->where('type', '!=', 1)
+            ->select('id', 'email', 'mobileno', 'type', 'status', 'role','created_at')
+            ->with(['roletype','userProfile' => function ($query) {
+                $query->select('user_id', 'name', 'dob', 'gender', 'description', 'nationality');
+            }]);
+
+        // Filter by userProfile.name if provided
+        if ($request->filled('s_name')) {
+            $query->whereHas('userProfile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', '%' . $request->s_name . '%');
+            });
+        }
+
+        // Filter by user ID if provided
+        if ($request->filled('s_id')) {
+            $query->where('id', $request->s_id);
+        }
+
+        if ($request->filled('s_mobileno')) {
+            $query->where('mobileno', $request->s_mobileno);
+        }
+        if ($request->filled('s_email')) {
+            $query->where('email', $request->s_email);
+        }
+
+        if ($request->export == 'yes') {
+            $data = $query->get();
+            return $this->downloadcustomer($data);
+        }
+
+        $data = $query
+            ->orderBy('id', 'DESC')
+            ->paginate(15);
+
+        return $this->sendOk($data, 'User fetched successfully', 200);
+    }
+  
+    public function downloadcustomer($data)
+    {
+         return Excel::create('odds', function ($excel) use ($data) {
+            $excel->sheet('mySheet', function ($sheet) use ($data) {
+            // Define header rows
+            $headers = [
+                'A1' => 'Customer ID',
+                'B1' => 'Customer Name',
+                'C1' => 'Customer Mobile',
+                'D1' => 'Customer Email',
+                'E1' => 'Gender',
+                'F1' => 'Nationality',
+                'G1' => 'Date Of Birth',
+                'H1' => 'Role Type',
+                'I1' => 'Status',
+            ];
+            
+            // Add headers to the sheet
+            foreach ($headers as $cell => $header) {
+                $sheet->cell($cell, $header);
+            }
+            
+            // Start adding data from row 2
+            $row = 2;
+            
+            // Iterate through each data item
+            foreach ($data as $value) {
+                // Retrieve values using null-safe methods
+                $customerId = $value->id ?? '';
+                $customerName = $value->userprofile->name ?? '';
+                $customerMobile = '+' . ($value->countrycode->country_code ?? '') . ($value->mobileno ?? '');
+                $customerEmail = $value->email ?? '';
+                $gender = $value->userprofile->gender ?? '';
+                $nationality = $value->userprofile->nationality ?? '';
+                $createdOn = $value->created_at ?? '';
+                $dob = $value->userprofile->dob ?? '';
+                $role_type = $value->roletype->name ?? '';
+                $status = $value->status ?? '';
+                // Fill in the sheet cells
+                $sheet->cell('A' . $row, (string)$customerId);
+                $sheet->cell('B' . $row, (string)$customerName);
+                $sheet->cell('C' . $row, (string)$customerMobile);
+                $sheet->cell('D' . $row, (string)$customerEmail);
+                $sheet->cell('E' . $row, (string)$gender);
+                $sheet->cell('F' . $row, (string)$nationality);
+                $sheet->cell('G' . $row, (string)$dob);
+                $sheet->cell('H' . $row, (string)$role_type);
+                $sheet->cell('I' . $row, (string)$status);
+                
+                // Increment the row counter
+                $row++;
+            }
+        });
+
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
+
+    public function updateuser(Request $request, $id)
+    {           
+        $validator = Validator::make($request->all(), [
+            'name'          => 'required|max:255|string',
+            'email'         => 'required|email|max:255',
+            'mobileno'      => 'required|max:15',
+            'country_code_id'      => 'required',
+            'nationality'      => 'required',
+            'type'      => 'required',
+            'dob'      => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        } 
+
+        $user = User::find($id);
+
+        if (!$user) {
+            return $this->sendNotOk('Invalid User ID', 301);
+        }
+
+        // Update user table fields
+        if(isset($request->email))
+        {
+            $user->email = $request->email;
+        }
+
+        if(isset($request->mobileno))
+        {
+            $user->mobileno = $request->mobileno;
+        }
+
+        if(isset($request->country_code_id))
+        {
+            $user->country_code_id = $request->country_code_id;
+        }
+
+        // if(isset($request->password))
+        // {
+        //     $user->password = md5($request->password);
+        // }
+
+        if(isset($request->status))
+        {
+            $user->status = $request->status;
+        }
+
+        if(isset($request->type))
+        {
+            $user->type = $request->type;
+        }
+
+        $user->role = "role";
+
+
+        $user->save();
+
+        $userProfile = User_profile::where('user_id',$user->id)->first();
+
+        if(isset($request->name))
+        {
+            $userProfile->name = $request->name;
+        }
+        if(isset($request->dob))
+        {
+            $userProfile->dob = $request->dob;
+        }
+        if(isset($request->gender))
+        {
+            $userProfile->gender = $request->gender;
+        }
+        if(isset($request->nationality))
+        {
+            $userProfile->nationality = $request->nationality;
+        }
+        if(isset($request->description))
+        {
+            $userProfile->description = $request->description;
+        }
+
+        $userProfile->save();
+
+        return $this->sendResponse('User details updated successfully', 200);
+    }
+
 
 }

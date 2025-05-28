@@ -10,8 +10,11 @@ use App\Mail\PromotionaMessagelMail;
 use App\Otp_log;
 use App\PromotionalMessage;
 use App\SettingsSmsProvider;
+use App\UserType;
+use App\Userpermission;
 use App\User;
 use App\User_files;
+use App\Notificationmessages;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -33,7 +36,7 @@ class CustomerController extends ApiBaseController
             $user->email = $request->name;
             $user->save();
             
-            $bsuccess1 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess1', $lang);
+            $bsuccess1 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess2', $lang);
             return  $this->sendResponse($bsuccess1, '200');
         }
         
@@ -472,6 +475,25 @@ class CustomerController extends ApiBaseController
             'notification_types.*' => 'string|in:push,sms,email' // Valid notification types
         ]);
 
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','promotional_messages')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
         $type = $validated['type'];
         $description = $validated['description'];
         $title = $validated['title'];
@@ -484,7 +506,7 @@ class CustomerController extends ApiBaseController
             if ($filter === 'all') {
                 $users = User::whereHas('userType', function ($query) {
                     $query->whereIn('type', [6, 7]);
-                })->limit(100)->get();
+                })->limit(10)->get();
             } elseif ($filter === 'selected') {
                 $users = User::whereHas('userType', function ($query) {
                     $query->whereIn('type', [6, 7]);
@@ -608,6 +630,9 @@ class CustomerController extends ApiBaseController
             ];
             $customerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $customerVariables);
             $customizeTitleMessage = PlaceholderHelper::replacePlaceholders($title, $customizeTitle);
+
+            $customerProfile = $user->userprofile;
+
             // $trainerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $trainerVariables);
 
             log::info("customize message",[$customerCustomizeMessage]);
@@ -630,7 +655,7 @@ class CustomerController extends ApiBaseController
                         $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
                         $sendData['sms'] = "";
                         $sendData['email'] = "";
-                        $sendData['push'] = 'active';
+                        $sendData['push'] = true;
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
                         $sendData['subject'] = $customizeTitleMessage;
@@ -784,6 +809,7 @@ class CustomerController extends ApiBaseController
     }
     public function resetPassword(Request $request)
     {
+
         $validator = Validator::make($request->all(), [
             'customer_id' => 'required|integer',
             'new_password' => 'required|string|min:8',
@@ -792,17 +818,199 @@ class CustomerController extends ApiBaseController
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->errors());
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
         $user = User::find($request->customer_id);
+
 
         if (!$user) {
             return response()->json(['message' => 'User not found'], 404);
         }
-        $user->password = bcrypt(md5($request->new_password));
-        $user->save();
 
-        return response()->json(['message' => 'Password reset successfully']);
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+        
+
+            $user->password = bcrypt(md5($request->new_password));
+            $user->save();
+             return  $this->sendResponse('Password reset successfully','200');
+
+            // return response()->json(['message' => 'Password reset successfully']);
 
 
     }
+
+    public function viewnotification(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $lang = $request->language ?? 'en';
+        $type = $request->input('type');
+
+        if(isset($type))
+
+        {
+            $notifications = Notificationmessages::where('user_id', $user->id)
+                        ->where('type', $type)
+                        ->orderBy('id', 'DESC')
+                        ->paginate(10);
+        }
+        else
+        {
+            $notifications = Notificationmessages::where('user_id', $user->id)
+                        ->orderBy('id', 'DESC')
+                        ->paginate(10);
+        }
+        
+
+        // Determine if it's the last page
+        $end = !$notifications->hasMorePages();
+
+        return $this->sendOK(
+            [
+                'data' => $notifications->items(),
+                'current_page' => $notifications->currentPage(),
+                'last_page' => $notifications->lastPage(),
+                'end' => $end
+            ], ' notifications fetched successfully',
+            200
+        );
+    }
+ 
+
+    public function updateNotificationStatus(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $ids = $request->input('id');
+        $markRead = $request->input('mark_read');
+
+        if (empty($ids)) {
+            return $this->sendNotOk('No notification IDs provided', 400);
+        }
+
+        $ids = is_array($ids) ? $ids : explode(',', $ids);
+
+        $notifications = Notificationmessages::whereIn('id', $ids)
+            ->where('user_id', $user->id)
+            ->get();
+
+        if ($notifications->isEmpty()) {
+            return $this->sendError('No matching notifications found.', 404);
+        }
+
+        $updated = [];
+        $alreadyStatus = [];
+
+        foreach ($notifications as $notification) {
+            if ((bool)$notification->mark_read === (bool)$markRead) {
+                $alreadyStatus[] = $notification;
+            } else {
+                $notification->mark_read = $markRead;
+                $notification->save();
+                $updated[] = $notification;
+            }
+        }
+
+        $message = '';
+        $data = [];
+
+        if (count($updated) === 1) {
+            $data = $updated[0];
+            $message = 'Notification(s) marked as ' . ($markRead ? 'read' : 'unread') . '.';
+        } elseif (count($alreadyStatus) === 1 && empty($updated)) {
+            $data = $alreadyStatus[0];
+            $message = 'Notification(s) already ' . ($markRead ? 'read' : 'unread') . '.';
+        } else {
+            $data['updated'] = $updated;
+            $data['already'] = $alreadyStatus;
+            $message = 'Multiple notifications processed.';
+        }
+
+        return $this->sendOK($data, $message, 200);
+    }
+
+
+    public function notificationdestroy(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $ids = $request->input('id');
+
+        if (empty($ids)) {
+            return $this->sendNotOk('No notification IDs provided', '400');
+        }
+
+        $ids = is_array($ids) ? $ids : explode(',', $ids);
+
+        $notifications = Notificationmessages::whereIn('id', $ids)
+            ->where('user_id', $user->id)
+            ->get();
+
+        if ($notifications->isEmpty()) {
+            return $this->sendNotOk('No matching notifications found', '404');
+        }
+
+        $deleted = Notificationmessages::whereIn('id', $notifications->pluck('id'))
+            ->delete();
+
+        if ($deleted) {
+            return $this->sendResponse('Notification(s) deleted successfully', '200');
+        }
+
+        return $this->sendNotOk('We cannot process your request', '309');
+    }
+
+
+
+    public function singlenotificationview($id)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $notification = Notificationmessages::where('id', $id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        return $this->sendOK($notification, 'Notification view successfully.', 200); 
+
+    }
+
+    public function newnotification()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $notifications = Notificationmessages::where('user_id', $user->id)
+                        ->whereDate('created_at', Carbon::today())
+                        ->orderBy('id', 'DESC')
+                        ->where('mark_read',0)
+                        ->paginate(10);
+
+        $end = !$notifications->hasMorePages(); // true if no more data
+
+        return $this->sendOK(
+            [
+                'data' => $notifications->items(),
+                'current_page' => $notifications->currentPage(),
+                'last_page' => $notifications->lastPage(),
+                'end' => $end
+            ],
+            'Notification fetched successfully',
+            '200'
+        );
+    }
+
 
 }

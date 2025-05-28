@@ -1,19 +1,15 @@
 <?php
-
 namespace App\Http\Controllers;
-
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use App\Order;
 use App\CartGroup;
 use App\PaymentsDetail;
 use App\User;
 use App\Device_token;
-
 use App\Helpers\TinyUrlHelper;
-
 use MyFatoorah\Library\PaymentMyfatoorahApiV2;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use PDF;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -243,10 +239,10 @@ class MyFatoorahController extends Controller {
             return redirect(URL::secure('fatoorah/cancelled'));
     }
     
-    public function refund($order) {
+    public function refund1($order) {
         $url = "https://api-sa.myfatoorah.com/v2/MakeRefund";
         $body = [
-            "Key" => $order['paymentDetails']['tracking_id'],
+            "Key" => $order['paymentDetails']['tracking_id'] ?? null,
             "KeyType" => "invoiceid",
             "RefundChargeOnCustomer" => false,
             "ServiceChargeOnCustomer" => false,
@@ -278,5 +274,62 @@ class MyFatoorahController extends Controller {
       Log::info("refund response", [$response]);
       return $response;
     }
+
+    public function refund($order) {
+    $url = "https://api-sa.myfatoorah.com/v2/MakeRefund";
+    $body = [
+        "Key" => $order['paymentDetails']['tracking_id'] ?? null,
+        "KeyType" => "invoiceid",
+        "RefundChargeOnCustomer" => false,
+        "ServiceChargeOnCustomer" => false,
+        "Amount" => $order['paymentDetails']['amount'] ?? 0,
+        "Comment" => "full refund to customer",
+        "AmountDeductedFromSupplier" => 0,
+        "CurrencyIso" => "SAR"
+    ];
+
+    if (empty($body['Key'])) {
+        Log::error("Missing tracking ID for refund.");
+        return null;
+    }
+
+    $ch = curl_init();
+    $authorization = "Authorization: Bearer " . config('myfatoorah.api_key');
+    curl_setopt($ch, CURLOPT_URL, $url);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Accept: application/json',
+        'Content-Type: application/json',
+        $authorization
+    ]);
+    curl_setopt($ch, CURLOPT_HEADER, 0);
+    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "POST");
+    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+    $response = curl_exec($ch);
+
+    if (curl_errno($ch)) {
+        Log::error('Refund API cURL Error: ' . curl_error($ch));
+        curl_close($ch);
+        return null;
+    }
+
+    curl_close($ch);
+
+    $decoded = json_decode($response, true);
+
+    Log::info("Refund response", [$decoded]);
+
+    if (isset($decoded['IsSuccess']) && $decoded['IsSuccess'] === true) {
+        return $decoded;
+    }
+
+    Log::error("Refund failed response", [$decoded]);
+    return null;
+}
+
 
 }

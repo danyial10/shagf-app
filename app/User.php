@@ -64,7 +64,7 @@ class User extends Authenticatable
 
     public function orders()
     {
-        return $this->hasMany('App\Order', 'user_id')->where('order_status_id', '>', 0);
+        return $this->hasMany('App\Order', 'user_id')->where('order_status_id','>',0);
     }
     public function notifications()
     {
@@ -112,18 +112,18 @@ class User extends Authenticatable
 
     public function sessions()
     {
-        return $this->hasMany('App\ServiceProviderSlot', 'user_id')->where('status', '<>', 'cancelled');
+        return $this->hasMany('App\ServiceProviderSlot', 'user_id')->whereNotIn('status', ['free', 'cancelled']);
     }
     
     public function calculateTotalAmountSpent()
     {
-        return $this->orders->whereIn('order_status_id', [1])->sum('total_price');
+        return $this->orders->where('order_status_id', [1])->sum('total_price');
     }
     
     public function countPurchasedProduct($productId = 384)
     {
         return $this->orders()
-            ->where('order_status_id', '>', 0)
+             ->where('order_status_id','>',0)
             ->whereHas('orderitems', function ($query) use ($productId) {
                 $query->where('product_id', $productId);
             });
@@ -154,6 +154,11 @@ class User extends Authenticatable
     {
         return $this->hasMany(User_files::class, 'user_id', 'id')->where('image_type', 'body');
     }
+
+    public function roletype() {
+        return $this->belongsTo(UserType::class, 'type');
+    }
+
 
 
 

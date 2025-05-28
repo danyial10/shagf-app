@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\SettingReturnReason;
-
+use App\UserType;
+use App\Userpermission;
+use JWTAuth;
 use Illuminate\Http\Request;
 use Validator;
 
@@ -35,8 +37,29 @@ class SettingReturnReasonController extends ApiBaseController
         if(!$goal){
             return  $this->sendNotOk('Invalid ID','304');
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','cancellation_reasons')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
         $goal->name = $request->title;
         $goal->name_ar = $request->title_ar;
+        $goal->status = $request->status;
         
         $saved = $goal->save();
         
@@ -58,10 +81,30 @@ class SettingReturnReasonController extends ApiBaseController
             return  $this->sendError('Validation Failed',$validator->messages());
         }  
         
-        $goal = Goal::find($goal_id);
+        $goal = SettingReturnReason::find($goal_id);
         if(!$goal){
             return  $this->sendNotOk('Invalid ID','304');
         }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','cancellation_reasons')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
         $goal->status = $request->status;
         $saved = $goal->save();
         
@@ -84,9 +127,29 @@ class SettingReturnReasonController extends ApiBaseController
         {
             return  $this->sendError('Validation Failed',$validator->messages());
         }  
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','cancellation_reasons')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
         $goal = new SettingReturnReason;
         $goal->name = $request->name;
         $goal->name_ar = $request->name_ar;
+        $goal->status = $request->status;
         $saved = $goal->save();
 
        

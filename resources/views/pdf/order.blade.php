@@ -125,6 +125,30 @@
 					text-align: left;
 				}
 			}
+
+			/* Styling for the new trainer page */
+			.trainer-page {
+				page-break-before: always;
+				max-width: 900px;
+				margin: auto;
+				padding: 20px;
+				border: 1px solid #eee;
+				box-shadow: 0 0 10px rgba(0, 0, 0, 0.15);
+				text-align: center;
+				height: 100vh;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+			}
+
+			.trainer-page h1 {
+				font-size: 24px;
+				color: #000;
+			}
+
+			.trainer-page .ar {
+				font-size: 24px;
+			}
 		</style>
 	</head>
 
@@ -227,6 +251,7 @@
 					
 					</td>
 				</tr>
+		
 				<tr class="information right">
 				    <td colspan="2"><strong>Paid Amount / <span class="ar"> المبلغ المدفوع</span> : </strong><br>{{$orders[0]->total_price}}
 				    
@@ -237,6 +262,17 @@
 					
 					</td>
 				</tr>
+				<tr class="information right">
+				    <td colspan="2"></td>
+				    <td></td>
+					<td colspan="3">Coupon Code / <span class="ar">رمز القسيمة</td>
+						
+					<td colspan="3">@if(isset($orders[0]->discount_percentage) && $orders[0]->discount_percentage > 0)
+						({{ $orders[0]->discount_percentage }}%)  {{$orders[0]->discount_code ?? 'N/A'}}
+					@endif</td>
+						<br><br><br>
+				</tr>
+				
 				<tr class="information right">
 				    <td colspan="2"><strong>Payment Method / <span class="ar">طريقة الدفع</span> : </strong><br>Online Payment 
 				    
@@ -250,6 +286,7 @@
 				    <td></td>
 					<td colspan="3">VAT Amount (15%) <br><span class="ar">ضريبة القيمة المضافة (٪15)</span></td>
 					<td>{{$orders[0]->tax}}</td>
+					<br><br><br>
 				</tr>
 				<tr class="information right">
 				    <td colspan="2"><img src="{!! $qr !!}" width="100"></td>
@@ -259,6 +296,14 @@
 				</tr>
 			</table>
 		</div>
+
+		<!-- New Trainer Page -->
+		<div class="trainer-page">
+			<h1>Trainer Privacy Policy <span class="ar">سياسة خصوصية المدرب</span></h1>
+			<p>
+				We are committed to protecting the privacy of our trainers' personal information. Any data collected, such as names, contact details, or session records, is used solely to facilitate training services and is securely stored in compliance with applicable regulations. We do not share your information with third parties without consent, except as required by law.
+				<span class="ar">نحن ملتزمون بحماية خصوصية المعلومات الشخصية للمدربين. أي بيانات يتم جمعها، مثل الأسماء أو تفاصيل الاتصال أو سجلات الجلسات، تُستخدم فقط لتسهيل خدمات التدريب ويتم تخزينها بأمان وفقًا للوائح المعمول بها. لا نشارك معلوماتك مع أطراف ثالثة دون موافقة، إلا إذا اقتضى القانون ذلك.</span>
+			</p>
+		</div>
 	</body>
 </html>
-

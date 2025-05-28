@@ -9,7 +9,6 @@ class Order extends Model
 {
     use SoftDeletes,CascadeSoftDeletes;
     protected $cascadeDeletes = ['orderitems'];
-  
    
     protected $dates = ['deleted_at'];
 
@@ -128,5 +127,12 @@ class Order extends Model
     {
         return $this->belongsToMany(ServiceProviderProfile::class, 'order_trainer', 'order_id', 'trainer_id');
     }
-
+    public function zone()
+    {
+        return $this->belongsTo(Trainerzone::class, 'zone_id');
+    }
+    public function city()
+    {
+        return $this->belongsTo(City::class, 'city_id');
+    }
 }
