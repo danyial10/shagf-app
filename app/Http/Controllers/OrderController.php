@@ -83,7 +83,7 @@ class OrderController extends ApiBaseController
             'user_id' => 'required|exists:users,id',
             'package_id' => 'required|exists:cakes,id',
             'user_address_id' => 'required|exists:user_addresses,id',
-            'payment_option' => 'required|in:cod,online-payment',
+            'payment_option' => 'required|string',
             'send_via' => 'nullable|in:email,sms', // Optional, defaults to 'sms'
             'store' => 'required|exists:branches,id', 
             'promo_code' => 'nullable|exists:promo_codes,code',
@@ -173,10 +173,10 @@ class OrderController extends ApiBaseController
                 $order->order_status_id = 1; // Paid (COD)
                 $order->payment_status_id = "7"; // COD paid
                 $order->payment_option = 'Free';
-            } elseif ($payment_option == "online-payment" && $paymentStatus == "paid") {
+            } elseif (!empty($payment_option) && $paymentStatus == "paid") {
                  $order->order_status_id = 1; // Paid (COD)
                  $order->payment_status_id = "7"; // COD paid
-                 $order->payment_option = 'online-payment';
+                 $order->payment_option = $payment_option;
             }
             elseif ($payment_option == "online-payment") {
                 $order->order_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 0 : (($price_after_discount == 0 || $price_after_discount !== null) ? 1 : $order->order_status_id);
@@ -235,7 +235,7 @@ class OrderController extends ApiBaseController
                 }
                 $send_via = $request->input('send_via', 'sms');
                 return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
-            } elseif ($payment_option == "online-payment" && $paymentStatus == "paid") {
+            } elseif (!empty($payment_option) && $paymentStatus == "paid") {
                     return $this->processPackagePurchase($order);
             }
         } catch (\Exception $e) {
