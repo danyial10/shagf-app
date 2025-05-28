@@ -1254,7 +1254,7 @@ public function freezeAccountSessionWise(Request $request)
             return $this->sendNotOk([
                 'order_id' => $order->id,
                 'status' => 'notok',
-                'message' => "noFreezeDaysMessage ",
+                'message' => "cannot freeze session freeze session times ",
             ], 400);
         }
 
@@ -1265,7 +1265,7 @@ public function freezeAccountSessionWise(Request $request)
             return $this->sendNotOk([
                 'order_id' => $order->id,
                 'status' => 'notok',
-                'message' => "alreadyFrozenMessage",
+                'message' => "already freeze",
             ], 400);
         }
 
