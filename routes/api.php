@@ -88,6 +88,7 @@ Route::prefix('customer')->group(function() {
         Route::get('cart-summary', 'CartController@cartSummary');
         Route::get('cart-count', 'CartController@cartCount');
         Route::post('place-order', 'OrderStoreController@placeOrder');
+        Route::post('custom-place-order', 'OrderStoreController@customplaceOrder');
         
         Route::get('remove-product/{id}', 'CartController@removeProduct');
         Route::post('add-notes', 'CartController@addNotes');

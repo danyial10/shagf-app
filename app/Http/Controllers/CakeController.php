@@ -1839,6 +1839,7 @@ class CakeController extends ApiBaseController
 
         $package->weight = $request->weight ? $request->weight : 0;
         $package->gender = $request->gender ? $request->gender : 'male';
+        $package->package_type = "custom";
 
         $packageSaved = $package->save();
         if ($packageSaved) {
