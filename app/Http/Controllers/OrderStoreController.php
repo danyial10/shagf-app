@@ -878,31 +878,54 @@ class OrderStoreController extends ApiBaseController
                 ->get();
             
 
-            $cartTotal = 0;
-            
             $cart_product_ids = array();
-            foreach($cart as $cartItem){
+            $cartTotal = 0;
+
+            foreach ($cart as $cartItem) {
                 $cart_product_ids[] = $cartItem->cake_id;
+
                 $cartIndividualTotal = 0;
-                $cartIndividualTotal += $cartItem->cake->price;
-                foreach($cartItem->cartAddons as $cartAddon){
-                    $totalCartAddonPrice = $cartAddon->quantity * $cartAddon->price;
-                    $cartIndividualTotal += $totalCartAddonPrice;
+
+                // Add base cake price if set
+                if (isset($cartItem->cake) && isset($cartItem->cake->price)) {
+                    $cartIndividualTotal += $cartItem->cake->price;
                 }
-                foreach($cartItem->itemsList as $cartItemsList){
-                    foreach($cartItemsList->cartItemAttributes as $cartItemAttribute){
-                        if($cartItemAttribute->productItemAttributeValues){
-                            $cartItemAttributeValue = $cartItemAttribute->productItemAttributeValues;
-                            //foreach($cartItemAttributeValue as $value){
-                                $totalCartItemAttributePrice = $cartItemAttribute->quantity * $cartItemAttributeValue->price;
-                                $cartIndividualTotal += $totalCartItemAttributePrice;
-                            //}
+
+                // Add price of cart addons
+                foreach ($cartItem->cartAddons as $cartAddon) {
+                    if (isset($cartAddon->quantity) && isset($cartAddon->price)) {
+                        $totalCartAddonPrice = $cartAddon->quantity * $cartAddon->price;
+                        $cartIndividualTotal += $totalCartAddonPrice;
+                    }
+                }
+
+                // Add price of item attributes
+                foreach ($cartItem->itemsList as $cartItemsList) {
+                    foreach ($cartItemsList->cartItemAttributes as $cartItemAttribute) {
+                        $attributeValues = $cartItemAttribute->productItemAttributeValues;
+
+                        // Check if multiple values (array/collection)
+                        if (is_iterable($attributeValues)) {
+                            foreach ($attributeValues as $value) {
+                                if (is_object($value) && isset($value->price)) {
+                                    $cartIndividualTotal += $cartItemAttribute->quantity * $value->price;
+                                }
+                            }
+                        } 
+                        // Single object case
+                        elseif (is_object($attributeValues) && isset($attributeValues->price)) {
+                            $cartIndividualTotal += $cartItemAttribute->quantity * $attributeValues->price;
                         }
                     }
                 }
+
+                // Total per item multiplied by quantity
                 $cartItem->total = $cartIndividualTotal * $cartItem->qty;
+
+                // Add to final cart total
                 $cartTotal += $cartItem->total;
             }
+
            
             $orderMin = Settings::where('attribute_name','minimum_order_amount')->first();
 
@@ -1267,7 +1290,7 @@ class OrderStoreController extends ApiBaseController
                 $user->orders()->save($order);
                 $createdOrderId = $order->id;
 
-               
+                
                 $product_item = Cake::find($order_item->cake_id);
 
                 if (!$product_item) {
@@ -1275,12 +1298,12 @@ class OrderStoreController extends ApiBaseController
                 }
                 log::info("product_item",[$product_item->title]);
 
-                if ($product_item->title === "Free trial (one session)") {
-                    log::info("auto assign function",[$product_item->title]);
+                // if ($product_item->title === "Free trial (one session)") {
+                //     log::info("auto assign function",[$product_item->title]);
 
 
-                    $this->autoAssignTrainer($createdOrderId, $request,$addess_id);
-                }
+                //     $this->autoAssignTrainer($createdOrderId, $request,$addess_id);
+                // }
         
                 $orderItemQuantity = $order_item->qty;
                 $ordered_item = new Order_item();
@@ -1294,8 +1317,9 @@ class OrderStoreController extends ApiBaseController
                 $ordered_item->image = $imageName;
                 $ordered_item->customized = $order_item->notes;
                 $ordered_item->type = 'custom';
+                
                 $order_item_save = $order->orderitems()->save($ordered_item);
-
+                
                 if (!$order_item_save) {
                     return $this->sendNotOk('Something went wrong', '30');
                 }

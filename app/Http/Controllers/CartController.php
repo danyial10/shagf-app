@@ -1363,9 +1363,7 @@ class CartController extends ApiBaseController
         ->where('cart.user_id', $user_id)
         ->get();
 
-       
-
-    
+      
         //return $this->sendOk($cart, 'Cart Products', '302');
 
         if ($cart->isNotEmpty()) {
@@ -1405,6 +1403,8 @@ class CartController extends ApiBaseController
             return  $this->sendOk([], 'No product found', '202');
         }
     }
+
+
 
     public function updateAddonQty(Request $request)
     {

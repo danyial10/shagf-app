@@ -4004,7 +4004,7 @@ class OrderController extends ApiBaseController
 
     }
 
-    public function downloadOrderPdf($id, $return = false)
+    public function downloadOrderPdf1($id, $return = false)
     {
         $items = Order::with('orderstatus', 'orderitems.order_item_addon_relation'
         , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute', 'orderitems.product', 'paymentDetails')
@@ -4046,6 +4046,63 @@ class OrderController extends ApiBaseController
         }
        
     }
+
+    public function downloadOrderPdf($id, $return = false)
+    {
+        $items = Order::with(
+            'orderstatus',
+            'orderitems.order_item_addon_relation',
+            'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected',
+            'user.userprofile',
+            'user.countrycode',
+            'order_rating.rating_food_attribute',
+            'order_rating.rating_delivery_attribute',
+            'orderitems.product',
+            'paymentDetails'
+        )
+        ->where('order_id', $id)
+        ->get();
+
+        $orders = [];
+
+        foreach ($items as $item) {
+            $orders[] = $item;
+        }
+
+        if (empty($orders)) {
+            return response()->json(['error' => 'Order not found or invalid order ID'], 404);
+        }
+
+        // Generate QR Code
+        $qr = $this->generateZATCAQRCode($orders);
+
+        // Generate PDF
+        $data = [
+            'orders' => $orders,
+            'qr' => $qr
+        ];
+        $pdf = PDF::loadView('pdf.order', $data);
+
+        // Set the directory path
+        $directoryPath = 'app/public/customers/';
+        $pdfFileName = $orders[0]->order_id . '.pdf';
+
+        // Save PDF to storage folder
+        $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
+
+        // Save invoice path
+        foreach ($items as $item) {
+            $item->invoice = 'storage/customers/' . $pdfFileName;
+            $item->save();
+        }
+
+        if ($return) {
+            return $item->invoice;
+        } else {
+            return $pdf->stream('invoice.pdf');
+        }
+    }
+
 
     public function store_listPendingOrders()
     {
