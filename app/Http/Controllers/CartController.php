@@ -1315,80 +1315,80 @@ class CartController extends ApiBaseController
     public function showCustomerCartProducts(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
-        $user_id = $user->id; //return $user_id;
+        $user_id = $user->id;
         $store_id = $request->store_id;
 
-        
-        if(!$store_id) {
-            return  $this->sendOk([], 'No product found', '202');
+        if (!$store_id) {
+            return $this->sendOk([], 'No product found', '202');
         }
-        
-        $cart_group =  CartGroup::where('store_id', $store_id)->first();
 
-        
-        if(!$cart_group) {
-            return  $this->sendOk([], 'No product found', '202');
+        $cart_group = CartGroup::where('store_id', $store_id)->first();
+
+        if (!$cart_group) {
+            return $this->sendOk([], 'No product found', '202');
         }
-        
+
         $cart = CartNew::with([
-            'cake', 
-            'cartAddons' => function($query) use($user_id){
-                $query->join('product_addons', 'cart_addons.product_addon_id','product_addons.id')
-                ->select(
-                    'product_addons.id',
-                    'product_addons.cake_id',
-                    'product_addons.price',
-                    'product_addons.common_addon_id',
-                    'product_addons.status',
-                    'product_addons.code',
-                    'product_addons.mrp',
-                    'product_addons.store_id',
-                    'cart_addons.product_addon_id',
-                    'cart_addons.quantity',
-                    'cart_addons.cart_id as cart_id'
-                )
-                ->where('product_addons.deleted_at', null)
-                ->where('product_addons.status', 'active')
-                ->with([
-                    'addon_details' => function ($q) {
-                        $q->select('id', 'title');
-                    }
-                ]);
-            }, 
+            'cake',
+            'cartAddons' => function ($query) {
+                $query->join('product_addons', 'cart_addons.product_addon_id', '=', 'product_addons.id')
+                    ->select(
+                        'product_addons.id as addon_id',
+                        'product_addons.cake_id',
+                        'product_addons.price as addon_price', // Aliased for safe access
+                        'product_addons.common_addon_id',
+                        'product_addons.status',
+                        'product_addons.code',
+                        'product_addons.mrp',
+                        'product_addons.store_id',
+                        'cart_addons.product_addon_id',
+                        'cart_addons.quantity',
+                        'cart_addons.cart_id as cart_id'
+                    )
+                    ->whereNull('product_addons.deleted_at')
+                    ->where('product_addons.status', 'active')
+                    ->with([
+                        'addon_details:id,title'
+                    ]);
+            },
             'itemsList',
-            'cartGroup' => function ($q) use($store_id) {
+            'cartGroup' => function ($q) use ($store_id) {
                 $q->where('store_id', $store_id);
             }
         ])
-        ->where('cart.user_id', $user_id)
-        ->get();
-
-      
-        //return $this->sendOk($cart, 'Cart Products', '302');
+            ->where('cart.user_id', $user_id)
+            ->get();
 
         if ($cart->isNotEmpty()) {
             $cartTotal = 0;
-            foreach($cart as $cartItem){
+
+            foreach ($cart as $cartItem) {
                 $cartIndividualTotal = 0;
-                $cartIndividualTotal += $cartItem->cake->price;
-                foreach($cartItem->cartAddons as $cartAddon){
-                    $totalCartAddonPrice = $cartAddon->quantity * $cartAddon->price;
-                    $cartIndividualTotal += $totalCartAddonPrice;
+
+                // Add cake price if available
+                $cakePrice = $cartItem->cake->price ?? 0;
+                $cartIndividualTotal += $cakePrice;
+
+                // Add cart addon prices
+                foreach ($cartItem->cartAddons as $cartAddon) {
+                    $addonPrice = $cartAddon->addon_price ?? 0;
+                    $addonQuantity = $cartAddon->quantity ?? 1;
+                    $cartIndividualTotal += $addonPrice * $addonQuantity;
                 }
-                
-                //dd($cartItem->itemsList);return;
-                foreach($cartItem->itemsList as $cartItemsList){
-                    foreach($cartItemsList->cartItemAttributes as $cartItemAttribute){
-                        if($cartItemAttribute->productItemAttributeValues){
-                            $cartItemAttributeValue = $cartItemAttribute->productItemAttributeValues;
-                            //foreach($cartItemAttributeValue as $value){
-                                $totalCartItemAttributePrice = $cartItemAttribute->quantity * $cartItemAttributeValue->price;
-                                $cartIndividualTotal += $totalCartItemAttributePrice;
-                            //}
+
+                // Add cart item attributes prices
+                foreach ($cartItem->itemsList as $cartItemsList) {
+                    foreach ($cartItemsList->cartItemAttributes as $cartItemAttribute) {
+                        $attributeValue = $cartItemAttribute->productItemAttributeValues;
+                        if ($attributeValue) {
+                            $attrPrice = $attributeValue->price ?? 0;
+                            $attrQty = $cartItemAttribute->quantity ?? 1;
+                            $cartIndividualTotal += $attrPrice * $attrQty;
                         }
                     }
                 }
-                $cartItem->total = $cartIndividualTotal * $cartItem->qty;
+
+                $cartItem->total = $cartIndividualTotal * ($cartItem->qty ?? 1);
                 $cartTotal += $cartItem->total;
             }
 
@@ -1399,10 +1399,11 @@ class CartController extends ApiBaseController
             ];
 
             return $this->sendOk($cartData, 'Cart Products', '302');
-        } else {
-            return  $this->sendOk([], 'No product found', '202');
         }
+
+        return $this->sendOk([], 'No product found', '202');
     }
+
 
 
 
