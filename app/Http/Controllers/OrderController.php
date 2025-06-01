@@ -78,15 +78,12 @@ class OrderController extends ApiBaseController
 {
     public function sellingPackage(Request $request)
     {
-
-        Log::info("Selling Package");
-    
         // Validate the request
         $validator = Validator::make($request->all(), [
             'user_id' => 'required|exists:users,id',
             'package_id' => 'required|exists:cakes,id',
             'user_address_id' => 'required|exists:user_addresses,id',
-            'payment_option' => 'required|in:cod,online-payment',
+            'payment_option' => 'required|string',
             'send_via' => 'nullable|in:email,sms', // Optional, defaults to 'sms'
             'store' => 'required|exists:branches,id', 
             'promo_code' => 'nullable|exists:promo_codes,code',
@@ -176,22 +173,19 @@ class OrderController extends ApiBaseController
                 $order->order_status_id = 1; // Paid (COD)
                 $order->payment_status_id = "7"; // COD paid
                 $order->payment_option = 'Free';
-            } elseif ($payment_option == "online-payment") {
-                log::info("indie cond",[$price_after_discount]); 
-                log::info("price_after_discount",[$price_after_discount]);
-                log::info("paymentStatus",[$paymentStatus]);
+            } elseif (!empty($payment_option) && $paymentStatus == "paid") {
+                 $order->order_status_id = 1; // Paid (COD)
+                 $order->payment_status_id = "7"; // COD paid
+                 $order->payment_option = $payment_option;
+            }
+            elseif ($payment_option == "online-payment") {
                 $order->order_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 0 : (($price_after_discount == 0 || $price_after_discount !== null) ? 1 : $order->order_status_id);
 
-                log::info("status",[$order->order_status_id]);
-
-                // $order->payment_status_id = "1"; 
                 $order->payment_status_id = ($price_after_discount > 0 || $price_after_discount === null) ? 1 : (($price_after_discount == 0 || $price_after_discount !== null) ? 7 : $order->payment_status_id);
-                // $order->payment_option = $payment_option;
+              
                 $order->payment_option = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount === 0)
                 ? "Free" : "online-payment";
             }
-            // $order->order_status_id = ($payment_option == "cod") ? 1 : 0;
-            // $order->payment_status_id = ($payment_option == "cod") ? "7" : "1";
             $order->total_price = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
             ? $price_after_discount : $product_addon->price;
             $order->actual_total =$product_addon->price;
@@ -235,16 +229,14 @@ class OrderController extends ApiBaseController
             DB::commit();
             if ($payment_option == "cod") {
                 return $this->processPackagePurchase($order);
-            } elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") {
-                Log::info("Discount price", ['price' => $price_after_discount]);
-                
+            } elseif ($payment_option == "online-payment" && $paymentStatus == "unpaid") { 
                 if ($price_after_discount === 0) {
-                    Log::info("Zero discount applied");
                     return $this->processPackagePurchase($order);
                 }
-                
                 $send_via = $request->input('send_via', 'sms');
                 return $this->handleOnlinePayment($payment_option, $store, $customer, $order, $send_via);
+            } elseif (!empty($payment_option) && $paymentStatus == "paid") {
+                    return $this->processPackagePurchase($order);
             }
         } catch (\Exception $e) {
             DB::rollBack();
@@ -2540,7 +2532,11 @@ class OrderController extends ApiBaseController
                 $sheet->cell('W1', 'Payment Mode');
                 $sheet->cell('X1', 'Active Sessions');
                 $sheet->cell('Y1', 'Remaining Sessions');
-                $sheet->cell('Z1', 'Subscription Status'); // New column for active/inactive status
+                $sheet->cell('Z1', 'Used Sessions');
+                $sheet->cell('AA1', 'Scheduled Sessions');
+                $sheet->cell('AB1', 'Subscription Status');
+                $sheet->cell('AC1', 'Subscription Type');
+                $sheet->cell('AD1', 'Previous Subscription Type');
 
                 $rowIndex = 2;
                 $today = now()->format('Y-m-d'); // Get today's date
@@ -2551,13 +2547,30 @@ class OrderController extends ApiBaseController
                 foreach ($sortedData as $value) {
                     $orderItems = $value->orderitems[0] ?? null;
                     $product = $orderItems->product ?? null;
-                    $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->count();
+                    $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                    ->count();
 
                     $scheduleSession = ServiceProviderSlot::where('order_id', $value->id)
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived', 'confirmed', 'completed', 'rejected'])->count();
+                        ->whereIn('status', ['confirmed', 'completed', 'rejected'])->count();
 
                     $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
                     $remainingSessions = $totalSessions - $scheduleSession;
+                    $orderCount = Order::where('user_id', $value->user_id)->where('id', '<=', $value->id)->count();
+                    $subscriptionType = $orderCount > 1 ? 'Renewal' : 'New';
+
+                    $previousOrder = Order::where('user_id', $value->user_id)->where('id', '<', $value->id)->orderBy('id', 'desc')->first();
+                    $previousSubscriptionType = $previousOrder ? (Order::where('user_id', $value->user_id)->where('id', '<=', $previousOrder->id)->count() > 1 ? 'Renewal' : 'New') : 'NA';
+
+                   // Get previous package name
+                    $previousOrder = Order::with(['orderitems.product'])->where('user_id', $value->user_id)
+                         ->where('id', '<', $value->id)->orderBy('id', 'desc')->first();
+                    $previousPackageType = 'NA';
+                    if ($previousOrder && $previousOrder->orderitems->isNotEmpty()) {
+                     $previousProduct = $previousOrder->orderitems[0]->product ?? null;
+                      if ($previousProduct) {
+                            $previousPackageType = $previousProduct->title ?? $previousProduct->title ?? 'NA';
+                         }
+                    }
 
                     $totalPrice = $value->total_price ?? 0.0; // Package Price
                     $discountPrice = $value->discount_price ?? 0.0; // Discount Amount
@@ -2600,7 +2613,11 @@ class OrderController extends ApiBaseController
                     $sheet->cell('W' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
                     $sheet->cell('X' . $rowIndex, (string)$activeSessions);
                     $sheet->cell('Y' . $rowIndex, (string)$remainingSessions);
-                    $sheet->cell('Z' . $rowIndex, $subscriptionStatus); // Active/Inactive status
+                    $sheet->cell('Z' . $rowIndex, (string)$scheduleSession);
+                    $sheet->cell('AA' . $rowIndex, (string)$activeSessions);
+                    $sheet->cell('AB' . $rowIndex, $subscriptionStatus); // Active/Inactive status
+                    $sheet->cell('AC' . $rowIndex, $subscriptionType); 
+                    $sheet->cell('AD' . $rowIndex, $previousPackageType); 
 
                     $rowIndex++;
                 }

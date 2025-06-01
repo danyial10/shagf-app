@@ -655,7 +655,7 @@ class CustomerController extends ApiBaseController
                         $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
                         $sendData['sms'] = "";
                         $sendData['email'] = "";
-                        $sendData['push'] = $customerProfile->push_notify;
+                        $sendData['push'] = true;
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
                         $sendData['subject'] = $customizeTitleMessage;
@@ -854,15 +854,31 @@ class CustomerController extends ApiBaseController
 
     }
 
-    public function viewnotification()
+    public function viewnotification(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
-        $notifications = Notificationmessages::where('user_id', $user->id)
-                        ->whereDate('created_at', Carbon::today())
+
+        $lang = $request->language ?? 'en';
+        $type = $request->input('type');
+
+        if(isset($type))
+
+        {
+            $notifications = Notificationmessages::where('user_id', $user->id)
+                        ->where('type', $type)
                         ->orderBy('id', 'DESC')
                         ->paginate(10);
+        }
+        else
+        {
+            $notifications = Notificationmessages::where('user_id', $user->id)
+                        ->orderBy('id', 'DESC')
+                        ->paginate(10);
+        }
+        
 
-        $end = !$notifications->hasMorePages(); // true if no more data
+        // Determine if it's the last page
+        $end = !$notifications->hasMorePages();
 
         return $this->sendOK(
             [
@@ -870,12 +886,11 @@ class CustomerController extends ApiBaseController
                 'current_page' => $notifications->currentPage(),
                 'last_page' => $notifications->lastPage(),
                 'end' => $end
-            ],
-            'Notification fetched successfully',
-            '200'
+            ], ' notifications fetched successfully',
+            200
         );
-
     }
+ 
 
     public function updateNotificationStatus(Request $request)
     {
@@ -902,29 +917,32 @@ class CustomerController extends ApiBaseController
         $alreadyStatus = [];
 
         foreach ($notifications as $notification) {
-            if ($notification->mark_read == $markRead) {
-                $alreadyStatus[] = $notification->id;
+            if ((bool)$notification->mark_read === (bool)$markRead) {
+                $alreadyStatus[] = $notification;
             } else {
                 $notification->mark_read = $markRead;
                 $notification->save();
-                $updated[] = $notification->id;
+                $updated[] = $notification;
             }
         }
 
-        $messageParts = [];
-        if (!empty($updated)) {
-            $messageParts[] = 'Notification(s) marked as ' . ($markRead ? 'read' : 'unread') . ' successfully: ' ;
+        $message = '';
+        $data = [];
+
+        if (count($updated) === 1) {
+            $data = $updated[0];
+            $message = 'Notification(s) marked as ' . ($markRead ? 'read' : 'unread') . '.';
+        } elseif (count($alreadyStatus) === 1 && empty($updated)) {
+            $data = $alreadyStatus[0];
+            $message = 'Notification(s) already ' . ($markRead ? 'read' : 'unread') . '.';
+        } else {
+            $data['updated'] = $updated;
+            $data['already'] = $alreadyStatus;
+            $message = 'Multiple notifications processed.';
         }
 
-        if (!empty($alreadyStatus)) {
-            $messageParts[] = 'Notification(s) already ' . ($markRead ? 'read' : 'unread');
-        }
-
-        $finalMessage = implode(' ', $messageParts);
-
-        return $this->sendOK(['updated' => $updated, 'already' => $alreadyStatus], $finalMessage, 200);
+        return $this->sendOK($data, $message, 200);
     }
-
 
 
     public function notificationdestroy(Request $request)

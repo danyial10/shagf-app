@@ -1327,8 +1327,6 @@ class CakeController extends ApiBaseController
 
     public function addNewProductPackage(Request $request)
     {
-        
-         // Log::Debug( $request);
         $messages = [
             // 'cake_attributes.required' => 'The Qty and Price Field is required.',
             'product_items.min' => 'The Qty and Price Field is required.',
@@ -1340,6 +1338,7 @@ class CakeController extends ApiBaseController
             'category_id.required' => 'The  Food Category Field is required.',
             'available_days.required' => 'Please select available Weekdays',
             'product_addons.required_if' => 'Please select product options',
+            'discount_percentage' => 'nullable|numeric|min:0|max:100',
             'sub_categories.required' => 'Please select atleast one Category',
 
         ];
@@ -1364,6 +1363,7 @@ class CakeController extends ApiBaseController
             'available_days' => 'required',
 
             "product_addons" => "required_if:type,==,Single",
+            'discount_percentage' => 'nullable|numeric|min:0|max:100',
 
         ], $messages);
 
@@ -1526,8 +1526,15 @@ class CakeController extends ApiBaseController
                     foreach ($request->product_addons as $addon) {
                         if (isset($addon['id'])) {
                             $productAddon = new ProductAddon;
+                              $productAddon->discount_percentage = $addon['discount_percentage'] ?? 0; 
+                              $productAddon->price = $addon['price'] ?? 0; 
+                        if ($productAddon->discount_percentage > 0) {
+                            $discountAmount = ($productAddon->price * $productAddon->discount_percentage) / 100;
+                            $productAddon->discounted_price = $productAddon->price + $discountAmount;
+                        } else {
+                            $productAddon->discounted_price = $productAddon->price;
+                        }
                             $productAddon->common_addon_id = $addon['id'];
-                            $productAddon->price = $addon['price'];
                             $productAddon->code = $addon['code'];
                             $productAddon->mrp = $addon['mrp'];
                             $productAddon->points = $addon['points'];
@@ -1600,6 +1607,7 @@ class CakeController extends ApiBaseController
         'validity_days' => 'required',
         'buddies' => 'required',
         'product_addons' => 'required_if:type,==,Single',
+        'discount_percentage' => 'nullable|numeric|min:0|max:100',
     ], $messages);
 
     if ($validator->fails()) {
@@ -1732,7 +1740,14 @@ class CakeController extends ApiBaseController
                 }
 
                 $productAddon->common_addon_id = $addon['addon_details']['id'] ?? $productAddon->common_addon_id;
-                $productAddon->price = $addon['price'];
+                 $productAddon->discount_percentage = $addon['discount_percentage'] ?? 0; 
+                 $productAddon->price = $addon['price'] ?? 0; 
+                        if ($productAddon->discount_percentage > 0) {
+                            $discountAmount = ($productAddon->price * $productAddon->discount_percentage) / 100;
+                            $productAddon->discounted_price = $productAddon->price + $discountAmount;
+                        } else {
+                            $productAddon->discounted_price = $productAddon->price;
+                        }
                 $productAddon->code = $addon['code'];
                 $productAddon->mrp = $addon['mrp'];
                 $productAddon->points = $addon['points'];
