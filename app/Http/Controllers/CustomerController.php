@@ -1246,6 +1246,10 @@ public function freezeAccountSessionWise(Request $request)
     $usedFreezeDays = $order->freeze_used_days ?? 0; // Track used freeze days
     $remainingFreezeDays = $totalFreezeDays - $usedFreezeDays; // Calculate remaining freeze days
 
+    log::info("totalFreezeDays",[$totalFreezeDays]);
+    log::info("usedFreezeDays",[$usedFreezeDays]);
+    log::info("remainingFreezeDays",[$remainingFreezeDays]);
+
     if ($request->action === 'freeze') {
         // Check if there are remaining freeze days
         if ($remainingFreezeDays <= 0) {
@@ -1310,12 +1314,12 @@ public function freezeAccountSessionWise(Request $request)
     } elseif ($request->action === 'unfreeze') {
     // Check if order is currently frozen
     if (!$order->freeze_end_date || Carbon::parse($order->freeze_end_date)->lt($today)) {
-        // $notFrozenMessage = $this->getTranslations('page46', 'notFrozen', $lang);
-        // $notFrozenMessage = str_replace('{order_id}', $order->id, $notFrozenMessage);
+        $notFrozenMessage = $this->getTranslations('page46', 'notFrozenAlreadyReached', $lang);
+        $notFrozenMessage = str_replace('{order_id}', $order->id, $notFrozenMessage);
         return $this->sendNotOk([
             'order_id' => $order->id,
             'status' => 'notok',
-            'message' => "notFrozenMessage",
+            'message' => $notFrozenMessage,
         ], 400);
     }
 
@@ -1349,17 +1353,17 @@ public function freezeAccountSessionWise(Request $request)
     ]);
 
     // Get dynamic success message for unfreeze
-    // $unfreezeSuccMessage = $this->getTranslations('page46', 'UnfreezeSucc', $lang);
-    // $unfreezeSuccMessage = str_replace(
-    //     ['{order_id}', '{expiry_date}', '{days_used}', '{remaining_freeze_days}', '{freeze_cycles}'],
-    //     [$order->id, $data['newExpiryDate'], $daysUsed, $data['remainingFreezeDays'], $data['freezeCyclesUsed']],
-    //     $unfreezeSuccMessage
-    // );
+    $unfreezeSuccMessage = $this->getTranslations('page46', 'UnfreezeSucc', $lang);
+    $unfreezeSuccMessage = str_replace(
+        ['{order_id}', '{expiry_date}', '{days_used}', '{remaining_freeze_days}', '{freeze_cycles}'],
+        [$order->id, $data['newExpiryDate'], $daysUsed, $data['remainingFreezeDays'], $data['freezeCyclesUsed']],
+        $unfreezeSuccMessage
+    );
 
     return $this->sendOk([
         'order_id' => $order->id,
         'status' => 'ok',
-        'message' => "unfreezeSuccMessage",
+        'message' => $unfreezeSuccMessage,
         'data' => $data
     ], "unfreezeSuccMessage", 200);
 }
