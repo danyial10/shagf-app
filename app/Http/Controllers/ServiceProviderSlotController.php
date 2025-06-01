@@ -611,6 +611,17 @@ class ServiceProviderSlotController extends ApiBaseController
         if (in_array($data_old->status, ['completed', 'confirmed','enroute','arrived','cancelled','rejected'])) {
             return $this->sendError('This session cannot be rescheduled.');
         }
+
+        // Check if package has expired
+        if ($data_old->order && $data_old->order->expiry_date) {
+         $currentTime = Carbon::now();
+         $expiryDate = Carbon::parse($data_old->order->expiry_date);
+    
+          if ($currentTime > $expiryDate) {
+              $expirePackageReschedule = $this->getTranslations($page_id = 'page43', $label = 'expirePkgReschedule', $lang);
+            return  $this->sendNotOk($expirePackageReschedule, '204');
+         }
+        }
         
         $data_new = ServiceProviderSlot::where('id', $request->time)->first();
         Log::info('reschedule data old', [$data_old]);
