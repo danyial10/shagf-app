@@ -1249,23 +1249,23 @@ public function freezeAccountSessionWise(Request $request)
     if ($request->action === 'freeze') {
         // Check if there are remaining freeze days
         if ($remainingFreezeDays <= 0) {
-            // $noFreezeDaysMessage = $this->getTranslations('page46', 'noFreezeDays', $lang);
-            // $noFreezeDaysMessage = str_replace('{order_id}', $order->id, $noFreezeDaysMessage);
+            $noFreezeDaysMessage = $this->getTranslations('page46', 'noFreezeSession', $lang);
+            $noFreezeDaysMessage = str_replace('{order_id}', $order->id, $noFreezeDaysMessage);
             return $this->sendNotOk([
                 'order_id' => $order->id,
                 'status' => 'notok',
-                'message' => "cannot freeze session freeze session times ",
+                'message' => $noFreezeDaysMessage,
             ], 400);
         }
 
         // Check if order is already frozen
         if ($order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
-            // $alreadyFrozenMessage = $this->getTranslations('page46', 'alreadyFrozen', $lang);
-            // $alreadyFrozenMessage = str_replace('{order_id}', $order->id, $alreadyFrozenMessage);
+            $alreadyFrozenMessage = $this->getTranslations('page46', 'alreadyFrozen', $lang);
+            $alreadyFrozenMessage = str_replace('{order_id}', $order->id, $alreadyFrozenMessage);
             return $this->sendNotOk([
                 'order_id' => $order->id,
                 'status' => 'notok',
-                'message' => "already freeze",
+                'message' => $alreadyFrozenMessage,
             ], 400);
         }
 
@@ -1276,14 +1276,6 @@ public function freezeAccountSessionWise(Request $request)
             $order->freeze_end_date = $today;
             $order->save();
         }
-
-        // Log freeze action
-        Log::info("Freezing order", [
-            'order_id' => $order->id,
-            'user_id' => $user->id,
-            'freeze_days' => $remainingFreezeDays
-        ]); 
-
         // Update expiry date and freeze end date
         $newExpiryDate = Carbon::parse($order->expiry_date)->addDays($remainingFreezeDays);
         $freezeEndDate = $today->copy()->addDays($remainingFreezeDays);
