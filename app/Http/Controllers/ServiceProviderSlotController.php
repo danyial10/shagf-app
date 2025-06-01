@@ -616,6 +616,12 @@ class ServiceProviderSlotController extends ApiBaseController
         Log::info('reschedule data old', [$data_old]);
         Log::info('reschedule data new', [$data_new]);
 
+        // Check if the session has already been rescheduled
+        if ($data_old->reschedule_count >= 1) {
+          $reschedule = $this->getTranslations($page_id = 'page43', $label = 'onceReschedule', $lang);
+          return  $this->sendNotOk($reschedule, '204');
+        }
+
         
 
         // Calculate the combined reschedule count
@@ -667,7 +673,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $data_new->order_id = $data_old->order_id;
         $data_new->address_id = $data_old->address_id;
         $data_new->user_id = $data_old->user_id;
-        // $data_new->reschedule_count = $data_old->reschedule_count + 1;
+        $data_new->reschedule_count = $data_old->reschedule_count + 1;
         
         if($data_new->save()) {
             //Log::info('reschedule data saved', [$data]);
