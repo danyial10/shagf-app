@@ -552,7 +552,7 @@ class OrderController extends ApiBaseController
             $customer_care_email = "customercare@shagfapp.com";
             
             $message = ($data['customer']['userprofile']['language'] == 'ar') ?
-                "مرحبًا $customer_name، شكرًا لشرائك مجموعة $package_name. رقم الفاتورة الخاصة بك هو $invoice_no ($invoice_url_short). لأي مساعدة يرجى الاتصال بنا على $customer_care_email." :
+                "مرحبًا $customer_name. شكرًا لشرائك مجموعة $package_name. رقم الفاتورة الخاصة بك هو $invoice_no ($invoice_url_short). لأي مساعدة يرجى الاتصال بنا على $customer_care_email." :
                 "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no. For any assistance please contact us at $customer_care_email.";
             
             // Prepare notification data
