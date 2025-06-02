@@ -2802,19 +2802,21 @@ class CommonController extends ApiBaseController
         }
 
          if ($data['push'] === 'active') {
+
+
             try {
                 // Firebase setup
                 $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
                 $messaging = $firebase->createMessaging();
                 $notification = Notification::create($data['subject'], $data['message']);
 
+              
                 // Fetch device tokens from the database based on user ID and provided tokens
                 $deviceTokens = DB::table('device_tokens')
                     ->where('user_id', $data['customer']['id'])
                     ->whereIn('token', $data['customer_tokens'])
                     ->pluck('device', 'token')
                     ->toArray(); // Convert to an array for better processing
-
                 // Separate Android and iOS tokens
                 $androidTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'android'));
                 $iosTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'ios'));
@@ -2827,7 +2829,7 @@ class CommonController extends ApiBaseController
                         Log::info("Sending notification to $platform", ['token' => $token]);
                         try {
                             $message = CloudMessage::withTarget('token', $token)->withNotification($notification);
-
+                           
                             $messaging->send($message);
                         } catch (\Exception $e) {
                             Log::error("Failed to send $platform notification", [
@@ -2857,16 +2859,13 @@ class CommonController extends ApiBaseController
             }
         }
 
-        DB::table('notification_message')->insert([
+          DB::table('notification_message')->insert([
                 'user_id' => $data['customer']['id'],
                 'title' => $params['subject'],
                 'message' => $params['message'],
                 'mark_read' => false,
                 'type'=>"promotion",
             ]);
-
-
-        
         return "Push notifications were not enabled for this message";
     }
 
