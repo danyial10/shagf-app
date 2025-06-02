@@ -611,10 +611,27 @@ class ServiceProviderSlotController extends ApiBaseController
         if (in_array($data_old->status, ['completed', 'confirmed','enroute','arrived','cancelled','rejected'])) {
             return $this->sendError('This session cannot be rescheduled.');
         }
+
+        // Check if package has expired
+        if ($data_old->order && $data_old->order->expiry_date) {
+         $currentTime = Carbon::now();
+         $expiryDate = Carbon::parse($data_old->order->expiry_date);
+    
+          if ($currentTime > $expiryDate) {
+              $expirePackageReschedule = $this->getTranslations($page_id = 'page43', $label = 'expirePkgReschedule', $lang);
+            return  $this->sendNotOk($expirePackageReschedule, '204');
+         }
+        }
         
         $data_new = ServiceProviderSlot::where('id', $request->time)->first();
         Log::info('reschedule data old', [$data_old]);
         Log::info('reschedule data new', [$data_new]);
+
+        // Check if the session has already been rescheduled
+        if ($data_old->reschedule_count >= 1) {
+          $reschedule = $this->getTranslations($page_id = 'page43', $label = 'onceReschedule', $lang);
+          return  $this->sendNotOk($reschedule, '204');
+        }
 
         
 
@@ -667,7 +684,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $data_new->order_id = $data_old->order_id;
         $data_new->address_id = $data_old->address_id;
         $data_new->user_id = $data_old->user_id;
-        // $data_new->reschedule_count = $data_old->reschedule_count + 1;
+        $data_new->reschedule_count = $data_old->reschedule_count + 1;
         
         if($data_new->save()) {
             //Log::info('reschedule data saved', [$data]);
