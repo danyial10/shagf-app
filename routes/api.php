@@ -93,6 +93,7 @@ Route::prefix('customer')->group(function() {
         Route::get('remove-product/{id}', 'CartController@removeProduct');
         Route::post('add-notes', 'CartController@addNotes');
         Route::post('apply-promocode', 'PromoCodeController@applyPromocode');
+        Route::post('apply-promocodecustom', 'PromoCodeController@applyPromocodecustom');
         Route::get('remove-promocode', 'PromoCodeController@removePromocode');
 
          ///pos
