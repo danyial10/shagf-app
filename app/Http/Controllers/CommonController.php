@@ -2404,6 +2404,7 @@ class CommonController extends ApiBaseController
         $notifcation->title = $params['subject'];
         $notifcation->message = $params['message'];
         $notifcation->mark_read = false;
+        $notifcation->type = "booking";
         
         $notifcation->save();
 
