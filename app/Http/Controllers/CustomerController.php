@@ -867,6 +867,7 @@ class CustomerController extends ApiBaseController
 
         {
             $notifications = Notificationmessages::where('user_id', $user->id)
+                        ->whereDate('created_at', Carbon::today())
                         ->where('type', $type)
                         ->orderBy('id', 'DESC')
                         ->paginate(10);
@@ -874,6 +875,7 @@ class CustomerController extends ApiBaseController
         else
         {
             $notifications = Notificationmessages::where('user_id', $user->id)
+                        ->whereDate('created_at', Carbon::today())
                         ->orderBy('id', 'DESC')
                         ->paginate(10);
         }
