@@ -353,20 +353,23 @@ class OrderStoreController extends ApiBaseController
                         ->pluck('cake_id')
                         ->toArray();
 
-                if (!empty($promoProductIds)) {
-                    // Get all product IDs from the cart
-                    
+                if(empty($cartGroup->type))
+                {
+                    if (!empty($promoProductIds)) {
 
-                    // Check if any product in the cart matches the promo code's associated products
-                    $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
+                        // Get all product IDs from the cart
+                        // Check if any product in the cart matches the promo code's associated products
+                        $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
 
-                    if (empty($matchedProductIds)) {
-                        return $this->sendNotOk('Your Promo code is invalid', '307');
+                        if (empty($matchedProductIds)) {
+                            return $this->sendNotOk('Your Promo code is invalid', '307');
+                        }
                     }
                 }
 
                 // Calculate discount
                 $discountValue = (new CartController)->getPromocodeDiscount($promo_code_id, $cartTotal, $cartProductIds);
+                
                 $discount_value = $discountValue['discount_value'];
 
                 if ($discount_value > 0) {

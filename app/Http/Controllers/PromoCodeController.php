@@ -1371,60 +1371,30 @@ class PromoCodeController extends ApiBaseController
                 return $this->sendNotOk('Promo code can only be applied to Custom Products', '304');
             }
 
-             // Date validation
-        $today = Carbon::now()->toDateString();
-        if ($promocode->valid_from > $today) {
-            return $this->sendNotOk('Invalid promo code', '304');
-        }
-        if ($today > $promocode->valid_to) {
-            return $this->sendNotOk('Promo code expired', '305');
-        }
-
-        // Usage count check
-        $used_count = Order::where('user_id', $user->id)
-            ->where('discount_code', $promocode->code)
-            ->whereNotIn('order_status_id', [0, 6])
-            ->count();
-
-        if ($used_count >= $promocode->no_of_times) {
-            return $this->sendNotOk('Promo code has already been used', '306');
-        }
-
-             return $this->sendOk([], 'Promo code applied successfully', '200');
-
         }
 
 
 
         // Multiple product validation
-        if (!$promocode->product_id) {
+         if (!$promocode->product_id) {
             $promoProductIds = Cakepromocodeproduct::where('promo_code_id', $promocode->id)->pluck('cake_id')->toArray();
 
             if ($promoProductIds) {
-                $noMatch = empty(array_intersect($cartProductIds, $promoProductIds));
-
-                if ($noMatch) {
-
-                    $invalidPromoCodeMessage = $this->getTranslations('page43', 'bsuccess14', $lang);
-                    
-                    return $this->sendNotOk($invalidPromoCodeMessage, '304');
-                }
-
-                $allMatched = empty(array_diff($cartProductIds, $promoProductIds));
-
-                if ($allMatched) {
+               
                     $cartGroup = CartGroup::where('user_id', $user->id)->first();
                     if ($cartGroup) {
+
                         $cartGroup->promo_code_id = $promocode->id;
                         $cartGroup->cake_id = reset($cartProductIds);
+                        $cartGroup->type = "custom";
                         $cartGroup->save();
                     }
-                } else {
+                    else {
+                    
                     $couponcodeMessage = $this->getTranslations('page43', 'notValid', $lang);
                     return $this->sendNotOk($couponcodeMessage, '304');
                 }
             } else {
-
                 return $this->sendNotOk('Invalid promo code', '304');
             }
         }
@@ -1450,7 +1420,7 @@ class PromoCodeController extends ApiBaseController
 
         return $this->sendOk([], 'Promo code applied successfully', '200');
     }
-
+    
     public function removePromocode()
     {
         $user = JWTAuth::parseToken()->toUser();
