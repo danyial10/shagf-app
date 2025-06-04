@@ -2844,6 +2844,14 @@ class CommonController extends ApiBaseController
                 $sendNotification($androidTokens, 'Android');
                 $sendNotification($iosTokens, 'iOS');
 
+                DB::table('notification_message')->insert([
+                'user_id' => $data['customer']['id'],
+                'title' => $params['subject'],
+                'message' => $params['message'],
+                'mark_read' => false,
+                'type'=>"promotion",
+            ]);
+
                 // Log if no tokens were found for a platform
                 if (empty($iosTokens)) {
                     Log::warning('No iOS tokens found for the user.');
@@ -2859,13 +2867,7 @@ class CommonController extends ApiBaseController
             }
         }
 
-          DB::table('notification_message')->insert([
-                'user_id' => $data['customer']['id'],
-                'title' => $params['subject'],
-                'message' => $params['message'],
-                'mark_read' => false,
-                'type'=>"promotion",
-            ]);
+          
         return "Push notifications were not enabled for this message";
     }
 
