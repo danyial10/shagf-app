@@ -7,6 +7,7 @@ use App\Http\Requests\ImageUploadRequest;
 use File;
 
 use App\Order;
+use App\Notificationmessages;
 use App\Sms_log;
 use App\Sendsms_log;
 use App\Packages_image;
@@ -2294,7 +2295,7 @@ class CommonController extends ApiBaseController
         }
     }
     
-    public function SendNotification1($data) {
+    public function SendNotification($data) {
         Log::info('data', [$data]);
 
 
@@ -2403,13 +2404,14 @@ class CommonController extends ApiBaseController
         $notifcation->title = $params['subject'];
         $notifcation->message = $params['message'];
         $notifcation->mark_read = false;
-        dd($notification);
+        $notifcation->type = "booking";
+        
         $notifcation->save();
 
 
     }
 
-    public function SendNotification($data) 
+    public function SendNotification1($data) 
     {
        
         $smsProvider = $data['customer']['countrycode']['sms_provider'];
@@ -2505,6 +2507,8 @@ class CommonController extends ApiBaseController
                 $sendNotification($androidTokens, 'Android');
                 $sendNotification($iosTokens, 'iOS');
 
+               
+
                 // Log if no tokens were found for a platform
                 if (empty($iosTokens)) {
                     Log::warning('No iOS tokens found for the user.');
@@ -2521,13 +2525,7 @@ class CommonController extends ApiBaseController
         }
 
        
-        DB::table('notification_message')->insert([
-                'user_id' => $data['customer']['id'],
-                'title' => $params['subject'],
-                'message' => $params['message'],
-                'mark_read' => false,
-                'type'=>"booking",
-            ]);
+       
 
 
         
@@ -2844,6 +2842,14 @@ class CommonController extends ApiBaseController
                 $sendNotification($androidTokens, 'Android');
                 $sendNotification($iosTokens, 'iOS');
 
+                DB::table('notification_message')->insert([
+                'user_id' => $data['customer']['id'],
+                'title' => $params['subject'],
+                'message' => $params['message'],
+                'mark_read' => false,
+                'type'=>"promotion",
+            ]);
+
                 // Log if no tokens were found for a platform
                 if (empty($iosTokens)) {
                     Log::warning('No iOS tokens found for the user.');
@@ -2859,13 +2865,7 @@ class CommonController extends ApiBaseController
             }
         }
 
-          DB::table('notification_message')->insert([
-                'user_id' => $data['customer']['id'],
-                'title' => $params['subject'],
-                'message' => $params['message'],
-                'mark_read' => false,
-                'type'=>"promotion",
-            ]);
+          
         return "Push notifications were not enabled for this message";
     }
 
