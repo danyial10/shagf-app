@@ -9,6 +9,7 @@ use App\Otp_log;
 use App\SettingsModule;
 use App\SettingsSmsProvider;
 use App\ServiceProviderProfile;
+use App\ServiceProviderGoal;
 use App\User_profile;
 use App\UserType;
 use App\Userpermission;
@@ -4280,6 +4281,7 @@ public function userArea($user_id){
         $user->countrycode()->associate($country_codes_details);
         $user->save();
         $profile= new ServiceProviderProfile;
+        $profile->service_provider_id = $user->id;
         $profile->name=$request->name;
         $profile->email=$request->email;
         $profile->gender=$request->gender;
@@ -4291,6 +4293,7 @@ public function userArea($user_id){
         $profile->certificate = $request->certificate;
         $profile->address_copy = $request->address_copy;
         $profile->working_hour = $request->working_hour;
+        $profile->country_code_id = $request->country_code_id;
         $profile->save();
 
         $goals = $request->goals;
@@ -4299,12 +4302,12 @@ public function userArea($user_id){
             {
                 $userGoal = new ServiceProviderGoal();
                 $userGoal->goal_id = $goal;
-                $userGoal->user_id = $user->id;
+                $userGoal->service_provider_id = $user->id;
                 $userGoal->save();
             }
         }
 
-        return  $this->sendOk($[],'Trainer Add Successfully','304');
+        return  $this->sendOk([],'Trainer Add Successfully','304');
       
     }
 
