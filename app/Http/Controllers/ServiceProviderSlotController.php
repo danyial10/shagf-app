@@ -4416,12 +4416,13 @@ class ServiceProviderSlotController extends ApiBaseController
                 
            //  }
 
+            $message_en = '';
+            $message_ar = '';
+
             if ($current_trainer_id == $request->trainer_id) {
                 // Set subject for the email
                 $sendData['subject'] = "Shagf - Rescheduled";
 
-                // Check if customer language is Arabic or English
-                if ($data['customer']['userprofile']['language'] == 'ar') {
                    
                     // Set Arabic package name
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
@@ -4429,7 +4430,7 @@ class ServiceProviderSlotController extends ApiBaseController
                     $purchase_date = $data['order']['date_of_purchase'];
                     
                     // Fetch the Arabic message dynamically
-                    $message = getTranslation(
+                    $message_ar = getTranslation(
                         'admin_rescheduled_session',  // Translation key for Arabic message
                         'ar',  // Arabic language
                         [
@@ -4447,7 +4448,7 @@ class ServiceProviderSlotController extends ApiBaseController
                         ]
                     );
 
-                    $message = str_replace(
+                    $message_ar = str_replace(
                         [
                             "{customer_name}", 
                             "{customer_dob}",  // Placeholder for customer_dob
@@ -4473,19 +4474,14 @@ class ServiceProviderSlotController extends ApiBaseController
                             $purchase_date,
                             $customer_care_phone
                         ],
-                        $message
+                        $message_ar
                     );
-                  
-                     
+                   
 
-                } else {
-                   
-                    // Set English package name
-                   
                     $package_name = $data['order']['orderitems'][0]['product']['title'];
                     $expiry_date = $data['order']['expiry_date'];
                     $purchase_date = $data['order']['date_of_purchase'];
-                    $message = getTranslation(
+                    $message_en = getTranslation(
                         'admin_rescheduled_session',  // Translation key for English message
                         'en',  // English language
                         [
@@ -4502,7 +4498,7 @@ class ServiceProviderSlotController extends ApiBaseController
                         ]
                     );
 
-                     $message = str_replace(
+                     $message_en = str_replace(
                         [
                             "{customer_name}", 
                             "{customer_dob}",  // Placeholder for customer_dob
@@ -4529,26 +4525,40 @@ class ServiceProviderSlotController extends ApiBaseController
                             $purchase_date,
                             $customer_care_phone,
                         ],
-                        $message
+                        $message_en
                     );
 
 
+                   $message = ($data['customer']['userprofile']['language'] == 'ar') ? $message_ar : $message_en; 
+
+                $customerProfile = $data['customer']['userprofile'];
+
+                $sendData['sms'] = $customerProfile['sms_notify']; 
+                $sendData['email'] = $customerProfile['email_notify']; 
+                $sendData['push'] = true; 
+                $sendData['customer'] = $data['customer'];
+                $sendData['message'] = $message;
+                $sendData['message_en'] = $message_en;
+                $sendData['message_ar'] = $message_ar;
+                // dd($sendData);
+                // $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+                if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                    $data['notifications'] = (new CommonController())->SendNotification($sendData);
                 }
+
+               
             } else {
                 // Set subject for the email
                 $sendData['subject'] = "Shagf - Trainer and schedule updated";
 
-                // Check if customer language is Arabic or English
-                if ($data['customer']['userprofile']['language'] == 'ar') {
-
-                    
                     // Set Arabic package name (new date-time)
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
                      $expiry_date = $data['order']['expiry_date'];
                     $purchase_date = $data['order']['date_of_purchase'];
                    
                     // Fetch the Arabic message dynamically
-                    $message = getTranslation(
+                    $message_ar = getTranslation(
                         'trainer_assigned',  // Translation key for Arabic message
                         'ar',  // Arabic language
                         [
@@ -4565,7 +4575,7 @@ class ServiceProviderSlotController extends ApiBaseController
                         ]
                     );
 
-                    $message = str_replace(
+                    $message_ar = str_replace(
                         [
                             "{customer_name}", 
                             "{customer_dob}",  // Placeholder for customer_dob
@@ -4594,17 +4604,15 @@ class ServiceProviderSlotController extends ApiBaseController
                             $purchase_date,
                             $customer_care_phone,
                         ],
-                        $message
+                        $message_ar
                     );
                     
-                    
-                } else {
-                     $package_name = $data['order']['orderitems'][0]['product']['title'];
-                      $expiry_date = $data['order']['expiry_date'];
+                    $package_name = $data['order']['orderitems'][0]['product']['title'];
+                    $expiry_date = $data['order']['expiry_date'];
                     $purchase_date = $data['order']['date_of_purchase'];
                       
                     // Fetch the English message dynamically
-                    $message = getTranslation(
+                    $message_en = getTranslation(
                         'trainer_assigned',  // Translation key for English message
                         'en',  // English language
                         [
@@ -4618,7 +4626,7 @@ class ServiceProviderSlotController extends ApiBaseController
                         ]
                     );
 
-                    $message = str_replace(
+                    $message_en = str_replace(
                         [
                             "{customer_name}", 
                             "{customer_dob}",  // Placeholder for customer_dob
@@ -4647,16 +4655,11 @@ class ServiceProviderSlotController extends ApiBaseController
                             $purchase_date,
                             $customer_care_phone,
                         ],
-                        $message
+                        $message_en
                     );
                     
-                }
-            }
-           
-            if(isset($message)) {
-                // $sendData['sms'] = true;
-                // $sendData['email'] = true;
-                // $sendData['push'] = true;
+
+                $message = ($data['customer']['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
 
                 $customerProfile = $data['customer']['userprofile'];
 
@@ -4665,12 +4668,22 @@ class ServiceProviderSlotController extends ApiBaseController
                 $sendData['push'] = true; 
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
+                $sendData['message_en'] = $message_en;
+                $sendData['message_ar'] = $message_ar;
                 // dd($sendData);
                 // $data['notifications'] = (new CommonController())->SendNotification($sendData);
 
                 if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
                     $data['notifications'] = (new CommonController())->SendNotification($sendData);
                 }
+            }
+           
+            if(isset($message)) {
+                // $sendData['sms'] = true;
+                // $sendData['email'] = true;
+                // $sendData['push'] = true;
+
+                
                 
                 $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
                 $sendDataTrainer['sms'] = true;
