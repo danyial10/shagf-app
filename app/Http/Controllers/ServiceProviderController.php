@@ -17,6 +17,7 @@ use Hash;
 use Excel;
 use JWTAuthException;
 use App\User;
+use App\User_profile;
 use App\UserType;
 use App\Userpermission;
 use App\Country_code;
@@ -1319,6 +1320,200 @@ class ServiceProviderController extends ApiBaseController
 		
     }
     
+
+    public function trainerRegister(Request $request)
+    {
+        Log::info('register request', [$request->all()]);
+       
+        $validator = Validator::make($request->all(), [
+                'name'   => 'required|max:255|string',
+                'mobileno' => 'required',
+                'email'  => 'required|email',
+             ]);
+             
+        $lang = $request->language ?? 'en';
+     
+        if($validator->fails())
+        {
+            $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);     
+            return  $this->sendError($error1, $validator->messages());
+    
+        }
+        
+        $country_code=$request->country_code_id;
+        $country_codes_details=Country_code::find($country_code);
+        if(!$country_codes_details){
+            return  $this->sendNotOk('Invalid Country code','302');
+        }
+        
+        $firstNumber = substr($request->mobileno, 0, 1);
+        if($firstNumber== "0"){
+            $mobileno =  ltrim($request->mobileno, $request->mobileno[0]); 
+        }else{
+            
+            $mobileno=$request->mobileno;
+        }
+        
+
+        $existingUser = User::where('mobileno', $request->mobileno)->first();
+
+        if ($existingUser) {
+            if ($existingUser->status === 'active') {
+                return $this->sendNotOk('The Customer has already exists.', '304');
+            }
+            else if ($existingUser->status === 'deleted') {
+                return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '304');
+            } 
+             else if ($existingUser->status === 'unverified') {
+                $error8 = $this->getTranslations($page_id = 'page3', $label = 'error8', $lang);
+                return  $this->sendNotOk($error8, '200');
+                // return $this->sendNotOk('Your account has alreday exits. Please Login', '304');
+            } 
+            else
+            {
+                return $this->sendNotOk('The Customer has already exists. Please Contact cutsomer care', '304');
+            }
+        }
+        
+        $user= new User;
+        $user->mobileno=$mobileno;
+        $user->email=$request->email;
+        $user->type=7;
+        $user->status='unverified';
+        $user->registration_step = 1;
+        $user->countrycode()->associate($country_codes_details);
+        $user->save();
+        $profile= new ServiceProviderProfile;
+        $profile->service_provider_id = $user->id;
+        $profile->name=$request->name;
+        $profile->email=$request->email;
+        $profile->gender=$request->gender;
+        $profile->dob=$request->dob;
+        $profile->address=$request->address;
+        $profile->work_type = $request->work_type;
+        $profile->working_hour = $request->working_hour;
+        $profile->country_code_id = $request->country_code_id;
+        $profile->save();
+
+
+        return $this->sendOk(['user_id' => $user->id], 'Registration Successfully', '200');
+
+      
+    }
+
+    public function trainerregisterStep1(Request $request)
+    {
+        $user = User::find($request->user_id); 
+        
+        if(!$user) {
+            return $this->sendNotOk('Invalid User','303');
+        }
+        
+        if($user->status == 'active'){
+            
+            return $this->sendNotOk('Already verified','303');
+        }
+        
+        if($user->registration_step > 2){
+            
+            return $this->sendNotOk('Already completed this step','303');
+        }
+        
+        $profile= ServiceProviderProfile::where('service_provider_id', $user->id)->first();
+
+        if ($request->hasFile('id_copy')) {
+            $file = $request->file('id_copy');
+            $fileName = time() . '_idcopy_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $destinationPath = public_path('images/trainer');
+            if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
+            $file->move($destinationPath, $fileName);
+            $profile->id_copy = "images/trainer/$fileName";
+        }
+
+        if ($request->hasFile('picture')) {
+            $file = $request->file('picture');
+            $fileName = time() . '_picture_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $destinationPath = public_path('images/trainer');
+            if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
+            $file->move($destinationPath, $fileName);
+            $profile->picture = "images/trainer/$fileName";
+        }
+
+        if ($request->hasFile('certificate')) {
+            $file = $request->file('certificate');
+            $fileName = time() . '_cert_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $destinationPath = public_path('images/trainer');
+            if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
+            $file->move($destinationPath, $fileName);
+            $profile->certificate = "images/trainer/$fileName";
+        }
+
+        if ($request->hasFile('address_copy')) {
+            $file = $request->file('address_copy');
+            $fileName = time() . '_address_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $destinationPath = public_path('images/trainer');
+            if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
+            $file->move($destinationPath, $fileName);
+            $profile->address_copy = "images/trainer/$fileName";
+        }
+        
+        $profile->save();
+        $user->status="verified";
+        $user->registration_step=2;
+        $user->save();
+        
+        return response()->json([
+                    'status' => 'ok',
+                    'statuscode'    => '402',
+                    'message' => '2nd Step',
+                    'data'    => $user,
+        ]);
+    }
+
+    public function trainerregisterStep2(Request $request)
+    {
+        $user = User::find($request->user_id); 
+        if(!$user) {
+            return $this->sendNotOk('Invalid User','303');
+        }
+        
+        if($user->status == 'active'){
+            
+            return $this->sendNotOk('Already verified','303');
+        }
+        
+        if($user->registration_step > 2){
+            
+            return $this->sendNotOk('Already completed this step','303');
+        }
+        
+        $profile= ServiceProviderProfile::where('service_provider_id', $user->id)->first();
+
+        $goals = $request->goals;
+        if (is_array($goals)) {
+            foreach ($goals as $goal) 
+            {
+                $userGoal = new ServiceProviderGoal();
+                $userGoal->goal_id = $goal;
+                $userGoal->service_provider_id = $user->id;
+                $userGoal->save();
+            }
+        }
+        
+        
+        $profile->save();
+        $user->status="active";
+        $user->registration_step=4;
+        $user->save();
+        
+        return response()->json([
+                    'status' => 'ok',
+                    'statuscode'    => '402',
+                    'message' => 'Profile Completed',
+                    'data'    => $user,
+        ]);
+    }
+
     public function updateExpoToken(Request $request) {
         Log::info('update expo token ', [$request->all()]);
         $validator = Validator::make($request->all(), [
@@ -1772,5 +1967,7 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
     }
+
+
     
 }

@@ -56,8 +56,6 @@ Route::prefix('customer')->group(function() {
 
     Route::post('/update-device-token', 'UserAccountController@updateDeviceToken');
 
-    Route::post('register-trainer', 'UserAccountController@trainerRegister');
-    
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
     Route::post('/verify-login', 'UserAccountController@verifylogin');
@@ -203,6 +201,9 @@ Route::prefix('service-provider')->group(function() {
     Route::post('get-started', 'ServiceProviderController@getStarted');
     Route::post('verify-otp', 'ServiceProviderController@verifyOtp');
     Route::post('login', 'ServiceProviderController@login');
+    Route::post('register-trainer', 'ServiceProviderController@trainerRegister');
+    Route::post('register-trainer-1', 'ServiceProviderController@trainerregisterStep1');
+    Route::post('register-trainer-2', 'ServiceProviderController@trainerregisterStep2');
     Route::get('languages', 'LanguagesTranslationController@spDownloadLanguages');
     Route::post('forgot-password', 'ServiceProviderController@forgotPassword');
     Route::post('update-password', 'ServiceProviderController@updatePassword');
