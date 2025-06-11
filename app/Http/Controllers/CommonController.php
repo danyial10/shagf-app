@@ -2525,8 +2525,8 @@ class CommonController extends ApiBaseController
             'user_id' => $data['customer']['id'],
             'title' => $params['subject'],
             'message' => $params['message'],
-            'message_en' => $data['message_en'],
-            'message_ar' => $data['message_ar'],
+            'message_en' => $data['message_en'] ?? '',
+            'message_ar' => $data['message_ar'] ?? '',
             'mark_read' => false,
             'type'=>"booking",
         ]);

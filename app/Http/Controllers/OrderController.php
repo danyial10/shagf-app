@@ -4980,6 +4980,10 @@ class OrderController extends ApiBaseController
             $package_name = $order->orderitems[0]->item_name;
             
             $sendData['subject'] = "Shagf - Trainer Assigned";
+
+              $message_ar = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+          
+                $message_en = "Hello $customer_name, We have assigned $trainer_name as a trainer for your package. For any further assistance, please contact us at $customer_care_email";
             if ($order->user->userprofile->language == 'ar') {
                 $message = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
             } else {
@@ -4991,7 +4995,9 @@ class OrderController extends ApiBaseController
                 $sendData['email'] = true;
                 $sendData['push'] = true;
                 $sendData['customer'] = $order->user;
-                $sendData['message'] = $message;
+                $sendData['message_en'] = $message_en;
+                $sendData['message_ar'] = $message_ar;
+                $sendData['message'] = ($order->user->userprofile->language == 'ar') ? $message_ar : $message_en;
                 $data['notifications'] = (new CommonController())->SendNotification($sendData);
 
                 $sendDataTrainer['mobile'] = $orderNew->serviceProvider->mobileno;
@@ -5062,11 +5068,13 @@ class OrderController extends ApiBaseController
                 $new_end_date = $request->expiry_date;
                 
                 $sendData['subject'] = "Shagf - Expiry Updated";
-                    if($order->user->userprofile->language == 'ar') {
-                        $message = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
-                    } else {
-                        $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
-                    }
+                  $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
+                   $message_ar = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                    // if($order->user->userprofile->language == 'ar') {
+                    //     $message = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                    // } else {
+                    //     $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
+                    // }
             
                 if(isset($message)) {
                     $sendData['sms'] = true;
@@ -5074,6 +5082,8 @@ class OrderController extends ApiBaseController
                     $sendData['push'] = true;
                     $sendData['customer'] = $order->user;
                     $sendData['message'] = $message;
+                    $sendData['message_en'] = $message;
+                    $sendData['message_ar'] = $message_ar;
                     $data['notifications'] = (new CommonController())->SendNotification($sendData);
                 }
                 
