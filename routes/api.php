@@ -204,6 +204,8 @@ Route::prefix('service-provider')->group(function() {
     Route::post('register-trainer', 'ServiceProviderController@trainerRegister');
     Route::post('register-trainer-1', 'ServiceProviderController@trainerregisterStep1');
     Route::post('register-trainer-2', 'ServiceProviderController@trainerregisterStep2');
+    Route::post('register-trainer-3', 'ServiceProviderController@trainerregisterStep3');
+    Route::post('register-trainer-resend', 'ServiceProviderController@trainerregisterResendOtp');
     Route::get('languages', 'LanguagesTranslationController@spDownloadLanguages');
     Route::post('forgot-password', 'ServiceProviderController@forgotPassword');
     Route::post('update-password', 'ServiceProviderController@updatePassword');

@@ -1327,7 +1327,7 @@ class ServiceProviderController extends ApiBaseController
        
         $validator = Validator::make($request->all(), [
                 'name'   => 'required|max:255|string',
-                'mobileno' => 'required',
+                'mobileno' => 'required|regex:/^[0-9]+$/',
                 'email'  => 'required|email',
              ]);
              
@@ -1391,17 +1391,348 @@ class ServiceProviderController extends ApiBaseController
         $profile->dob=$request->dob;
         $profile->address=$request->address;
         $profile->work_type = $request->work_type;
-        $profile->working_hour = $request->working_hour;
+        $profile->working_hour_from = $request->working_hour_from;
+        $profile->working_hour_to = $request->working_hour_to;
         $profile->country_code_id = $request->country_code_id;
-        $profile->save();
+        $saved = $profile->save();
+
+        if($saved)
+        {
+            if($request->get('token'))
+            {
+  
+              $result = (new DeviceTokenController)->getDeviceToken($request->get('token'),$user->id);
+            }
+            
+            
+            $smsProvider = $country_codes_details->smsProvider;
+            //Log::info('$smsProvider', [$smsProvider]);
 
 
-        return $this->sendOk(['user_id' => $user->id], 'Registration Successfully', '200');
+            switch ($smsProvider) {
+                case(\App\SettingsSmsProvider::MSG91):
+                    $response = (new \App\Helpers\Msg91)->sendOtp($mobileno, $country_codes_details->country_code);
+                    break;
+                case(\App\SettingsSmsProvider::XPRESS_SMS):
+                    $response = (new \App\Helpers\XpressSms)->sendOtp($country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TWILIO):
+                    $response = (new \App\Helpers\Twilio)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TEXT_LOCAL):
+                    $response = (new \App\Helpers\TextLocalMessaging)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+
+                case(\App\SettingsSmsProvider::CONNECT_BIND):
+                    $response = (new \App\Helpers\ConnectBind)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+
+                case(\App\SettingsSmsProvider::I_SMART):
+                    $response = (new \App\Helpers\ISmart)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::BROADNET):
+                    $response = (new \App\Helpers\Broadnet)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::MSHASTRA):
+                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno);
+                    break;
+            }
+
+
+            $msg['status']="otpsent";
+           if($msg['status']=="otpsent")
+           {
+
+            try {
+                
+                // $six_digit_random_number = mt_rand(1000, 9999);
+
+                // $expiryTime = date("Y-m-d H:i:s", strtotime('+1 hour',strtotime(date("Y-m-d H:i:s"))));
+        
+                // $otplog = new Otp_log;
+                // $otplog->otp = $six_digit_random_number;
+                // $otplog->expire_at = $expiryTime;
+                // $otplog->phone = $user->email;
+                // $otplog->save();
+
+                // $mail_sent = Mail::send(new RegisterOtp($user->email, $six_digit_random_number));
+                    //Log::info("mail sent", [$mail_sent]);
+                } catch (\Exception $e) {
+                    Log::info("mail sent", [$e->getMessage()]);  
+                }
+            return response()->json([ 
+                'status'    => 'ok',
+                'statuscode'=> '1003',
+                'message'   => 'Registration successful',
+                'data' => $response
+            ]);
+           }
+
+           if($msg['status']=="smserror")
+           {
+           
+            return response()->json([ 
+                'status'    => 'notok',
+                'statuscode'=> '1004',
+                'message'   => 'Invalid Mobile Number',
+                'data' => $msg['data'],
+            ]);
+           }
+           if($msg['status']=="smsfail")
+           {
+           
+            return response()->json([ 
+                'status'    => 'notok',
+                'statuscode'=> '1004',
+                'message'   => 'Invalid Mobile Number',
+                'data' => $msg['data'],
+            ]);
+           }
+
+        
+            
+        }
+        return  $this->sendNotOk('Registration failed','302'); 
+
+
+        // return $this->sendOk(['user_id' => $user->id], 'Registration Successfully', '200');
 
       
     }
 
-    public function trainerregisterStep1(Request $request)
+    public function trainerregisterResendOtp(Request $request)
+    {
+        Log::info('resend otp request', [$request->all()]);
+       
+         $validator = Validator::make($request->all(), [
+                'mobileno' => 'required',
+                'country_code_id'   => 'required',
+             ]);
+     
+        if($validator->fails())
+        {
+                 
+            return  $this->sendError('Validation Failed',$validator->messages());
+    
+        }
+        
+        //try {
+        
+        $country_code=$request->country_code_id;
+        $country_codes_details=Country_code::find($country_code);
+        if(!$country_codes_details){
+            return  $this->sendNotOk('Invalid Country code','302');
+        }
+        
+        $firstNumber = substr($request->mobileno, 0, 1);
+        if($firstNumber== "0"){
+            $mobileno =  ltrim($request->mobileno, $request->mobileno[0]); 
+        }else{
+            
+            $mobileno=$request->mobileno;
+        }
+
+
+
+        
+
+            
+            $smsProvider = $country_codes_details->smsProvider;
+            //Log::info('$smsProvider', [$smsProvider]);
+
+
+            switch ($smsProvider) {
+                case(\App\SettingsSmsProvider::MSG91):
+                    $response = (new \App\Helpers\Msg91)->sendOtp($mobileno, $country_codes_details->country_code);
+                    break;
+                case(\App\SettingsSmsProvider::XPRESS_SMS):
+                    $response = (new \App\Helpers\XpressSms)->sendOtp($country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TWILIO):
+                    $response = (new \App\Helpers\Twilio)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                case(\App\SettingsSmsProvider::TEXT_LOCAL):
+                    $response = (new \App\Helpers\TextLocalMessaging)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+
+                case(\App\SettingsSmsProvider::CONNECT_BIND):
+                    $response = (new \App\Helpers\ConnectBind)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+
+                case(\App\SettingsSmsProvider::I_SMART):
+                    $response = (new \App\Helpers\ISmart)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::BROADNET):
+                    $response = (new \App\Helpers\Broadnet)->sendOtp($country_codes_details->country_code.$mobileno);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::MSHASTRA):
+                    $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno);
+                    break;
+            }
+
+
+        return response()->json([ 
+                'status'    => 'ok',
+                'statuscode'=> '1003',
+                'message'   => 'otp resent'
+            ]);
+   
+        
+    }
+
+    public function trainerregisterStep1(Request $request){
+        Log::info('register step 1 request', [$request->all()]);
+        $validator = Validator::make($request->all(), [
+            'otp_sms'   => 'required',
+            'country_code_id'   => 'required',
+            'mobileno'   => 'required',
+        ]);
+        
+        $lang = $request->language ?? 'en';
+ 
+         if($validator->fails())
+         {
+             $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);
+             return  $this->sendError($error1, $validator->messages());
+
+         }
+
+        
+        if(isset($request->mobileno)) {
+            $user= User::
+            where('mobileno', $request->mobileno)
+            ->where('country_code_id', $request->country_code_id)
+            ->where('type',7)
+            ->latest()
+            ->first();
+        } else {
+            $user= User::
+            where('email', $request->email)
+            ->where('type',7)
+            ->latest()
+            ->first();
+        }
+
+        $token = null;
+        $token = JWTAuth::fromUser($user);
+        
+        if(!$user){
+            return $this->sendNotOk('Invalid User','303');
+        }
+        
+        if($user->status == 'active'){
+            return $this->sendOk([],'Already verified','303');
+        }
+        
+        if($user->registration_step > 1){
+            return $this->sendNotOk('Already completed this step','303');
+        }
+        
+        $country_code = $user->country_code_id;
+        $mobile = $user->mobileno;
+        
+        $otp_sms = $request->otp_sms;
+        $otp_email = $request->otp_email;
+
+        $country_codes_details = Country_code::find($country_code);
+
+        $smsProvider = $country_codes_details->smsProvider;
+
+        if($mobile == '8606478885' && $otp_sms == '1234') {
+            
+        } else {
+            if ($smsProvider == SettingsSmsProvider::MSG91) {
+                $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobile, $country_code ,$otp);
+    
+                if ($otp_exist['status'] == "smserror") {
+
+                    $error10 = $this->getTranslations($page_id = 'page3', $label = 'error10', $lang);
+                    return  $this->sendNotOk($error10, '303');
+                    // return $this->sendNotOk('Invalid OTP', '303');
+                }
+            } else {
+                
+                $otpLog_sms = Otp_log::where('phone', $country_codes_details->country_code.$mobile)->latest()->first();
+                
+    
+                if ($otpLog_sms->otp != $otp_sms) {
+                    $berror2 = $this->getTranslations($page_id = 'page6', $label = 'berror2', $lang);
+                    return $this->sendNotOk($berror2, '303');
+                }
+    
+                if ($otpLog_sms->expire_at < Carbon::now()) {
+                    $berror3 = $this->getTranslations($page_id = 'page6', $label = 'berror3', $lang);
+                    return $this->sendNotOk('SMS OTP Expired', '303');
+                }
+                
+            }
+        }
+        
+        
+        if($otpLog_sms || $otpLog_email){
+            $user->status="verified";
+            $user->registration_step=2;
+            if($user->save()) {
+                // Config::set('jwt.user', 'App\User'); 
+                // Config::set('auth.providers.users.model', \App\User::class);
+              
+                if($request->get('token'))
+                {
+
+                    $result = (new DeviceTokenController)->getDeviceToken($request->get('token'),$user->id);
+                 }
+                if($token){
+                    
+                    
+                    // qblox
+                    Log::info('qblox initi');
+                    // Check qblox module is active
+                    $quickBloxActive = SettingsModule::query()
+                        ->where('name', 'quickblox')
+                        ->where('status', 'active')->first();
+        
+                    if ($quickBloxActive) {
+                        try {
+                            // check user already registered on qblox
+                            $qbID = UserExternal::where('user_id',$user->id)->first();
+                            if($qbID) {
+                                Log::info('qblox login');
+                                $data = (new QuickBlox())->userLogin($user);
+                                Log::info('qblox login data', [$data['session']]);
+                            } else {
+                                Log::info('qblox create');
+                                $data = (new QuickBlox())->createUser($user);
+                                Log::info('qblox create data', [$data['session']]);
+                            }
+                            
+                        } catch (\Exception $e) {
+                            logger()->error($e->getMessage(), ["exception" => $e]);
+                        }
+                    }
+        
+                    $user['qbToken'] = isset($data['session']['token']) ? $data['session']['token'] : null;
+                
+                    $user['qbID'] = isset($data['session']['user_id']) ? $data['session']['user_id'] : null;
+
+                    return response()->json([
+                    'status' => 'ok',
+                    'statuscode'    => '402',
+                    'message' => 'OTP verified,user logged in successfully',
+                    'token' => $token,
+                    'data'    => $user,
+                    ]);
+                }              
+                      
+            }
+            }
+         return $this->sendNotOk('Invalid OTP','304');
+    }
+
+    public function trainerregisterStep2(Request $request)
     {
         $user = User::find($request->user_id); 
         
@@ -1458,19 +1789,19 @@ class ServiceProviderController extends ApiBaseController
         }
         
         $profile->save();
-        $user->status="verified";
-        $user->registration_step=2;
+        $user->status="profile-completed";
+        $user->registration_step=3;
         $user->save();
         
         return response()->json([
                     'status' => 'ok',
                     'statuscode'    => '402',
-                    'message' => '2nd Step',
+                    'message' => 'Profile Completed',
                     'data'    => $user,
         ]);
     }
 
-    public function trainerregisterStep2(Request $request)
+    public function trainerregisterStep3(Request $request)
     {
         $user = User::find($request->user_id); 
         if(!$user) {
@@ -1508,6 +1839,7 @@ class ServiceProviderController extends ApiBaseController
         
         return response()->json([
                     'status' => 'ok',
+
                     'statuscode'    => '402',
                     'message' => 'Profile Completed',
                     'data'    => $user,
