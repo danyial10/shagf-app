@@ -1713,7 +1713,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 // Fetch Arabic message dynamically
                 $message_en = getTranslation(
                     'cancel_session_message', // Translation key
-                    'ar', // Arabic language
+                    'en', // Arabic language
                     [
                         'customer_name' => $customer_name,
                         'trainer_name'  => $trainer_name,
@@ -2026,6 +2026,7 @@ class ServiceProviderSlotController extends ApiBaseController
     }
     
     public function confirmSession(Request $request) {
+        log::info("confirm new api");
         $validator = Validator::make($request->all(), [
             'slot_id' => 'required|integer'
         ]);
@@ -2107,11 +2108,13 @@ class ServiceProviderSlotController extends ApiBaseController
                         $message_ar
                     );
 
+
+
                     // for eng
 
                     $message_en = getTranslation(
                     'session_confirmation', // Translation key for Arabic
-                    'ar', // Arabic language
+                    'en', // Arabic language
                     [
                         'customer_name' => $customer_name,
                         'trainer_name'  => $trainer_name,
@@ -2146,6 +2149,9 @@ class ServiceProviderSlotController extends ApiBaseController
                         ],
                         $message_en
                     );
+
+                    log::info("rrrb",[$message_ar]);
+                    log::info("ennnnn",[$message_en]);
 
             if ($data['customer']['userprofile']['language'] == 'ar') {
                 // Fetch Arabic message dynamically
