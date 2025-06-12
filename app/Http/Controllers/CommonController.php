@@ -2295,7 +2295,7 @@ class CommonController extends ApiBaseController
         }
     }
     
-    public function SendNotification($data) {
+    public function SendNotification1($data) {
         Log::info('data', [$data]);
 
 
