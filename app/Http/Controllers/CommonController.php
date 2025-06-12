@@ -7,6 +7,7 @@ use App\Http\Requests\ImageUploadRequest;
 use File;
 
 use App\Order;
+use App\Notificationmessages;
 use App\Sms_log;
 use App\Sendsms_log;
 use App\Packages_image;
@@ -2294,7 +2295,7 @@ class CommonController extends ApiBaseController
         }
     }
     
-    public function SendNotification1($data) {
+    public function SendNotification($data) {
         Log::info('data', [$data]);
 
 
@@ -2403,12 +2404,12 @@ class CommonController extends ApiBaseController
         $notifcation->title = $params['subject'];
         $notifcation->message = $params['message'];
         $notifcation->mark_read = false;
-        dd($notification);
+        $notifcation->type = "booking";
+        
         $notifcation->save();
 
 
     }
-
    public function SendNotification($data) 
 {
    
@@ -2519,7 +2520,6 @@ class CommonController extends ApiBaseController
             return false;
         }
     }
-
    
     DB::table('notification_message')->insert([
             'user_id' => $data['customer']['id'],
