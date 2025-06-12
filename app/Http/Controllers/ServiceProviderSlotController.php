@@ -2382,68 +2382,6 @@ class ServiceProviderSlotController extends ApiBaseController
             //     $messageTrainer = "Hello $trainer_name, Client: $customer_name has Rejected the  session delivered by you on $date at $time. Please contact Customer Care for futher assistance.";
             // }
 
-             $messageTrainer_ar = getTranslation(
-                    'trainer_rejection_message', // Arabic translation key
-                    'ar', // Language
-                    [
-                        'trainer_name'  => $trainer_name,
-                        'customer_name' => $customer_name,
-                        'date'          => $date,
-                        'time'          => $time,
-                    ]
-                );
-                $messageTrainer_ar = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                           
-                        ],
-                        [
-                            $customer_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time, 
-                            
-                        ],
-                        $messageTrainer_ar
-                    );
-
-                    // for eng
-
-                     $messageTrainer_en = getTranslation(
-                    'trainer_rejection_message', // Arabic translation key
-                    'ar', // Language
-                    [
-                        'trainer_name'  => $trainer_name,
-                        'customer_name' => $customer_name,
-                        'date'          => $date,
-                        'time'          => $time,
-                    ]
-                );
-                $messageTrainer_en = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                           
-                        ],
-                        [
-                            $customer_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time, 
-                            
-                        ],
-                        $messageTrainer_en
-                    );
-
             if ($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
                 $messageTrainer = getTranslation(
                     'trainer_rejection_message', // Arabic translation key
@@ -2508,9 +2446,7 @@ class ServiceProviderSlotController extends ApiBaseController
             }
             
             
-            $sendDataTrainer['message_ar'] = $messageTrainer_ar;
-            $sendDataTrainer['message_en'] = $messageTrainer_en;
-            $sendDataTrainer['message'] = ($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') ?  $messageTrainer_ar :  $messageTrainer_en;
+            $sendDataTrainer['message'] = $messageTrainer;
             $sendDataTrainer['subject'] = "Shagf - Session confirmed";
             (new CommonController())->SendTrainerNotification($sendDataTrainer);
             
