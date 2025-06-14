@@ -545,6 +545,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 $sendData['message_ar'] = $message_ar;
                 $sendData['message'] = ($customer['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
                 $sendData['subject'] = "Shagf - New session scheduled";
+                $sendData['subject_ar'] = "شغف - تم جدولة جلسة جديدة";
                 // dd($sendData);
                 // $data['notifications'] = (new CommonController())->SendNotification($sendData);
 
@@ -868,6 +869,7 @@ class ServiceProviderSlotController extends ApiBaseController
             if ($current_trainer_id == $request->trainer_id) {
                 // Set subject for the email
                 $sendData['subject'] = "Shagf - Rescheduled";
+                $sendData['subject_ar'] = "شغف - تم إعادة جدولته";
                     $package_name = $data['order']['orderitems'][0]['product']['title'] ?? '';
                     $expiry_date = $data['order']['expiry_date'] ?? '';
                     $purchase_date = $data['order']['date_of_purchase'] ?? '';
@@ -1185,6 +1187,7 @@ class ServiceProviderSlotController extends ApiBaseController
             } else {
                 // Set subject for the email
                 $sendData['subject'] = "Shagf - Trainer and schedule updated";
+                $sendData['subject_ar'] = "شغف - تم تحديث المدرب والجدول";
 
                    $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
                     $expiry_date = $data['order']['expiry_date'];
@@ -1878,6 +1881,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $sendData['message_ar'] = $message_ar;
             $sendData['message'] = ($data['customer']['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
             $sendData['subject'] = "Shagf - Session cancelled";
+            $sendData['subject_ar'] = "شغف - تم إلغاء الجلسة";
             $data['notifications'] = (new CommonController())->SendNotification($sendData);
             
             $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
@@ -2242,6 +2246,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $sendData['message_ar'] = $message_ar;
             $sendData['message'] =($data['customer']['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
             $sendData['subject'] = "Shagf - Session confirmed";
+            $sendData['subject_ar'] = "شغف - تم تأكيد الجلسة";
             $data['notifications'] = (new CommonController())->SendNotification($sendData);
             
             $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
@@ -4065,6 +4070,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $customer_care_email = "customercare@shagfapp.com";
         $customer_care_phone = "+966 55 130 9323";
         $sendData['subject'] = "Shagf - Session status updated";
+        $sendData['subject_ar'] = "شغف - تم تحديث حالة الجلسة";
         
         // Initialize message variables for both languages
         $message_en = '';
@@ -5028,6 +5034,7 @@ class ServiceProviderSlotController extends ApiBaseController
             if ($current_trainer_id == $request->trainer_id) {
                 // Set subject for the email
                 $sendData['subject'] = "Shagf - Rescheduled";
+                $sendData['subject_ar'] = "شغف - تم إعادة جدولته";
 
                    
                     // Set Arabic package name
@@ -5157,6 +5164,7 @@ class ServiceProviderSlotController extends ApiBaseController
             } else {
                 // Set subject for the email
                 $sendData['subject'] = "Shagf - Trainer and schedule updated";
+                $sendData['subject_ar'] = "Shagf - تم تحديث المدرب والجدول الزمني";
 
                     // Set Arabic package name (new date-time)
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
