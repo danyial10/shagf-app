@@ -2421,6 +2421,7 @@ class CommonController extends ApiBaseController
     $params['customer_name'] = isset($data['customer']['userprofile']['name']) ? $data['customer']['userprofile']['name'] : "Customer";
     $params['customer_care_email'] = 'customercare@shagfapp.com';
     $params['subject'] = isset($data['subject']) ? $data['subject'] : '';
+    $params['subject_ar'] = isset($data['subject_ar']) ? $data['subject_ar'] : '';
     
     if ($data['sms'] === 'active'  && isset($data['customer']['mobileno'])) {
         switch ($smsProvider) {
@@ -2524,6 +2525,7 @@ class CommonController extends ApiBaseController
     DB::table('notification_message')->insert([
             'user_id' => $data['customer']['id'],
             'title' => $params['subject'],
+            'title_ar' => $params['subject_ar'],
             'message' => $params['message'],
             'message_en' => $data['message_en'] ?? '',
             'message_ar' => $data['message_ar'] ?? '',

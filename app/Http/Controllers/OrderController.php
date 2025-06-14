@@ -4980,6 +4980,7 @@ class OrderController extends ApiBaseController
             $package_name = $order->orderitems[0]->item_name;
             
             $sendData['subject'] = "Shagf - Trainer Assigned";
+            $sendData['subject_ar'] = "شغف - مدرب مُعيَّن";
 
               $message_ar = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
           
@@ -5068,6 +5069,8 @@ class OrderController extends ApiBaseController
                 $new_end_date = $request->expiry_date;
                 
                 $sendData['subject'] = "Shagf - Expiry Updated";
+                $sendData['subject_ar'] = "شغف - تاريخ انتهاء الصلاحية المحدث";
+
                   $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
                    $message_ar = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
                     // if($order->user->userprofile->language == 'ar') {
