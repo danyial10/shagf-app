@@ -150,6 +150,10 @@ Route::prefix('customer')->group(function() {
         Route::get('return-reasons', 'OrderReturnController@getAllReturnReason');
         Route::post('cancel-session', 'ServiceProviderSlotController@cancelSession');
 
+        //Transfer session
+
+        Route::post('session-transfer', 'ServiceProviderSlotController@sessiontransfer');
+
           // Gyms
         Route::get('getNearestGyms', 'ServiceProviderSlotController@getNearestGyms');
         Route::post('saveUserLocation', 'ServiceProviderSlotController@saveUserLocation');
@@ -179,14 +183,13 @@ Route::prefix('customer')->group(function() {
         Route::post('set-language', 'CustomerController@setLanguage');
 
 
-        //
-
         Route::post('addNewProductPackagecustomer', 'CakeController@addNewProductPackagecustomer');
 
         Route::get('viewnotification','CustomerController@viewnotification');
         Route::post('updateNotificationStatus','CustomerController@updateNotificationStatus');
         Route::post('notificationdestroy','CustomerController@notificationdestroy');
         Route::get('singlenotificationview/{id}','CustomerController@singlenotificationview');
+
         Route::get('newnotification','CustomerController@newnotification');
 
         
