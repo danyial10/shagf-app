@@ -11,6 +11,7 @@ class Order extends Model
     protected $cascadeDeletes = ['orderitems'];
    
     protected $dates = ['deleted_at'];
+
   //  protected $hidden = array('created_at', 'updated_at');
 
 
@@ -66,7 +67,7 @@ class Order extends Model
        return $this->belongsTo('App\Branch', 'store_id');
    }
    
-   public function serviceProvider()
+    public function serviceProvider()
     {
         return $this->belongsTo('App\User','service_provider_id');
     }
@@ -117,6 +118,14 @@ class Order extends Model
     public function cakes()
     {
         return $this->belongsTo(Cake::class, 'product_id');
+    }
+    public function trainers()
+    {
+        return $this->belongsToMany(User::class, 'order_trainer', 'order_id', 'trainer_id');
+    }
+    public function serviceProviders()
+    {
+        return $this->belongsToMany(ServiceProviderProfile::class, 'order_trainer', 'order_id', 'trainer_id');
     }
     public function zone()
     {

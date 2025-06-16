@@ -12,4 +12,5 @@ class CartAddon extends Model
     {
         return $this->belongsTo(CommonAddon::class,'common_addon_id');
     }
+
 }
