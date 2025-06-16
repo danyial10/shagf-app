@@ -30,6 +30,7 @@ use Spatie\IcalendarGenerator\Components\Calendar;
 use Spatie\IcalendarGenerator\Components\Event;
 use Excel;
 use Illuminate\Support\Facades\DB;
+use App\User_address;
 
 
 class ServiceProviderSlotController extends ApiBaseController
@@ -221,13 +222,21 @@ class ServiceProviderSlotController extends ApiBaseController
             return  $this->sendError('Validation Failed',$validator->messages());
         }
         
+        $orderId=$request->order_id;
         $user = JWTAuth::parseToken()->toUser();
         $lang = $user->userprofile->language;
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
+       
+        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+        // Check if the order has been transferred
 
-
+        if ($order && $order->transfer_type === 'transferred') {
+            $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'canotScheduleTransfSes', $lang);
+            return $this->sendNotOk($failTransferMessage, '302'); 
+         }
+        
 
         // $now = now(); // Current time
 
@@ -6657,7 +6666,6 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $mobileNumber = $request->mobile_number;
         $orderId = $request->order_id;
-
         // Find recipient
         $recipient = User::where('mobileno', $mobileNumber)->first();
         if (!$recipient) {
@@ -6666,11 +6674,13 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         // Verify order belongs to the authenticated user
         $order = Order::where('id', $orderId)->where('user_id', $user_id)->first();
+
+        $recipient_address_id= user_address::where('user_id', $recipient->id)->first();
+
         if (!$order) {
             $orderNotFoundMessage = $this->getTranslations($page_id = 'page61', $label = 'orderNotFound', $lang);
             return $this->sendNotOk($orderNotFoundMessage, '302');
         }
-
          // Check if order item is Free trial (one session)
         $orderItem = Order_Item::where('order_id', $orderId)->first();
           if ($orderItem && $orderItem->item_name === 'Free trial (one session)') {
@@ -6694,12 +6704,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
         // Check if there are remaining non-completed sessions to transfer
          $scheduledSessions = ServiceProviderSlot::where('order_id', $orderId)
-    ->where('status', 'completed')
-    ->get();
-        // if ($scheduledSessions->isEmpty()) {
-        //     Log::warning("No remaining sessions to transfer", ['order_id' => $orderId]);
-        //     return $this->sendNotOk('No remaining sessions to transfer', 400);
-        // }
+        ->whereIn('status', ['completed', 'rejected'])
+        ->get();
 
         // Perform transfer in a transaction
         try {
@@ -6712,6 +6718,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder = $order->replicate();
             $newOrder->user_id = $recipient->id;
             $newOrder->share_user_id = $user_id;
+            $newOrder->transfer_type = "NULL";
             $newOrder->created_at = now();
             $newOrder->updated_at = now();
             $newOrder->order_id = $order->order_id . '-T' . time(); // Unique order_id for new order
@@ -6734,6 +6741,7 @@ class ServiceProviderSlotController extends ApiBaseController
                            $newSlot = $slot->replicate();
                            $newSlot->order_id = $newOrder->id;
                            $newSlot->user_id = $recipient->id;
+                           $newSlot->address_id = $recipient_address_id->id;
                            $newSlot->created_at = now();
                            $newSlot->updated_at = now();
                            $newSlot->save();
@@ -6748,14 +6756,14 @@ class ServiceProviderSlotController extends ApiBaseController
             'recipient_id' => $recipient->id,
             'recipient_mobile' => $mobileNumber,
             'is_transfer' => true,
-            'transferred_sessions' => $newSlotCount
+            // 'transferred_sessions' => $newSlotCount
         ];
         $successTransferPackageMessage = $this->getTranslations($page_id = 'page61', $label = 'successTransferPackage', $lang);
         return $this->sendOk($responseData, $successTransferPackageMessage, 200);
         } catch (\Exception $e) {
             DB::rollBack();
             $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'failTransfer', $lang);
-            return $this->sendNotOk($failTransferMessage, '302');
+            return $this->sendNotOk($failTransferMessage, '302'); 
         }
     }
 }
