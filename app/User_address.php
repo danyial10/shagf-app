@@ -9,6 +9,7 @@ class User_address extends Model
 {
     use SoftDeletes;
     protected $dates = ['deleted_at'];
+    protected $table = "user_addresses";
     protected $hidden = array('created_at', 'updated_at');
     public function areaDetails()
     {

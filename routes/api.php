@@ -83,14 +83,18 @@ Route::prefix('customer')->group(function() {
         
         // Route::post('add-to-cart', 'CartController@addToCart');
         Route::post('add-to-cart', 'CartController@addToCustomerCart');
+        Route::post('add-to-cartcustom', 'CartController@addToCustompacakge');
         Route::get('show-cart', 'CartController@showCustomerCartProducts');
         Route::get('cart-summary', 'CartController@cartSummary');
+        Route::get('cart-summarycustom', 'CartController@cartsummarycustom');
         Route::get('cart-count', 'CartController@cartCount');
         Route::post('place-order', 'OrderStoreController@placeOrder');
+        Route::post('custom-place-order', 'OrderStoreController@customplaceOrder');
         
         Route::get('remove-product/{id}', 'CartController@removeProduct');
         Route::post('add-notes', 'CartController@addNotes');
         Route::post('apply-promocode', 'PromoCodeController@applyPromocode');
+        Route::post('apply-promocodecustom', 'PromoCodeController@applyPromocodecustom');
         Route::get('remove-promocode', 'PromoCodeController@removePromocode');
 
          ///pos
@@ -177,13 +181,17 @@ Route::prefix('customer')->group(function() {
         
         // settings / language
         Route::post('set-language', 'CustomerController@setLanguage');
-        // notification
+
+
+        Route::post('addNewProductPackagecustomer', 'CakeController@addNewProductPackagecustomer');
+
         Route::get('viewnotification','CustomerController@viewnotification');
         Route::post('updateNotificationStatus','CustomerController@updateNotificationStatus');
         Route::post('notificationdestroy','CustomerController@notificationdestroy');
         Route::get('singlenotificationview/{id}','CustomerController@singlenotificationview');
 
         Route::get('newnotification','CustomerController@newnotification');
+
         
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
@@ -463,6 +471,7 @@ Route::prefix('admin')->group( function () {
     // slots
     Route::get('bookings', 'ServiceProviderSlotController@adminBookingsList');
     Route::get('packages/{user_id}', 'OrderController@adminPackagesCustomer');
+    Route::get('custompackages/{user_id}', 'OrderController@custompackages');
     Route::get('slots/{trainer_id}', 'ServiceProviderSlotController@adminTrainerSlots');
     Route::post('reschedule-session', 'ServiceProviderSlotController@adminRescheduleSession');
     Route::get('view-parq/{order_id}', 'OrderController@adminOrderParq');

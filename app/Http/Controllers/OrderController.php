@@ -2343,13 +2343,14 @@ class OrderController extends ApiBaseController
         if ($request->export == 'yes') {
 
             $orders = $query->get();
+
             return $this->downloadOrderList($orders);
         }
 
 
        
        $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
-
+        // dd($orders);
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');
         // }
@@ -3996,7 +3997,7 @@ class OrderController extends ApiBaseController
 
     }
 
-    public function downloadOrderPdf($id, $return = false)
+    public function downloadOrderPdf1($id, $return = false)
     {
         $items = Order::with('orderstatus', 'orderitems.order_item_addon_relation'
         , 'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected', 'user.userprofile', 'user.countrycode', 'order_rating.rating_food_attribute', 'order_rating.rating_delivery_attribute', 'orderitems.product', 'paymentDetails')
@@ -4038,6 +4039,63 @@ class OrderController extends ApiBaseController
         }
        
     }
+
+    public function downloadOrderPdf($id, $return = false)
+    {
+        $items = Order::with(
+            'orderstatus',
+            'orderitems.order_item_addon_relation',
+            'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected',
+            'user.userprofile',
+            'user.countrycode',
+            'order_rating.rating_food_attribute',
+            'order_rating.rating_delivery_attribute',
+            'orderitems.product',
+            'paymentDetails'
+        )
+        ->where('order_id', $id)
+        ->get();
+
+        $orders = [];
+
+        foreach ($items as $item) {
+            $orders[] = $item;
+        }
+
+        if (empty($orders)) {
+            return response()->json(['error' => 'Order not found or invalid order ID'], 404);
+        }
+
+        // Generate QR Code
+        $qr = $this->generateZATCAQRCode($orders);
+
+        // Generate PDF
+        $data = [
+            'orders' => $orders,
+            'qr' => $qr
+        ];
+        $pdf = PDF::loadView('pdf.order', $data);
+
+        // Set the directory path
+        $directoryPath = 'app/public/customers/';
+        $pdfFileName = $orders[0]->order_id . '.pdf';
+
+        // Save PDF to storage folder
+        $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
+
+        // Save invoice path
+        foreach ($items as $item) {
+            $item->invoice = 'storage/customers/' . $pdfFileName;
+            $item->save();
+        }
+
+        if ($return) {
+            return $item->invoice;
+        } else {
+            return $pdf->stream('invoice.pdf');
+        }
+    }
+
 
     public function store_listPendingOrders()
     {
@@ -4980,6 +5038,11 @@ class OrderController extends ApiBaseController
             $package_name = $order->orderitems[0]->item_name;
             
             $sendData['subject'] = "Shagf - Trainer Assigned";
+            $sendData['subject_ar'] = "شغف - مدرب مُعيَّن";
+
+              $message_ar = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+          
+                $message_en = "Hello $customer_name, We have assigned $trainer_name as a trainer for your package. For any further assistance, please contact us at $customer_care_email";
             if ($order->user->userprofile->language == 'ar') {
                 $message = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
             } else {
@@ -4991,7 +5054,9 @@ class OrderController extends ApiBaseController
                 $sendData['email'] = true;
                 $sendData['push'] = true;
                 $sendData['customer'] = $order->user;
-                $sendData['message'] = $message;
+                $sendData['message_en'] = $message_en;
+                $sendData['message_ar'] = $message_ar;
+                $sendData['message'] = ($order->user->userprofile->language == 'ar') ? $message_ar : $message_en;
                 $data['notifications'] = (new CommonController())->SendNotification($sendData);
 
                 $sendDataTrainer['mobile'] = $orderNew->serviceProvider->mobileno;
@@ -5062,11 +5127,15 @@ class OrderController extends ApiBaseController
                 $new_end_date = $request->expiry_date;
                 
                 $sendData['subject'] = "Shagf - Expiry Updated";
-                    if($order->user->userprofile->language == 'ar') {
-                        $message = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
-                    } else {
-                        $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
-                    }
+                $sendData['subject_ar'] = "شغف - تاريخ انتهاء الصلاحية المحدث";
+
+                  $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
+                   $message_ar = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                    // if($order->user->userprofile->language == 'ar') {
+                    //     $message = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                    // } else {
+                    //     $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
+                    // }
             
                 if(isset($message)) {
                     $sendData['sms'] = true;
@@ -5074,6 +5143,8 @@ class OrderController extends ApiBaseController
                     $sendData['push'] = true;
                     $sendData['customer'] = $order->user;
                     $sendData['message'] = $message;
+                    $sendData['message_en'] = $message;
+                    $sendData['message_ar'] = $message_ar;
                     $data['notifications'] = (new CommonController())->SendNotification($sendData);
                 }
                 
