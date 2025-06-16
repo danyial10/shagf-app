@@ -6646,9 +6646,7 @@ class ServiceProviderSlotController extends ApiBaseController
         try {
             $user = JWTAuth::parseToken()->authenticate();
             $user_id = $user->id;
-            Log::info("Authenticated user ID", ['user_id' => $user_id]);
         } catch (\Exception $e) {
-            Log::error("JWT authentication failed", ['error' => $e->getMessage()]);
             return $this->sendNotOk('Unauthorized', 401);
         }
 
@@ -6660,29 +6658,26 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $mobileNumber = $request->mobile_number;
         $orderId = $request->order_id;
-        Log::info("Request payload", ['mobile_number' => $mobileNumber, 'order_id' => $orderId]);
 
         // Find recipient
         $recipient = User::where('mobileno', $mobileNumber)->first();
         if (!$recipient) {
-            Log::warning("Recipient not found", ['mobile_number' => $mobileNumber]);
             return $this->sendNotOk('Invalid mobile number', 404);
         }
-        Log::info("Recipient found", ['recipient_id' => $recipient->id]);
-
         // Verify order belongs to the authenticated user
         $order = Order::where('id', $orderId)->where('user_id', $user_id)->first();
         if (!$order) {
-            Log::warning("Order not found or does not belong to user", [
-                'order_id' => $orderId,
-                'user_id' => $user_id
-            ]);
             return $this->sendNotOk('Order not found or you are not authorized to transfer this order', 403);
         }
 
+         // Check if order item is Free trial (one session)
+        $orderItem = Order_Item::where('order_id', $orderId)->first();
+          if ($orderItem && $orderItem->item_name === 'Free trial (one session)') {
+              return $this->sendNotOk('Free trial packages cannot be transferred', 403);
+            }
+
           // Check if the order has already been transferred
         if ($order->transfer_type === "transferred") {
-            Log::warning("Package already transferred", ['order_id' => $orderId]);
             return $this->sendNotOk('This package has already been transferred', 400);
         }
         // Check for pending sessions (scheduled, arrived, enroute)
@@ -6690,7 +6685,6 @@ class ServiceProviderSlotController extends ApiBaseController
             ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
             ->exists();
         if ($pendingSessions) {
-            Log::warning("Pending sessions found, transfer blocked", ['order_id' => $orderId]);
             return $this->sendNotOk('You need to first complete your sessions that are pending', 400);
         }
 
@@ -6698,7 +6692,6 @@ class ServiceProviderSlotController extends ApiBaseController
          $scheduledSessions = ServiceProviderSlot::where('order_id', $orderId)
     ->where('status', 'completed')
     ->get();
-            log::info("ffffff",[$scheduledSessions]);
         // if ($scheduledSessions->isEmpty()) {
         //     Log::warning("No remaining sessions to transfer", ['order_id' => $orderId]);
         //     return $this->sendNotOk('No remaining sessions to transfer', 400);
@@ -6707,7 +6700,6 @@ class ServiceProviderSlotController extends ApiBaseController
         // Perform transfer in a transaction
         try {
             DB::beginTransaction();
-             // Update original order to set is_transfer = true
             $order->transfer_type = "transferred";
             $order->updated_at = now();
             $order->save();
@@ -6720,12 +6712,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->updated_at = now();
             $newOrder->order_id = $order->order_id . '-T' . time(); // Unique order_id for new order
             $newOrder->save();
-            Log::info("New order created", [
-                'new_order_id' => $newOrder->id,
-                'recipient_id' => $recipient->id
-            ]);
-
-            // Copy order item
+              // Copy order item
             $orderItem = Order_Item::where('order_id', $orderId)->first();
             if ($orderItem) {
                 $newOrderItem = $orderItem->replicate();
@@ -6733,35 +6720,22 @@ class ServiceProviderSlotController extends ApiBaseController
                 $newOrderItem->created_at = now();
                 $newOrderItem->updated_at = now();
                 $newOrderItem->save();
-                Log::info("New order item created", [
-                    'new_order_item_id' => $newOrderItem->id,
-                    'new_order_id' => $newOrder->id
-                ]);
             } else {
-                Log::warning("No order item found for order", ['order_id' => $orderId]);
             }
 
             // Copy service provider slots
          $newSlotCount = 0;
         if ($scheduledSessions->isNotEmpty()) {
-               
                  foreach ($scheduledSessions as $slot) {
                            $newSlot = $slot->replicate();
-                          $newSlot->order_id = $newOrder->id;
-                          $newSlot->user_id = $recipient->id;
+                           $newSlot->order_id = $newOrder->id;
+                           $newSlot->user_id = $recipient->id;
                            $newSlot->created_at = now();
                            $newSlot->updated_at = now();
                            $newSlot->save();
                            $newSlotCount++;
                       }
                     }
-                    
-          
-            Log::info("Service provider slots copied", [
-                'new_order_id' => $newOrder->id,
-                'copied_slots' => $newSlotCount
-            ]);
-
             DB::commit();
             return $this->sendOk('Package transferred successfully', [
                 'original_order_id' => $orderId,
@@ -6773,12 +6747,7 @@ class ServiceProviderSlotController extends ApiBaseController
             ],200);
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error("Transfer failed", ['error' => $e->getMessage()]);
             return $this->sendNotOk('Failed to transfer package', 500);
         }
     }
-
-
-
-   
 }
