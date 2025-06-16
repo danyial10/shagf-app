@@ -6641,7 +6641,6 @@ class ServiceProviderSlotController extends ApiBaseController
   public function sessionTransfer(Request $request)
     {
         Log::info("Initiating session transfer");
-
         // Get authenticated user
         try {
             $user = JWTAuth::parseToken()->authenticate();
@@ -6649,7 +6648,7 @@ class ServiceProviderSlotController extends ApiBaseController
         } catch (\Exception $e) {
             return $this->sendNotOk('Unauthorized', 401);
         }
-
+        $lang = $user->userprofile->language;
         // Validate request payload
         $request->validate([
             'mobile_number' => 'required|numeric',
@@ -6662,30 +6661,35 @@ class ServiceProviderSlotController extends ApiBaseController
         // Find recipient
         $recipient = User::where('mobileno', $mobileNumber)->first();
         if (!$recipient) {
-            return $this->sendNotOk('Invalid mobile number', 404);
+            $invalidNumberMessage = $this->getTranslations($page_id = 'page61', $label = 'invalidNumber', $lang);
+            return $this->sendNotOk($invalidNumberMessage, '302');
         }
         // Verify order belongs to the authenticated user
         $order = Order::where('id', $orderId)->where('user_id', $user_id)->first();
         if (!$order) {
-            return $this->sendNotOk('Order not found or you are not authorized to transfer this order', 403);
+            $orderNotFoundMessage = $this->getTranslations($page_id = 'page61', $label = 'orderNotFound', $lang);
+            return $this->sendNotOk($orderNotFoundMessage, '302');
         }
 
          // Check if order item is Free trial (one session)
         $orderItem = Order_Item::where('order_id', $orderId)->first();
           if ($orderItem && $orderItem->item_name === 'Free trial (one session)') {
-              return $this->sendNotOk('Free trial packages cannot be transferred', 403);
+            $freePackageNotTranferMessage = $this->getTranslations($page_id = 'page61', $label = 'freePackageNotTranfer', $lang);
+            return $this->sendNotOk($freePackageNotTranferMessage, '302');
             }
 
           // Check if the order has already been transferred
         if ($order->transfer_type === "transferred") {
-            return $this->sendNotOk('This package has already been transferred', 400);
+            $alreadyTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'alreadyTransfer', $lang);
+            return $this->sendNotOk($alreadyTransferMessage, '302');
         }
         // Check for pending sessions (scheduled, arrived, enroute)
         $pendingSessions = ServiceProviderSlot::where('order_id', $orderId)
             ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
             ->exists();
         if ($pendingSessions) {
-            return $this->sendNotOk('You need to first complete your sessions that are pending', 400);
+            $needToCompletePendingSessionMessage = $this->getTranslations($page_id = 'page61', $label = 'needToCompletePendingSession', $lang);
+            return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
         }
 
         // Check if there are remaining non-completed sessions to transfer
@@ -6737,17 +6741,21 @@ class ServiceProviderSlotController extends ApiBaseController
                       }
                     }
             DB::commit();
-            return $this->sendOk('Package transferred successfully', [
-                'original_order_id' => $orderId,
-                'new_order_id' => $newOrder->id,
-                'recipient_id' => $recipient->id,
-                'recipient_mobile' => $mobileNumber,
-                // 'transferred_sessions' => $newSlotCount,
-                'is_transfer'=> true
-            ],200);
+              // Prepare dynamic response
+        $responseData = [
+            'original_order_id' => $orderId,
+            'new_order_id' => $newOrder->id,
+            'recipient_id' => $recipient->id,
+            'recipient_mobile' => $mobileNumber,
+            'is_transfer' => true,
+            'transferred_sessions' => $newSlotCount
+        ];
+        $successTransferPackageMessage = $this->getTranslations($page_id = 'page61', $label = 'successTransferPackage', $lang);
+        return $this->sendOk($responseData, $successTransferPackageMessage, 200);
         } catch (\Exception $e) {
             DB::rollBack();
-            return $this->sendNotOk('Failed to transfer package', 500);
+            $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'failTransfer', $lang);
+            return $this->sendNotOk($failTransferMessage, '302');
         }
     }
 }
