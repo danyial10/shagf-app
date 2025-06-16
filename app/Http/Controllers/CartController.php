@@ -291,6 +291,17 @@ class CartController extends ApiBaseController
 
     public function addToCustompacakge(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'goal' => 'required|array|min:1',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Goal is required. Please select at least one goal.',
+                'errors' => $validator->errors()
+            ], 422);
+        }
         $user = JWTAuth::parseToken()->toUser();
         $request->price = 0;
         $request->brand_id = 1;
@@ -641,7 +652,7 @@ class CartController extends ApiBaseController
             DB::rollback();
             return $this->sendNotOk($e . 'Something went wrong', '500');
         }
-    }
+        }
     }
 
     public function cartSummary1(Request $request) 

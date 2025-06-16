@@ -2351,13 +2351,14 @@ class OrderController extends ApiBaseController
         if ($request->export == 'yes') {
 
             $orders = $query->get();
+
             return $this->downloadOrderList($orders);
         }
 
 
        
        $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
-
+        // dd($orders);
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');
         // }
