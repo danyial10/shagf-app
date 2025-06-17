@@ -6511,140 +6511,6 @@ class ServiceProviderSlotController extends ApiBaseController
                 'nearest_gyms' => $gymDetails,
             ],
         ]);
-    } 
-
-    public function sessiontransfer1(Request $request)
-    {
-        $user = JWTAuth::parseToken()->authenticate();
-        $number = $request->mobileno;
-        $transferCount = (int) $request->transfer_count;
-
-        $recipient = User::where('mobileno', $number)->first();
-
-        if (!$recipient || $transferCount <= 0) {
-            return $this->sendNotOk('Invalid mobile number or transfer count', '302');
-        }
-
-        $recipientId = $recipient->id;
-
-        
-        $trialOrderIds = DB::table('order_items')
-            ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
-            ->where('cakes.title', 'Free trial session')
-            ->pluck('order_items.order_id')
-            ->toArray();
-
-        $availableSessions = ServiceProviderSlot::with('orders.sessions')
-            ->where('user_id', $user->id)
-            ->where('order_id',$request->order_id)
-            ->whereNotIn('status', ['scheduled', 'confirmed', 'completed', 'arrived', 'enroute'])
-            ->where(function ($query) use ($trialOrderIds) {
-                if (!empty($trialOrderIds)) {
-                    $query->whereNotIn('order_id', $trialOrderIds); 
-                }
-            })
-            ->get();
-
-       
-        $availableSessions->count() == $transferCount;
-
-        if ($availableSessions->count() < $transferCount) {
-            return $this->sendNotOk('Not enough available sessions to transfer.', '302');
-        }
-
-
-        foreach ($availableSessions as $session) {
-            $session->user_id = $recipientId;
-            $session->order_id = $request->order_id;
-            $session->save();
-        }
-
-        // Return response
-        $data = [
-            'transferred_to_user_id' => $recipientId,
-        ];
-
-        return $this->sendOk($data, 'Sessions transferred successfully', 200);
-    }
-
-    public function sessiontransfer2(Request $request)
-    {
-        $user = JWTAuth::parseToken()->authenticate();
-        $user_id = $user->id;
-        $mobileNumber = $request->mobileno;
-        $transferCount = (int) $request->transfer_count;
-
-        // Validate recipient
-        $recipient = User::where('mobileno', $mobileNumber)->first();
-        if (!$recipient || $transferCount <= 0) {
-            return $this->sendNotOk('Invalid mobile number or transfer count', '302');
-        }
-
-        $recipientId = $recipient->id;
-
-        // Get all trial session order IDs
-        $trialOrderIds = DB::table('order_items')
-            ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
-            ->where('cakes.title', 'Free trial session')
-            ->pluck('order_items.order_id')
-            ->toArray();
-
-        // Get the order and its items and sessions (excluding trial)
-        $order = Order::with(['sessions', 'orderItems.cake'])
-            ->where('user_id', $user_id)
-            ->where('id', $request->order_id)
-            ->whereNotIn('id', $trialOrderIds)
-            ->first();
-
-        if (!$order) {
-            return $this->sendNotOk('Order not found or is a trial session order', '302');
-        }
-
-        // Total allowed sessions from cakes (product-level session count)
-        $totalCakeSessions = $order->orderItems->sum(function ($item) {
-            return $item->cake ? $item->cake->sessions : 0;
-        });
-
-
-        // Sessions already created under this order
-        $usedSessionsCount = $order->sessions->count();
-
-        $availableQuota = $totalCakeSessions - $usedSessionsCount;
-
-        if ($availableQuota < $transferCount) {
-            return $this->sendNotOk('Not enough session quota available for transfer.', '302');
-        }
-
-        // From already created sessions, filter which ones can be reassigned
-        $availableSessions = $order->sessions
-            ->where('user_id', $user_id)
-            ->whereNotIn('status', ['scheduled', 'confirmed', 'completed', 'arrived', 'enroute']);
-
-        if ($totalCakeSessions< $transferCount) {
-            return $this->sendNotOk('Not enough unscheduled sessions to transfer.', '302');
-        }
-
-        // Transfer sessions
-        $sessionsToTransfer = $availableSessions->take($transferCount);
-        foreach ($sessionsToTransfer as $session) {
-            $session->user_id = $recipientId;
-            $session->save();
-        }
-
-        // Update product session count if required
-        foreach ($order->orderItems as $item) {
-            $cake = $item->cake;
-            if ($cake && $cake->title !== 'Free trial session') {
-                $cake->sessions = max(0, $cake->sessions - $transferCount);
-                $cake->save();
-            }
-        }
-
-        return $this->sendOk([
-            'transferred_to_user_id' => $recipientId,
-            'transferred_session_count' => $transferCount,
-            'remaining_sessions_with_old_user' => $availableSessions->count() - $transferCount,
-        ], 'Sessions transferred successfully', 200);
     }
 
   public function sessionTransfer(Request $request)
@@ -6702,9 +6568,18 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
         }
 
+         // Check for complete sessions
+        $completeSessions = ServiceProviderSlot::where('order_id', $orderId)
+            ->whereIn('status', ['completed'])
+            ->exists();
+        if($completeSessions) {
+            $needToConfirmOrRejectSessionMessage = $this->getTranslations($page_id = 'page61', $label = 'needToConfirmOrRejectSession', $lang);
+            return $this->sendNotOk($needToConfirmOrRejectSessionMessage, '302');
+        }
+
         // Check if there are remaining non-completed sessions to transfer
          $scheduledSessions = ServiceProviderSlot::where('order_id', $orderId)
-        ->whereIn('status', ['completed', 'rejected'])
+        ->whereIn('status', ['completed', 'rejected','confirmed'])
         ->get();
 
         // Perform transfer in a transaction
