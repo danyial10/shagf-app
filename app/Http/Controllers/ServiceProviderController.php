@@ -1526,12 +1526,15 @@ class ServiceProviderController extends ApiBaseController
         $profile->email=$request->email;
         $profile->gender=$request->gender;
         $profile->dob=$request->dob;
-        $profile->user_type = "Freelancer";
+        $profile->type = "Freelancer";
         $profile->address=$request->address;
         $profile->work_type = $request->work_type;
         $profile->working_hour_from = $request->working_hour_from;
         $profile->working_hour_to = $request->working_hour_to;
         $profile->country_code_id = $request->country_code_id;
+        $profile->working_days = $request->working_days;
+        $profile->working_hoursec_from = $request->working_hoursec_from;
+        $profile->working_hoursec_to = $request->working_hoursec_to;
         $saved = $profile->save();
 
         if($saved)
