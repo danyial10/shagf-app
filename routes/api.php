@@ -150,7 +150,9 @@ Route::prefix('customer')->group(function() {
         Route::get('return-reasons', 'OrderReturnController@getAllReturnReason');
         Route::post('cancel-session', 'ServiceProviderSlotController@cancelSession');
 
-        //Transfer session
+
+         //Transfer session
+
 
         Route::post('session-transfer', 'ServiceProviderSlotController@sessiontransfer');
 

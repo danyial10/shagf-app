@@ -30,6 +30,7 @@ use Spatie\IcalendarGenerator\Components\Calendar;
 use Spatie\IcalendarGenerator\Components\Event;
 use Excel;
 use Illuminate\Support\Facades\DB;
+use App\User_address;
 
 
 class ServiceProviderSlotController extends ApiBaseController
@@ -221,13 +222,21 @@ class ServiceProviderSlotController extends ApiBaseController
             return  $this->sendError('Validation Failed',$validator->messages());
         }
         
+        $orderId=$request->order_id;
         $user = JWTAuth::parseToken()->toUser();
         $lang = $user->userprofile->language;
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
+       
+        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+        // Check if the order has been transferred
 
-
+        if ($order && $order->transfer_type === 'transferred') {
+            $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'canotScheduleTransfSes', $lang);
+            return $this->sendNotOk($failTransferMessage, '302'); 
+         }
+        
 
         // $now = now(); // Current time
 
@@ -2513,6 +2522,10 @@ class ServiceProviderSlotController extends ApiBaseController
         ->where('service_provider_slots.status', '<>', 'free');
         // ->orderBy('id', 'DESC');  // Apply ordering at query level
 
+        if (isset($request->s_status)) {
+          $query->where('service_provider_slots.status', $request->s_status);
+          }
+
         if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -2830,11 +2843,11 @@ class ServiceProviderSlotController extends ApiBaseController
             $query->where('id', $request->s_slot_id);
         }
         
-        if (isset($request->s_status) ) {
-            $query->orderBy('service_provider_slots.updated_at', 'DESC')
-            ->where('status',$request->s_status)
-            ->orderBy('service_provider_slots.id', 'DESC'); 
-        }
+        // if (isset($request->s_status) ) {
+        //     $query->orderBy('service_provider_slots.updated_at', 'DESC')
+        //     ->where('status',$request->s_status)
+        //     ->orderBy('service_provider_slots.id', 'DESC'); 
+        // }
         
         if (isset($request->s_sort)) {
             if($request->s_sort == 'sort_1') {
@@ -6505,221 +6518,134 @@ class ServiceProviderSlotController extends ApiBaseController
                 'nearest_gyms' => $gymDetails,
             ],
         ]);
-    } 
-
-    public function sessiontransfer1(Request $request)
-    {
-        $user = JWTAuth::parseToken()->authenticate();
-        $number = $request->mobileno;
-        $transferCount = (int) $request->transfer_count;
-
-        $recipient = User::where('mobileno', $number)->first();
-
-        if (!$recipient || $transferCount <= 0) {
-            return $this->sendNotOk('Invalid mobile number or transfer count', '302');
-        }
-
-        $recipientId = $recipient->id;
-
-        
-        $trialOrderIds = DB::table('order_items')
-            ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
-            ->where('cakes.title', 'Free trial session')
-            ->pluck('order_items.order_id')
-            ->toArray();
-
-        $availableSessions = ServiceProviderSlot::with('orders.sessions')
-            ->where('user_id', $user->id)
-            ->where('order_id',$request->order_id)
-            ->whereNotIn('status', ['scheduled', 'confirmed', 'completed', 'arrived', 'enroute'])
-            ->where(function ($query) use ($trialOrderIds) {
-                if (!empty($trialOrderIds)) {
-                    $query->whereNotIn('order_id', $trialOrderIds); 
-                }
-            })
-            ->get();
-
-       
-        $availableSessions->count() == $transferCount;
-
-        if ($availableSessions->count() < $transferCount) {
-            return $this->sendNotOk('Not enough available sessions to transfer.', '302');
-        }
-
-
-        foreach ($availableSessions as $session) {
-            $session->user_id = $recipientId;
-            $session->order_id = $request->order_id;
-            $session->save();
-        }
-
-        // Return response
-        $data = [
-            'transferred_to_user_id' => $recipientId,
-        ];
-
-        return $this->sendOk($data, 'Sessions transferred successfully', 200);
     }
 
-    public function sessiontransfer2(Request $request)
+  public function sessionTransfer(Request $request)
     {
-        $user = JWTAuth::parseToken()->authenticate();
-        $user_id = $user->id;
-        $mobileNumber = $request->mobileno;
-        $transferCount = (int) $request->transfer_count;
-
-        // Validate recipient
-        $recipient = User::where('mobileno', $mobileNumber)->first();
-        if (!$recipient || $transferCount <= 0) {
-            return $this->sendNotOk('Invalid mobile number or transfer count', '302');
+        Log::info("Initiating session transfer");
+        // Get authenticated user
+        try {
+            $user = JWTAuth::parseToken()->authenticate();
+            $user_id = $user->id;
+        } catch (\Exception $e) {
+            return $this->sendNotOk('Unauthorized', 401);
         }
+        $lang = $user->userprofile->language;
+        // Validate request payload
+        $request->validate([
+            'mobile_number' => 'required|numeric',
+            'order_id' => 'required|integer|exists:orders,id',
+        ]);
 
-        $recipientId = $recipient->id;
+        $mobileNumber = $request->mobile_number;
+        $orderId = $request->order_id;
+        // Find recipient
+        $recipient = User::where('mobileno', $mobileNumber)->first();
+        if (!$recipient) {
+            $invalidNumberMessage = $this->getTranslations($page_id = 'page61', $label = 'invalidNumber', $lang);
+            return $this->sendNotOk($invalidNumberMessage, '302');
+        }
+        // Verify order belongs to the authenticated user
+        $order = Order::where('id', $orderId)->where('user_id', $user_id)->first();
 
-        // Get all trial session order IDs
-        $trialOrderIds = DB::table('order_items')
-            ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
-            ->where('cakes.title', 'Free trial session')
-            ->pluck('order_items.order_id')
-            ->toArray();
-
-        // Get the order and its items and sessions (excluding trial)
-        $order = Order::with(['sessions', 'orderItems.cake'])
-            ->where('user_id', $user_id)
-            ->where('id', $request->order_id)
-            ->whereNotIn('id', $trialOrderIds)
-            ->first();
+        $recipient_address_id= user_address::where('user_id', $recipient->id)->first();
 
         if (!$order) {
-            return $this->sendNotOk('Order not found or is a trial session order', '302');
+            $orderNotFoundMessage = $this->getTranslations($page_id = 'page61', $label = 'orderNotFound', $lang);
+            return $this->sendNotOk($orderNotFoundMessage, '302');
         }
-
-        // Total allowed sessions from cakes (product-level session count)
-        $totalCakeSessions = $order->orderItems->sum(function ($item) {
-            return $item->cake ? $item->cake->sessions : 0;
-        });
-
-
-        // Sessions already created under this order
-        $usedSessionsCount = $order->sessions->count();
-
-        $availableQuota = $totalCakeSessions - $usedSessionsCount;
-
-        if ($availableQuota < $transferCount) {
-            return $this->sendNotOk('Not enough session quota available for transfer.', '302');
-        }
-
-        // From already created sessions, filter which ones can be reassigned
-        $availableSessions = $order->sessions
-            ->where('user_id', $user_id)
-            ->whereNotIn('status', ['scheduled', 'confirmed', 'completed', 'arrived', 'enroute']);
-
-        if ($totalCakeSessions< $transferCount) {
-            return $this->sendNotOk('Not enough unscheduled sessions to transfer.', '302');
-        }
-
-        // Transfer sessions
-        $sessionsToTransfer = $availableSessions->take($transferCount);
-        foreach ($sessionsToTransfer as $session) {
-            $session->user_id = $recipientId;
-            $session->save();
-        }
-
-        // Update product session count if required
-        foreach ($order->orderItems as $item) {
-            $cake = $item->cake;
-            if ($cake && $cake->title !== 'Free trial session') {
-                $cake->sessions = max(0, $cake->sessions - $transferCount);
-                $cake->save();
+         // Check if order item is Free trial (one session)
+        $orderItem = Order_Item::where('order_id', $orderId)->first();
+          if ($orderItem && $orderItem->item_name === 'Free trial (one session)') {
+            $freePackageNotTranferMessage = $this->getTranslations($page_id = 'page61', $label = 'freePackageNotTranfer', $lang);
+            return $this->sendNotOk($freePackageNotTranferMessage, '302');
             }
+
+          // Check if the order has already been transferred
+        if ($order->transfer_type === "transferred") {
+            $alreadyTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'alreadyTransfer', $lang);
+            return $this->sendNotOk($alreadyTransferMessage, '302');
+        }
+        // Check for pending sessions (scheduled, arrived, enroute)
+        $pendingSessions = ServiceProviderSlot::where('order_id', $orderId)
+            ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+            ->exists();
+        if ($pendingSessions) {
+            $needToCompletePendingSessionMessage = $this->getTranslations($page_id = 'page61', $label = 'needToCompletePendingSession', $lang);
+            return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
         }
 
-        return $this->sendOk([
-            'transferred_to_user_id' => $recipientId,
-            'transferred_session_count' => $transferCount,
-            'remaining_sessions_with_old_user' => $availableSessions->count() - $transferCount,
-        ], 'Sessions transferred successfully', 200);
+         // Check for complete sessions
+        $completeSessions = ServiceProviderSlot::where('order_id', $orderId)
+            ->whereIn('status', ['completed'])
+            ->exists();
+        if($completeSessions) {
+            $needToConfirmOrRejectSessionMessage = $this->getTranslations($page_id = 'page61', $label = 'needToConfirmOrRejectSession', $lang);
+            return $this->sendNotOk($needToConfirmOrRejectSessionMessage, '302');
+        }
+
+        // Check if there are remaining non-completed sessions to transfer
+         $scheduledSessions = ServiceProviderSlot::where('order_id', $orderId)
+        ->whereIn('status', ['completed', 'rejected','confirmed'])
+        ->get();
+
+        // Perform transfer in a transaction
+        try {
+            DB::beginTransaction();
+            $order->transfer_type = "transferred";
+            $order->updated_at = now();
+            $order->save();
+
+            // Create new order (copy of original with new user_id)
+            $newOrder = $order->replicate();
+            $newOrder->user_id = $recipient->id;
+            $newOrder->share_user_id = $user_id;
+            $newOrder->transfer_type = "NULL";
+            $newOrder->created_at = now();
+            $newOrder->updated_at = now();
+            $newOrder->order_id = $order->order_id . '-T' . time(); // Unique order_id for new order
+            $newOrder->save();
+              // Copy order item
+            $orderItem = Order_Item::where('order_id', $orderId)->first();
+            if ($orderItem) {
+                $newOrderItem = $orderItem->replicate();
+                $newOrderItem->order_id = $newOrder->id;
+                $newOrderItem->created_at = now();
+                $newOrderItem->updated_at = now();
+                $newOrderItem->save();
+            } else {
+            }
+
+            // Copy service provider slots
+         $newSlotCount = 0;
+        if ($scheduledSessions->isNotEmpty()) {
+                 foreach ($scheduledSessions as $slot) {
+                           $newSlot = $slot->replicate();
+                           $newSlot->order_id = $newOrder->id;
+                           $newSlot->user_id = $recipient->id;
+                           $newSlot->address_id = $recipient_address_id->id;
+                           $newSlot->created_at = now();
+                           $newSlot->updated_at = now();
+                           $newSlot->save();
+                           $newSlotCount++;
+                      }
+                    }
+            DB::commit();
+              // Prepare dynamic response
+        $responseData = [
+            'original_order_id' => $orderId,
+            'new_order_id' => $newOrder->id,
+            'recipient_id' => $recipient->id,
+            'recipient_mobile' => $mobileNumber,
+            'is_transfer' => true,
+            // 'transferred_sessions' => $newSlotCount
+        ];
+        $successTransferPackageMessage = $this->getTranslations($page_id = 'page61', $label = 'successTransferPackage', $lang);
+        return $this->sendOk($responseData, $successTransferPackageMessage, 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'failTransfer', $lang);
+            return $this->sendNotOk($failTransferMessage, '302'); 
+        }
     }
-
-    public function sessiontransfer(Request $request)
-    {
-        $user = JWTAuth::parseToken()->authenticate();
-        $user_id = $user->id;
-        $mobileNumber = $request->mobileno;
-        $transferCount = (int) $request->transfer_count;
-
-        // Validate recipient
-        $recipient = User::where('mobileno', $mobileNumber)->first();
-        if (!$recipient || $transferCount <= 0) {
-            return $this->sendNotOk('Invalid mobile number or transfer count', '302');
-        }
-
-        $recipientId = $recipient->id;
-
-        // Get all trial session order IDs
-        $trialOrderIds = DB::table('order_items')
-            ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
-            ->where('cakes.title', 'Free trial session')
-            ->pluck('order_items.order_id')
-            ->toArray();
-
-        // Get the order and related sessions/items
-        $order = Order::with(['sessions', 'orderItems.cake'])
-            ->where('user_id', $user_id)
-            ->where('id', $request->order_id)
-            ->whereNotIn('id', $trialOrderIds)
-            ->first();
-
-        if (!$order) {
-            return $this->sendNotOk('Order not found or is a trial session order', '302');
-        }
-
-        // Get total sessions from cake
-        $totalSessions = $order->orderItems->sum(function ($item) {
-            return $item->cake ? $item->cake->sessions : 0;
-        });
-
-        // Get all sessions related to this order
-        $orderSessions = $order->sessions;
-
-        // Count sessions that are already assigned/booked
-        $bookedSessions = $orderSessions
-            ->whereIn('status', ['scheduled', 'confirmed', 'completed', 'arrived', 'enroute'])
-            ->count();
-
-        // Sessions available for transfer: unassigned and unbooked
-        $unassignedSessions = $orderSessions->filter(function($session) {
-            return is_null($session->user_id)
-                && !in_array($session->status, ['scheduled', 'confirmed', 'completed', 'arrived', 'enroute']);
-        });
-
-        $remainingSessions = $totalSessions - $bookedSessions;
-        
-        if ($remainingSessions < $transferCount) {
-            return $this->sendNotOk('Not enough unassigned sessions available for transfer.', '302');
-        }
-
-        // Transfer sessions
-        $sessionsToTransfer = $unassignedSessions->take($transferCount);
-
-        foreach ($sessionsToTransfer as $session) {
-            $session->user_id = $recipientId;
-            $session->save();
-        }
-
-        $remainingAfterTransfer = $remainingSessions - $transferCount;
-
-        return $this->sendOk([
-            'transferred_to_user_id' => $recipientId,
-            'total_sessions' => $totalSessions,
-            'booked_sessions' => $bookedSessions,
-            'remaining_before_transfer' => $remainingSessions,
-            'transferred_session_count' => $transferCount,
-            'remaining_after_transfer' => $remainingAfterTransfer,
-        ], 'Sessions transferred successfully', 200);
-    }
-
-
-
-   
 }
