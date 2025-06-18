@@ -229,13 +229,13 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
        
-        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+        // $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
         // Check if the order has been transferred
 
-        if ($order && $order->transfer_type === 'transferred') {
-            $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'canotScheduleTransfSes', $lang);
-            return $this->sendNotOk($failTransferMessage, '302'); 
-         }
+        // if ($order && $order->transfer_type === 'transferred') {
+        //     $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'canotScheduleTransfSes', $lang);
+        //     return $this->sendNotOk($failTransferMessage, '302'); 
+        //  }
         
 
         // $now = now(); // Current time

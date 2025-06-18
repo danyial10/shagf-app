@@ -154,7 +154,7 @@ Route::prefix('customer')->group(function() {
          //Transfer session
 
 
-        Route::post('session-transfer', 'ServiceProviderSlotController@sessiontransfer');
+        // Route::post('session-transfer', 'ServiceProviderSlotController@sessiontransfer');
 
           // Gyms
         Route::get('getNearestGyms', 'ServiceProviderSlotController@getNearestGyms');
