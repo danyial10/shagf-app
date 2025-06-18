@@ -55,7 +55,7 @@ Route::prefix('customer')->group(function() {
     Route::post('update-password', 'UserAccountController@PasswordChange');
 
     Route::post('/update-device-token', 'UserAccountController@updateDeviceToken');
-    
+
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
     Route::post('/verify-login', 'UserAccountController@verifylogin');
@@ -157,7 +157,6 @@ Route::prefix('customer')->group(function() {
           // Gyms
         Route::get('getNearestGyms', 'ServiceProviderSlotController@getNearestGyms');
         Route::post('saveUserLocation', 'ServiceProviderSlotController@saveUserLocation');
-
         Route::get('autoAssigntrainer/{orderId}', 'OrderStoreController@autoAssigntrainer');
         
         // my profile
@@ -215,6 +214,12 @@ Route::prefix('service-provider')->group(function() {
     Route::post('get-started', 'ServiceProviderController@getStarted');
     Route::post('verify-otp', 'ServiceProviderController@verifyOtp');
     Route::post('login', 'ServiceProviderController@login');
+    Route::post('register-trainer', 'ServiceProviderController@trainerRegister');
+    Route::post('register-trainer-1', 'ServiceProviderController@trainerregisterStep1');
+    Route::post('register-trainer-2', 'ServiceProviderController@trainerregisterStep2');
+    Route::post('register-trainer-3', 'ServiceProviderController@trainerregisterStep3');
+    Route::post('register-trainer-resend', 'ServiceProviderController@trainerregisterResendOtp');
+    Route::post('login-trainer-resend-otp', 'ServiceProviderController@trainerresendotp');
     Route::get('languages', 'LanguagesTranslationController@spDownloadLanguages');
     Route::post('forgot-password', 'ServiceProviderController@forgotPassword');
     Route::post('update-password', 'ServiceProviderController@updatePassword');
