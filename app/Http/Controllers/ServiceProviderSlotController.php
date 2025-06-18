@@ -1591,17 +1591,19 @@ class ServiceProviderSlotController extends ApiBaseController
     
     public function cancelSession(Request $request) {
         $validator = Validator::make($request->all(), [
-            'slot_id' => 'required|integer'
+            'slot_id' => 'required|integer',
+            // 'note' => 'required|string'
         ]);
  
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
-        
+        // dd("checkpoint before query");
         $user = JWTAuth::parseToken()->toUser();
         $lang = $user->userprofile->language ?? 'en';
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->slot_id)->first();
+        // dd($data);
         $old_date = $data->date;
         $old_time = $data->time;
         $trainer_id = $data->service_provider_id;
@@ -1620,6 +1622,9 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         $data->status = "cancelled";
+        if($request->note) {
+            $data->note = $request->note;
+        }
         if($data->save()) {
             $new = new ServiceProviderSlot;
             $new->service_provider_id = $trainer_id;
@@ -1633,8 +1638,10 @@ class ServiceProviderSlotController extends ApiBaseController
 
         if($data) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+            // dd($data['customer']['id']);
+
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
-            
+            // dd($sendData);
             $customer_name = $data['customer']['userprofile']['name'];
             $dob = $data['customer']['userprofile']['dob'];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
@@ -2366,12 +2373,18 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->slot_id)->first();
         $data->status = "rejected";
+        $data->user_id= $user->id;
+        if($request->note) {
+            $data->note = $request->note;
+        }
         $data->save();
-
+// dd($data);
         if($data) {
+            // dd($data);
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
-            
-            $customer_name = $data['customer']['userprofile']['name'];
+
+            $customer_name = $data->customer && $data->customer->userprofile ? $data->customer->userprofile->name : 'N/A';
+
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
