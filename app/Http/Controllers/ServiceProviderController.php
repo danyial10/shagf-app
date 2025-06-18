@@ -283,8 +283,9 @@ class ServiceProviderController extends ApiBaseController
     
     public function adminServiceProviders(Request $request)
     {
+        $type = $request->user_type;
         $query = User::with('serviceProviderProfile')
-                ->where('users.type', 7);
+                ->where('users.type', 7)->where('users.user_type',$type);
             
         if (isset($request->s_trainer_name)) {
             $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
@@ -689,14 +690,16 @@ class ServiceProviderController extends ApiBaseController
     public function adminViewServiceProvider(Request $request,$id)
     {
         // Fetch the service provider (trainer) with necessary relationships
-        $service_provider = User::with(
-            'serviceProviderProfile',
-            'serviceProviderProfile.nationality',
-            'serviceProviderProfile.trainergoal.goal',
-            'serviceProviderProfile.trainerzone.zone',
-            'serviceProviderProfile.trainercity.cities',
-            'countrycode'
-        )->findOrFail($id);
+
+            $service_provider = User::with(
+                'serviceProviderProfile',
+                'serviceProviderProfile.nationality',
+                'serviceProviderProfile.trainergoal.goal',
+                'serviceProviderProfile.trainerzone.zone',
+                'serviceProviderProfile.trainercity.cities',
+                'countrycode'
+            )->findOrFail($id);
+        
 
         if ($service_provider->serviceProviderProfile) {
             // Fetch and group orders by customer (user), only include orders where the associated subscription is not expired
@@ -1320,6 +1323,7 @@ class ServiceProviderController extends ApiBaseController
             
             $user = User::with('ServiceProviderProfile')->where('mobileno', $mobileno)
                 ->where('country_code_id', 3)
+                ->where('status','active')
                 ->where('type', 7)
                 ->first();
             
@@ -1512,6 +1516,7 @@ class ServiceProviderController extends ApiBaseController
         $user->type=7;
         $user->status='unverified';
         $user->registration_step = 1;
+        $user->user_type = "Freelancer";
         $user->password = bcrypt($request->password);
         $user->countrycode()->associate($country_codes_details);
         $user->save();
@@ -1521,6 +1526,7 @@ class ServiceProviderController extends ApiBaseController
         $profile->email=$request->email;
         $profile->gender=$request->gender;
         $profile->dob=$request->dob;
+        $profile->user_type = "Freelancer";
         $profile->address=$request->address;
         $profile->work_type = $request->work_type;
         $profile->working_hour_from = $request->working_hour_from;
@@ -1852,7 +1858,7 @@ class ServiceProviderController extends ApiBaseController
 
                     return response()->json([
                     'status' => 'ok',
-                    'statuscode'    => '402',
+                    'statuscode'    => '200',
                     'message' => 'OTP verified,user logged in successfully',
                     'token' => $token,
                     'data'    => $user,
@@ -1866,6 +1872,18 @@ class ServiceProviderController extends ApiBaseController
 
     public function trainerregisterStep2(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'id_copy'   => 'required|mimes:jpeg,jpg,png',
+            'picture'   => 'required|mimes:jpeg,jpg,png',
+        ]);
+
+        if($validator->fails())
+        {
+             $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);
+             return  $this->sendError($error1, $validator->messages());
+
+        }
+
         $user = JWTAuth::parseToken()->toUser(); 
         
         if(!$user) {
@@ -1927,7 +1945,7 @@ class ServiceProviderController extends ApiBaseController
         
         return response()->json([
                     'status' => 'ok',
-                    'statuscode'    => '402',
+                    'statuscode'    => '200',
                     'message' => 'Profile Completed',
                     'data'    => $user,
         ]);
@@ -1945,7 +1963,7 @@ class ServiceProviderController extends ApiBaseController
             return $this->sendNotOk('Already verified','303');
         }
         
-        if($user->registration_step > 2){
+        if($user->registration_step > 3){
             
             return $this->sendNotOk('Already completed this step','303');
         }
@@ -1965,14 +1983,13 @@ class ServiceProviderController extends ApiBaseController
         
         
         $profile->save();
-        $user->status="active";
+        $user->status="Under-Review";
         $user->registration_step=4;
         $user->save();
         
         return response()->json([
                     'status' => 'ok',
-
-                    'statuscode'    => '402',
+                    'statuscode'    => '200',
                     'message' => 'Profile active',
                     'data'    => $user,
         ]);
