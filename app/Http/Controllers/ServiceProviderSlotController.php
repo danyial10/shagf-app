@@ -760,9 +760,8 @@ class ServiceProviderSlotController extends ApiBaseController
         // }
 
         // $reschedule_count_logged_in_user = ServiceProviderSlot::where('user_id', $logged_in_user_id)
-        //          ->sum('reschedule_count');
+        //          ->sum('resche
 
-        // // Calculate the combined reschedule count for this user only
         // $total_reschedule_count = $reschedule_count_logged_in_user;
 
         // if ($total_reschedule_count >= 5) {
@@ -5672,7 +5671,11 @@ class ServiceProviderSlotController extends ApiBaseController
             $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
             $data['limit'] = $contact_trainer_restriction->attribute_value;
 
+
             if (isset($data->order) && isset($data->order->user) && isset($data->order->user->userprofile)) {
+
+        
+
             if (empty($data->order->name)) {
                 $data->order->name = $data->order->user->userprofile->name;
             }
