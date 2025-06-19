@@ -1529,7 +1529,7 @@ class ServiceProviderController extends ApiBaseController
         $profile->email=$request->email;
         $profile->gender=$request->gender;
         $profile->dob=$request->dob;
-        $profile->type = "Freelancer";
+        $profile->type = "freelancer";
         $profile->address=$request->address;
         $profile->work_type = $request->work_type;
         $profile->working_hour_from = $request->working_hour_from;
