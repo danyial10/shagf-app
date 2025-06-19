@@ -1343,17 +1343,17 @@ class ServiceProviderController extends ApiBaseController
             return  $this->sendNotOk('No permission','304');  
         }
         
-        if($user->status == 'unverified'){
-          return  $this->sendNotOk('User status is unverified','305');
-       }
+       //  if($user->status == 'unverified'){
+       //    return  $this->sendNotOk('User status is unverified','305');
+       // }
 
-       if($user->status == 'verified'){
-          return  $this->sendNotOk('User status is verified','305');
-       }
+       // if($user->status == 'verified'){
+       //    return  $this->sendNotOk('User status is verified','305');
+       // }
 
-       if($user->status == 'Under-Review'){
-          return  $this->sendNotOk('User status is Under-Review','305');
-       }
+       // if($user->status == 'Under-Review'){
+       //    return  $this->sendNotOk('User status is Under-Review','305');
+       // }
     
     
        if($user->status == 'inactive'){
