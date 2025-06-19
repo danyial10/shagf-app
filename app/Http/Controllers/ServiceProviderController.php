@@ -1326,7 +1326,6 @@ class ServiceProviderController extends ApiBaseController
             
             $user = User::with('ServiceProviderProfile')->where('mobileno', $mobileno)
                 ->where('country_code_id', 3)
-                ->where('status','active')
                 ->where('type', 7)
                 ->first();
             
@@ -1343,12 +1342,17 @@ class ServiceProviderController extends ApiBaseController
         if($user->type != '7'){
             return  $this->sendNotOk('No permission','304');  
         }
-         if($user->status == 'unverified'){
-          return  $this->sendNotOk('User is unverified','305');
+        
+        if($user->status == 'unverified'){
+          return  $this->sendNotOk('User status is unverified','305');
        }
 
-        if($user->status == 'Under-Review'){
-          return  $this->sendNotOk('User is in Review','305');
+       if($user->status == 'verified'){
+          return  $this->sendNotOk('User status is verified','305');
+       }
+
+       if($user->status == 'Under-Review'){
+          return  $this->sendNotOk('User status is Under-Review','305');
        }
     
     
