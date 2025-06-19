@@ -1343,7 +1343,14 @@ class ServiceProviderController extends ApiBaseController
         if($user->type != '7'){
             return  $this->sendNotOk('No permission','304');  
         }
+         if($user->status == 'unverified'){
+          return  $this->sendNotOk('User is unverified','305');
+       }
 
+        if($user->status == 'Under-Review'){
+          return  $this->sendNotOk('User is in Review','305');
+       }
+    
     
        if($user->status == 'inactive'){
           return  $this->sendNotOk('You can login after approving the credintials','305');
