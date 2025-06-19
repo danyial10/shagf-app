@@ -1530,7 +1530,6 @@ class ServiceProviderController extends ApiBaseController
         $user->type=7;
         $user->status='unverified';
         $user->registration_step = 1;
-        $user->user_type = "Freelancer";
         $user->password = bcrypt($request->password);
         $user->countrycode()->associate($country_codes_details);
         $user->save();
