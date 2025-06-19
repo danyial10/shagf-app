@@ -285,7 +285,10 @@ class ServiceProviderController extends ApiBaseController
     {
         $type = $request->user_type;
         $query = User::with('serviceProviderProfile')
-                ->where('users.type', 7)->where('users.user_type',$type);
+            ->where('users.type', 7)
+            ->whereHas('serviceProviderProfile', function ($q) use ($type) {
+                $q->where('type', $type);
+            });
             
         if (isset($request->s_trainer_name)) {
             $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
