@@ -1343,18 +1343,104 @@ class ServiceProviderController extends ApiBaseController
             return  $this->sendNotOk('No permission','304');  
         }
         
-       //  if($user->status == 'unverified'){
-       //    return  $this->sendNotOk('User status is unverified','305');
-       // }
+        if($user->status == 'unverified'){
+            $data = [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'mobileno' => $user->mobileno,
+                    'status' => $user->status,
+                    'registration_step' => $user->registration_step,
+                ];
 
-       // if($user->status == 'verified'){
-       //    return  $this->sendNotOk('User status is verified','305');
-       // }
+            $country_codes_details = Country_code::where('id', $user->country_code_id)->first();
+            $smsProvider = $country_codes_details->smsProvider ?? null;
+            $country_code = $country_codes_details->country_code;
+            $mobile = $user->mobileno;
 
-       // if($user->status == 'Under-Review'){
-       //    return  $this->sendNotOk('User status is Under-Review','305');
-       // }
-    
+            try {
+                switch ($smsProvider) {
+                    case (\App\SettingsSmsProvider::MSG91):
+                        $response = (new \App\Helpers\Msg91)->sendOtp($mobile, $country_code);
+                        break;
+                    case (\App\SettingsSmsProvider::XPRESS_SMS):
+                        $response = (new \App\Helpers\XpressSms)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::TWILIO):
+                        $response = (new \App\Helpers\Twilio)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::TEXT_LOCAL):
+                        $response = (new \App\Helpers\TextLocalMessaging)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::CONNECT_BIND):
+                        $response = (new \App\Helpers\ConnectBind)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::I_SMART):
+                        $response = (new \App\Helpers\ISmart)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::BROADNET):
+                        $response = (new \App\Helpers\Broadnet)->sendOtp($country_code . $mobile);
+                        break;
+                    case (\App\SettingsSmsProvider::MSHASTRA):
+                        $response = (new \App\Helpers\MShastra)->sendOtp($country_code, $mobile);
+                        Log::info('mshastra response', [$response]);
+                        break;
+                    default:
+                        return $this->sendNotOk('Invalid SMS Provider', '1005');
+                }
+            } catch (\Exception $e) {
+                Log::error("OTP Sending Failed: " . $e->getMessage());
+                return $this->sendNotOk('OTP service error', '1007');
+            }
+
+            Log::info("OTP Sent Successfully");
+
+            return response()->json([
+                'status' => 'ok',
+                'statuscode' => '402',
+                'message' => 'User is unverified.OTP sent successfully',
+                'otp' => $response['otp'] ?? null,
+                'data' => $user
+            ]);
+
+                // return $this->oksend($data,'User is unverified. Please contact customer care.','200');
+       }
+       if ($token = JWTAuth::attempt($credentials)) {
+
+            $user = Auth::user();
+       if($user->status == 'verified'){
+         $data = [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'mobileno' => $user->mobileno,
+                    'status' => $user->status,
+                    'registration_step' => $user->registration_step,
+                ];
+        return response()->json([
+                    
+                        'status' => 'ok',
+                        'statuscode'    => '402',
+                        'message' => 'user logged in successfully.User is verified',
+                        'token' => $token,
+                        'data'    => $data
+                   
+                ]);
+               
+       }
+
+       if($user->status == 'Under-Review'){
+         return response()->json([
+                    
+                        'status' => 'ok',
+                        'statuscode'    => '402',
+                        'message' => 'user logged in successfully.User is Under-Review',
+                        'token' => $token,
+                        'data'    => $user
+                   
+                ]);
+       }
+        }
     
        if($user->status == 'inactive'){
           return  $this->sendNotOk('You can login after approving the credintials','305');
