@@ -1465,7 +1465,6 @@ class ServiceProviderController extends ApiBaseController
         $validator = Validator::make($request->all(), [
                 'name'   => 'required|max:255|string',
                 'mobileno' => 'required|regex:/^[0-9]+$/',
-                'email'  => 'required|email',
              ]);
              
         $lang = $request->language ?? 'en';
@@ -1514,7 +1513,7 @@ class ServiceProviderController extends ApiBaseController
         
         $user= new User;
         $user->mobileno=$mobileno;
-        $user->email=$request->email;
+        // $user->email=$request->email;
         $user->type=7;
         $user->status='unverified';
         $user->registration_step = 1;
