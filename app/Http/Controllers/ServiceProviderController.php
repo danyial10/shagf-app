@@ -1533,9 +1533,26 @@ class ServiceProviderController extends ApiBaseController
         $profile->working_hour_from = $request->working_hour_from;
         $profile->working_hour_to = $request->working_hour_to;
         $profile->country_code_id = $request->country_code_id;
-        $profile->working_days = $request->working_days;
+        $workingDaysInput = $request->working_days;
+
+        // Force it to an array
+        if (!is_array($workingDaysInput)) {
+            try {
+                $workingDaysInput = json_decode($workingDaysInput, true);
+                if (!is_array($workingDaysInput)) {
+                    $workingDaysInput = explode(',', $workingDaysInput); // fallback if it's a comma-separated string
+                }
+            } catch (\Exception $e) {
+                $workingDaysInput = [];
+            }
+        }
+
+        // Now encode safely
+        $profile->working_days = json_encode($workingDaysInput);
+
         $profile->working_hoursec_from = $request->working_hoursec_from;
         $profile->working_hoursec_to = $request->working_hoursec_to;
+        
         $saved = $profile->save();
 
         if($saved)
