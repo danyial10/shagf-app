@@ -2523,6 +2523,10 @@ class ServiceProviderSlotController extends ApiBaseController
         ->where('service_provider_slots.status', '<>', 'free');
         // ->orderBy('id', 'DESC');  // Apply ordering at query level
 
+        if (isset($request->s_status)) {
+          $query->where('service_provider_slots.status', $request->s_status);
+          }
+
         if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -2840,11 +2844,11 @@ class ServiceProviderSlotController extends ApiBaseController
             $query->where('id', $request->s_slot_id);
         }
         
-        if (isset($request->s_status) ) {
-            $query->orderBy('service_provider_slots.updated_at', 'DESC')
-            ->where('status',$request->s_status)
-            ->orderBy('service_provider_slots.id', 'DESC'); 
-        }
+        // if (isset($request->s_status) ) {
+        //     $query->orderBy('service_provider_slots.updated_at', 'DESC')
+        //     ->where('status',$request->s_status)
+        //     ->orderBy('service_provider_slots.id', 'DESC'); 
+        // }
         
         if (isset($request->s_sort)) {
             if($request->s_sort == 'sort_1') {
