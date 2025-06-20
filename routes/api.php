@@ -490,7 +490,7 @@ Route::prefix('admin')->group( function () {
     Route::get('FullProductList', 'CakeController@FullProductList');
     Route::get('BannersList', 'BannerController@BannersList');
     Route::get('usersLists', 'UserAccountController@usersLists');
-    Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
+    Route::get('ongoingord@ongoingorderLists');
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');

@@ -151,7 +151,7 @@ class OrderStoreController extends ApiBaseController
                 ->where('cart.user_id', $user_id)
                 ->get();
             
-
+// dd($cart);
             $cartTotal = 0;
             
             $cart_product_ids = array();
@@ -530,8 +530,16 @@ class OrderStoreController extends ApiBaseController
                 $order->tax = $tax;
                 $order->packing_charge = $packing_charge;
                 $order->source = $request->source;
-                $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
+                $order->starting_date= $order_item->starting_date;
+                if ($order->starting_date) {
+                    // If starting date is provided, base expiry date on it
+                    $order->expiry_date = Carbon::parse($order->starting_date)->addDays($cartItem->cake->validity_days);
+                } else {
+                    // Otherwise, use current date
+                    $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
+                }
                 $order->created_at = $created_at;
+                // dd($order);
                 if(isset($cartItem->cartGroup))
                 {
                     $order->service_provider_id = $cartItem->cartGroup->service_provider_id;

@@ -222,6 +222,16 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
         $user = JWTAuth::parseToken()->toUser();
+        $session_status =Order::where('id',$request->order_id)->first();
+
+        if ($session_status->starting_date) {
+            if (Carbon::today()->lt(Carbon::parse($session_status->starting_date))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You cannot schedule the session till the starting date.',
+                ], 403);
+            }
+        }
         $lang = $user->userprofile->language;
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
