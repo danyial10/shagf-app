@@ -620,6 +620,7 @@ Route::prefix('admin')->group( function () {
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
     Route::get('view-employee-request/{id}', 'ServiceProviderController@adminviewemployeerequest');
+    Route::post('update-employee-request/{id}', 'ServiceProviderController@adminupdateemployeerequest');
     Route::post('allowfreesession/{service_provider_id}', 'ServiceProviderController@allowfreesession');
     Route::post('downloadTrainerList', 'ServiceProviderController@downloadTrainerList');
     Route::post('delete-service-provider/{id}', 'ServiceProviderController@adminDeleteServiceProvider');

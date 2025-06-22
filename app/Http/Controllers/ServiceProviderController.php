@@ -2473,7 +2473,7 @@ class ServiceProviderController extends ApiBaseController
 
     public function employeerequest(Request $request)
     {
-        $request->validate([
+         $validator = Validator::make($request->all(), [
             'type' => 'required|in:annual,sick,other',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
@@ -2486,6 +2486,10 @@ class ServiceProviderController extends ApiBaseController
 
         
         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $start = Carbon::parse($request->start_date);
+        $end = Carbon::parse($request->end_date);
+        $days = $start->diffInDays($end) + 1; // +1 to include the start day
         
         $employee = new LeaveRequest();
         $employee->service_provider_id = $loginuser->id;
@@ -2493,10 +2497,11 @@ class ServiceProviderController extends ApiBaseController
         $employee->start_date = $request->start_date;
         $employee->end_date = $request->end_date;
         $employee->reason = $request->reason;
+        $employee->leave_days  = $days;
         $employee->status = "Pending";
         $employee->save();
         
-        return $this->sendOk($data,'Employee Request send Successfully','200');
+        return $this->sendOk($employee,'Employee Request send Successfully','200');
     }
 
     public function employeeviewrequest()
@@ -2515,6 +2520,18 @@ class ServiceProviderController extends ApiBaseController
         $employee = LeaveRequest::get();
         
         return $this->sendOk($employee,'Employee Request view Successfully','200');   
+    }
+
+    public function adminupdateemployeerequest(Request $request,$id)
+    {
+
+        $employee = LeaveRequest::where('service_provider_id',$id)->first();
+
+        $employee->status = $request->status;
+        $employee->save();
+
+        return $this->sendOk($employee,'Employee Request Updated Successfully','200');
+
     }
 
     
