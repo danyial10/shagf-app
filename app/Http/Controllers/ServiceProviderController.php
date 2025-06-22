@@ -28,6 +28,7 @@ use App\Otp_log;
 use Carbon\Carbon;
 use App\Order;
 use App\Order_item;
+use App\LeaveRequest;
 use App\ServiceProviderGoal;
 use App\Cake;
 use App\ServiceProviderSlot;
@@ -2469,6 +2470,52 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
     }
 
+
+    public function employeerequest(Request $request)
+    {
+        $request->validate([
+            'type' => 'required|in:annual,sick,other',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'reason' => 'nullable|string'
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        
+        $employee = new LeaveRequest();
+        $employee->service_provider_id = $loginuser->id;
+        $employee->type = $request->type;
+        $employee->start_date = $request->start_date;
+        $employee->end_date = $request->end_date;
+        $employee->reason = $request->reason;
+        $employee->status = "Pending";
+        $employee->save();
+        
+        return $this->sendOk($data,'Employee Request send Successfully','200');
+    }
+
+    public function employeeviewrequest()
+    {
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $employee = LeaveRequest::where('service_provider_id',$loginuser->id)->get();
+
+        return $this->sendOk($employee,'Employee Request view Successfully','200');   
+
+
+    }
+
+    public function adminviewemployeerequest()
+    {
+        $employee = LeaveRequest::get();
+        
+        return $this->sendOk($employee,'Employee Request view Successfully','200');   
+    }
 
     
 }

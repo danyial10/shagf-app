@@ -225,6 +225,8 @@ Route::prefix('service-provider')->group(function() {
     Route::get('languages', 'LanguagesTranslationController@spDownloadLanguages');
     Route::post('forgot-password', 'ServiceProviderController@forgotPassword');
     Route::post('update-password', 'ServiceProviderController@updatePassword');
+    Route::post('employee-request', 'ServiceProviderController@employeerequest');
+    Route::get('employee-viewrequest', 'ServiceProviderController@employeeviewrequest');
 
     Route::group(['middleware' => ['jwt.auth']], function() {
         Route::post('update-expo-token', 'ServiceProviderController@updateExpoToken');
@@ -617,6 +619,7 @@ Route::prefix('admin')->group( function () {
     Route::get('service-provider/{id}', 'ServiceProviderController@adminViewServiceProvider');
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
+    Route::get('view-employee-request/{id}', 'ServiceProviderController@adminviewemployeerequest');
     Route::post('allowfreesession/{service_provider_id}', 'ServiceProviderController@allowfreesession');
     Route::post('downloadTrainerList', 'ServiceProviderController@downloadTrainerList');
     Route::post('delete-service-provider/{id}', 'ServiceProviderController@adminDeleteServiceProvider');
