@@ -284,11 +284,23 @@ class ServiceProviderController extends ApiBaseController
     public function adminServiceProviders(Request $request)
     {
         $type = $request->user_type;
+        if(!empty($type))
+        {
+           
         $query = User::with('serviceProviderProfile')
             ->where('users.type', 7)
             ->whereHas('serviceProviderProfile', function ($q) use ($type) {
                 $q->where('type', $type);
             });
+        }
+
+        else
+        {
+
+            $query = User::with('serviceProviderProfile')
+            ->where('users.type', 7);
+           
+        }
             
         if (isset($request->s_trainer_name)) {
             $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
@@ -1526,12 +1538,13 @@ class ServiceProviderController extends ApiBaseController
         $profile->email=$request->email;
         $profile->gender=$request->gender;
         $profile->dob=$request->dob;
-        $profile->type = "freelancer";
+        $profile->type = $request->type;
         $profile->address=$request->address;
         $profile->work_type = $request->work_type;
         $profile->working_hour_from = $request->working_hour_from;
         $profile->working_hour_to = $request->working_hour_to;
         $profile->country_code_id = $request->country_code_id;
+        $profile->expected_salary = $request->expected_salary;
         $workingDaysInput = $request->working_days;
 
         // Force it to an array
