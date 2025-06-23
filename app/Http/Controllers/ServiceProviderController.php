@@ -1684,6 +1684,9 @@ class ServiceProviderController extends ApiBaseController
         $profile->dob=$request->dob;
         $profile->type = $request->type;
         $profile->address=$request->address;
+        $profile->latitude=$request->latitude;
+        $profile->longitude=$request->longitude;
+        $profile->govt_id=$request->govt_id;
         $profile->work_type = $request->work_type;
         $profile->working_hour_from = $request->working_hour_from;
         $profile->working_hour_to = $request->working_hour_to;
