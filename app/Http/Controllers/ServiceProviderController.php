@@ -1216,6 +1216,95 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($service_provider, 'Service provider updated successfully', '304');
     }
 
+     public function adminUpdateServiceProviderfreelancer($id, Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required',
+            'mobileno' => ['required', 'digits_between:8,10'],
+            'country_code_id' => 'required',
+            
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // if ($request->status == 'inactive') {
+        //     $session_count = ServiceProviderSlot::where('service_provider_id', $id)
+        //         ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+        //         ->count();
+        //     $sales_count = Order::where('service_provider_id', $id)
+        //         ->where('order_status_id', 1)
+        //         ->count();
+
+        //     if ($session_count > 0) {
+        //         return $this->sendNotOk('Trainer is inactive', '305');
+        //     }
+        //     if ($sales_count > 0) {
+        //         return $this->sendNotOk('Trainer has assigned packages', '305');
+        //     }
+        // }
+
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+            $service_provider = User::findOrFail($id);
+            $service_provider->mobileno = $request->get('mobileno');
+            $service_provider->country_code_id = $request->get('country_code_id');
+            $service_provider->type = 7;
+            $service_provider->password = bcrypt(md5($request->password));
+            $service_provider->status = $request->status;
+            $service_provider->save();
+
+            $service_provider->serviceProviderProfile()->update([
+                'name' => $request->get('name'),
+                'dob' => $request->get('dob'),
+                'type' => $request->get('type'),
+                'work_type' => $request->get('work_type'),
+                'working_hour_from' => $request->get('working_hour_from'),
+                'working_hour_to' => $request->get('working_hour_to'),
+                'govt_id' => $request->get('govt_id'),
+                
+            ]);
+
+            // Update goals
+            $goals = $request->get('goals'); // Get goals from request
+            if (is_array($goals)) {
+                // Remove existing goals
+                ServiceProviderGoal::where('service_provider_id', $service_provider->id)->delete();
+
+                // Add new goals
+                foreach ($goals as $goal) {
+                    $userGoal = new ServiceProviderGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->service_provider_id = $service_provider->id; // Link to service_provider_id
+                    $userGoal->save();
+                }
+            }
+
+
+
+        if (!$service_provider) {
+            return $this->sendNotOk('Service provider not updated', '305');
+        }
+        return $this->sendOk($service_provider, 'Service provider Freelancer updated successfully', '304');
+    }
+
 
     public function trainerStatusUpdate(Request $request, $id)
     {
@@ -1993,37 +2082,37 @@ class ServiceProviderController extends ApiBaseController
         if ($request->hasFile('id_copy')) {
             $file = $request->file('id_copy');
             $fileName = time() . '_idcopy_' . uniqid() . '.' . $file->getClientOriginalExtension();
-            $destinationPath = public_path('images/trainer');
+            $destinationPath = public_path('images/service-providers');
             if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
             $file->move($destinationPath, $fileName);
-            $profile->id_copy = "images/trainer/$fileName";
+            $profile->id_copy = "images/service-providers/$fileName";
         }
 
         if ($request->hasFile('picture')) {
             $file = $request->file('picture');
             $fileName = time() . '_picture_' . uniqid() . '.' . $file->getClientOriginalExtension();
-            $destinationPath = public_path('images/trainer');
+            $destinationPath = public_path('images/service-providers');
             if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
             $file->move($destinationPath, $fileName);
-            $profile->picture = "images/trainer/$fileName";
+            $profile->picture = "images/service-providers/$fileName";
         }
 
         if ($request->hasFile('certificate')) {
             $file = $request->file('certificate');
             $fileName = time() . '_cert_' . uniqid() . '.' . $file->getClientOriginalExtension();
-            $destinationPath = public_path('images/trainer');
+            $destinationPath = public_path('images/service-providers');
             if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
             $file->move($destinationPath, $fileName);
-            $profile->certificate = "images/trainer/$fileName";
+            $profile->certificate = "images/service-providers/$fileName";
         }
 
         if ($request->hasFile('address_copy')) {
             $file = $request->file('address_copy');
             $fileName = time() . '_address_' . uniqid() . '.' . $file->getClientOriginalExtension();
-            $destinationPath = public_path('images/trainer');
+            $destinationPath = public_path('images/service-providers');
             if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
             $file->move($destinationPath, $fileName);
-            $profile->address_copy = "images/trainer/$fileName";
+            $profile->address_copy = "images/service-providers/$fileName";
         }
         
         $profile->save();
