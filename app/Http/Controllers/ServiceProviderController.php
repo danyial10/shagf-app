@@ -1279,6 +1279,9 @@ class ServiceProviderController extends ApiBaseController
                 'working_hour_from' => $request->get('working_hour_from'),
                 'working_hour_to' => $request->get('working_hour_to'),
                 'govt_id' => $request->get('govt_id'),
+                'address' => $request->get('address'),
+                'latitude' => $request->get('latitude'),
+                'longitude' => $request->get('longitude'),
                 
             ]);
 
