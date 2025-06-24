@@ -6637,27 +6637,78 @@ class ServiceProviderSlotController extends ApiBaseController
                     }
             DB::commit();
 
-             // Send notification to recipient
-        // $sendData = [
-        //     'recipient_id' => $recipient->id,
-        //     'notification_type' => 'session_transfer',
-        //     'message' => "Order #{$newOrder->order_id} has been transferred to you by {$user->userprofile->name}.",
-        //     'order_id' => $newOrder->id,
-        //     'sender_id' => $user_id,
-        // ];
+            $sendData['customer_tokens'] = Device_token::where('user_id', $recipient->id)->pluck('token')->toArray();
+            $package_name = $orderItem->item_name ?? "";
+            $customer_name= $user->userprofile->name;
+               
+                // Fetch the Arabic message dynamically using the getTranslation function
+                $message_ar = getTranslation(
+                    'session_transfer_message',  // Translation key
+                    'ar',  // Arabic language
+                    [
+                        'customer_name' => $customer_name,
+                        'package_name'  => $package_name,
+                        
+                    ]
+                );
 
+                $message_ar = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{package_name}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $package_name, 
+                          
+                        ],
+                        $message_ar
+                    );
 
-          $sendData['customer_tokens'] = Device_token::where('user_id', $recipient->id)->pluck('token')->toArray();
+                    //   $package_name = $slot['order']['orderitems'][0]['product']['title'];
+                     $package_name = $orderItem->item_name ?? "";
+                $customer_name= $user->userprofile->name;
+                // Fetch the English message dynamically using the getTranslation function
+                $message_en = getTranslation(
+                    'session_transfer_message',  // Translation key
+                    'en',  // English language
+                    [
+                        'customer_name' => $customer_name,
+                        'package_name'  => $package_name,
+                       
+                    ]
+                );
 
-         $sendData['subject'] = "Shagf Session Transfer";
+                $message_en = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{package_name}", 
+                        ],
+                        [
+                            $customer_name, 
+                            $package_name, 
+                    
+                        ],
+                        $message_en
+                    );
+
+        
+                $sendData['message_en'] = $message_en;
+                $sendData['message_ar'] = $message_ar;
+                $sendData['message'] = ($recipient->userprofile->language == 'ar') ? $message_ar : $message_en;
+                log::info("test mmm",[$sendData['message']]);
+                log::info("test mmm",[$sendData['message_en']]);
+                log::info("test mmm",[$sendData['message_ar']]);
+                $sendData['subject'] = "Shagf Session Transfer";
+                $sendData['subject_ar'] = "شغف - تم جدولة جلسة جديدة";
          $sendData['customer'] = $recipient;
-          $sendData['message'] = "Order #{$newOrder->order_id} has been transferred to you by {$user->userprofile->name}.";
-          $sendData['message'] = "You have received a {} from {$user->userprofile->name}";
-           $sendData['sms'] =  false;
+        //   $sendData['message'] = "Order #{$newOrder->order_id} has been transferred to you by {$user->userprofile->name}.";
+         
+            $sendData['sms'] =  false;
             $sendData['email'] =  false;
             $sendData['push'] =  "active";
 
-              Log::info("messagemessage",[$sendData['message']]);
               Log::info("reeeeeeee",[$sendData['customer_tokens']]);
 
 
