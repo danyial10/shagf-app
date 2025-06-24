@@ -51,4 +51,8 @@ class ServiceProviderProfile extends Model
     }
     
 
+    public function serviceProviderProfile() {
+        return $this->hasOne(ServiceProviderProfile::class);
+    }
+
 }

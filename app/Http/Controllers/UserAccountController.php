@@ -8,6 +8,8 @@ use App\Helpers\QuickBlox;
 use App\Otp_log;
 use App\SettingsModule;
 use App\SettingsSmsProvider;
+use App\ServiceProviderProfile;
+use App\ServiceProviderGoal;
 use App\User_profile;
 use App\UserType;
 use App\Userpermission;
@@ -4216,5 +4218,7 @@ public function userArea($user_id){
         return $this->sendResponse('User details updated successfully', 200);
     }
 
+
+    
 
 }
