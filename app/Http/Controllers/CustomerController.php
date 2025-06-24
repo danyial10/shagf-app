@@ -1226,13 +1226,13 @@ public function freezeAccountSessionWise(Request $request)
 
     // Check if order exists and is valid
     if (!$order) {
-        $noOrderFoundMessage = $this->getTranslations('page46', 'noOrderFound', $lang);
+        $noOrderFoundMessage = $this->getTranslations('page63', 'noOrderFound', $lang);
         return $this->sendNotOk($noOrderFoundMessage, 204);
     }
 
     // Check if order has order items and a valid product
     if ($order->orderitems->isEmpty() || !$order->orderitems[0]->product || !isset($order->orderitems[0]->product->sessions)) {
-        $noProductMessage = $this->getTranslations('page46', 'noValidProduct', $lang);
+        $noProductMessage = $this->getTranslations('page63', 'noValidProduct', $lang);
         $noProductMessage = str_replace('{order_id}', $order->id, $noProductMessage);
         return $this->sendNotOk([
             'order_id' => $order->id,
@@ -1253,7 +1253,7 @@ public function freezeAccountSessionWise(Request $request)
     if ($request->action === 'freeze') {
         // Check if there are remaining freeze days
         if ($remainingFreezeDays <= 0) {
-            $noFreezeDaysMessage = $this->getTranslations('page46', 'noFreezeSession', $lang);
+            $noFreezeDaysMessage = $this->getTranslations('page63', 'noFreezeSession', $lang);
             $noFreezeDaysMessage = str_replace('{order_id}', $order->id, $noFreezeDaysMessage);
             return $this->sendNotOk([
                 'order_id' => $order->id,
@@ -1264,7 +1264,7 @@ public function freezeAccountSessionWise(Request $request)
 
         // Check if order is already frozen
         if ($order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
-            $alreadyFrozenMessage = $this->getTranslations('page46', 'alreadyFrozen', $lang);
+            $alreadyFrozenMessage = $this->getTranslations('page63', 'alreadyFrozen', $lang);
             $alreadyFrozenMessage = str_replace('{order_id}', $order->id, $alreadyFrozenMessage);
             return $this->sendNotOk([
                 'order_id' => $order->id,
@@ -1298,7 +1298,7 @@ public function freezeAccountSessionWise(Request $request)
         ];
 
         // Get dynamic success message
-        $frozeSuccMessage = $this->getTranslations('page46', 'FrozeSucc', $lang);
+        $frozeSuccMessage = $this->getTranslations('page63', 'FrozeSucc', $lang);
         $frozeSuccMessage = str_replace(
             ['{order_id}', '{expiry_date}', '{freeze_end_date}', '{freeze_duration}', '{remaining_freeze_days}'],
             [$order->id, $data['newExpiryDate'], $data['freezeEndDate'], $remainingFreezeDays, 0],
@@ -1314,7 +1314,7 @@ public function freezeAccountSessionWise(Request $request)
     } elseif ($request->action === 'unfreeze') {
     // Check if order is currently frozen
     if (!$order->freeze_end_date || Carbon::parse($order->freeze_end_date)->lt($today)) {
-        $notFrozenMessage = $this->getTranslations('page46', 'notFrozenAlreadyReached', $lang);
+        $notFrozenMessage = $this->getTranslations('page63', 'notFrozenAlreadyReached', $lang);
         $notFrozenMessage = str_replace('{order_id}', $order->id, $notFrozenMessage);
         return $this->sendNotOk([
             'order_id' => $order->id,
@@ -1353,7 +1353,7 @@ public function freezeAccountSessionWise(Request $request)
     ]);
 
     // Get dynamic success message for unfreeze
-    $unfreezeSuccMessage = $this->getTranslations('page46', 'UnfreezeSucc', $lang);
+    $unfreezeSuccMessage = $this->getTranslations('page63', 'UnfreezeSucc', $lang);
     $unfreezeSuccMessage = str_replace(
         ['{order_id}', '{expiry_date}', '{days_used}', '{remaining_freeze_days}', '{freeze_cycles}'],
         [$order->id, $data['newExpiryDate'], $daysUsed, $data['remainingFreezeDays'], $data['freezeCyclesUsed']],
