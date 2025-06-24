@@ -6545,6 +6545,11 @@ class ServiceProviderSlotController extends ApiBaseController
             $invalidNumberMessage = $this->getTranslations($page_id = 'page61', $label = 'invalidNumber', $lang);
             return $this->sendNotOk($invalidNumberMessage, '302');
         }
+         // Check if recipient is the same as the authenticated user
+      if ($recipient->id === $user_id) {
+           $cannotTransferToSelfMessage = $this->getTranslations($page_id = 'page61', $label = 'cannotTransferToSelf', $lang);
+          return $this->sendNotOk($cannotTransferToSelfMessage, '302');
+      }
         // Verify order belongs to the authenticated user
         $order = Order::where('id', $orderId)->where('user_id', $user_id)->first();
 
@@ -6631,6 +6636,33 @@ class ServiceProviderSlotController extends ApiBaseController
                       }
                     }
             DB::commit();
+
+             // Send notification to recipient
+        // $sendData = [
+        //     'recipient_id' => $recipient->id,
+        //     'notification_type' => 'session_transfer',
+        //     'message' => "Order #{$newOrder->order_id} has been transferred to you by {$user->userprofile->name}.",
+        //     'order_id' => $newOrder->id,
+        //     'sender_id' => $user_id,
+        // ];
+
+
+          $sendData['customer_tokens'] = Device_token::where('user_id', $recipient->id)->pluck('token')->toArray();
+
+         $sendData['subject'] = "Shagf Session Transfer";
+         $sendData['customer'] = $recipient;
+          $sendData['message'] = "Order #{$newOrder->order_id} has been transferred to you by {$user->userprofile->name}.";
+          $sendData['message'] = "You have received a {} from {$user->userprofile->name}";
+           $sendData['sms'] =  false;
+            $sendData['email'] =  false;
+            $sendData['push'] =  "active";
+
+              Log::info("messagemessage",[$sendData['message']]);
+              Log::info("reeeeeeee",[$sendData['customer_tokens']]);
+
+
+        $notificationResponse = (new CommonController())->SendNotification($sendData);
+        Log::info("Notification sent to recipient", ['notification_response' => $notificationResponse]);
               // Prepare dynamic response
         $responseData = [
             'original_order_id' => $orderId,
@@ -6638,14 +6670,58 @@ class ServiceProviderSlotController extends ApiBaseController
             'recipient_id' => $recipient->id,
             'recipient_mobile' => $mobileNumber,
             'is_transfer' => true,
+            'notifications' => $notificationResponse,
             // 'transferred_sessions' => $newSlotCount
         ];
         $successTransferPackageMessage = $this->getTranslations($page_id = 'page61', $label = 'successTransferPackage', $lang);
         return $this->sendOk($responseData, $successTransferPackageMessage, 200);
         } catch (\Exception $e) {
+            log::info("error",[$e]);
             DB::rollBack();
             $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'failTransfer', $lang);
             return $this->sendNotOk($failTransferMessage, '302'); 
         }
     }
+
+public function getRecipientDetails(Request $request, $phone_number)
+{
+    Log::info("Fetching recipient details for session transfer");
+
+    // Get authenticated user
+    try {
+        $user = JWTAuth::parseToken()->authenticate();
+        Log::info("Authenticated user", [$user]);
+        $user_id = $user->id;
+    } catch (\Exception $e) {
+        return $this->sendNotOk('Unauthorized', 401);
+    }
+
+    $lang = $user->userprofile->language;
+
+    // Validate phone number format
+    if (!is_numeric($phone_number)) {
+        $invalidNumberMessage = $this->getTranslations('page61', 'invalidNumber', $lang);
+        return $this->sendNotOk($invalidNumberMessage, 302);
+    }
+
+    // Find recipient by mobile number
+    $recipient = User::where('mobileno', $phone_number)->first();
+
+    if (!$recipient) {
+        $invalidNumberMessage = $this->getTranslations('page61', 'invalidNumber', $lang);
+        return $this->sendNotOk($invalidNumberMessage, 302);
+    }
+
+    // Prepare response
+    $responseData = [
+        'recipient_id' => $recipient->id,
+        'recipient_name' => $recipient->userprofile->name,
+    ];
+
+    $successMessage = $this->getTranslations('page61', 'recipientDetailsFetched', $lang);
+    return $this->sendOk($responseData, $successMessage, 200);
+}
+
+
+
 }
