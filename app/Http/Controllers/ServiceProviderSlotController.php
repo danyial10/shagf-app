@@ -229,13 +229,13 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
        
-        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+        // $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
         // Check if the order has been transferred
 
-        if ($order && $order->transfer_type === 'transferred') {
-            $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'canotScheduleTransfSes', $lang);
-            return $this->sendNotOk($failTransferMessage, '302'); 
-         }
+        // if ($order && $order->transfer_type === 'transferred') {
+        //     $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'canotScheduleTransfSes', $lang);
+        //     return $this->sendNotOk($failTransferMessage, '302'); 
+        //  }
         
 
         // $now = now(); // Current time
@@ -760,9 +760,8 @@ class ServiceProviderSlotController extends ApiBaseController
         // }
 
         // $reschedule_count_logged_in_user = ServiceProviderSlot::where('user_id', $logged_in_user_id)
-        //          ->sum('reschedule_count');
+        //          ->sum('resche
 
-        // // Calculate the combined reschedule count for this user only
         // $total_reschedule_count = $reschedule_count_logged_in_user;
 
         // if ($total_reschedule_count >= 5) {
@@ -2523,6 +2522,10 @@ class ServiceProviderSlotController extends ApiBaseController
         ->where('service_provider_slots.status', '<>', 'free');
         // ->orderBy('id', 'DESC');  // Apply ordering at query level
 
+        if (isset($request->s_status)) {
+          $query->where('service_provider_slots.status', $request->s_status);
+          }
+
         if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -2840,11 +2843,11 @@ class ServiceProviderSlotController extends ApiBaseController
             $query->where('id', $request->s_slot_id);
         }
         
-        if (isset($request->s_status) ) {
-            $query->orderBy('service_provider_slots.updated_at', 'DESC')
-            ->where('status',$request->s_status)
-            ->orderBy('service_provider_slots.id', 'DESC'); 
-        }
+        // if (isset($request->s_status) ) {
+        //     $query->orderBy('service_provider_slots.updated_at', 'DESC')
+        //     ->where('status',$request->s_status)
+        //     ->orderBy('service_provider_slots.id', 'DESC'); 
+        // }
         
         if (isset($request->s_sort)) {
             if($request->s_sort == 'sort_1') {
@@ -5668,7 +5671,11 @@ class ServiceProviderSlotController extends ApiBaseController
             $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
             $data['limit'] = $contact_trainer_restriction->attribute_value;
 
+
             if (isset($data->order) && isset($data->order->user) && isset($data->order->user->userprofile)) {
+
+        
+
             if (empty($data->order->name)) {
                 $data->order->name = $data->order->user->userprofile->name;
             }
@@ -6538,6 +6545,11 @@ class ServiceProviderSlotController extends ApiBaseController
             $invalidNumberMessage = $this->getTranslations($page_id = 'page61', $label = 'invalidNumber', $lang);
             return $this->sendNotOk($invalidNumberMessage, '302');
         }
+         // Check if recipient is the same as the authenticated user
+      if ($recipient->id === $user_id) {
+           $cannotTransferToSelfMessage = $this->getTranslations($page_id = 'page61', $label = 'cannotTransferToSelf', $lang);
+          return $this->sendNotOk($cannotTransferToSelfMessage, '302');
+      }
         // Verify order belongs to the authenticated user
         $order = Order::where('id', $orderId)->where('user_id', $user_id)->first();
 
@@ -6624,6 +6636,33 @@ class ServiceProviderSlotController extends ApiBaseController
                       }
                     }
             DB::commit();
+
+             // Send notification to recipient
+        // $sendData = [
+        //     'recipient_id' => $recipient->id,
+        //     'notification_type' => 'session_transfer',
+        //     'message' => "Order #{$newOrder->order_id} has been transferred to you by {$user->userprofile->name}.",
+        //     'order_id' => $newOrder->id,
+        //     'sender_id' => $user_id,
+        // ];
+
+
+          $sendData['customer_tokens'] = Device_token::where('user_id', $recipient->id)->pluck('token')->toArray();
+
+         $sendData['subject'] = "Shagf Session Transfer";
+         $sendData['customer'] = $recipient;
+          $sendData['message'] = "Order #{$newOrder->order_id} has been transferred to you by {$user->userprofile->name}.";
+          $sendData['message'] = "You have received a {} from {$user->userprofile->name}";
+           $sendData['sms'] =  false;
+            $sendData['email'] =  false;
+            $sendData['push'] =  "active";
+
+              Log::info("messagemessage",[$sendData['message']]);
+              Log::info("reeeeeeee",[$sendData['customer_tokens']]);
+
+
+        $notificationResponse = (new CommonController())->SendNotification($sendData);
+        Log::info("Notification sent to recipient", ['notification_response' => $notificationResponse]);
               // Prepare dynamic response
         $responseData = [
             'original_order_id' => $orderId,
@@ -6631,14 +6670,58 @@ class ServiceProviderSlotController extends ApiBaseController
             'recipient_id' => $recipient->id,
             'recipient_mobile' => $mobileNumber,
             'is_transfer' => true,
+            'notifications' => $notificationResponse,
             // 'transferred_sessions' => $newSlotCount
         ];
         $successTransferPackageMessage = $this->getTranslations($page_id = 'page61', $label = 'successTransferPackage', $lang);
         return $this->sendOk($responseData, $successTransferPackageMessage, 200);
         } catch (\Exception $e) {
+            log::info("error",[$e]);
             DB::rollBack();
             $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'failTransfer', $lang);
             return $this->sendNotOk($failTransferMessage, '302'); 
         }
     }
+
+public function getRecipientDetails(Request $request, $phone_number)
+{
+    Log::info("Fetching recipient details for session transfer");
+
+    // Get authenticated user
+    try {
+        $user = JWTAuth::parseToken()->authenticate();
+        Log::info("Authenticated user", [$user]);
+        $user_id = $user->id;
+    } catch (\Exception $e) {
+        return $this->sendNotOk('Unauthorized', 401);
+    }
+
+    $lang = $user->userprofile->language;
+
+    // Validate phone number format
+    if (!is_numeric($phone_number)) {
+        $invalidNumberMessage = $this->getTranslations('page61', 'invalidNumber', $lang);
+        return $this->sendNotOk($invalidNumberMessage, 302);
+    }
+
+    // Find recipient by mobile number
+    $recipient = User::where('mobileno', $phone_number)->first();
+
+    if (!$recipient) {
+        $invalidNumberMessage = $this->getTranslations('page61', 'invalidNumber', $lang);
+        return $this->sendNotOk($invalidNumberMessage, 302);
+    }
+
+    // Prepare response
+    $responseData = [
+        'recipient_id' => $recipient->id,
+        'recipient_name' => $recipient->userprofile->name,
+    ];
+
+    $successMessage = $this->getTranslations('page61', 'recipientDetailsFetched', $lang);
+    return $this->sendOk($responseData, $successMessage, 200);
+}
+
+
+
 }
