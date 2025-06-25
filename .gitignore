@@ -27,3 +27,7 @@ error_log
 /public/web-app/
 /public/xml/
 public/zatca_qr_code.png
+docker-compose.yml
+DockerFile
+zz-custom.ini
+apache
