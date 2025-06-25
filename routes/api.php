@@ -123,7 +123,7 @@ Route::prefix('customer')->group(function() {
         Route::get('session-confirmation-pending', 'ServiceProviderSlotController@pendingSessions');
         Route::post('confirm-session', 'ServiceProviderSlotController@confirmSession');
         Route::post('rate-session', 'ServiceProviderSlotController@rateSession');
-        Route::post('reseject-ssion', 'ServiceProviderSlotController@rejectSession');
+        Route::post('reject-session', 'ServiceProviderSlotController@rejectSession');
         
         // products
         Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@listCakesByCategoryAndStore');

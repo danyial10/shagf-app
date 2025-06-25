@@ -31,7 +31,7 @@ use Spatie\IcalendarGenerator\Components\Event;
 use Excel;
 use Illuminate\Support\Facades\DB;
 use App\User_address;
-
+use Illuminate\Support\Facades\Storage;
 
 class ServiceProviderSlotController extends ApiBaseController
 {
@@ -2381,7 +2381,9 @@ class ServiceProviderSlotController extends ApiBaseController
     public function rejectSession(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'slot_id' => 'required|integer'
+            'slot_id' => 'required|integer',
+            'note' => 'required',
+            'image' => 'nullable|image|max:5120', // max 5MB
         ]);
 
         if ($validator->fails()) {
@@ -2396,6 +2398,25 @@ class ServiceProviderSlotController extends ApiBaseController
         if ($request->note) {
             $data->note = $request->note;
         }
+        if ($request->hasFile('image')) {
+            // Delete old image if it exists
+            if (!empty($data->image_path)) {
+                $oldPath = str_replace('storage/', 'public/', $data->image_path); // convert to storage path
+                if (Storage::exists($oldPath)) {
+                    Storage::delete($oldPath);
+                }
+            }
+
+            // Upload new image
+            $image = $request->file('image');
+            $imageName = 'rejection_' . time() . '.' . $image->getClientOriginalExtension();
+            $imagePath = $image->storeAs('public/rejection_images', $imageName); // saves to storage/app/public/rejection_images
+
+            // Save new image path
+            $data->image_path = 'storage/rejection_images/' . $imageName;
+        }
+
+
         $data->save();
         // dd($data);
         if ($data) {
