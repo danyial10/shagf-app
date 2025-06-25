@@ -28,6 +28,6 @@ error_log
 /public/xml/
 public/zatca_qr_code.png
 docker-compose.yml
-Dockerfile
+DockerFile
 zz-custom.ini
-/apache/000-default.conf
+apache

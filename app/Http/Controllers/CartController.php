@@ -84,8 +84,6 @@ class CartController extends ApiBaseController
 
         $additionalRules = [
             'products.*.product_id' => 'required|exists:cakes,id',
-            'products.*.starting_date' => 'nullable|date',
-
             'products.*.addons' => 'array',
             'products.*.addons.*.addon_id' => 'required|exists:product_addons,id',
             'products.*.addons.*.quantity' => 'required|numeric',
@@ -100,7 +98,7 @@ class CartController extends ApiBaseController
         if(@collect($request->products)->where('repeat', 'true')->isNotEmpty()){
             $additionalRules = [];
         }
-// dd($request->products);
+
         $validator = Validator::make($request->all(), array_merge($mainRules, $additionalRules));
 
         if ($validator->fails()) {
@@ -108,9 +106,7 @@ class CartController extends ApiBaseController
         }
         
         $user = JWTAuth::parseToken()->toUser();
-        // dd($user);
-
-        $lang = $user->userprofile->language??'en';
+        $lang = $user->userprofile->language;
         
         if($request->trainer_code) {
             $serviceProvider = User::where('id', $request->trainer_code)->where('type', 7)->first();
@@ -132,11 +128,9 @@ class CartController extends ApiBaseController
 
         DB::beginTransaction();
         try {
-            // dd($request->products);
             foreach ($request->products as $product) {
 
                 $cake = Cake::where('id', $product['product_id'])->first();
-                // dd($product['cart_id']??'null');
                 // if($cake->gender != $user_gender)
                 //     return $this->sendNotOk('Package is for ' . $cake->gender . ' only!', '500');
                     
@@ -146,7 +140,7 @@ class CartController extends ApiBaseController
                     $cart = CartNew::where('user_id', $userId)->where('cake_id', $product['product_id'])->first();
                 }
                 
-                // dd($cart);
+                
                 if($cart) {
                     $cartGroup = CartGroup::where('user_id', $userId)->first();
                     if(!$cartGroup){
@@ -183,7 +177,7 @@ class CartController extends ApiBaseController
                     
                 } else {
                     $cartGroup = CartGroup::where('user_id', $userId)->first();
-
+                    
                    if(!$cartGroup) {
                         // Create new CartGroup if it doesn't exist
                         $cartGroup = CartGroup::create([
@@ -204,12 +198,10 @@ class CartController extends ApiBaseController
                         'user_id' => $userId,
                         'cake_id' => $product['product_id'],
                         'qty' => isset($product['qty']) ? $product['qty'] : 1,
-                        'cart_group_id' => $cartGroup->id,
-                        'starting_date' => isset($product['starting_date']) ? $product['starting_date'] : null,
+                        'cart_group_id' => $cartGroup->id
                     ]);
-                    // dd($cart);
-                }
 
+                }
 
 
                 if (isset($product['addons']) && is_array($product['addons'])) {
