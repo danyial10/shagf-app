@@ -32,6 +32,7 @@ use Excel;
 use Illuminate\Support\Facades\DB;
 use App\User_address;
 
+use Illuminate\Support\Facades\Storage;
 
 class ServiceProviderSlotController extends ApiBaseController
 {
@@ -2361,36 +2362,84 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Session available', '302');
         }
     }
-    
-    public function rejectSession(Request $request) {
-        $validator = Validator::make($request->all(), [
-            'slot_id' => 'required|integer'
-        ]);
- 
-        if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
-        }
-        
+
+    public function rejectSession(Request $request)
+    {
         $user = JWTAuth::parseToken()->toUser();
 
+        // 🧠 Set locale based on user language
+        app()->setLocale($user->userprofile->language === 'ar' ? 'ar' : 'en');
+
+        // 🧾 Validation messages (optional custom Arabic)
+        $messages = [];
+
+        if (app()->getLocale() === 'ar') {
+            $messages = [
+                'note.required' => 'حقل الملاحظة مطلوب.',
+                'slot_id.required' => 'حقل رقم الموعد مطلوب.',
+                'slot_id.integer' => 'رقم الموعد يجب أن يكون رقمًا صحيحًا.',
+                'image.image' => 'يجب أن يكون الملف صورة.',
+                'image.max' => 'يجب ألا يزيد حجم الصورة عن 5 ميغابايت.',
+            ];
+        }
+
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'slot_id' => 'required|integer',
+                'note' => 'required',
+                'image' => 'nullable|image|max:5120',
+            ],
+            $messages
+        );
+
+        if ($validator->fails()) {
+            $firstError = $validator->errors()->first();
+            return $this->sendError($firstError, $validator->errors());
+        }
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->slot_id)->first();
         $data->status = "rejected";
-        $data->save();
+        $data->user_id = $user->id;
+        if ($request->note) {
+            $data->note = $request->note;
+        }
+        if ($request->hasFile('image')) {
+            // Delete old image if it exists
+            if (!empty($data->image_path)) {
+                $oldPath = str_replace('storage/', 'public/', $data->image_path); // convert to storage path
+                if (Storage::exists($oldPath)) {
+                    Storage::delete($oldPath);
+                }
+            }
 
-        if($data) {
+            // Upload new image
+            $image = $request->file('image');
+            $imageName = 'rejection_' . time() . '.' . $image->getClientOriginalExtension();
+            $imagePath = $image->storeAs('public/rejection_images', $imageName); // saves to storage/app/public/rejection_images
+
+            // Save new image path
+            $data->image_path = 'storage/rejection_images/' . $imageName;
+        }
+
+
+        $data->save();
+        // dd($data);
+        if ($data) {
+            // dd($data);
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
-            
-            $customer_name = $data['customer']['userprofile']['name'];
+
+            $customer_name = $data->customer && $data->customer->userprofile ? $data->customer->userprofile->name : 'N/A';
+
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
-            
+
             $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
             $sendDataTrainer['sms'] = true;
             $sendDataTrainer['email'] = false;
             $sendDataTrainer['push'] = true;
             $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
-            
+
             // if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
             //     $messageTrainer = "مرحبًا $trainer_name
             // رفض العميل: $customer_name الجلسة التي قمت بتقديمها في $date / $time.
@@ -2413,24 +2462,24 @@ class ServiceProviderSlotController extends ApiBaseController
                     ]
                 );
                 $messageTrainer = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                           
-                        ],
-                        [
-                            $customer_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time, 
-                            
-                        ],
-                        $messageTrainer
-                    );
+                    [
+                        "{customer_name}",
+                        "{trainer_name}",
+                        "{session_schedule_date}",
+                        "{session_schedule_time}",
+                        "{session_delivery_date}",
+                        "{session_delivery_time}",
+
+                    ],
+                    [
+                        $customer_name,
+                        $trainer_name,
+                        $date,
+                        $time,
+
+                    ],
+                    $messageTrainer
+                );
             } else {
                 $messageTrainer = getTranslation(
                     'trainer_rejection_message', // English translation key
@@ -2443,34 +2492,34 @@ class ServiceProviderSlotController extends ApiBaseController
                     ]
                 );
                 $messageTrainer = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                            "{customer_care_email}", 
-                           
-                        ],
-                        [
-                            $customer_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time,  
-                            
-                        ],
-                        $messageTrainer
-                    );
+                    [
+                        "{customer_name}",
+                        "{trainer_name}",
+                        "{session_schedule_date}",
+                        "{session_schedule_time}",
+                        "{session_delivery_date}",
+                        "{session_delivery_time}",
+                        "{customer_care_email}",
+
+                    ],
+                    [
+                        $customer_name,
+                        $trainer_name,
+                        $date,
+                        $time,
+
+                    ],
+                    $messageTrainer
+                );
             }
-            
-            
+
+
             $sendDataTrainer['message'] = $messageTrainer;
             $sendDataTrainer['subject'] = "Shagf - Session confirmed";
             (new CommonController())->SendTrainerNotification($sendDataTrainer);
-            
+
             // send notification end
-            
+
             return $this->sendOk($data, 'Sessions updated Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');
