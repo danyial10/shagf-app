@@ -2380,6 +2380,24 @@ class ServiceProviderSlotController extends ApiBaseController
 
     public function rejectSession(Request $request)
     {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // 🧠 Set locale based on user language
+        app()->setLocale($user->userprofile->language === 'ar' ? 'ar' : 'en');
+
+        // 🧾 Validation messages (optional custom Arabic)
+        $messages = [];
+
+        if (app()->getLocale() === 'ar') {
+            $messages = [
+                'note.required' => 'حقل الملاحظة مطلوب.',
+                'slot_id.required' => 'حقل رقم الموعد مطلوب.',
+                'slot_id.integer' => 'رقم الموعد يجب أن يكون رقمًا صحيحًا.',
+                'image.image' => 'يجب أن يكون الملف صورة.',
+                'image.max' => 'يجب ألا يزيد حجم الصورة عن 5 ميغابايت.',
+            ];
+        }
+
         $validator = Validator::make(
             $request->all(),
             [
@@ -2387,19 +2405,13 @@ class ServiceProviderSlotController extends ApiBaseController
                 'note' => 'required',
                 'image' => 'nullable|image|max:5120',
             ],
-            [
-                'note.required' => 'حقل الملاحظة مطلوب.', // 👈 Arabic message for 'note'
-            ]
+            $messages
         );
 
         if ($validator->fails()) {
-            $firstError = $validator->errors()->first(); // 👈 Get first error message
+            $firstError = $validator->errors()->first();
             return $this->sendError($firstError, $validator->errors());
         }
-
-
-        $user = JWTAuth::parseToken()->toUser();
-
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->slot_id)->first();
         $data->status = "rejected";
         $data->user_id = $user->id;
