@@ -22,7 +22,6 @@
         "maatwebsite/excel": "^2.1",
         "myfatoorah/laravel-package": "2.1",
         "nesbot/carbon": "^1.33",
-        "pusher/pusher-php-server": "~3.0",
         "rahulreghunath/textlocal": "^1.0",
         "razorpay/razorpay": "2.2",
         "simplesoftwareio/simple-qrcode": "~2",
