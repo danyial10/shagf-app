@@ -153,8 +153,8 @@ Route::prefix('customer')->group(function() {
 
          //Transfer session
 
-
-        // Route::post('session-transfer', 'ServiceProviderSlotController@sessiontransfer');
+        Route::post('session-transfer', 'ServiceProviderSlotController@sessiontransfer');
+        Route::get('recipient-details/{phone_number}', 'ServiceProviderSlotController@getRecipientDetails');
 
           // Gyms
         Route::get('getNearestGyms', 'ServiceProviderSlotController@getNearestGyms');
@@ -497,7 +497,7 @@ Route::prefix('admin')->group( function () {
     Route::get('FullProductList', 'CakeController@FullProductList');
     Route::get('BannersList', 'BannerController@BannersList');
     Route::get('usersLists', 'UserAccountController@usersLists');
-    Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
+    Route::get('ongoingord@ongoingorderLists');
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
