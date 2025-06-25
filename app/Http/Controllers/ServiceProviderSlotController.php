@@ -6746,9 +6746,6 @@ class ServiceProviderSlotController extends ApiBaseController
                 $sendData['message_en'] = $message_en;
                 $sendData['message_ar'] = $message_ar;
                 $sendData['message'] = ($recipient->userprofile->language == 'ar') ? $message_ar : $message_en;
-                log::info("test mmm",[$sendData['message']]);
-                log::info("test mmm",[$sendData['message_en']]);
-                log::info("test mmm",[$sendData['message_ar']]);
                 $sendData['subject'] = "Shagf Session Transfer";
                 $sendData['subject_ar'] = "شغف - تم جدولة جلسة جديدة";
          $sendData['customer'] = $recipient;
@@ -6756,9 +6753,7 @@ class ServiceProviderSlotController extends ApiBaseController
          
             $sendData['sms'] =  false;
             $sendData['email'] =  false;
-            $sendData['push'] =  "active";
-
-              Log::info("reeeeeeee",[$sendData['customer_tokens']]);
+            $sendData['push'] =  true;
 
 
         $notificationResponse = (new CommonController())->SendNotification($sendData);
