@@ -2380,15 +2380,23 @@ class ServiceProviderSlotController extends ApiBaseController
 
     public function rejectSession(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'slot_id' => 'required|integer',
-            'note' => 'required',
-            'image' => 'nullable|image|max:5120', // max 5MB
-        ]);
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'slot_id' => 'required|integer',
+                'note' => 'required',
+                'image' => 'nullable|image|max:5120',
+            ],
+            [
+                'note.required' => 'حقل الملاحظة مطلوب.', // 👈 Arabic message for 'note'
+            ]
+        );
 
         if ($validator->fails()) {
-            return  $this->sendError('Validation Failed', $validator->messages());
+            $firstError = $validator->errors()->first(); // 👈 Get first error message
+            return $this->sendError($firstError, $validator->errors());
         }
+
 
         $user = JWTAuth::parseToken()->toUser();
 
