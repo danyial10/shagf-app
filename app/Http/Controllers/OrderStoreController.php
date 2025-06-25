@@ -561,6 +561,7 @@ class OrderStoreController extends ApiBaseController
                 $orderItemQuantity = $order_item->qty;
                 $ordered_item = new Order_item();
                 $ordered_item->item_name = $product_item->title;
+                $ordered_item->item_name_ar = $product_item->title_ar;
                 $ordered_item->code = $product_item->code;
                 $ordered_item->product_id = $product_item->id;
                 $ordered_item->description = $product_item->description;
