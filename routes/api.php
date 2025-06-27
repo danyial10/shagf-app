@@ -222,7 +222,6 @@ Route::prefix('service-provider')->group(function() {
     Route::post('register-trainer-3', 'ServiceProviderController@trainerregisterStep3');
     Route::post('register-trainer-resend', 'ServiceProviderController@trainerregisterResendOtp');
     Route::post('login-trainer-resend-otp', 'ServiceProviderController@trainerresendotp');
-    // Route::post('create-meeting', 'ServiceProviderController@createMeetLink');
     Route::get('languages', 'LanguagesTranslationController@spDownloadLanguages');
     Route::post('forgot-password', 'ServiceProviderController@forgotPassword');
     Route::post('update-password', 'ServiceProviderController@updatePassword');
@@ -243,6 +242,7 @@ Route::prefix('service-provider')->group(function() {
         Route::post('search-doctors', 'DoctorController@search');
         Route::get('profile', 'ServiceProviderController@spProfile');
         Route::post('update-language', 'ServiceProviderController@updateLanguage');
+        Route::post('/create-meeting', 'MeetingController@create');// meeting link by moeed
     });
 
 });
@@ -1151,4 +1151,3 @@ Route::group(['prefix' => 'pos','middleware' => ['jwt.auth', 'roleaccess']], fun
     Route::post('order/bulk-status-update', 'OrderController@posBulkStatusUpdate');
 
 });
-Route::post('/create-meeting', 'MeetingController@create');

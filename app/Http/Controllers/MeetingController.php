@@ -7,6 +7,7 @@ use Google_Client;
 use Google_Service_Calendar;
 use Google_Service_Calendar_Event;
 use Google_Service_Calendar_EventDateTime;
+use App\ServiceProviderProfile;
 
 class MeetingController extends Controller
 {
@@ -61,17 +62,20 @@ class MeetingController extends Controller
     // Step 3: Create a Google Meet using stored token
     public function create(Request $request)
     {
+        // Authenticated user is already injected
         $request->validate([
-            // 'title' => 'required|string',
             'start_time' => 'required|date',
             'end_time' => 'required|date|after:start_time',
+            'title' => 'nullable|string'
         ]);
 
-        $client = $this->getClient();
+        $user = auth()->user(); // Safe to use if route has auth middleware
+        // dd($user);
+        $client = $this->getClient(); // You should have this implemented
         $service = new Google_Service_Calendar($client);
 
         $event = new Google_Service_Calendar_Event([
-            'summary' => $request->title,
+            'summary' => $request->title ?? 'Meeting',
             'start' => [
                 'dateTime' => date(DATE_RFC3339, strtotime($request->start_time)),
                 'timeZone' => 'Asia/Karachi',
@@ -90,14 +94,31 @@ class MeetingController extends Controller
 
         $createdEvent = $service->events->insert('primary', $event, ['conferenceDataVersion' => 1]);
 
-        $meetLink = $createdEvent->getConferenceData()->getEntryPoints()[0]->getUri();
+        $meetLink = optional($createdEvent->getConferenceData()->getEntryPoints()[0])->getUri();
+        $eventId = $createdEvent->getId();
+        $start = $createdEvent->getStart()->getDateTime();
+        $end = $createdEvent->getEnd()->getDateTime();
+
+        $profile = ServiceProviderProfile::where('service_provider_id', $user->id)->first();
+
+        if ($profile) {
+            // dd($profile);
+            $profile->update([
+                'meet_link' => $meetLink,
+                'event_id' => $eventId,
+                'start_time' => $start,
+                'end_time' => $end,
+            ]);
+        }
 
         return response()->json([
             'status' => 'success',
-            'meet_link' => $meetLink,
-            'event_id' => $createdEvent->id,
-            'start' => $createdEvent->start->dateTime,
-            'end' => $createdEvent->end->dateTime,
+            'data' => [
+                'meet_link' => $meetLink,
+                'event_id' => $eventId,
+                'start' => $start,
+                'end' => $end,
+            ]
         ]);
     }
 }
