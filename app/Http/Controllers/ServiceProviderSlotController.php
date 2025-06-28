@@ -220,26 +220,24 @@ class ServiceProviderSlotController extends ApiBaseController
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
-        
+         $orderId=$request->order_id;
         $user = JWTAuth::parseToken()->toUser();
         $lang = $user->userprofile->language;
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id); 
-        
-       
+    
          $today = Carbon::today();
-      if ($data->order->freeze_end_date && Carbon::parse($data->order->freeze_end_date)->gte($today)) {
-            $freezeMessage = $this->getTranslations($page_id = 'page24', $label = 'notSchFreezePeriod', $lang);
-            return $this->sendNotOk($freezeMessage, '302');
-      }
-
-
-        
-        
-
-
-
+    //   if ($data->order->freeze_end_date && Carbon::parse($data->order->freeze_end_date)->gte($today)) {
+    //         $freezeMessage = $this->getTranslations($page_id = 'page24', $label = 'notSchFreezePeriod', $lang);
+    //         return $this->sendNotOk($freezeMessage, '302');
+    //   } 
+       $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+        if($order && $order->freeze_session_status === "freeze"){
+              $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
+            return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
+        }
+      
         // $now = now(); // Current time
 
         // // Find the most recent session that was actually scheduled

@@ -25,6 +25,7 @@ use Validator;
 use Illuminate\Support\Facades\Log;
 use App\Helpers\PlaceholderHelper;
 use DB;
+use App\ServiceProviderSlot;
 
 class CustomerController extends ApiBaseController
 {
@@ -1250,6 +1251,24 @@ public function freezeAccountSessionWise(Request $request)
     log::info("totalFreezeDays",[$totalFreezeDays]);
     log::info("usedFreezeDays",[$usedFreezeDays]);
     log::info("remainingFreezeDays",[$remainingFreezeDays]);
+
+      // Check for pending sessions (scheduled, arrived, enroute)
+        $pendingSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+            ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+            ->exists();
+        if ($pendingSessions) {
+            $needToCompletePendingSessionMessage = $this->getTranslations($page_id = 'page63', $label = 'needToCompletePendingSessionWiseFreeze', $lang);
+            return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
+        }
+
+         // Check for complete sessions
+        $completeSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+            ->whereIn('status', ['completed'])
+            ->exists();
+        if($completeSessions) {
+            $needToConfirmOrRejectSessionMessage = $this->getTranslations($page_id = 'page63', $label = 'needToConfirmOrRejectSessionWiseFreeze', $lang);
+            return $this->sendNotOk($needToConfirmOrRejectSessionMessage, '302');
+        }
 
     if ($request->action === 'freeze') {
         log::info("frreze condi start",[$remainingFreezeDays]);
