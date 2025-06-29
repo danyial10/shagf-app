@@ -2,16 +2,61 @@
 
 namespace App\Http\Controllers;
 
+use App\DemoSession;
 use Illuminate\Http\Request;
 use Google_Client;
 use Google_Service_Calendar;
 use Google_Service_Calendar_Event;
 use Google_Service_Calendar_EventDateTime;
 use App\ServiceProviderProfile;
+use Illuminate\Support\Facades\Log;
+use JWTAuth;
 
 class MeetingController extends Controller
 {
-    private function getClient()
+    public function bookdemosession(Request $request)
+   {
+
+    $loginuser = JWTAuth::parseToken()->authenticate();
+
+      $this->validate($request, [
+        'start_date_time' => 'required|date_format:Y-m-d H:i:s',
+        'end_date_time' => 'required|date_format:Y-m-d H:i:s|after:start_date_time',
+    ]);
+
+    $demosession = new DemoSession();
+    $demosession->service_provider_id = $loginuser->id;
+    $demosession->start_date_time = $request->start_date_time;
+    $demosession->end_date_time = $request->end_date_time;
+    $demosession->status = "scheduled";
+    $demosession->save();
+
+    try {
+        $meetData = $this->create(new Request([
+            'start_time' => $request->start_date_time,
+            'end_time' => $request->end_date_time,
+            'title' => 'Demo Session',
+        ]));
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'DemoSession Scheduled successfully with Google Meet link',
+            'data' => $demosession,
+            'meet_link' => $meetData['data']['meet_link'],
+        ], 200);
+    } catch (\Exception $e) {
+        // Log the error but don't fail the booking
+        \Log::error('Failed to create Google Meet link for DemoSession ID ' . $demosession->id . ': ' . $e->getMessage());
+        return response()->json([
+            'status' => 200,
+            'message' => 'DemoSession Scheduled successfully (Google Meet link creation failed)',
+            'data' => $demosession,
+            'meet_link' => null,
+        ], 200);
+    }
+}
+
+ private function getClient()
     {
         $client = new Google_Client();
         $client->setAuthConfig(storage_path('app/google-credentials.json'));
@@ -61,64 +106,51 @@ class MeetingController extends Controller
 
     // Step 3: Create a Google Meet using stored token
     public function create(Request $request)
-    {
-        // Authenticated user is already injected
-        $request->validate([
-            'start_time' => 'required|date',
-            'end_time' => 'required|date|after:start_time',
-            'title' => 'nullable|string'
-        ]);
+{
+    // Validate input
+    $request->validate([
+        'start_time' => 'required|date',
+        'end_time' => 'required|date|after:start_time',
+        'title' => 'nullable|string'
+    ]);
 
-        $user = auth()->user(); // Safe to use if route has auth middleware
-        // dd($user);
-        $client = $this->getClient(); // You should have this implemented
-        $service = new Google_Service_Calendar($client);
+    $user = auth()->user(); // Safe to use if route has auth middleware
+    $client = $this->getClient();
+    $service = new Google_Service_Calendar($client);
 
-        $event = new Google_Service_Calendar_Event([
-            'summary' => $request->title ?? 'Meeting',
-            'start' => [
-                'dateTime' => date(DATE_RFC3339, strtotime($request->start_time)),
-                'timeZone' => 'Asia/Karachi',
+    $event = new Google_Service_Calendar_Event([
+        'summary' => $request->title ?? 'Meeting',
+        'start' => [
+            'dateTime' => date(DATE_RFC3339, strtotime($request->start_time)),
+            'timeZone' => 'Asia/Karachi',
+        ],
+        'end' => [
+            'dateTime' => date(DATE_RFC3339, strtotime($request->end_time)),
+            'timeZone' => 'Asia/Karachi',
+        ],
+        'conferenceData' => [
+            'createRequest' => [
+                'conferenceSolutionKey' => ['type' => 'hangoutsMeet'],
+                'requestId' => uniqid(),
             ],
-            'end' => [
-                'dateTime' => date(DATE_RFC3339, strtotime($request->end_time)),
-                'timeZone' => 'Asia/Karachi',
-            ],
-            'conferenceData' => [
-                'createRequest' => [
-                    'conferenceSolutionKey' => ['type' => 'hangoutsMeet'],
-                    'requestId' => uniqid(),
-                ],
-            ],
-        ]);
+        ],
+    ]);
 
-        $createdEvent = $service->events->insert('primary', $event, ['conferenceDataVersion' => 1]);
+    $createdEvent = $service->events->insert('primary', $event, ['conferenceDataVersion' => 1]);
 
-        $meetLink = optional($createdEvent->getConferenceData()->getEntryPoints()[0])->getUri();
-        $eventId = $createdEvent->getId();
-        $start = $createdEvent->getStart()->getDateTime();
-        $end = $createdEvent->getEnd()->getDateTime();
+    $meetLink = optional($createdEvent->getConferenceData()->getEntryPoints()[0])->getUri();
+    $eventId = $createdEvent->getId();
+    $start = $createdEvent->getStart()->getDateTime();
+    $end = $createdEvent->getEnd()->getDateTime();
 
-        $profile = ServiceProviderProfile::where('service_provider_id', $user->id)->first();
-
-        if ($profile) {
-            // dd($profile);
-            $profile->update([
-                'meet_link' => $meetLink,
-                'event_id' => $eventId,
-                'start_time' => $start,
-                'end_time' => $end,
-            ]);
-        }
-
-        return response()->json([
-            'status' => 'success',
-            'data' => [
-                'meet_link' => $meetLink,
-                'event_id' => $eventId,
-                'start' => $start,
-                'end' => $end,
-            ]
-        ]);
-    }
+    return [
+        'status' => 'success',
+        'data' => [
+            'meet_link' => $meetLink,
+            'event_id' => $eventId,
+            'start' => $start,
+            'end' => $end,
+        ]
+    ];
+}
 }

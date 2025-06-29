@@ -225,6 +225,7 @@ Route::prefix('service-provider')->group(function() {
     Route::get('languages', 'LanguagesTranslationController@spDownloadLanguages');
     Route::post('forgot-password', 'ServiceProviderController@forgotPassword');
     Route::post('update-password', 'ServiceProviderController@updatePassword');
+    Route::post('book-demo-session', 'MeetingController@bookdemosession');
 
     Route::group(['middleware' => ['jwt.auth']], function() {
         Route::post('update-expo-token', 'ServiceProviderController@updateExpoToken');
