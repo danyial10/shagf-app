@@ -287,7 +287,7 @@ class ServiceProviderController extends ApiBaseController
         if(!empty($type))
         {
            
-        $query = User::with('serviceProviderProfile')
+        $query = User::with('serviceProviderProfile','serviceProviderDemoSession')
             ->where('users.type', 7)
             ->whereHas('serviceProviderProfile', function ($q) use ($type) {
                 $q->where('type', $type);
@@ -297,7 +297,7 @@ class ServiceProviderController extends ApiBaseController
         else
         {
 
-            $query = User::with('serviceProviderProfile')
+            $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
             ->where('users.type', 7);
            
         }
