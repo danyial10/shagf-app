@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Log;
 use App\Helpers\PlaceholderHelper;
 use DB;
 use App\ServiceProviderSlot;
+use App\Order_item;
 
 class CustomerController extends ApiBaseController
 {
@@ -1000,8 +1001,10 @@ public function freezeAccountSessionWise(Request $request)
 {
     log::info("start freezing");
     $user = JWTAuth::parseToken()->toUser();
+     log::info("userrrrr",[$user]);
     $today = Carbon::today();
     $lang = $user->userprofile->language;
+      log::info("userrrrr",[$lang]);
     
     $request->validate([
         'order_id' => 'required|integer|exists:orders,id',
@@ -1031,6 +1034,14 @@ public function freezeAccountSessionWise(Request $request)
             'message' => $noProductMessage
         ], 400);
     }
+
+      // Check if order item is Free trial (one session)
+        $orderItem = Order_Item::where('order_id', $order->id)->first();
+        log::info("orderItem",[$orderItem]);
+          if ($orderItem && $orderItem->item_name === 'Free trial (one session)') {
+            $freePackageNotFreezeSessionWiseMessage = $this->getTranslations($page_id = 'page63', $label = 'freePackageNotFreezeSessionWise', $lang);
+            return $this->sendNotOk($freePackageNotFreezeSessionWiseMessage, '302');
+            }
 
     $product = $order->orderitems[0]->product;
     $totalFreezeDays = $product->sessions; // Total freeze days based on sessions (8, 12, or 16)
