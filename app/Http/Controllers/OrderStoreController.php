@@ -116,8 +116,11 @@ class OrderStoreController extends ApiBaseController
             $packing_charge = 0;
             $tax = 0;
 
-            $default_address = user_address::with('country')->where('id', $addess_id)->first();
+            $default_address = DB::table('user_addresses')->where('id', $addess_id)->first();
+           
 
+            // $default_address = User_address::with('country')->where('id', $addess_id)->first();
+           
             /* Loop for order items*/
 
             $user_id = $user->id;
@@ -147,6 +150,7 @@ class OrderStoreController extends ApiBaseController
             }, 'itemsList', 'cartGroup'])
                 ->where('cart.user_id', $user_id)
                 ->get();
+            
 
             $cartTotal = 0;
             
@@ -349,20 +353,23 @@ class OrderStoreController extends ApiBaseController
                         ->pluck('cake_id')
                         ->toArray();
 
-                if (!empty($promoProductIds)) {
-                    // Get all product IDs from the cart
-                    
+                if(empty($cartGroup->type))
+                {
+                    if (!empty($promoProductIds)) {
 
-                    // Check if any product in the cart matches the promo code's associated products
-                    $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
+                        // Get all product IDs from the cart
+                        // Check if any product in the cart matches the promo code's associated products
+                        $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
 
-                    if (empty($matchedProductIds)) {
-                        return $this->sendNotOk('Your Promo code is invalid', '307');
+                        if (empty($matchedProductIds)) {
+                            return $this->sendNotOk('Your Promo code is invalid', '307');
+                        }
                     }
                 }
 
                 // Calculate discount
                 $discountValue = (new CartController)->getPromocodeDiscount($promo_code_id, $cartTotal, $cartProductIds);
+                
                 $discount_value = $discountValue['discount_value'];
 
                 if ($discount_value > 0) {
@@ -554,6 +561,7 @@ class OrderStoreController extends ApiBaseController
                 $orderItemQuantity = $order_item->qty;
                 $ordered_item = new Order_item();
                 $ordered_item->item_name = $product_item->title;
+                $ordered_item->item_name_ar = $product_item->title_ar;
                 $ordered_item->code = $product_item->code;
                 $ordered_item->product_id = $product_item->id;
                 $ordered_item->description = $product_item->description;
@@ -776,7 +784,6 @@ class OrderStoreController extends ApiBaseController
             return $this->sendNotOk($e . 'Something went wrong', '500');
         }
     }
-
 
     public function autoAssignTrainer1($orderId, Request $request, $address_id)
     {
