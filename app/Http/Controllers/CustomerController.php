@@ -1023,6 +1023,12 @@ public function freezeAccountSessionWise(Request $request)
         return $this->sendNotOk($noOrderFoundMessage, 204);
     }
 
+     if ($order->freeze_session_status === 'freeze' && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->lte($today)) {
+        $order->freeze_session_status = 'unfreeze';
+        $order->freeze_end_date = 'NULL';
+        $order->save();
+    }
+
     // Check if order has order items and a valid product
     if ($order->orderitems->isEmpty() || !$order->orderitems[0]->product || !isset($order->orderitems[0]->product->sessions)) {
         $noProductMessage = $this->getTranslations('page63', 'noValidProduct', $lang);
@@ -1070,33 +1076,25 @@ public function freezeAccountSessionWise(Request $request)
            // Check if order is already in freeze status
             if ($order->freeze_session_status === 'freeze') {
                 $alreadyInFreezeMessage = $this->getTranslations('page63', 'alreadyInFreezeSession', $lang);
-                return $this->sendNotOk([
-                     $alreadyInFreezeMessage,
-                ], 302);
+                  return $this->sendNotOk($alreadyInFreezeMessage, '302');
             }
 
                // Check if trying to freeze within 24 hours of last unfreeze
         if ($order->updated_at && $order->freeze_session_status === 'unfreeze' && Carbon::parse($order->updated_at)->diffInHours($today) < 24) {
             $cannotFreezeWithin24HoursMessage = $this->getTranslations('page63', 'cannotFreezeWithin24Hours', $lang);
-            return $this->sendNotOk([
-                     $cannotFreezeWithin24HoursMessage,
-                ], 302);
+                  return $this->sendNotOk($cannotFreezeWithin24HoursMessage, '302');
         }
 
            $requestedFreezeDays = $request->days;
         // Check if requested days exceed total number of sessions
         if ($requestedFreezeDays > $totalFreezeDays) {
             $exceedsSessionLimitMessage = $this->getTranslations('page63', 'exceedsSessionLimit', $lang);
-            return $this->sendNotOk([
-                     $exceedsSessionLimitMessage,
-                ], 302);
+             return $this->sendNotOk($exceedsSessionLimitMessage, '302');
         }
 
          if ($requestedFreezeDays > $remainingFreezeDays) {
             $exceedsRemainingFreezeDaysMessage = $this->getTranslations('page63', 'exceedsRemainingFreezeDays', $lang);
-            return $this->sendNotOk([
-                     $exceedsRemainingFreezeDaysMessage,
-                ], 302);
+                return $this->sendNotOk($exceedsRemainingFreezeDaysMessage, '302');
         }
         
         
@@ -1104,31 +1102,21 @@ public function freezeAccountSessionWise(Request $request)
         $requestedFreezeDays = $request->days;
         if ($daysUntilExpiry < $requestedFreezeDays) {
                   $insufficientDaysMessage = $this->getTranslations('page63', 'insufficientDaysToFreeze', $lang);
-            return $this->sendNotOk([
-                     $insufficientDaysMessage,
-                ], 302);
+           return $this->sendNotOk($insufficientDaysMessage, '302');
         }
         // Check if there are remaining freeze days
         if ($remainingFreezeDays <= 0) {
              log::info("frreze condi inside");
             $noFreezeDaysMessage = $this->getTranslations('page63', 'noFreezeSession', $lang);
             $noFreezeDaysMessage = str_replace('{order_id}', $order->id, $noFreezeDaysMessage);
-            return $this->sendNotOk([
-                'order_id' => $order->id,
-                'status' => 'notok',
-                'message' => $noFreezeDaysMessage,
-            ], 302);
+              return $this->sendNotOk($noFreezeDaysMessage, '302');
         }
 
         // Check if order is already frozen
         if ($order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
             $alreadyFrozenMessage = $this->getTranslations('page63', 'alreadyFrozen', $lang);
             $alreadyFrozenMessage = str_replace('{order_id}', $order->id, $alreadyFrozenMessage);
-            return $this->sendNotOk([
-                'order_id' => $order->id,
-                'status' => 'notok',
-                'message' => $alreadyFrozenMessage,
-            ], 302);
+           return $this->sendNotOk($alreadyFrozenMessage, '302');
         }
 
         // Check if order was previously frozen and auto-unfreeze is needed
@@ -1182,18 +1170,13 @@ public function freezeAccountSessionWise(Request $request)
     if (!$order->freeze_end_date || Carbon::parse($order->freeze_end_date)->lt($today)) {
         $notFrozenMessage = $this->getTranslations('page63', 'notFrozenAlreadyReached', $lang);
         $notFrozenMessage = str_replace('{order_id}', $order->id, $notFrozenMessage);
-        return $this->sendNotOk([
-            'order_id' => $order->id,
-            'status' => 'notok',
-            'message' => $notFrozenMessage,
-        ], 302);
+       return $this->sendNotOk($notFrozenMessage, '302');
     }
 
     // Check if trying to unfreeze within 24 hours of last freeze
         if ($order->updated_at && $order->freeze_session_status === 'freeze' && Carbon::parse($order->updated_at)->diffInHours($today) < 24) {
             $cannotUnfreezeWithin24HoursMessage = $this->getTranslations('page63', 'cannotUnfreezeWithin24Hours', $lang);
-             return $this->sendNotOk([$cannotUnfreezeWithin24HoursMessage,
-                ], 302);
+            return $this->sendNotOk($cannotUnfreezeWithin24HoursMessage, '302');
         }
 
     // Calculate days used in current freeze
