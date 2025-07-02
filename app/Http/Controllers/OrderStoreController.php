@@ -2284,7 +2284,7 @@ class OrderStoreController extends ApiBaseController
         ->whereExists(function ($subQuery) use ($customerCity) {
             $subQuery->select(DB::raw(1))
                 ->from('assign_city')
-                ->whereColumn('assign_cities.service_provider_id', 'service_provider_profiles.service_provider_id')
+                ->whereColumn('assign_city.service_provider_id', 'service_provider_profiles.service_provider_id')
                 ->where('assign_city.city_id', $customerCity);
         })
         ->when($lastAssignedTrainerId, function($query, $lastTrainerId) {
