@@ -215,13 +215,11 @@ Time: {$startTime}.";
         Log::info('Email Body', ['body' => $message]);
 
         // Use your email service to send the email
-        $emailSent = Mail::to($trainerEmail)->send(new GoogleLinkMail($trainerEmail, $message, $google_meet_link, $startDate, $startTime));
-
-
-        if ($emailSent) {
+        try {
+            Mail::to($trainerEmail)->send(new GoogleLinkMail($trainerEmail, $message, $google_meet_link, $startDate, $startTime));
             Log::info("Email sent successfully to {$trainerEmail}");
-        } else {
-            Log::error("Failed to send email to {$trainerEmail}");
+        } catch (\Exception $e) {
+            Log::error("Failed to send email to {$trainerEmail}: " . $e->getMessage());
         }
     }
     private function logSmsResponse($smsResponse, $mobile)
