@@ -12,7 +12,10 @@ use App\ServiceProviderProfile;
 use Illuminate\Support\Facades\Log;
 use JWTAuth;
 use Carbon\Carbon;
+use App\Helpers\MShastra;
 use Validator;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\GoogleLinkMail;
 
 class MeetingController extends Controller
 {
@@ -45,7 +48,7 @@ class MeetingController extends Controller
 
 
         $demosession = DemoSession::where('service_provider_id', $loginuser->id)->first();
-        if($demosession){
+        if ($demosession) {
 
             if ($demosession->attempt == 3) {
                 return response()->json([
@@ -57,16 +60,16 @@ class MeetingController extends Controller
             $demosession = new DemoSession(); // No existing session, create a new one
             $demosession->service_provider_id = $loginuser->id;
         }
-     
+
         // Either way, update the values (whether new or existing)
-        
+
         $demosession->start_date_time = $startDateTime;
         $demosession->end_date_time = $startDateTime->copy()->addDays(2);
         $demosession->duration = 45;
         $demosession->trainer_phone = $loginuser->mobileno;
         if ($demosession->attempt) {
             $demosession->attempt += 1;
-        } 
+        }
         $demosession->created_by = 'trainer';
         $demosession->status = "scheduled";
         $demosession->timezone = 'Asia/Riyadh';
@@ -77,9 +80,12 @@ class MeetingController extends Controller
                 'end_time' => $startDateTime->copy()->addDays(2),
                 'title' => 'Demo Session',
             ]));
-            $demosession->meet_link= $meetData['data']['meet_link'];
+            $demosession->meet_link = $meetData['data']['meet_link'];
             $demosession->save();
-
+            $startDate = $request->start_date;
+            $startTime = $request->start_time;
+            $this->sendMeetLinkViaSms($loginuser, $meetData['data']['meet_link'], $startDate, $startTime);
+            $this->sendMeetLinkViaEmail($loginuser, $meetData['data']['meet_link'], $startDate, $startTime);
             return response()->json([
                 'status' => 200,
                 'message' => 'DemoSession Scheduled successfully with Google Meet link',
@@ -166,6 +172,69 @@ class MeetingController extends Controller
             'message' => 'Demo session updated successfully.',
             'data' => $demosession
         ], 200); // OK
+    }
+
+    private function sendMeetLinkViaSms($trainer, $google_meet_link, $startDate, $startTime)
+    {
+        $trainerName = optional($trainer->userprofile)->name ?? 'Trainer';
+        // $smsMessage = "Dear {$trainerName}, your google meet link is : {$google_meet_link}. Date: {$startDate} Time: {$startTime}";
+        $smsMessage = "Dear {$trainerName}, your Google Meet session has been scheduled. 
+Meeting Link: {$google_meet_link} 
+Date: {$startDate} 
+Time: {$startTime}.";
+
+        $countryCode = optional($trainer->countrycode)->country_code ?? '';
+        $mobile = $trainer->mobileno ?? '';
+
+        Log::info('Sending SMS to trainer', ['mobile' => $mobile, 'countryCode' => $countryCode, 'trainerName' => $trainerName]);
+        Log::info('SMS Message', ['message' => $smsMessage]);
+
+        $mshastra = new MShastra();
+        $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $smsMessage, 0);
+
+        $this->logSmsResponse($smsResponse, $mobile);
+    }
+    private function sendMeetLinkViaEmail($trainer, $google_meet_link, $startDate, $startTime)
+    {
+        $trainerEmail = $trainer->email ?? '';
+        $trainerName = optional($trainer->userprofile)->name ?? 'Trainer';
+
+        if (empty($trainerEmail)) {
+            Log::error("Trainer email is missing. Cannot send payment link via email.");
+            throw new \Exception("Trainer email is missing.");
+        }
+
+        $Subject = "Google Meet Link";
+        $message = "Dear {$trainerName}, your Google Meet session has been scheduled. 
+Meeting Link: {$google_meet_link} 
+Date: {$startDate} 
+Time: {$startTime}.";
+
+
+        Log::info('Sending email to trainer', ['email' => $trainerEmail, 'trainerName' => $trainerName]);
+        Log::info('Email Body', ['body' => $message]);
+
+        // Use your email service to send the email
+        $emailSent = Mail::to($trainerEmail)->send(new GoogleLinkMail($trainerEmail, $message, $google_meet_link, $startDate, $startTime));
+
+
+        if ($emailSent) {
+            Log::info("Email sent successfully to {$trainerEmail}");
+        } else {
+            Log::error("Failed to send email to {$trainerEmail}");
+        }
+    }
+    private function logSmsResponse($smsResponse, $mobile)
+    {
+        if (isset($smsResponse['sms']['err'])) {
+            if (empty($smsResponse['sms']['err'])) {
+                Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+            } else {
+                Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+            }
+        } else {
+            Log::error("Invalid SMS response format for {$mobile}", $smsResponse);
+        }
     }
     private function getClient()
     {

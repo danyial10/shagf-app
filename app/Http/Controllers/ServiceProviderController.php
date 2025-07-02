@@ -36,6 +36,7 @@ use App\Subscription;
 use App\Trainerzone;
 use App\Assignzone;
 use App\Assigncity;
+use App\DemoSession;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -1299,16 +1300,68 @@ class ServiceProviderController extends ApiBaseController
                     $userGoal->save();
                 }
             }
+            
+if($service_provider->serviceProviderDemoSession->id){
+$session_id = $service_provider->serviceProviderDemoSession->id;
+        $response = $this->adminUpdateDemoSession($request,$session_id);
 
-
-
+        // If the demo session update failed (non-200 response)
+        if ($response->getStatusCode() !== 200) {
+            return $response; // return the same validation or not found response
+        }
+    }
         if (!$service_provider) {
             return $this->sendNotOk('Service provider not updated', '305');
         }
         return $this->sendOk($service_provider, 'Service provider Freelancer updated successfully', '304');
     }
 
+    private function adminUpdateDemoSession(Request $request,$session_id)
+    {
 
+        // dd($request->all());
+        $validator = Validator::make($request->all(), [
+            'start_date' => 'required|date_format:Y-m-d',
+            'start_time' => 'required|date_format:H:i:s',
+        ]);
+        $startDateTime = Carbon::parse($request->start_date . ' ' . $request->start_time);
+        $tomorrow = Carbon::tomorrow();
+        $oneMonthLater = Carbon::now()->addMonth();
+
+        // Custom validation for range
+        if ($startDateTime->lt($tomorrow)) {
+            return response()->json([
+                'message' => 'The start date must be from tomorrow onwards.'
+            ], 422);
+        }
+
+        if ($startDateTime->gt($oneMonthLater)) {
+            return response()->json([
+                'message' => 'The start date must be within one month from today.'
+            ], 422);
+        }
+
+        // Fetch existing session
+        $demosession = DemoSession::where('id', $session_id)->first();
+
+        if (!$demosession) {
+            return response()->json([
+                'message' => 'No existing demo session found for this user.',
+            ], 404); // Not Found
+        }
+
+        // Update session details
+        $demosession->start_date_time = $startDateTime;
+        $demosession->end_date_time = $startDateTime->copy()->addDays(2);
+        $demosession->duration = $request->duration;
+        $demosession->created_by = 'admin';
+        $demosession->save();
+
+        return response()->json([
+            'message' => 'Demo session updated successfully.',
+            'data' => $demosession
+        ], 200); // OK
+    }
     public function trainerStatusUpdate(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
@@ -1449,9 +1502,20 @@ class ServiceProviderController extends ApiBaseController
         
 
        if($user->status == 'inactive'){
+            // $error2 = $this->getTranslations($page_id = 'page31', $label = 'error2', $lang);
+            // return  $this->sendNotOk($error2 ?? 'You can login after approving the credintials', '305', '309');
           return  $this->sendNotOk('You can login after approving the credintials','305');
        }
-
+        if ($user->status == 'pending') {
+            // $error2 = $this->getTranslations($page_id = 'page31', $label = 'error2', $lang);
+            // return  $this->sendNotOk($error2 ?? 'Trainer not found', '309');
+            return  $this->sendNotOk('You cannot login you are in pending state', '305');
+        }
+        if ($user->status == 'under-review') {
+            // $error2 = $this->getTranslations($page_id = 'page31', $label = 'error2', $lang);
+            // return  $this->sendNotOk($error2 ?? 'Trainer not found', '309');
+            return  $this->sendNotOk('You cannot login you are in under review', '305');
+        }
       
       $credentials['type']=7;
       
