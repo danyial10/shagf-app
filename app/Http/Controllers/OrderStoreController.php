@@ -1987,6 +1987,8 @@ class OrderStoreController extends ApiBaseController
                  }
              
                  $customerGender = $userprofile->gender;
+                 $customerCity = $userprofile->city_id;
+                 log::info("city customer",[$customerCity]);
                  $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
              
                  // Get user address
@@ -2000,14 +2002,14 @@ class OrderStoreController extends ApiBaseController
                  $userAge = \Carbon\Carbon::parse($userprofile->dob)->age;
              
                  // First attempt - exclude trainers who already have this user in take_free_session_user_id
-                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge, true);
+                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge,$customerCity, true);
                  Log::info("First attempt", [$bestTrainer]);
                  if ($bestTrainer) {
                      return $this->assignTrainerToOrder($orderId, $bestTrainer, $user);
                  }
              
                  // Second attempt - include all trainers (even those who already have this user)
-                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge, false);
+                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge,$customerCity, false);
                  Log::info("Second attempt", [$bestTrainer]);
                  
                  if ($bestTrainer) {
@@ -2015,7 +2017,7 @@ class OrderStoreController extends ApiBaseController
                  }
              
                  // Third attempt - include ALL trainers regardless of assignment
-                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge, null);
+                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge,$customerCity, null);
                  Log::info("Third attempt", [$bestTrainer]);
              
                  if ($bestTrainer) {
@@ -2023,14 +2025,14 @@ class OrderStoreController extends ApiBaseController
                  }
              
                  // Final fallback - try to assign any available trainer outside zones
-                 $bestTrainer = $this->autoAsignTrainerOutSideZone($user, $customerGender, $userGoals, $userAge, $orderId);
+                 $bestTrainer = $this->autoAsignTrainerOutSideZone($user, $customerGender, $userGoals, $userAge,$customerCity, $orderId);
                  if ($bestTrainer) {
                      return $this->assignTrainerToOrder($orderId, $bestTrainer, $user);
                  }
              
                  return response()->json(['message' => 'No suitable trainer found within your area.'], 404);
              }
-             private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge, $excludeAssigned = true)
+             private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge,$customerCity, $excludeAssigned = true)
 {
     Log::info("findBestTrainer start", ['excludeAssigned' => $excludeAssigned]);
 
@@ -2044,13 +2046,21 @@ class OrderStoreController extends ApiBaseController
         ->value('service_provider_id');
 
     // Query active trainers matching gender and free session availability
-    $query = ServiceProviderProfile::with(['serviceProviderGoals'])
+    $query = ServiceProviderProfile::with(['serviceProviderGoals', 'trainercity'])
         ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
         ->select('service_provider_profiles.*')
         ->where('users.status', 'active')
         ->where('users.type', 7)
         ->where('service_provider_profiles.gender', $customerGender)
-        ->where('service_provider_profiles.allow_free_session', 'active');
+        ->where('service_provider_profiles.allow_free_session', 'active')
+        ->whereExists(function ($subQuery) use ($customerCity) {
+            $subQuery->select(DB::raw(1))
+                ->from('assign_city')
+                ->whereColumn('assign_city.service_provider_id', 'service_provider_profiles.service_provider_id')
+                ->where('assign_city.city_id', $customerCity);
+        });
+
+        log::info("bbbbb new ",[$query]);
 
     if ($excludeAssigned === true) {
         $query->where(function ($q) use ($user) {
@@ -2250,7 +2260,7 @@ class OrderStoreController extends ApiBaseController
              
              
         
- private function autoAsignTrainerOutSideZone($user, $customerGender, $userGoals, $userAge, $orderId = null)
+ private function autoAsignTrainerOutSideZone($user, $customerGender, $userGoals, $userAge, $customerCity,  $orderId = null)
 {
     Log::info("outsidezoneeee", [$user]);
 
@@ -2263,33 +2273,30 @@ class OrderStoreController extends ApiBaseController
         ->latest()
         ->value('service_provider_id');
     
-    $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
+    // CHANGE: Filter trainers by customer's city
+    $trainers = ServiceProviderProfile::with(['serviceProviderGoals','trainercity'])
         ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
         ->select('service_provider_profiles.*')
         ->where('users.status', 'active')
         ->where('users.type', 7)
         ->where('service_provider_profiles.gender', $customerGender)
-        ->where('service_provider_profiles.allow_free_session', "active")
-        // Exclude the last assigned trainer if one exists
+        ->where('service_provider_profiles.allow_free_session', 'active')
+        ->whereExists(function ($subQuery) use ($customerCity) {
+            $subQuery->select(DB::raw(1))
+                ->from('assign_city')
+                ->whereColumn('assign_city.service_provider_id', 'service_provider_profiles.service_provider_id')
+                ->where('assign_city.city_id', $customerCity);
+        })
         ->when($lastAssignedTrainerId, function($query, $lastTrainerId) {
             return $query->where('service_provider_profiles.service_provider_id', '!=', $lastTrainerId);
         })
         ->get();
-    
+    // END CHANGE
+
+    // CHANGE: Remove fallback to trainers from any city; return null if no trainers found
     if ($trainers->isEmpty()) {
-        // If no trainers found (after excluding last assigned), try again without the exclusion
-        $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
-            ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
-            ->select('service_provider_profiles.*')
-            ->where('users.status', 'active')
-            ->where('users.type', 7)
-            ->where('service_provider_profiles.gender', $customerGender)
-            ->where('service_provider_profiles.allow_free_session', "active")
-            ->get();
-            
-        if ($trainers->isEmpty()) {
-            return null;
-        }
+        Log::info("No trainers found in customer city {$customerCity} for outside zone assignment");
+        return null;
     }
     
     $bestTrainer = null;
