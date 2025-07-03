@@ -1743,8 +1743,52 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             }
 
         return $this->sendNotOk('We cannot process your request', '308');  
-    }   
+    }
 
+    public function freelanceUpdateStatus(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'status' => 'required|in:under-review,accepted-for-demo',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $user = User::find($id);
+        if (!$user) {
+            return $this->sendNotOk('Invalid ID', '304');
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $user->status = $request->status;
+
+
+        // $usertype = UserType::where('id', $loginuser->type)->first();
+
+        // $name = $usertype->name;
+
+        // // Retrieve user permissions (assuming $permission is assigned somewhere)
+        // $permission = Userpermission::where('user_type', $name)->where('section', 'customers')->first();
+
+
+        // if ($permission) {
+        //     $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        // } else {
+        //     $permissionsArray = [];
+        // }
+        // if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+        //     return $this->sendNotOk("You don't have permission to access this module.", '302');;
+        // }
+        $saved = $user->save();
+
+        if ($saved) {
+            return $this->sendOk($user, 'User status updated successfully', '309');
+        }
+
+        return $this->sendNotOk('We cannot process your request', '308');
+    }
 
     public function notificationUpdate(Request $request, $id)
    {   
