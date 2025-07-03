@@ -1499,22 +1499,9 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         if($user->type != '7'){
             return  $this->sendNotOk('No permission','304');  
         }
-        
 
-       if($user->status == 'inactive'){
-            // $error2 = $this->getTranslations($page_id = 'page31', $label = 'error2', $lang);
-            // return  $this->sendNotOk($error2 ?? 'You can login after approving the credintials', '305', '309');
-          return  $this->sendNotOk('You can login after approving the credintials','305');
-       }
-        if ($user->status == 'pending') {
-            // $error2 = $this->getTranslations($page_id = 'page31', $label = 'error2', $lang);
-            // return  $this->sendNotOk($error2 ?? 'Trainer not found', '309');
-            return  $this->sendNotOk('You cannot login you are in pending state', '305');
-        }
-        if ($user->status == 'under-review') {
-            // $error2 = $this->getTranslations($page_id = 'page31', $label = 'error2', $lang);
-            // return  $this->sendNotOk($error2 ?? 'Trainer not found', '309');
-            return  $this->sendNotOk('You cannot login you are in under review', '305');
+        if ($user->status == 'inactive') {
+            return  $this->sendNotOk('You can login after approving the credintials', '305');
         }
       
       $credentials['type']=7;
