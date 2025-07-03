@@ -1748,7 +1748,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
     public function freelanceUpdateStatus(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
-            'status' => 'required|in:active,inactive,Under-Review,Accepted-For-Demo',
+            'status' => 'required|in:under-review,accepted-for-demo',
         ]);
 
         if ($validator->fails()) {
