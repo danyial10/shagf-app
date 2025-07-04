@@ -2218,7 +2218,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         
         
         $profile->save();
-        $user->status="Under-Review";
+        $user->status="under-review";
         $user->registration_step=4;
         $user->save();
         
