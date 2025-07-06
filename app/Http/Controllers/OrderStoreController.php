@@ -2268,10 +2268,10 @@ class OrderStoreController extends ApiBaseController
      $next30days = Carbon::now()->addDays(30)->toDateString();
     
     // Get the last assigned trainer ID for this user
-    $lastAssignedTrainerId = Order::where('user_id', $user->id)
-        ->whereNotNull('service_provider_id')
-        ->latest()
-        ->value('service_provider_id');
+    // $lastAssignedTrainerId = Order::where('user_id', $user->id)
+    //     ->whereNotNull('service_provider_id')
+    //     ->latest()
+    //     ->value('service_provider_id');
     
     // CHANGE: Filter trainers by customer's city
     $trainers = ServiceProviderProfile::with(['serviceProviderGoals','trainercity'])
@@ -2287,9 +2287,9 @@ class OrderStoreController extends ApiBaseController
                 ->whereColumn('assign_city.service_provider_id', 'service_provider_profiles.service_provider_id')
                 ->where('assign_city.city_id', $customerCity);
         })
-        ->when($lastAssignedTrainerId, function($query, $lastTrainerId) {
-            return $query->where('service_provider_profiles.service_provider_id', '!=', $lastTrainerId);
-        })
+        // ->when($lastAssignedTrainerId, function($query, $lastTrainerId) {
+        //     return $query->where('service_provider_profiles.service_provider_id', '!=', $lastTrainerId);
+        // })
         ->get();
     // END CHANGE
 
