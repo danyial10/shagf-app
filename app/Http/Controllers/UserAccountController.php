@@ -3097,7 +3097,7 @@ public function userArea($user_id){
        
         $validator = Validator::make($request->all(), [
                 'name'   => 'required|max:255|string',
-                'mobileno' => 'required',
+                'mobileno' => ['required', 'regex:/^(?!966)\d{9}$/'],
                 'email'  => 'required|email',
                 'country_code_id'   => 'required',
                 'language' => 'required',
