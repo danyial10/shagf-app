@@ -3094,6 +3094,17 @@ public function userArea($user_id){
     public function userRegister(Request $request)
     {
         Log::info('register request', [$request->all()]);
+        $lang = $request->language ?? 'en';
+
+        $messages = [
+         'en' => [
+              'mobileno.regex' => 'Please enter a valid 9-digit mobile number',
+            ],
+            'ar' => [
+             'mobileno.regex' => 'الرجاء إدخال رقم جوال صالح مكون من 9 أرقام
+',
+         ],
+        ];
        
         $validator = Validator::make($request->all(), [
                 'name'   => 'required|max:255|string',
@@ -3105,7 +3116,7 @@ public function userArea($user_id){
                 'city_id'=>'required',
                 'dob'=>'required',
                 'country_code_id2'=>'required',
-             ]);
+             ] ,$messages[$lang]);
              
         $lang = $request->language ?? 'en';
      
