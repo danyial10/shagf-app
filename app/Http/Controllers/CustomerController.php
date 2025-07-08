@@ -1095,6 +1095,12 @@ public function freezeAccountSessionWise(Request $request)
 
     if ($request->action === 'freeze') {
         log::info("frreze condi start",[$remainingFreezeDays]);
+
+        $dayUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
+        if ($dayUntilExpiry <= 3) {
+          $cannotFreezeWithinThreeDaysMessage = $this->getTranslations('page63', 'cannotFreezeWithinThreeDays', $lang);
+         return $this->sendNotOk($cannotFreezeWithinThreeDaysMessage, '302');
+        }
            // Check if order is already in freeze status
             if ($order->freeze_session_status === 'freeze') {
                 $alreadyInFreezeMessage = $this->getTranslations('page63', 'alreadyInFreezeSession', $lang);
