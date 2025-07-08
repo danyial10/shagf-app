@@ -1176,18 +1176,13 @@ public function freezeAccountSessionWise(Request $request)
 
         // Get dynamic success message
         $frozeSuccMessage = $this->getTranslations('page63', 'FrozeSucc', $lang);
-        $frozeSuccMessage = str_replace(
-            ['{order_id}', '{expiry_date}', '{freeze_end_date}', '{freeze_duration}', '{remaining_freeze_days}'],
-            [$order->id, $data['newExpiryDate'], $data['freezeEndDate'], $remainingFreezeDays, 0],
-            $frozeSuccMessage
-        );
+        // $frozeSuccMessage = str_replace(
+        //     ['{order_id}', '{expiry_date}', '{freeze_end_date}', '{freeze_duration}', '{remaining_freeze_days}'],
+        //     [$order->id, $data['newExpiryDate'], $data['freezeEndDate'], $remainingFreezeDays, 0],
+        //     $frozeSuccMessage
+        // );
 
-        return $this->sendOk([
-            'order_id' => $order->id,
-            'status' => 'ok',
-            'message' => "frozeSuccMessage",
-            'data' => $data
-        ], "frozeSuccMessage", 200);
+        return $this->sendOk($frozeSuccMessage,"frozeSuccMessage", 200);
     } elseif ($request->action === 'unfreeze') {
           // Check if order is already in unfreeze status
             if ($order->freeze_session_status === 'unfreeze' || is_null($order->freeze_session_status)) {
@@ -1241,12 +1236,7 @@ public function freezeAccountSessionWise(Request $request)
         $unfreezeSuccMessage
     );
 
-    return $this->sendOk([
-        'order_id' => $order->id,
-        'status' => 'ok',
-        'message' => $unfreezeSuccMessage,
-        'data' => $data
-    ], "unfreezeSuccMessage", 200);
+    return $this->sendOk($unfreezeSuccMessage, "unfreezeSuccMessage", 200);
 }
 }
 
