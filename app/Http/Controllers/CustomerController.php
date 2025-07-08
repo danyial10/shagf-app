@@ -1102,9 +1102,9 @@ public function freezeAccountSessionWise(Request $request)
             }
 
                // Check if trying to freeze within 24 hours of last unfreeze
-        if ($order->updated_at && $order->freeze_session_status === 'unfreeze' && Carbon::parse($order->updated_at)->diffInHours($today) < 24) {
+        if ($order->last_freeze_unfreeze_action && $order->freeze_session_status === 'unfreeze' && Carbon::parse($order->last_freeze_unfreeze_action)->diffInHours($today) < 24) {
             $cannotFreezeWithin24HoursMessage = $this->getTranslations('page63', 'cannotFreezeWithin24Hours', $lang);
-                  return $this->sendNotOk($cannotFreezeWithin24HoursMessage, '302');
+            return $this->sendNotOk($cannotFreezeWithin24HoursMessage, '302');
         }
 
            $requestedFreezeDays = $request->days;
@@ -1149,13 +1149,14 @@ public function freezeAccountSessionWise(Request $request)
         }
 
        // Update expiry date and freeze end date
-        $extendDays = floor($requestedFreezeDays / 2); // Extend expiry by half of requested days
+        $extendDays = $requestedFreezeDays;
         $newExpiryDate = Carbon::parse($order->expiry_date)->addDays($extendDays);
         $freezeEndDate = $today->copy()->addDays($requestedFreezeDays);
         $order->expiry_date = $newExpiryDate;
         $order->freeze_end_date = $freezeEndDate;
         $order->freeze_used_days = $usedFreezeDays + $requestedFreezeDays;
         $order->freeze_session_status = 'freeze';
+        $order->last_freeze_unfreeze_action = $today;
         $order->save();
 
         // Prepare response data
@@ -1196,22 +1197,23 @@ public function freezeAccountSessionWise(Request $request)
     }
 
     // Check if trying to unfreeze within 24 hours of last freeze
-        if ($order->updated_at && $order->freeze_session_status === 'freeze' && Carbon::parse($order->updated_at)->diffInHours($today) < 24) {
+        if ($order->last_freeze_unfreeze_action && $order->freeze_session_status === 'freeze' && Carbon::parse($order->last_freeze_unfreeze_action)->diffInHours($today) < 24) {
             $cannotUnfreezeWithin24HoursMessage = $this->getTranslations('page63', 'cannotUnfreezeWithin24Hours', $lang);
             return $this->sendNotOk($cannotUnfreezeWithin24HoursMessage, '302');
         }
 
     // Calculate days used in current freeze
-        $freezeStartDate = Carbon::parse($order->freeze_end_date)->subDays($remainingFreezeDays);
+        $freezeStartDate = Carbon::parse($order->last_freeze_unfreeze_action);
         $daysUsed = $today->diffInDays($freezeStartDate);
 
         // Adjust expiry date and reset freeze-related fields
-        $subtractDays = floor($daysUsed / 2); // Subtract half of the days used in freeze// Subtract half of total sessions
+        $subtractDays = $daysUsed;
         $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($subtractDays);
         $order->expiry_date = $newExpiryDate;
         $order->freeze_end_date = "NULL";
-        $order->freeze_used_days = $usedFreezeDays - $daysUsed; // Update used freeze days
+        $order->freeze_used_days = $usedFreezeDays + $daysUsed;
         $order->freeze_session_status = 'unfreeze'; 
+        $order->last_freeze_unfreeze_action = $today;
         $order->save();
 
     // Prepare response data
