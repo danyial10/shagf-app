@@ -13,6 +13,7 @@ class Kernel extends ConsoleKernel
      *
      * @var array
      */
+
     protected $commands = [
         'App\Console\Commands\OrderStatusChange',
         // 'App\Console\Commands\PaymentStatusChange',
@@ -23,10 +24,10 @@ class Kernel extends ConsoleKernel
         // 'App\Console\Commands\MigrateBranchesFromUae',
         // 'App\Console\Commands\UpdateStores',
         // 'App\Console\Commands\UpdateAddressBulk'
-         Commands\GetNearestGyms::class,
-         \App\Console\Commands\SendTrainerReport::class,
-          \App\Console\Commands\DownloadTrainerList::class,
-
+        Commands\GetNearestGyms::class,
+        \App\Console\Commands\SendTrainerReport::class,
+        \App\Console\Commands\DownloadTrainerList::class,
+        \App\Console\Commands\SendPackageExpiryEmails::class,
     ];
 
     /**
@@ -37,9 +38,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-    
+        $schedule->command('emails:send-expiry-alerts')->daily();
         $schedule->command('trainer:send-report')->hourly();
-
     }
 
 
@@ -52,5 +52,4 @@ class Kernel extends ConsoleKernel
     {
         require base_path('routes/console.php');
     }
-
 }

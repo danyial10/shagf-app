@@ -1743,8 +1743,52 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             }
 
         return $this->sendNotOk('We cannot process your request', '308');  
-    }   
+    }
 
+    public function freelanceUpdateStatus(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'status' => 'required|in:under-review,accepted-for-demo',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $user = User::find($id);
+        if (!$user) {
+            return $this->sendNotOk('Invalid ID', '304');
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $user->status = $request->status;
+
+
+        // $usertype = UserType::where('id', $loginuser->type)->first();
+
+        // $name = $usertype->name;
+
+        // // Retrieve user permissions (assuming $permission is assigned somewhere)
+        // $permission = Userpermission::where('user_type', $name)->where('section', 'customers')->first();
+
+
+        // if ($permission) {
+        //     $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        // } else {
+        //     $permissionsArray = [];
+        // }
+        // if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+        //     return $this->sendNotOk("You don't have permission to access this module.", '302');;
+        // }
+        $saved = $user->save();
+
+        if ($saved) {
+            return $this->sendOk($user, 'User status updated successfully', '309');
+        }
+
+        return $this->sendNotOk('We cannot process your request', '308');
+    }
 
     public function notificationUpdate(Request $request, $id)
    {   
@@ -3050,30 +3094,54 @@ public function userArea($user_id){
     public function userRegister(Request $request)
     {
         Log::info('register request', [$request->all()]);
-       
-        $validator = Validator::make($request->all(), [
-                'name'   => 'required|max:255|string',
-                'mobileno' => 'required',
-                'email'  => 'required|email',
-                'country_code_id'   => 'required',
-                'language' => 'required',
-                'gender'=>"required",
-                'city_id'=>'required',
-                'dob'=>'required',
-                'country_code_id2'=>'required',
-             ]);
-             
         $lang = $request->language ?? 'en';
-     
-        if($validator->fails())
-        {
-            $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);     
-            return  $this->sendError($error1, $validator->messages());
-    
+
+        // Step 1: Get country code from DB
+        $countryCode = Country_code::find($request->country_code_id);
+
+        if (!$countryCode) {
+            return $this->sendError('Invalid country code.');
         }
 
+        $code = $countryCode->country_code; // e.g., 966
 
-        
+        // Step 2: Dynamic regex to reject numbers starting with country code
+        $mobilenoRegex = '/^(?!' . preg_quote($code) . ')\d+$/';
+
+        // Step 3: Custom error messages
+        $messages = [
+            'en' => [
+                'mobileno.regex' => 'Please enter a mobile number without country code',
+            ],
+            'ar' => [
+                'mobileno.regex' => 'الرجاء إدخال رقم الهاتف المحمول بدون رمز البلد',
+            ],
+        ];
+
+        // Step 4: Validator
+        $validator = Validator::make($request->all(), [
+            'name'             => 'required|max:255|string',
+            'mobileno'         => ['required', 'regex:' . $mobilenoRegex],
+            'email'            => 'required|email',
+            'country_code_id'  => 'required|exists:country_codes,id',
+            'country_code_id2' => 'required',
+            'language'         => 'required',
+            'gender'           => 'required',
+            'city_id'          => 'required',
+            'dob'              => 'required',
+        ], $messages[$lang] ?? $messages['en']);
+
+        // if ($validator->fails()) {
+        //     $error1 = $this->getTranslations('page3', 'error1', $lang);
+        //     return $this->sendError($error1, $validator->messages());
+        // }
+ if ($validator->fails()) {
+    $errorLabel = $this->getTranslations('page3', 'error1', $lang);
+    $firstError = $validator->errors()->first();
+    return $this->sendError($firstError, $firstError); // now using first error in both
+}
+
+
         // $password = $request->password;
 
         // if($request->version) {
@@ -3081,15 +3149,15 @@ public function userArea($user_id){
         //         $error3 = $this->getTranslations($page_id = 'page3', $label = 'error3', $lang);
         //         return  $this->sendNotOk($error3,'302');
         //     }
-            
+
         //     $newPass = bcrypt(md5($request->password));
         // } else {
         //     $newPass = bcrypt($request->password);
         // }
-        
-        
+
+
         //try {
-        
+
         $country_code=$request->country_code_id;
         $country_codes_details=Country_code::find($country_code);
         if(!$country_codes_details){
@@ -3179,9 +3247,9 @@ public function userArea($user_id){
         $profile->dob=$request->dob;
         $profile->language=$request->language;
         $profile->address=$request->address;
-        $profile->country_code_id=$request->country_code_id2;
+        // $profile->country_code_id=$request->country_code_id2;
+        $profile->country_code_id = $request->country_code_id;
         $profile->city_id=$request->city_id;
-        
         $profile->push_notify= "active";
         $profile->email_notify= "active";
         $profile->phone_notify= "active";
@@ -3221,10 +3289,11 @@ public function userArea($user_id){
             }
             
             $smsProvider = $country_codes_details->smsProvider;
-            //Log::info('$smsProvider', [$smsProvider]);
-
-
-            switch ($smsProvider) {
+            // dd($country_codes_details->sms_provider_id);
+            // dd($smsProvider);
+            // Log::info('$smsProvider', [$smsProvider]);
+if($country_codes_details->sms_provider_id ===8){
+    switch ($smsProvider) {
                 case(\App\SettingsSmsProvider::MSG91):
                     $response = (new \App\Helpers\Msg91)->sendOtp($mobileno, $country_codes_details->country_code);
                     break;
@@ -3254,6 +3323,9 @@ public function userArea($user_id){
                     $response = (new \App\Helpers\MShastra)->sendOtp($country_codes_details->country_code, $mobileno);
                     break;
             }
+
+
+            
 
             //$msg = $this->generateOtpNewRegister($mobileno,$country_codes_details->country_code,$user);
            // dd( $msg);
@@ -3318,8 +3390,15 @@ public function userArea($user_id){
                 'data' => $msg['data'],
 			]);
            }
+                
+}else{
+                return response()->json([
+                    'status'    => 'ok',
+                    'statuscode' => '1003',
+                    'message'    => 'Registration successful',
 
-        
+                ]);
+            }
             
         }
         return  $this->sendNotOk('Registration failed','302');   

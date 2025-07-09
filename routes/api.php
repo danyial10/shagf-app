@@ -30,6 +30,10 @@ Route::prefix('customer')->group(function() {
     //get all promotioanl message
     Route::get('promotional-messages','CustomerController@getPromotionalMessages');
     Route::post('reset-password','CustomerController@resetPassword');
+
+    //starting date freezing and transfer api
+     Route::post('account-freeze-session-wise','CustomerController@freezeAccountSessionWise');
+    
     // Init
     Route::get('settings', 'SettingsController@commonSettings');
     Route::get('languages', 'LanguagesTranslationController@downloadLanguages');
@@ -528,6 +532,8 @@ Route::prefix('admin')->group( function () {
     Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
     Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
     Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
+    Route::post('freelance-update-status/{id}', 'UserAccountController@freelanceUpdateStatus');
+
     //cake
     Route::post('cakeStore', 'CakeController@cakeStore');
     Route::post('cakeUpdate/{id}', 'CakeController@cakeUpdate');
