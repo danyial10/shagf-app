@@ -1029,7 +1029,7 @@ public function freezeAccountSessionWise(Request $request)
     $request->validate([
         'order_id' => 'required|integer|exists:orders,id',
         'action' => 'required|in:freeze,unfreeze',
-        'days' => 'required_if:action,freeze|integer|in:2,4,6,8,12,16,20,24,36,48,72,96'
+        'days' => 'required_if:action,freeze|integer|in:0,7,10,14,20,25,30'
     ]);
 
     // Fetch the specific order with order items and product
