@@ -11,9 +11,10 @@ class Order extends Model
     protected $cascadeDeletes = ['orderitems'];
    
     protected $dates = ['deleted_at'];
-    protected $casts = [
-        'expiry_date' => 'datetime',
-    ];
+    // protected $casts = [
+    //     'expiry_date' => 'date',
+    //     'starting_date' => 'date',
+    // ];
     //  protected $hidden = array('created_at', 'updated_at');
     public function orderitem()
     {
