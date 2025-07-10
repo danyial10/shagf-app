@@ -488,7 +488,7 @@ class UserAccountController extends ApiBaseController
                 'statuscode' => '402',
                 'message' => 'OTP sent successfully',
                 'otp' => $response['otp'] ?? null,
-                'data' => $user
+                'data' => []
             ]);
         }
     }

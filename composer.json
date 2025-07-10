@@ -12,6 +12,7 @@
         "doctrine/dbal": "^2.5",
         "fruitcake/laravel-cors": "*",
         "fzaninotto/faker": "^1.9",
+        "google/apiclient": "^2.0",
         "guzzlehttp/guzzle": "^6.0",
         "guzzlehttp/psr7": "^1.4",
         "iatstuti/laravel-cascade-soft-deletes": "^1.4",

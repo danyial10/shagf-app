@@ -36,6 +36,7 @@ use App\Subscription;
 use App\Trainerzone;
 use App\Assignzone;
 use App\Assigncity;
+use App\DemoSession;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -117,7 +118,7 @@ class ServiceProviderController extends ApiBaseController
                 'digits_between:8,10'
             ],
             'country_code_id' => 'required',
-            'otp' => 'required',
+            'otp_sms' => 'required',
         ]);
 
         if ($validator->fails()) {
@@ -126,7 +127,7 @@ class ServiceProviderController extends ApiBaseController
 
         $country_code = $request->country_code_id;
         $mobile = $request->mobileno;
-        $otp = $request->otp;
+        $otp = $request->otp_sms;
 
         $country_codes_details = Country_code::find($country_code);
         if (!$country_codes_details) {
@@ -151,9 +152,9 @@ class ServiceProviderController extends ApiBaseController
         }
 
         // Fetch user with unverified or verified status
-        $user = User::where('mobileno', $mobile)
+        $user = User::with('ServiceProviderProfile')->where('mobileno', $mobile)
             ->where('country_code_id', $country_code)
-            ->whereIn('status', ['unverified', 'verified'])
+            ->whereIn('status', ['unverified', 'verified','under-review','accepted-for-demo'])
             ->where('type', 7)
             ->first();
 
@@ -164,13 +165,15 @@ class ServiceProviderController extends ApiBaseController
         $message = 'Otp verified successfully. User login successful.';
 
         // Update user if unverified
+        
         if ($user->status === 'unverified') {
             $user->status = 'verified';
             $user->registration_step = 2;
             $user->save();
-        } else {
-            $message = 'User is already verified.';
-        }
+        } 
+        // else {
+        //     $message = 'User is already verified.';
+        // }
 
         $token = JWTAuth::fromUser($user);
 
@@ -197,7 +200,7 @@ class ServiceProviderController extends ApiBaseController
             'message' => $message,
             'token' => $token,
             'data' => $user,
-            'qb_token' => $qbToken
+            // 'qb_token' => $qbToken
         ]);
     }
 
@@ -287,7 +290,7 @@ class ServiceProviderController extends ApiBaseController
         if(!empty($type))
         {
            
-        $query = User::with('serviceProviderProfile')
+        $query = User::with('serviceProviderProfile','serviceProviderDemoSession')
             ->where('users.type', 7)
             ->whereHas('serviceProviderProfile', function ($q) use ($type) {
                 $q->where('type', $type);
@@ -297,7 +300,7 @@ class ServiceProviderController extends ApiBaseController
         else
         {
 
-            $query = User::with('serviceProviderProfile')
+            $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
             ->where('users.type', 7);
            
         }
@@ -1299,16 +1302,68 @@ class ServiceProviderController extends ApiBaseController
                     $userGoal->save();
                 }
             }
+            
+if($service_provider->serviceProviderDemoSession->id){
+$session_id = $service_provider->serviceProviderDemoSession->id;
+        $response = $this->adminUpdateDemoSession($request,$session_id);
 
-
-
+        // If the demo session update failed (non-200 response)
+        if ($response->getStatusCode() !== 200) {
+            return $response; // return the same validation or not found response
+        }
+    }
         if (!$service_provider) {
             return $this->sendNotOk('Service provider not updated', '305');
         }
         return $this->sendOk($service_provider, 'Service provider Freelancer updated successfully', '304');
     }
 
+    private function adminUpdateDemoSession(Request $request,$session_id)
+    {
 
+        // dd($request->all());
+        $validator = Validator::make($request->all(), [
+            'start_date' => 'required|date_format:Y-m-d',
+            'start_time' => 'required|date_format:H:i:s',
+        ]);
+        $startDateTime = Carbon::parse($request->start_date . ' ' . $request->start_time);
+        $tomorrow = Carbon::tomorrow();
+        $oneMonthLater = Carbon::now()->addMonth();
+
+        // Custom validation for range
+        if ($startDateTime->lt($tomorrow)) {
+            return response()->json([
+                'message' => 'The start date must be from tomorrow onwards.'
+            ], 422);
+        }
+
+        if ($startDateTime->gt($oneMonthLater)) {
+            return response()->json([
+                'message' => 'The start date must be within one month from today.'
+            ], 422);
+        }
+
+        // Fetch existing session
+        $demosession = DemoSession::where('id', $session_id)->first();
+
+        if (!$demosession) {
+            return response()->json([
+                'message' => 'No existing demo session found for this user.',
+            ], 404); // Not Found
+        }
+
+        // Update session details
+        $demosession->start_date_time = $startDateTime;
+        $demosession->end_date_time = $startDateTime->copy()->addDays(2);
+        $demosession->duration = $request->duration;
+        $demosession->created_by = 'admin';
+        $demosession->save();
+
+        return response()->json([
+            'message' => 'Demo session updated successfully.',
+            'data' => $demosession
+        ], 200); // OK
+    }
     public function trainerStatusUpdate(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
@@ -1410,6 +1465,7 @@ class ServiceProviderController extends ApiBaseController
         Log::info('trainer request login', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'mobileno' => 'required',
+            "country_code_id" => 'required'
          ]);
          
          $lang = $request->language ?? 'en';
@@ -1446,12 +1502,10 @@ class ServiceProviderController extends ApiBaseController
         if($user->type != '7'){
             return  $this->sendNotOk('No permission','304');  
         }
-        
 
-       if($user->status == 'inactive'){
-          return  $this->sendNotOk('You can login after approving the credintials','305');
-       }
-
+        if ($user->status == 'inactive') {
+            return  $this->sendNotOk('You can login after approving the credintials', '305');
+        }
       
       $credentials['type']=7;
       
@@ -1607,7 +1661,7 @@ class ServiceProviderController extends ApiBaseController
                 'statuscode' => '402',
                 'message' => 'OTP sent successfully',
                 'otp' => $response['otp'] ?? null,
-                'data' => $user
+                'data' => []
             ]);
         }
          
@@ -2167,7 +2221,7 @@ class ServiceProviderController extends ApiBaseController
         
         
         $profile->save();
-        $user->status="Under-Review";
+        $user->status="under-review";
         $user->registration_step=4;
         $user->save();
         
@@ -2633,6 +2687,5 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
     }
 
-
-    
+   
 }
