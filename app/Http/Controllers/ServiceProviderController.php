@@ -118,7 +118,7 @@ class ServiceProviderController extends ApiBaseController
                 'digits_between:8,10'
             ],
             'country_code_id' => 'required',
-            'otp' => 'required',
+            'otp_sms' => 'required',
         ]);
 
         if ($validator->fails()) {
@@ -127,7 +127,7 @@ class ServiceProviderController extends ApiBaseController
 
         $country_code = $request->country_code_id;
         $mobile = $request->mobileno;
-        $otp = $request->otp;
+        $otp = $request->otp_sms;
 
         $country_codes_details = Country_code::find($country_code);
         if (!$country_codes_details) {
@@ -152,9 +152,9 @@ class ServiceProviderController extends ApiBaseController
         }
 
         // Fetch user with unverified or verified status
-        $user = User::where('mobileno', $mobile)
+        $user = User::with('ServiceProviderProfile')->where('mobileno', $mobile)
             ->where('country_code_id', $country_code)
-            ->whereIn('status', ['unverified', 'verified'])
+            ->whereIn('status', ['unverified', 'verified','under-review','accepted-for-demo'])
             ->where('type', 7)
             ->first();
 
@@ -165,13 +165,15 @@ class ServiceProviderController extends ApiBaseController
         $message = 'Otp verified successfully. User login successful.';
 
         // Update user if unverified
+        
         if ($user->status === 'unverified') {
             $user->status = 'verified';
             $user->registration_step = 2;
             $user->save();
-        } else {
-            $message = 'User is already verified.';
-        }
+        } 
+        // else {
+        //     $message = 'User is already verified.';
+        // }
 
         $token = JWTAuth::fromUser($user);
 
@@ -198,7 +200,7 @@ class ServiceProviderController extends ApiBaseController
             'message' => $message,
             'token' => $token,
             'data' => $user,
-            'qb_token' => $qbToken
+            // 'qb_token' => $qbToken
         ]);
     }
 
@@ -1463,6 +1465,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         Log::info('trainer request login', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'mobileno' => 'required',
+            "country_code_id" => 'required'
          ]);
          
          $lang = $request->language ?? 'en';
@@ -1658,7 +1661,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
                 'statuscode' => '402',
                 'message' => 'OTP sent successfully',
                 'otp' => $response['otp'] ?? null,
-                'data' => $user
+                'data' => []
             ]);
         }
          
