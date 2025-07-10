@@ -218,6 +218,7 @@ class ServiceProviderSlotController extends ApiBaseController
             'slot_id' => 'required|integer',
             'address_id'=> 'required|integer'
         ]);
+        
  
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
@@ -227,6 +228,14 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $user = JWTAuth::parseToken()->toUser();
         $lang = $user->userprofile->language;
+        $session_status = Order::where('id', $request->order_id)->first();
+// dd($session_status);
+        if ($session_status->starting_date) {
+            if (Carbon::today()->lt(Carbon::parse($session_status->starting_date))) {
+                $cannotScheduleSession = $this->getTranslations($page_id = 'page43', $label = 'scheduleSessionStartingDate', $lang);
+                return $this->sendNotOk($cannotScheduleSession, '403');
+            }
+        }
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
 
