@@ -1885,6 +1885,18 @@ class OrderController extends ApiBaseController
         if ($user->id != $user_orders->user_id) {
             return $this->sendNotOk('No permission', '301');
         }
+        // Calculate remaining days till starting_date if it's in the future
+        if (!empty($user_orders->starting_date)) {
+            $startingDate = Carbon::parse($user_orders->starting_date);
+            $today = Carbon::today();
+        
+            if ($startingDate->greaterThan($today)) {
+                $user_orders->remaining_days_to_start = $today->diffInDays($startingDate);
+            } else {
+                $user_orders->remaining_days_to_start = 0;
+            }
+        }
+
         // $datas=json_encode($user_orders);
         // $data_array=json_decode($datas);
         //  $data_array->new_stuff = $delivery_boy_details;
@@ -5248,4 +5260,3 @@ class OrderController extends ApiBaseController
 
 
 }
-

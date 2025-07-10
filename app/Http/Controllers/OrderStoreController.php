@@ -151,7 +151,6 @@ class OrderStoreController extends ApiBaseController
                 ->where('cart.user_id', $user_id)
                 ->get();
             
-
             $cartTotal = 0;
             
             $cart_product_ids = array();
@@ -489,6 +488,8 @@ class OrderStoreController extends ApiBaseController
             $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
 
             foreach ($cart as $order_item) {
+// dd($order_item->starting_date);
+                
                 $order = new Order;
                 $order->remarks = $remarks;
                 $order->instant_delivery = $request->instant_delivery;
@@ -532,6 +533,16 @@ class OrderStoreController extends ApiBaseController
                 $order->source = $request->source;
                 $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
                 $order->created_at = $created_at;
+                $order->starting_date = isset($request['starting_days'])
+                    ? Carbon::today()->addDays($request['starting_days'])->toDateString()
+                    : null;
+                if ($request->starting_days) {
+                    // If starting date is provided, base expiry date on it
+                    $order->expiry_date = Carbon::parse($order->starting_date)->addDays($cartItem->cake->validity_days);
+                } else {
+                    // Otherwise, use current date
+                    $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
+                }
                 if(isset($cartItem->cartGroup))
                 {
                     $order->service_provider_id = $cartItem->cartGroup->service_provider_id;
@@ -783,6 +794,54 @@ class OrderStoreController extends ApiBaseController
             DB::rollback();
             return $this->sendNotOk($e . 'Something went wrong', '500');
         }
+    }
+    public function editCustomerStartingDays(Request $request, $id)
+    {
+        $request->validate([
+            'days' => 'required|integer|min:0',
+        ]);
+        // dd($id);
+        $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
+        if ($user->status != "active") {
+            return $this->sendNotOk('Please logout and login again', '500');
+        }
+        $order = Order::find($id);
+
+        if (!$order) {
+
+            return $this->sendNotOk('Order not found', '404');
+        }
+
+        $days = $request->days;
+
+        // Update starting_date = today + X days
+
+        $newStartingDate = Carbon::today()->addDays($days);
+
+        // Calculate the number of days shifted forward (if any)
+        $oldStartingDate = $order->starting_date ? Carbon::parse($order->starting_date) : null;
+        $newStartingDate = Carbon::today()->addDays($request->days);
+
+        $daysShifted = $newStartingDate->diffInDays($oldStartingDate, false);
+        // dd($daysShifted);
+        // Update starting_date
+        $order->starting_date = $newStartingDate;
+
+        // Adjust expiry_date only if it exists and starting date was moved forward
+        if ($order->expiry_date && $daysShifted > 0) {
+            $order->expiry_date = Carbon::parse($order->expiry_date)->subDays($daysShifted);
+        }
+        $order->starting_date = Carbon::parse($order->starting_date)->toDateString();
+        $order->expiry_date = $order->expiry_date ? Carbon::parse($order->expiry_date)->toDateString() : null;
+        $order->save();
+        return $this->sendOk($order, "Starting date set to {$newStartingDate->toDateString()} and expiry updated.", '200');
+        // return response()->json([
+        //     'success' => true,
+        //     'message' => "Starting date set to {$newStartingDate->toDateString()} and expiry updated.",
+        //     'starting_date' => $order->starting_date->toDateString(),
+        //     'expiry_date' => optional($order->expiry_date)->toDateString(),
+        // ]);
     }
 
     public function autoAssignTrainer1($orderId, Request $request, $address_id)

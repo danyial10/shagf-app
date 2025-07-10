@@ -94,7 +94,8 @@ Route::prefix('customer')->group(function() {
         Route::get('cart-count', 'CartController@cartCount');
         Route::post('place-order', 'OrderStoreController@placeOrder');
         Route::post('custom-place-order', 'OrderStoreController@customplaceOrder');
-        
+        Route::get('edit-customer-starting-days/{id}', 'OrderStoreController@editCustomerStartingDays');
+
         Route::get('remove-product/{id}', 'CartController@removeProduct');
         Route::post('add-notes', 'CartController@addNotes');
         Route::post('apply-promocode', 'PromoCodeController@applyPromocode');
