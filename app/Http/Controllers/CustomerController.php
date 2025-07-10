@@ -1007,7 +1007,7 @@ public function freezeAccountSessionWise(Request $request)
     $request->validate([
         'order_id' => 'required|integer|exists:orders,id',
         'action' => 'required|in:freeze,unfreeze',
-        'days' => 'required_if:action,freeze|integer|in:2,4,6,8,12,14,16'
+        'days' => 'required_if:action,freeze|integer|in:2,4,6,8,12,16,20,24,36,48,72,96'
     ]);
 
     // Fetch the specific order with order items and product
@@ -1089,6 +1089,13 @@ public function freezeAccountSessionWise(Request $request)
             $exceedsSessionLimitMessage = $this->getTranslations('page63', 'exceedsSessionLimit', $lang);
             return $this->sendNotOk([
                      $exceedsSessionLimitMessage,
+                ], 302);
+        }
+
+         if ($requestedFreezeDays > $remainingFreezeDays) {
+            $exceedsRemainingFreezeDaysMessage = $this->getTranslations('page63', 'exceedsRemainingFreezeDays', $lang);
+            return $this->sendNotOk([
+                     $exceedsRemainingFreezeDaysMessage,
                 ], 302);
         }
         
@@ -1194,7 +1201,7 @@ public function freezeAccountSessionWise(Request $request)
         $daysUsed = $today->diffInDays($freezeStartDate);
 
         // Adjust expiry date and reset freeze-related fields
-        $subtractDays = floor($totalFreezeDays / 2); // Subtract half of total sessions
+        $subtractDays = floor($daysUsed / 2); // Subtract half of the days used in freeze// Subtract half of total sessions
         $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($subtractDays);
         $order->expiry_date = $newExpiryDate;
         $order->freeze_end_date = "NULL";
