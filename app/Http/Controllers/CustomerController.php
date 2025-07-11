@@ -1236,12 +1236,7 @@ public function freezeAccountSessionWise(Request $request)
         $unfreezeSuccMessage
     );
 
-    return $this->sendOk([
-        'order_id' => $order->id,
-        'status' => 'ok',
-        'message' => $unfreezeSuccMessage,
-        'data' => $data
-    ], "unfreezeSuccMessage", 200);
+    return $this->sendOk($unfreezeSuccMessage, "unfreezeSuccMessage", 200);
 }
 }
 

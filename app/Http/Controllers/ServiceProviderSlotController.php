@@ -237,10 +237,15 @@ class ServiceProviderSlotController extends ApiBaseController
     //         return $this->sendNotOk($freezeMessage, '302');
     //   } 
        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
-        if($order && $order->freeze_session_status === "freeze"){
-              $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
-            return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
-        }
+        // if($order && $order->freeze_session_status === "freeze"){
+        //       $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
+        //     return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
+        // }
+
+        if ($order && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
+         $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
+         return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
+        } 
       
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
        
