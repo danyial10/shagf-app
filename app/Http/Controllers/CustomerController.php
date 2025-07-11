@@ -1045,8 +1045,16 @@ public function freezeAccountSessionWise(Request $request)
         return $this->sendNotOk($noOrderFoundMessage, 204);
     }
 
+    
+    if ($order->freeze_session_status === 'freeze' && $order->freeze_end_date) {
+        $freezeEndDate = Carbon::parse($order->freeze_end_date);
+        $order->freeze_days_count = $freezeEndDate->gte($today) ? $today->diffInDays($freezeEndDate) : 0; // NEW: Set freeze_days_count based on remaining days
+        $order->save();
+    }
+
      if ($order->freeze_session_status === 'freeze' && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->lte($today)) {
         $order->freeze_session_status = 'unfreeze';
+         $order->freeze_days_count = 0; 
         $order->freeze_end_date = 'NULL';
         $order->save();
     }
@@ -1073,6 +1081,7 @@ public function freezeAccountSessionWise(Request $request)
     $product = $order->orderitems[0]->product;
     $totalFreezeDays = $product->sessions; // Total freeze days based on sessions (8, 12, or 16)
     $usedFreezeDays = $order->freeze_used_days ?? 0; // Track used freeze days
+    // $freezeUsedCount = $order->freeze_used_count ?? 0; // Track used freeze days
     $remainingFreezeDays = $totalFreezeDays - $usedFreezeDays; // Calculate remaining freeze days
 
       // Check for pending sessions (scheduled, arrived, enroute)
@@ -1161,8 +1170,10 @@ public function freezeAccountSessionWise(Request $request)
         $order->expiry_date = $newExpiryDate;
         $order->freeze_end_date = $freezeEndDate;
         $order->freeze_used_days = $usedFreezeDays + $requestedFreezeDays;
+        // $order->freeze_used_count = $freezeUsedCount + $requestedFreezeDays;
         $order->freeze_session_status = 'freeze';
         $order->last_freeze_unfreeze_action = $today;
+        $order->freeze_days_count = $requestedFreezeDays;
         $order->save();
 
         // Prepare response data
@@ -1171,7 +1182,8 @@ public function freezeAccountSessionWise(Request $request)
             'newExpiryDate' => $order->expiry_date->toDateString(),
             'freezeEndDate' => $order->freeze_end_date->toDateString(),
             'freezeDuration' => $remainingFreezeDays,
-            'remainingFreezeDays' => 0
+            'remainingFreezeDays' => 0,
+            'freezeDaysCount' => $order->freeze_days_count
         ];
 
         // Get dynamic success message
@@ -1210,12 +1222,14 @@ public function freezeAccountSessionWise(Request $request)
         $daysUsed = $freezeStartDate->diffInDays($today); 
 
         $order->freeze_used_days = $usedFreezeDays - $unusedFreezeDays; 
+        // $order->freeze_used_count = $usedFreezeDays - $unusedFreezeDays; 
 
         $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays); 
         $order->expiry_date = $newExpiryDate;
         $order->freeze_end_date = "NULL";
         $order->freeze_session_status = 'unfreeze'; 
         $order->last_freeze_unfreeze_action = $today;
+        $order->freeze_days_count = 0;
         $order->save();
 
     // Prepare response data
@@ -1225,7 +1239,8 @@ public function freezeAccountSessionWise(Request $request)
         'freezeEndDate' => null,
         'daysUsed' => $daysUsed,
         'remainingFreezeDays' => $totalFreezeDays - $order->freeze_used_days,
-        'freezeCyclesUsed' => $order->freeze_cycles ?? 0
+        'freezeCyclesUsed' => $order->freeze_cycles ?? 0,
+        'freezeDaysCount' => $order->freeze_days_count 
     ];
 
     // Get dynamic success message for unfreeze
