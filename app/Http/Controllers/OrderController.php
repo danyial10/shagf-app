@@ -2602,15 +2602,7 @@ class OrderController extends ApiBaseController
                     $tax = $value->tax ?? 0.0; // Tax
                     $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
                     $subtotal = abs($invoiceAmount - $tax); // Subtotal
-
-                    // Determine subscription status
-                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-                        ->exists();
-
-
-                    $subscriptionStatus = $hasScheduledSession ? 'Active' : 'Inactive';
-
+                    $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date)) ? 'Active' : 'Inactive';
                     $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
                     $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
                     $sheet->cell('C' . $rowIndex, '+' . ($value->user->countrycode->country_code ?? '') . ($value->user->mobileno ?? ''));
