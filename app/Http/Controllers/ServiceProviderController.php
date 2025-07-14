@@ -625,11 +625,7 @@ class ServiceProviderController extends ApiBaseController
 
       $startDate = $request->input('date_from', now()->subDays(15)->toDateString());
       $endDate = $request->input('date_to', now()->addDays(15)->toDateString());
-
-      log::info("start dateee",[$startDate]);
-      log::info("end dateee",[$endDate]);
        
-
         // Fetch and group orders by customer (user)
         $orders = Order::with('user.userProfile', 'orderItems.cake')
             ->where('service_provider_id', $id)
@@ -714,7 +710,7 @@ class ServiceProviderController extends ApiBaseController
         $service_provider->expired_package_user_count = $expired_package_user_count;
 
         if ($request->export == 'yes') {
-            return $this->downloadTrainerList($service_provider);
+            return $this->downloadTrainerList($service_provider,$startDate, $endDate);
         }
 
         return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
@@ -875,7 +871,7 @@ class ServiceProviderController extends ApiBaseController
         ];
     }
 
-    public function downloadTrainerList($service_provider)
+    public function downloadTrainerList($service_provider,$startDate, $endDate)
     {
         Log::info("service report", [$service_provider]);
         $fileName = 'trainer_data_' . now()->format('Y-m-d_H-i-s') . '.csv';
@@ -888,7 +884,7 @@ class ServiceProviderController extends ApiBaseController
         $stream = fopen('php://temp', 'w');
 
         fputcsv($stream, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
-        fputcsv($stream, ['', 'Date From:', '2025-06-13', 'Date To:', '2025-07-13']);
+        fputcsv($stream, ['', 'Date From:', $startDate, 'Date To:', $endDate]);
         fputcsv($stream, []);
         fputcsv($stream, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
         fputcsv($stream, ['Customer-Id', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
