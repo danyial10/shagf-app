@@ -623,8 +623,11 @@ class ServiceProviderController extends ApiBaseController
             'serviceProviderProfile'
         )->findOrFail($id);
 
-        $startDate = $request->input('date_from', now()->subDays(30)->toDateString());
-        $endDate = $request->input('date_to', now()->toDateString()); 
+      $startDate = $request->input('date_from', now()->subDays(15)->toDateString());
+      $endDate = $request->input('date_to', now()->addDays(15)->toDateString());
+
+      log::info("start dateee",[$startDate]);
+      log::info("end dateee",[$endDate]);
        
 
         // Fetch and group orders by customer (user)
@@ -748,7 +751,7 @@ class ServiceProviderController extends ApiBaseController
         $used_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->whereBetween('updated_at', [$startDate, $endDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->get();
 
         $freeTrialFilter = function ($query) {
@@ -796,7 +799,7 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
             ->whereHas('order', $freeTrialFilter)
-            ->whereBetween('updated_at', [$startDate, $endDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $cancelled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -804,7 +807,7 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'cancelled')
             ->whereHas('order', $freeTrialFilter)
-            ->whereBetween('updated_at', [$startDate, $endDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $delivered_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -812,7 +815,7 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->whereIn('status', ['confirmed', 'completed'])
             ->whereHas('order', $freeTrialFilter)
-            ->whereBetween('updated_at', [$startDate, $endDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $rejected_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -820,7 +823,7 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'rejected')
             ->whereHas('order', $freeTrialFilter)
-            ->whereBetween('updated_at', [$startDate, $endDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         // Paid Sessions Queries
@@ -829,7 +832,7 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
             ->whereHas('order', $paidSessionFilter)
-            ->whereBetween('updated_at', [$startDate, $endDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $cancelled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -837,7 +840,7 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'cancelled')
             ->whereHas('order', $paidSessionFilter)
-            ->whereBetween('updated_at', [$startDate, $endDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $delivered_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -845,7 +848,7 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->whereIn('status', ['confirmed', 'completed'])
             ->whereHas('order', $paidSessionFilter)
-            ->whereBetween('updated_at', [$startDate, $endDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $rejected_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -853,7 +856,7 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'rejected')
             ->whereHas('order', $paidSessionFilter)
-            ->whereBetween('updated_at', [$startDate, $endDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         return [
@@ -888,7 +891,7 @@ class ServiceProviderController extends ApiBaseController
         fputcsv($stream, ['', 'Date From:', '2025-06-13', 'Date To:', '2025-07-13']);
         fputcsv($stream, []);
         fputcsv($stream, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
-        fputcsv($stream, ['Customer(Id)', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
+        fputcsv($stream, ['Customer-Id', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
             'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected']);
 
         foreach ($service_provider->orders as $order) {
@@ -896,10 +899,9 @@ class ServiceProviderController extends ApiBaseController
                 Log::error('Invalid order data:', ['order' => $order]);
                 continue;
             }
-            $order = (array) $order;
-            $customerDisplay = isset($order['user_name']) && isset($order['user_id'])
-                ? $order['user_name'] . ' (' . $order['user_id'] . ')'
-                : ($order['user_name'] ?? 'N/A');
+        $order = (array) $order;
+
+        $customerDisplay = isset($order['user_id']) ? (string) $order['user_id'] : 'N/A';
 
             fputcsv($stream, [
                 $customerDisplay,
