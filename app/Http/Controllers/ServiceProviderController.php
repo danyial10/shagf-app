@@ -887,6 +887,7 @@ class ServiceProviderController extends ApiBaseController
         fputcsv($stream, ['', 'Date From:', $startDate, 'Date To:', $endDate]);
         fputcsv($stream, []);
         fputcsv($stream, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
+        
         fputcsv($stream, ['Customer_Id', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
             'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected']);
 
