@@ -1208,6 +1208,7 @@ public function freezeAccountSessionWisev2(Request $request)
 }
 public function freezeAccountSessionWise(Request $request)
 {
+    log::info("start freezing");
     $user = JWTAuth::parseToken()->toUser();
     $today = Carbon::today();
     $lang = $user->userprofile->language;
@@ -1251,8 +1252,17 @@ public function freezeAccountSessionWise(Request $request)
     log::info("remainingFreezeDays",[$remainingFreezeDays]);
 
     if ($request->action === 'freeze') {
+        log::info("frreze condi start",[$remainingFreezeDays]);
+           // Check if order is already in freeze status
+            if ($order->freeze_session_status === 'freeze') {
+                $alreadyInFreezeMessage = $this->getTranslations('page63', 'alreadyInFreezeSession', $lang);
+                return $this->sendNotOk([
+                     $alreadyInFreezeMessage,
+                ], 400);
+            }
         // Check if there are remaining freeze days
         if ($remainingFreezeDays <= 0) {
+             log::info("frreze condi inside");
             $noFreezeDaysMessage = $this->getTranslations('page63', 'noFreezeSession', $lang);
             $noFreezeDaysMessage = str_replace('{order_id}', $order->id, $noFreezeDaysMessage);
             return $this->sendNotOk([
@@ -1275,9 +1285,8 @@ public function freezeAccountSessionWise(Request $request)
 
         // Check if order was previously frozen and auto-unfreeze is needed
         if ($order->freeze_end_date && Carbon::parse($order->freeze_end_date)->lt($today)) {
-            $today = Carbon::today();
-            // Auto-unfreeze: reset freeze_end_date
-            $order->freeze_end_date = $today;
+            $order->freeze_session_status = 'unfreeze';
+            $order->freeze_end_date = 'NULL';
             $order->save();
         }
         // Update expiry date and freeze end date
@@ -1286,6 +1295,7 @@ public function freezeAccountSessionWise(Request $request)
         $order->expiry_date = $newExpiryDate;
         $order->freeze_end_date = $freezeEndDate;
         $order->freeze_used_days = $usedFreezeDays + $remainingFreezeDays;
+        $order->freeze_session_status = 'freeze';
         $order->save();
 
         // Prepare response data
@@ -1312,6 +1322,12 @@ public function freezeAccountSessionWise(Request $request)
             'data' => $data
         ], "frozeSuccMessage", 200);
     } elseif ($request->action === 'unfreeze') {
+          // Check if order is already in unfreeze status
+            if ($order->freeze_session_status === 'unfreeze' || is_null($order->freeze_session_status)) {
+                $alreadyInUnfreezeMessage = $this->getTranslations('page63', 'alreadyInUnfreezeSession', $lang);
+                return $this->sendNotOk([$alreadyInUnfreezeMessage,
+                ], 400);
+            }
     // Check if order is currently frozen
     if (!$order->freeze_end_date || Carbon::parse($order->freeze_end_date)->lt($today)) {
         $notFrozenMessage = $this->getTranslations('page63', 'notFrozenAlreadyReached', $lang);
@@ -1330,8 +1346,9 @@ public function freezeAccountSessionWise(Request $request)
     // Adjust expiry date and reset freeze-related fields
     $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($daysUsed); // Subtract only the used days
     $order->expiry_date = $newExpiryDate;
-    $order->freeze_end_date = $today;
+    $order->freeze_end_date = "NULL";
     $order->freeze_used_days = $usedFreezeDays - $daysUsed; // Update used freeze days
+    $order->freeze_session_status = 'unfreeze'; 
     $order->save();
 
     // Prepare response data
