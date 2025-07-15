@@ -1210,10 +1210,11 @@ public function freezeAccountSessionWise(Request $request)
     }
 
     // Check if trying to unfreeze within 24 hours of last freeze
-        if ($order->last_freeze_unfreeze_action && $order->freeze_session_status === 'freeze' && Carbon::parse($order->last_freeze_unfreeze_action)->diffInHours($today) < 24) {
-            $cannotUnfreezeWithin24HoursMessage = $this->getTranslations('page63', 'cannotUnfreezeWithin24Hours', $lang);
-            return $this->sendNotOk($cannotUnfreezeWithin24HoursMessage, '302');
-        }
+//        if ($order->last_freeze_unfreeze_action && $order->freeze_session_status === 'freeze' && Carbon::parse($order->last_freeze_unfreeze_action)->diffInHours($today) < 24) {
+//            log::info("witin 24 ");
+//            $cannotUnfreezeWithin24HoursMessage = $this->getTranslations('page63', 'cannotUnfreezeWithin24Hours', $lang);
+//            return $this->sendNotOk($cannotUnfreezeWithin24HoursMessage, '302');
+//        }
 
         $freezeEndDate = Carbon::parse($order->freeze_end_date);
         $unusedFreezeDays = $freezeEndDate->diffInDays($today); 
