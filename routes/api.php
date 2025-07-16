@@ -94,7 +94,8 @@ Route::prefix('customer')->group(function() {
         Route::get('cart-count', 'CartController@cartCount');
         Route::post('place-order', 'OrderStoreController@placeOrder');
         Route::post('custom-place-order', 'OrderStoreController@customplaceOrder');
-        
+        Route::get('edit-customer-starting-days/{id}', 'OrderStoreController@editCustomerStartingDays');
+
         Route::get('remove-product/{id}', 'CartController@removeProduct');
         Route::post('add-notes', 'CartController@addNotes');
         Route::post('apply-promocode', 'PromoCodeController@applyPromocode');
@@ -246,6 +247,10 @@ Route::prefix('service-provider')->group(function() {
         Route::post('search-doctors', 'DoctorController@search');
         Route::get('profile', 'ServiceProviderController@spProfile');
         Route::post('update-language', 'ServiceProviderController@updateLanguage');
+        Route::post('/create-meeting', 'MeetingController@create'); // meeting link by moeed
+        Route::post('book-demo-session', 'MeetingController@bookDemoSession');
+        Route::get('demo-session-details', 'MeetingController@sessionDetail');
+        
     });
 
 });
@@ -475,7 +480,9 @@ Route::prefix('admin')->group( function () {
     Route::post('update-expiry', 'OrderController@adminUpdateExpiry');
     Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
     Route::get('order-refund/{order_id}', 'OrderController@adminOrderRefund');
-    
+    Route::post('update-demo-session', 'MeetingController@updateDemoSession');
+
+
     // help
     Route::get('help-requests', 'HelpRequestController@adminHelpRequests');
     

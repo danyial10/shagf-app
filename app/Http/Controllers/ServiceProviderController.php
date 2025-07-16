@@ -36,6 +36,7 @@ use App\Subscription;
 use App\Trainerzone;
 use App\Assignzone;
 use App\Assigncity;
+use App\DemoSession;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -117,7 +118,7 @@ class ServiceProviderController extends ApiBaseController
                 'digits_between:8,10'
             ],
             'country_code_id' => 'required',
-            'otp' => 'required',
+            'otp_sms' => 'required',
         ]);
 
         if ($validator->fails()) {
@@ -126,7 +127,7 @@ class ServiceProviderController extends ApiBaseController
 
         $country_code = $request->country_code_id;
         $mobile = $request->mobileno;
-        $otp = $request->otp;
+        $otp = $request->otp_sms;
 
         $country_codes_details = Country_code::find($country_code);
         if (!$country_codes_details) {
@@ -151,9 +152,9 @@ class ServiceProviderController extends ApiBaseController
         }
 
         // Fetch user with unverified or verified status
-        $user = User::where('mobileno', $mobile)
+        $user = User::with('ServiceProviderProfile')->where('mobileno', $mobile)
             ->where('country_code_id', $country_code)
-            ->whereIn('status', ['unverified', 'verified'])
+            // ->whereIn('status', ['unverified', 'verified','under-review','accepted-for-demo','active','inactive'])
             ->where('type', 7)
             ->first();
 
@@ -164,13 +165,15 @@ class ServiceProviderController extends ApiBaseController
         $message = 'Otp verified successfully. User login successful.';
 
         // Update user if unverified
+        
         if ($user->status === 'unverified') {
             $user->status = 'verified';
             $user->registration_step = 2;
             $user->save();
-        } else {
-            $message = 'User is already verified.';
-        }
+        } 
+        // else {
+        //     $message = 'User is already verified.';
+        // }
 
         $token = JWTAuth::fromUser($user);
 
@@ -197,7 +200,7 @@ class ServiceProviderController extends ApiBaseController
             'message' => $message,
             'token' => $token,
             'data' => $user,
-            'qb_token' => $qbToken
+            // 'qb_token' => $qbToken
         ]);
     }
 
@@ -287,7 +290,7 @@ class ServiceProviderController extends ApiBaseController
         if(!empty($type))
         {
            
-        $query = User::with('serviceProviderProfile')
+        $query = User::with('serviceProviderProfile','serviceProviderDemoSession')
             ->where('users.type', 7)
             ->whereHas('serviceProviderProfile', function ($q) use ($type) {
                 $q->where('type', $type);
@@ -297,7 +300,7 @@ class ServiceProviderController extends ApiBaseController
         else
         {
 
-            $query = User::with('serviceProviderProfile')
+            $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
             ->where('users.type', 7);
            
         }
@@ -614,289 +617,139 @@ class ServiceProviderController extends ApiBaseController
         
     }
 
-    public function adminViewServiceProvider4($id)
+ public function adminViewServiceProvider(Request $request, $id)
     {
-        // Fetch the service provider (trainer) with necessary relationships
         $service_provider = User::with(
-            'serviceProviderProfile',
-            'serviceProviderProfile.nationality',
-            'serviceProviderProfile.trainergoal.goal',
-            'countrycode'
+            'serviceProviderProfile'
         )->findOrFail($id);
 
-        if ($service_provider->serviceProviderProfile) {
-            // Fetch and group orders by customer (user), only include orders where the associated subscription is not expired
-            $orders = Order::with('user.userProfile', 'orderItems.cake')
-                ->where('service_provider_id', $id)
-                ->get()
-                ->groupBy('user_id');
+      $startDate = $request->input('date_from', now()->subDays(15)->toDateString());
+      $endDate = $request->input('date_to', now()->addDays(15)->toDateString());
+       
+        // Fetch and group orders by customer (user)
+        $orders = Order::with('user.userProfile', 'orderItems.cake')
+            ->where('service_provider_id', $id)
+            ->where('order_status_id', 1)
+            ->whereBetween('date_of_purchase', [$startDate, $endDate])
+            ->get()
+            ->groupBy('user_id');
 
-            // Initialize counters for total orders, free sessions, and paid sessions
-            $total_orders = 0;
-            $total_free_sessions = 0;
-            $total_paid_sessions = 0;
+        // Initialize counters
+        $total_orders = 0;
+        $total_free_sessions = 0;
+        $total_paid_sessions = 0;
+        $expired_package_user_count = 0;
 
-            $service_provider->orders = $orders->map(function ($user_orders, $user_id) use ($service_provider, &$total_orders, &$total_free_sessions, &$total_paid_sessions) {
-                // Ensure the user exists
-                $user = User::with('userProfile')->find($user_id);
-                if (!$user) return null;
+        $service_provider->orders = $orders->map(function ($user_orders, $user_id) use ($service_provider, $startDate, $endDate, &$total_orders, &$total_free_sessions, &$total_paid_sessions, &$expired_package_user_count) {
+            $user = User::with('userProfile')->find($user_id);
+            if (!$user) return null;
 
-                // Initialize counters for free and paid sessions for the user
-                $user_free_sessions = 0;
-                $user_paid_sessions = 0;
+            // Initialize session counters
+            $user_free_sessions = 0;
+            $user_paid_sessions = 0;
+            $scheduled_free_sessions = 0;
+            $booked_free_sessions = 0;
+            $delivered_free_sessions = 0;
+            $cancelled_free_sessions = 0;
+            $rejected_free_sessions = 0;
+            $scheduled_paid_sessions = 0;
+            $booked_paid_sessions = 0;
+            $delivered_paid_sessions = 0;
+            $cancelled_paid_sessions = 0;
+            $rejected_paid_sessions = 0;
 
-                // Map orders for each user
-                $mapped_orders = $user_orders->map(function ($order) use ($service_provider, &$user_free_sessions, &$user_paid_sessions, &$total_free_sessions, &$total_paid_sessions) {
-                    // Exclude 'Free trial session' items and ensure product validity
-                    $order->order_items = $order->orderItems->map(function ($item) {
-                        // Check if it's a valid product (not 'Free trial session' and valid to date)
-                        if ($item->cake && $item->cake->title !== 'Free trial session' && $item->cake->valid_to >= Carbon::today()) {
-                            return [
-                                'product_id' => $item->product_id,
-                                'product_name' => $item->cake->product_name ?? 'N/A',
-                                'quantity' => $item->quantity,
-                                'price' => $item->price,
-                            ];
-                        }
-                        return null;  // Exclude invalid items
-                    })->filter(); // Filter out invalid items
+            $mapped_orders = $user_orders->map(function ($order) use ($service_provider, $startDate, $endDate, &$user_free_sessions, &$user_paid_sessions, &$total_free_sessions, &$total_paid_sessions, &$expired_package_user_count, &$scheduled_free_sessions, &$booked_free_sessions, &$delivered_free_sessions, &$cancelled_free_sessions, &$rejected_free_sessions, &$scheduled_paid_sessions, &$booked_paid_sessions, &$delivered_paid_sessions, &$cancelled_paid_sessions, &$rejected_paid_sessions) {
+                $free_sessions = $this->getFreeSessionsForUser($order->user_id, $order->service_provider_id, $startDate, $endDate);
+                $used_sessions_data = $this->getUsedSessionsForUser($order->user_id, $order->id, $order->service_provider_id, $startDate, $endDate);
 
-                    // Add session details for each order
-                    $free_sessions = $this->getFreeSessionsForUser($order->service_provider_id,$order->user_id);
-                    $used_sessions_data = $this->getUsedSessionsForUser($order->user_id, $order->id,$order->service_provider_id);
+                $order->user_name = $order->user->userProfile->name ?? 'N/A';
+                $order->free_sessions = $free_sessions;
+                $order->paid_sessions = $used_sessions_data['total_sessions'] ?? 0;
 
-                    // Attach user and session details to the order
-                    $order->user_name = $order->user->userProfile->name ?? 'N/A';
-                    $order->free_sessions = $free_sessions;
-                    $order->paid_sessions = $used_sessions_data['total_sessions'] ?? 0;
+                $scheduled_free_sessions += $used_sessions_data['scheduled_free_sessions'] ?? 0;
+                $booked_free_sessions += $used_sessions_data['booked_free_sessions'] ?? 0;
+                $delivered_free_sessions += $used_sessions_data['delivered_free_sessions'] ?? 0;
+                $cancelled_free_sessions += $used_sessions_data['cancelled_free_sessions'] ?? 0;
+                $rejected_free_sessions += $used_sessions_data['rejected_free_sessions'] ?? 0;
+                $scheduled_paid_sessions += $used_sessions_data['scheduled_paid_sessions'] ?? 0;
+                $booked_paid_sessions += $used_sessions_data['booked_paid_sessions'] ?? 0;
+                $delivered_paid_sessions += $used_sessions_data['delivered_paid_sessions'] ?? 0;
+                $cancelled_paid_sessions += $used_sessions_data['cancelled_paid_sessions'] ?? 0;
+                $rejected_paid_sessions += $used_sessions_data['rejected_paid_sessions'] ?? 0;
 
-                    // Add free sessions count to the user and total free sessions
-                    $user_free_sessions += $free_sessions;
-                    $total_free_sessions += $free_sessions;
+                $user_free_sessions += (int)$free_sessions;
+                $total_free_sessions += (int)$free_sessions;
+                $user_paid_sessions += $used_sessions_data['total_sessions'] ?? 0;
+                $total_paid_sessions += $used_sessions_data['total_sessions'] ?? 0;
 
-                    // Add paid sessions count to the user and total paid sessions
-                    $user_paid_sessions += $used_sessions_data['total_sessions'] ?? 0;
-                    $total_paid_sessions += $used_sessions_data['total_sessions'] ?? 0;
+                return $order;
+            })->filter();
 
-                    return $order;
-                })->filter(); // Only include valid orders
+            $total_orders += $user_orders->count();
 
-                // Add the number of orders for the customer (user) to total
-                $total_orders += $user_orders->count();
+            return [
+                'user_id' => $user->id,
+                'user_name' => $user->userProfile->name ?? 'N/A',
+                'orders' => $mapped_orders,
+                'user_count' => $user_orders->count(),
+                'free_sessions' => $user_free_sessions,
+                'paid_sessions' => $user_paid_sessions,
+                'scheduled_free_sessions' => $scheduled_free_sessions,
+                'booked_free_sessions' => $booked_free_sessions,
+                'delivered_free_sessions' => $delivered_free_sessions,
+                'cancelled_free_sessions' => $cancelled_free_sessions,
+                'rejected_free_sessions' => $rejected_free_sessions,
+                'scheduled_paid_sessions' => $scheduled_paid_sessions,
+                'booked_paid_sessions' => $booked_paid_sessions,
+                'delivered_paid_sessions' => $delivered_paid_sessions,
+                'cancelled_paid_sessions' => $cancelled_paid_sessions,
+                'rejected_paid_sessions' => $rejected_paid_sessions,
+            ];
+        })->filter()->values();
 
-                return [
-                    'user_id' => $user->id,
-                    'user_name' => $user->userProfile->name ?? 'N/A',
-                    'orders' => $mapped_orders,
-                    'user_count' => $user_orders->count(), // Add the order count here
-                    'free_sessions' => $user_free_sessions,  // Add the free sessions count for the user
-                    'paid_sessions' => $user_paid_sessions, // Add the paid sessions count for the user
-                ];
-            })->filter()->values(); // Filter out null values
+        $service_provider->expired_package_user_count = $expired_package_user_count;
 
-            // Add the total number of orders, free sessions, and paid sessions to the response
-            
+        if ($request->export == 'yes') {
+            return $this->downloadTrainerList($service_provider,$startDate, $endDate);
         }
 
-        // Return the service provider data along with total orders, free sessions, and paid sessions
         return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
     }
 
-    public function adminViewServiceProvider(Request $request,$id)
+    private function getFreeSessionsForUser($user_id, $service_provider_id, $startDate, $endDate)
     {
-        // Fetch the service provider (trainer) with necessary relationships
-
-            $service_provider = User::with(
-                'serviceProviderProfile',
-                'serviceProviderProfile.nationality',
-                'serviceProviderProfile.trainergoal.goal',
-                'serviceProviderProfile.trainerzone.zone',
-                'serviceProviderProfile.trainercity.cities',
-                'countrycode'
-            )->findOrFail($id);
-        
-
-        if ($service_provider->serviceProviderProfile) {
-            // Fetch and group orders by customer (user), only include orders where the associated subscription is not expired
-            $orders = Order::with('user.userProfile', 'orderItems.cake')
-                ->where('service_provider_id', $id)
-                ->whereIn('payment_status_id',[2,7])
-                ->get()
-                ->groupBy('user_id');
-
-            // Initialize counters for total orders, free sessions, paid sessions, and expired package users
-            $total_orders = 0;
-            $total_free_sessions = 0;
-            $total_paid_sessions = 0;
-            $expired_package_user_count = 0;  // Add counter for users with expired packages
-
-            $service_provider->orders = $orders->map(function ($user_orders, $user_id) use ($service_provider, &$total_orders, &$total_free_sessions, &$total_paid_sessions, &$expired_package_user_count) {
-                // Ensure the user exists
-                $user = User::with('userProfile')->find($user_id);
-                if (!$user) return null;
-
-                // Initialize counters for free and paid sessions for the user
-                $user_free_sessions = 0;
-                $user_paid_sessions = 0;
-                $scheduled_free_sessions = 0;
-                $booked_free_sessions = 0;
-                $delivered_free_sessions = 0;
-                $cancelled_free_sessions = 0;
-                $rejected_free_sessions = 0;
-                $scheduled_paid_sessions = 0;
-                $booked_paid_sessions = 0;
-                $delivered_paid_sessions = 0;
-                $cancelled_paid_sessions = 0;
-                $rejected_paid_sessions = 0;
-                
-
-                // Map orders for each user
-                // $mapped_orders = $user_orders->map(function ($order) use ($service_provider, &$user_free_sessions, &$user_paid_sessions, &$total_free_sessions, &$total_paid_sessions, &$expired_package_user_count) {
-
-                $mapped_orders = $user_orders->map(function ($order) use ($service_provider,&$user_free_sessions, &$user_paid_sessions, &$scheduled_free_sessions, &$booked_free_sessions, &$delivered_free_sessions, &$scheduled_paid_sessions, &$booked_paid_sessions, &$delivered_paid_sessions,&$total_free_sessions, &$total_paid_sessions, &$expired_package_user_count,&$cancelled_free_sessions,&$cancelled_paid_sessions,&$rejected_paid_sessions,&$rejected_free_sessions){
-                    // Exclude 'Free trial session' items and ensure product validity
-                    $order->order_items = $order->orderItems->map(function ($item) use (&$expired_package_user_count) {
-                        // Check if it's a valid product (not 'Free trial session' and valid to date)
-                        if ($item->cake && $item->cake->title !== 'Free trial (one session)') {
-                            if ($item->cake->valid_to >= Carbon::today()) {
-                                // Valid product (not expired)
-                                return [
-                                    'product_id' => $item->product_id,
-                                    'product_name' => $item->cake->product_name ?? 'N/A',
-                                    'quantity' => $item->quantity,
-                                    'price' => $item->price,
-                                ];
-                            } else {
-                                // Increment expired package count if the package is expired
-                                $expired_package_user_count++;
-                            }
-                        }
-                        return null;  // Exclude invalid items
-                    })->filter(); // Filter out invalid items
-
-                    // Add session details for each order
-                    $free_sessions = $this->getFreeSessionsForUser($order->user_id,$order->service_provider_id);
-                    $used_sessions_data = $this->getUsedSessionsForUser($order->user_id, $order->id, $order->service_provider_id);
-
-                    // Attach user and session details to the order
-                    $order->user_name = $order->user->userProfile->name ?? 'N/A';
-                    $order->free_sessions = $free_sessions;
-                    $order->paid_sessions = $used_sessions_data['total_sessions'] ?? 0;
-
-                    $scheduled_free_sessions += $used_sessions_data['scheduled_free_sessions'] ?? 0;
-
-                    $booked_free_sessions += $used_sessions_data['booked_free_sessions'] ?? 0;
-                    $delivered_free_sessions += $used_sessions_data['delivered_free_sessions'] ?? 0;
-                    $cancelled_free_sessions += $used_sessions_data['cancelled_free_sessions'] ?? 0;
-                    $rejected_free_sessions += $used_sessions_data['rejected_free_sessions'] ?? 0;
-                    $scheduled_paid_sessions += $used_sessions_data['scheduled_paid_sessions'] ?? 0;
-                    $booked_paid_sessions += $used_sessions_data['booked_paid_sessions'] ?? 0;
-                    $delivered_paid_sessions += $used_sessions_data['delivered_paid_sessions'] ?? 0;
-                    $cancelled_paid_sessions += $used_sessions_data['cancelled_paid_sessions'] ?? 0;
-                    $rejected_paid_sessions += $used_sessions_data['rejected_paid_sessions'] ?? 0;
-
-
-                    // Add free sessions count to the user and total free sessions
-                    $user_free_sessions += (int)$free_sessions;
-                    $total_free_sessions += (int)$free_sessions;
-
-                    // Add paid sessions count to the user and total paid sessions
-                    $user_paid_sessions += $used_sessions_data['total_sessions'] ?? 0;
-                    $total_paid_sessions += $used_sessions_data['total_sessions'] ?? 0;
-
-                    return $order;
-                })->filter(); // Only include valid orders
-
-                // Add the number of orders for the customer (user) to total
-                $total_orders += $user_orders->count();
-
-                return [
-                    'user_id' => $user->id,
-                    'user_name' => $user->userProfile->name ?? 'N/A',
-                    'orders' => $mapped_orders,
-                    'user_count' => $user_orders->count(), // Add the order count here
-                    'free_sessions' => $user_free_sessions,  // Add the free sessions count for the user
-                    'paid_sessions' => $user_paid_sessions, // Add the paid sessions count for the user
-                    'scheduled_free_sessions' => $scheduled_free_sessions,
-                    'booked_free_sessions' => $booked_free_sessions,
-                    'delivered_free_sessions' => $delivered_free_sessions,
-                    'cancelled_free_sessions' => $cancelled_free_sessions,
-                    'rejected_free_sessions' => $rejected_free_sessions,
-                    'scheduled_paid_sessions' => $scheduled_paid_sessions,
-                    'booked_paid_sessions' => $booked_paid_sessions,
-                    'delivered_paid_sessions' => $delivered_paid_sessions,
-                    'cancelled_paid_sessions' => $cancelled_paid_sessions,
-                    'rejected_paid_sessions' => $rejected_paid_sessions,
-                ];
-            })->filter()->values(); // Filter out null values
-
-            // Add the total number of orders, free sessions, paid sessions, and expired package users to the response
-            $service_provider->expired_package_user_count = $expired_package_user_count; // Add the expired package user count
-        }
-
-         if ($request->export == 'yes') 
-            {
-                return $this->downloadTrainerList($service_provider); 
-            }
-        // Return the service provider data along with total orders, free sessions, paid sessions, and expired package user count
-        return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
-    }
-
-    private function getFreeSessionsForUser($user_id, $service_provider_id)
-    {
-        // Fetch orders with their items and sessions
         $orders = Order::with(['orderitems.cake', 'sessions'])
             ->where('user_id', $user_id)
-            ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6]) // Order statuses
+            ->where('service_provider_id', $service_provider_id)
+            ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->whereBetween('date_of_purchase', [$startDate, $endDate])
             ->get();
 
-        // Variable to store the count of free trial sessions for the current trainer
         $free_trial_session_count = 0;
 
-        // Loop through the orders to count valid free trial sessions per trainer
         foreach ($orders as $order) {
             foreach ($order->orderitems as $item) {
-                // Check if the item is a "Free trial (one session)"
                 if (isset($item->cake) && $item->cake->title === 'Free trial (one session)') {
-                    // Ensure the session exists and is assigned to a trainer
-                    if ($order->sessions->isNotEmpty()) {
-                        foreach ($order->sessions as $session) {
-                            // Check if the session has a trainer (service_provider_id)
-                            $trainer_id = $session->service_provider_id; // Assuming the trainer is identified by 'service_provider_id'
-
-                            // Check for valid session status and date range
-                            if ($trainer_id == $service_provider_id) {
-                                if ($session->status === 'scheduled' && $session->date >= Carbon::today()->startOfDay()) {
-                                    // If the session is scheduled for a future date, count it for this trainer
-                                    $free_trial_session_count++;
-                                } elseif (in_array($session->status, ['completed', 'confirmed', 'enroute', 'rejected', 'arrived'])) {
-                                    // Count sessions that are completed, confirmed, enroute, rejected, or arrived
-                                    $free_trial_session_count++;
-                                }
-                            }
+                    foreach ($order->sessions as $session) {
+                        if ($session->service_provider_id == $service_provider_id && in_array($session->status, ['scheduled', 'completed', 'confirmed', 'enroute', 'arrived', 'rejected'])) {
+                            $free_trial_session_count++;
                         }
                     }
                 }
             }
         }
 
-        // Return the count of free trial sessions for the current trainer
         return $free_trial_session_count;
     }
 
-    private function getUsedSessionsForUser($user_id, $order_id, $service_provider_id)
+    private function getUsedSessionsForUser($user_id, $order_id, $service_provider_id, $startDate, $endDate)
     {
-        $startDate = now()->toDateString(); // Today's date
-        $endDate = now()->subDays(30)->toDateString(); // 30 days ago
-
-        // Fetch all service provider slots related to the user and order within the last 30 days
         $used_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->where('status', '!=', 'cancelled')
+            ->whereBetween('date', [$startDate, $endDate])
             ->get();
 
-        // Define filters for free and paid sessions
         $freeTrialFilter = function ($query) {
             $query->whereHas('orderItems', function ($subQuery) {
                 $subQuery->whereIn('product_id', function ($query) {
@@ -913,21 +766,36 @@ class ServiceProviderController extends ApiBaseController
             });
         };
 
-        // **Free Sessions Queries**
+        $order = Order::with('orderItems.cake')
+        ->where('id', $order_id)
+        ->where('user_id', $user_id)
+        ->where('service_provider_id', $service_provider_id)
+        ->where('order_status_id', 1)
+        ->whereBetween('date_of_purchase', [$startDate, $endDate])
+        ->first();
+
+    $booked_free_sessions = 0;
+    $booked_paid_sessions = 0;
+
+    if ($order) {
+        foreach ($order->orderItems as $item) {
+            if (isset($item->cake)) {
+                if ($item->cake->title === 'Free trial (one session)') {
+                    $booked_free_sessions ++; 
+                } else {
+                    $booked_paid_sessions ++;
+                }
+            }
+        }
+    }
+
+        // Free Sessions Queries
         $scheduled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->whereIn('status', ['scheduled', 'enroute','arrived'])
+            ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
             ->whereHas('order', $freeTrialFilter)
-            ->whereBetween('created_at', [$endDate, $startDate])
-            ->count();
-
-        $booked_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
-            ->where('order_id', $order_id)
-            ->where('service_provider_id', $service_provider_id)
-            ->whereIn('status', ['scheduled', 'enroute'])
-            ->whereHas('order', $freeTrialFilter)
-            ->whereBetween('created_at', [$endDate, $startDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $cancelled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -935,15 +803,15 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'cancelled')
             ->whereHas('order', $freeTrialFilter)
-            ->whereBetween('created_at', [$endDate, $startDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $delivered_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->whereIn('status', ['confirmed','completed'])
+            ->whereIn('status', ['confirmed', 'completed'])
             ->whereHas('order', $freeTrialFilter)
-            ->whereBetween('created_at', [$endDate, $startDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $rejected_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -951,21 +819,16 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'rejected')
             ->whereHas('order', $freeTrialFilter)
-            ->whereBetween('created_at', [$endDate, $startDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
-        // **Paid Sessions Queries**
+        // Paid Sessions Queries
         $scheduled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->whereIn('status', ['scheduled', 'enroute'])
+            ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
             ->whereHas('order', $paidSessionFilter)
-            ->whereBetween('created_at', [$endDate, $startDate])
-            ->count();
-
-        $booked_paid_sessions = Order::where('user_id', $user_id)
-            ->where('service_provider_id', $service_provider_id)
-            ->whereBetween('created_at', [$endDate, $startDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $cancelled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -973,15 +836,15 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'cancelled')
             ->whereHas('order', $paidSessionFilter)
-            ->whereBetween('created_at', [$endDate, $startDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $delivered_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
             ->where('service_provider_id', $service_provider_id)
-            ->whereIn('status', ['confirmed','completed'])
+            ->whereIn('status', ['confirmed', 'completed'])
             ->whereHas('order', $paidSessionFilter)
-            ->whereBetween('created_at', [$endDate, $startDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
         $rejected_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
@@ -989,10 +852,9 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->where('status', 'rejected')
             ->whereHas('order', $paidSessionFilter)
-            ->whereBetween('created_at', [$endDate, $startDate])
+            ->whereBetween('date', [$startDate, $endDate])
             ->count();
 
-        // Return detailed session information
         return [
             'total_sessions' => $used_sessions->count(),
             'sessions_details' => $used_sessions,
@@ -1009,72 +871,58 @@ class ServiceProviderController extends ApiBaseController
         ];
     }
 
-    public function downloadTrainerList($service_provider)
+    public function downloadTrainerList($service_provider,$startDate, $endDate)
     {
+        Log::info("service report", [$service_provider]);
         $fileName = 'trainer_data_' . now()->format('Y-m-d_H-i-s') . '.csv';
-        $filePath = 'public/' . $fileName; // Path inside storage/app/public/
+        $filePath = 'public/' . $fileName;
 
-        // Ensure the public disk directory exists
         if (!Storage::disk('public')->exists('/')) {
             Storage::disk('public')->makeDirectory('/');
         }
 
-        // Open a temporary stream to write CSV
         $stream = fopen('php://temp', 'w');
 
-        // Write trainer details
         fputcsv($stream, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
-
-        fputcsv($stream, ['', 'Date From:', now()->subDays(30)->toDateString(), 'Date To:', now()->toDateString()]);
-
-        fputcsv($stream, []); // Blank line
-
-        // Column headers
+        fputcsv($stream, ['', 'Date From:', $startDate, 'Date To:', $endDate]);
+        fputcsv($stream, []);
         fputcsv($stream, ['', 'Free Sessions', '', '', '', '', '', 'Paid Sessions', '', '', '', '']);
-        fputcsv($stream, ['Customer', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
+        
+        fputcsv($stream, ['Customer_Id', 'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected', '',
             'Booked', 'Scheduled', 'Delivered', 'Cancelled', 'Rejected']);
 
-        // Write service provider order details
         foreach ($service_provider->orders as $order) {
             if (!is_array($order) && !is_object($order)) {
-                \Log::error('Invalid order data:', ['order' => $order]);
-                continue; // Skip this iteration if $order is not valid
+                Log::error('Invalid order data:', ['order' => $order]);
+                continue;
             }
+        $order = (array) $order;
+
+        $customerDisplay = isset($order['user_id']) ? (string) $order['user_id'] : 'N/A';
 
             fputcsv($stream, [
-                $order['user_name'] ?? 'N/A',
-                $order['free_sessions'] ?? 0,
+                $customerDisplay,
+                $order['booked_free_sessions'] ?? 0,
                 $order['scheduled_free_sessions'] ?? 0,
                 $order['delivered_free_sessions'] ?? 0,
                 $order['cancelled_free_sessions'] ?? 0,
                 $order['rejected_free_sessions'] ?? 0,
                 '',
-                $order['user_count'] ?? 0,
+                $order['booked_paid_sessions'] ?? 0,
                 $order['scheduled_paid_sessions'] ?? 0,
                 $order['delivered_paid_sessions'] ?? 0,
                 $order['cancelled_paid_sessions'] ?? 0,
                 $order['rejected_paid_sessions'] ?? 0,
-                '',
             ]);
         }
 
-
-        // Save CSV to storage
         rewind($stream);
         Storage::disk('public')->put($fileName, stream_get_contents($stream));
         fclose($stream);
 
-        // // Email the file if email exists
-        if (isset($service_provider->serviceProviderProfile->email)) {
-            $email = $service_provider->serviceProviderProfile->email;
-            $name = $service_provider->serviceProviderProfile->name ?? 'N/A';
-            // Mail::to($email)->send(new TrainerReportMail(storage_path('app/public/' . $fileName), $fileName, $email, $name));
-        }
-
-        // Return file download response
         return response()->download(storage_path('app/public/' . $fileName))->deleteFileAfterSend(true);
     }
-
+ 
     public function adminUpdateServiceProvider($id, Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -1299,16 +1147,68 @@ class ServiceProviderController extends ApiBaseController
                     $userGoal->save();
                 }
             }
+            
+if($service_provider->serviceProviderDemoSession->id){
+$session_id = $service_provider->serviceProviderDemoSession->id;
+        $response = $this->adminUpdateDemoSession($request,$session_id);
 
-
-
+        // If the demo session update failed (non-200 response)
+        if ($response->getStatusCode() !== 200) {
+            return $response; // return the same validation or not found response
+        }
+    }
         if (!$service_provider) {
             return $this->sendNotOk('Service provider not updated', '305');
         }
         return $this->sendOk($service_provider, 'Service provider Freelancer updated successfully', '304');
     }
 
+    private function adminUpdateDemoSession(Request $request,$session_id)
+    {
 
+        // dd($request->all());
+        $validator = Validator::make($request->all(), [
+            'start_date' => 'required|date_format:Y-m-d',
+            'start_time' => 'required|date_format:H:i:s',
+        ]);
+        $startDateTime = Carbon::parse($request->start_date . ' ' . $request->start_time);
+        $tomorrow = Carbon::tomorrow();
+        $oneMonthLater = Carbon::now()->addMonth();
+
+        // Custom validation for range
+        if ($startDateTime->lt($tomorrow)) {
+            return response()->json([
+                'message' => 'The start date must be from tomorrow onwards.'
+            ], 422);
+        }
+
+        if ($startDateTime->gt($oneMonthLater)) {
+            return response()->json([
+                'message' => 'The start date must be within one month from today.'
+            ], 422);
+        }
+
+        // Fetch existing session
+        $demosession = DemoSession::where('id', $session_id)->first();
+
+        if (!$demosession) {
+            return response()->json([
+                'message' => 'No existing demo session found for this user.',
+            ], 404); // Not Found
+        }
+
+        // Update session details
+        $demosession->start_date_time = $startDateTime;
+        $demosession->end_date_time = $startDateTime->copy()->addDays(2);
+        $demosession->duration = $request->duration;
+        $demosession->created_by = 'admin';
+        $demosession->save();
+
+        return response()->json([
+            'message' => 'Demo session updated successfully.',
+            'data' => $demosession
+        ], 200); // OK
+    }
     public function trainerStatusUpdate(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
@@ -1410,6 +1310,7 @@ class ServiceProviderController extends ApiBaseController
         Log::info('trainer request login', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'mobileno' => 'required',
+            "country_code_id" => 'required'
          ]);
          
          $lang = $request->language ?? 'en';
@@ -1446,12 +1347,10 @@ class ServiceProviderController extends ApiBaseController
         if($user->type != '7'){
             return  $this->sendNotOk('No permission','304');  
         }
-        
 
-       if($user->status == 'inactive'){
-          return  $this->sendNotOk('You can login after approving the credintials','305');
-       }
-
+        if ($user->status == 'inactive') {
+            return  $this->sendNotOk('You can login after approving the credintials', '305');
+        }
       
       $credentials['type']=7;
       
@@ -1607,7 +1506,7 @@ class ServiceProviderController extends ApiBaseController
                 'statuscode' => '402',
                 'message' => 'OTP sent successfully',
                 'otp' => $response['otp'] ?? null,
-                'data' => $user
+                'data' => []
             ]);
         }
          
@@ -2167,7 +2066,7 @@ class ServiceProviderController extends ApiBaseController
         
         
         $profile->save();
-        $user->status="Under-Review";
+        $user->status="under-review";
         $user->registration_step=4;
         $user->save();
         
@@ -2633,6 +2532,5 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
     }
 
-
-    
+   
 }
