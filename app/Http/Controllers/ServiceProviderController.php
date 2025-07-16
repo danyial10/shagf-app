@@ -154,7 +154,7 @@ class ServiceProviderController extends ApiBaseController
         // Fetch user with unverified or verified status
         $user = User::with('ServiceProviderProfile')->where('mobileno', $mobile)
             ->where('country_code_id', $country_code)
-            ->whereIn('status', ['unverified', 'verified','under-review','accepted-for-demo'])
+            // ->whereIn('status', ['unverified', 'verified','under-review','accepted-for-demo','active','inactive'])
             ->where('type', 7)
             ->first();
 
