@@ -161,16 +161,25 @@ class ServiceProviderController extends ApiBaseController
         if (!$user) {
             return $this->sendNotOk('No User found', '303');
         }
+        if ($user->status == 'inactive') {
+            return  $this->sendNotOk('You can login after approving the credintials', '305');
+        }
 
+        if ($user->status == 'unverified') {
+            return  $this->sendNotOk('You can login after verification', '305');
+        }
+        if ($user->status == 'under-review') {
+            return  $this->sendNotOk('You cannot login. your profile is under review', '305');
+        }
         $message = 'Otp verified successfully. User login successful.';
 
         // Update user if unverified
         
-        if ($user->status === 'unverified') {
-            $user->status = 'verified';
-            $user->registration_step = 2;
-            $user->save();
-        } 
+        // if ($user->status === 'unverified') {
+        //     $user->status = 'verified';
+        //     $user->registration_step = 2;
+        //     $user->save();
+        // } 
         // else {
         //     $message = 'User is already verified.';
         // }
