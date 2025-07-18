@@ -1202,16 +1202,17 @@ public function freezeAccountSessionWise(Request $request)
             return $this->sendNotOk($cannotUnfreezeWithin24HoursMessage, '302');
         }
 
-    // Calculate days used in current freeze
-        $freezeStartDate = Carbon::parse($order->last_freeze_unfreeze_action);
-        $daysUsed = $today->diffInDays($freezeStartDate);
+        $freezeEndDate = Carbon::parse($order->freeze_end_date);
+        $unusedFreezeDays = $freezeEndDate->diffInDays($today); 
 
-        // Adjust expiry date and reset freeze-related fields
-        $subtractDays = $daysUsed;
-        $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($subtractDays);
+        $freezeStartDate = Carbon::parse($order->last_freeze_unfreeze_action);
+        $daysUsed = $freezeStartDate->diffInDays($today); 
+
+        $order->freeze_used_days = $usedFreezeDays - $unusedFreezeDays; 
+
+        $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays); 
         $order->expiry_date = $newExpiryDate;
         $order->freeze_end_date = "NULL";
-        $order->freeze_used_days = $usedFreezeDays + $daysUsed;
         $order->freeze_session_status = 'unfreeze'; 
         $order->last_freeze_unfreeze_action = $today;
         $order->save();
