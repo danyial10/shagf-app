@@ -25,6 +25,8 @@ Route::get('settings/symptoms', 'SymptomController@index');
 
 Route::prefix('customer')->group(function() {
 
+    Route::post('/messages', 'ChatController@sendMessage');
+
     //adhoc sms,email,notification
     Route::post('promotional-message','CustomerController@promotionalMessage');
     //get all promotioanl message
