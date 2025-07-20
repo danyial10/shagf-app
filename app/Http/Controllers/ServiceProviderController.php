@@ -1360,12 +1360,15 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         if ($user->status == 'inactive') {
             return  $this->sendNotOk('You can login after approving the credintials', '305');
         }
+
+        if ($user->status == 'Under-Review') {
+            return  $this->sendNotOk('Your account is under review and cannot log in', '302');
+        }
+        if (is_null($user->registration_step) || in_array($user->registration_step, [1, 2, 3])) {
+            return $this->sendNotOk('Registration step incomplete or invalid', '302');
+        }
       
       $credentials['type']=7;
-      
-      Log::info('jwt cred array ', [$credentials]);
-      //return;
-
         if(!empty($request->password)){
     		$token = null;
     		try {
