@@ -7,6 +7,7 @@ use App\Cake;
 use App\CartGroup;
 use App\CartNew;
 use App\Device_token;
+use App\LanguagesTranslation;
 use App\LoyaltyPointsLog;
 use App\Notification;
 use App\Order;
@@ -94,19 +95,21 @@ class OrderStoreController extends ApiBaseController
                 return $this->sendNotOk('Store is closed. Please try again', '500');
             }
 
-            if ($request->payment_option === 'cod') {
-                $newOrderDate =Carbon::today()->toDateString();
-                $existingFreeSession = DB::table('orders')
-                    ->where('user_id', $user->id)
-                    ->where('package_id', 384)
-                    ->whereDate('date_of_purchase', $newOrderDate)
-                    ->exists();
-                if ($existingFreeSession) {
-                    $alreadyUseFreeSessionMessage = $this->getTranslations('page16', 'alreadyUseFreeSession', $lang);
-                    return $this->sendNotOk($alreadyUseFreeSessionMessage, 204);
+            $translations=LanguagesTranslation::where('label', "allowedFreeSession")->first();
+            if($translations && $translations->label !== $translations->translation){
+                if ($request->payment_option === 'cod') {
+                    $newOrderDate =Carbon::today()->toDateString();
+                    $existingFreeSession = DB::table('orders')
+                        ->where('user_id', $user->id)
+                        ->where('package_id', 384)
+                        ->whereDate('date_of_purchase', $newOrderDate)
+                        ->exists();
+                    if ($existingFreeSession) {
+                        $alreadyUseFreeSessionMessage = $this->getTranslations('page16', 'alreadyUseFreeSession', $lang);
+                        return $this->sendNotOk($alreadyUseFreeSessionMessage, 204);
+                    }
                 }
             }
-
 
             $total_price = 0;
             $attributeAmount = 0;
