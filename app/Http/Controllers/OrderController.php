@@ -1826,6 +1826,14 @@ class OrderController extends ApiBaseController
             // ->select('id', 'user_id', 'order_status_id','orders.assigned_to', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'building', 'street', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to', 'transaction_type')
             ->find($id);
             // dd($user_orders);
+
+            // NEW: Calculate freeze_days_count dynamically if order is frozen
+    if ($user_orders && $user_orders->freeze_session_status === 'freeze' && $user_orders->freeze_end_date) {
+        $today = Carbon::today();
+        $freezeEndDate = Carbon::parse($user_orders->freeze_end_date);
+        $user_orders->freeze_days_count = $freezeEndDate->gte($today) ? $today->diffInDays($freezeEndDate) : 0;
+        $user_orders->save();
+    }
            
             $new_date =  Carbon::parse($user_orders->created_at);
     
@@ -1877,6 +1885,18 @@ class OrderController extends ApiBaseController
         if ($user->id != $user_orders->user_id) {
             return $this->sendNotOk('No permission', '301');
         }
+        // Calculate remaining days till starting_date if it's in the future
+        if (!empty($user_orders->starting_date)) {
+            $startingDate = Carbon::parse($user_orders->starting_date);
+            $today = Carbon::today();
+        
+            if ($startingDate->greaterThan($today)) {
+                $user_orders->remaining_days_to_start = $today->diffInDays($startingDate);
+            } else {
+                $user_orders->remaining_days_to_start = 0;
+            }
+        }
+
         // $datas=json_encode($user_orders);
         // $data_array=json_decode($datas);
         //  $data_array->new_stuff = $delivery_boy_details;
@@ -1884,6 +1904,7 @@ class OrderController extends ApiBaseController
         // array_push( (array)$data_array,$delivery_boy_details);
       
       //  dd($response);
+        $user_orders->freeze_days_count = $user_orders->freeze_days_count ?? 0;
         return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
 
     }
@@ -2581,7 +2602,7 @@ class OrderController extends ApiBaseController
                     $tax = $value->tax ?? 0.0; // Tax
                     $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
                     $subtotal = abs($invoiceAmount - $tax); // Subtotal
-
+                    // $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date)) ? 'Active' : 'Inactive';
                     // Determine subscription status
                     $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
                         ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
@@ -5239,4 +5260,3 @@ class OrderController extends ApiBaseController
 
 
 }
-

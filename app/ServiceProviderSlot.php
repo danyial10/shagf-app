@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class ServiceProviderSlot extends Model
 {
+    protected $guarded = [];
     public function serviceProvider()
     {
         return $this->belongsTo('App\User','service_provider_id');

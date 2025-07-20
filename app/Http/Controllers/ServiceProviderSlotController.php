@@ -218,6 +218,7 @@ class ServiceProviderSlotController extends ApiBaseController
             'slot_id' => 'required|integer',
             'address_id'=> 'required|integer'
         ]);
+        
  
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
@@ -227,6 +228,14 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $user = JWTAuth::parseToken()->toUser();
         $lang = $user->userprofile->language;
+        $session_status = Order::where('id', $request->order_id)->first();
+// dd($session_status);
+        if ($session_status->starting_date) {
+            if (Carbon::today()->lt(Carbon::parse($session_status->starting_date))) {
+                $cannotScheduleSession = $this->getTranslations($page_id = 'page43', $label = 'scheduleSessionStartingDate', $lang);
+                return $this->sendNotOk($cannotScheduleSession, '403');
+            }
+        }
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
 
@@ -237,10 +246,15 @@ class ServiceProviderSlotController extends ApiBaseController
     //         return $this->sendNotOk($freezeMessage, '302');
     //   } 
        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
-        if($order && $order->freeze_session_status === "freeze"){
-              $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
-            return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
-        }
+        // if($order && $order->freeze_session_status === "freeze"){
+        //       $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
+        //     return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
+        // }
+
+        if ($order && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
+         $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
+         return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
+        } 
       
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
        
