@@ -164,26 +164,18 @@ class ServiceProviderController extends ApiBaseController
         if ($user->status == 'inactive') {
             return  $this->sendNotOk('You can login after approving the credintials', '305');
         }
-
-        if ($user->status == 'unverified') {
-            return  $this->sendNotOk('You can login after verification', '305');
-        }
         if ($user->status == 'under-review') {
             return  $this->sendNotOk('You cannot login. your profile is under review', '305');
         }
         $message = 'Otp verified successfully. User login successful.';
 
-        // Update user if unverified
-        
-        // if ($user->status === 'unverified') {
-        //     $user->status = 'verified';
-        //     $user->registration_step = 2;
-        //     $user->save();
-        // } 
-        // else {
-        //     $message = 'User is already verified.';
-        // }
-
+        if ($user->status === 'unverified') {
+            $user->status = 'verified';
+            $user->registration_step = 2;
+            $user->save();
+        } else {
+            $message = 'User is already verified.';
+        }
         $token = JWTAuth::fromUser($user);
 
         $quickBloxActive = SettingsModule::query()
@@ -1316,7 +1308,6 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
     }
     
     public function login(Request $request){
-        Log::info('trainer request login', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'mobileno' => 'required',
             "country_code_id" => 'required'
@@ -1364,9 +1355,9 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         if ($user->status == 'Under-Review') {
             return  $this->sendNotOk('Your account is under review and cannot log in', '302');
         }
-        if (is_null($user->registration_step) || in_array($user->registration_step, [1, 2, 3])) {
-            return $this->sendNotOk('Registration step incomplete or invalid', '302');
-        }
+//        if (is_null($user->registration_step) || in_array($user->registration_step, [1, 2, 3])) {
+//            return $this->sendNotOk('Registration step incomplete or invalid', '302');
+//        }
       
       $credentials['type']=7;
         if(!empty($request->password)){
@@ -1443,9 +1434,6 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
                 Log::error("OTP Sending Failed: " . $e->getMessage());
                 return $this->sendNotOk('OTP service error', '1007');
             }
-
-            Log::info("OTP Sent Successfully");
-
             return response()->json([
                 'status' => 'ok',
                 'statuscode' => '402',
@@ -1521,9 +1509,6 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
                 'data' => []
             ]);
         }
-         
-        
-
 		
     }
     
