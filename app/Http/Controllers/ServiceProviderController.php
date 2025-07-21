@@ -152,7 +152,7 @@ class ServiceProviderController extends ApiBaseController
         }
 
         // Fetch user with unverified or verified status
-        $user = User::with('ServiceProviderProfile')->where('mobileno', $mobile)
+        $user = User::with('ServiceProviderProfile','serviceProviderDemoSession')->where('mobileno', $mobile)
             ->where('country_code_id', $country_code)
             // ->whereIn('status', ['unverified', 'verified','under-review','accepted-for-demo','active','inactive'])
             ->where('type', 7)
@@ -205,7 +205,35 @@ class ServiceProviderController extends ApiBaseController
         ]);
     }
 
-    
+    public function changeNewFreelanceStatus(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|exists:users,id',
+            'status' => 'required|in:accepted-for-demo,active,inactive',
+        ]);
+
+        $user = User::findOrFail($request->user_id);
+        $user->status = $request->status;
+        $user->save();
+
+        // Set string values instead of boolean
+        $isNew = $request->status === 'active' ? 'false' : 'true';
+
+        $profile = ServiceProviderProfile::where('user_id', $user->id)->first();
+
+        if ($profile) {
+            $profile->is_new = $isNew; // string 'true' or 'false'
+            $profile->save();
+        }
+
+        $data = [
+            'user_status' => $user->status,
+            'is_new' => $isNew,
+        ];
+
+        return $this->sendOk($data, 'Status updated successfully', 200);
+    }
+
 
     public function trainerresendotp(Request $request)
     {

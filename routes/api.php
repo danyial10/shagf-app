@@ -250,7 +250,7 @@ Route::prefix('service-provider')->group(function() {
         Route::post('/create-meeting', 'MeetingController@create'); // meeting link by moeed
         Route::post('book-demo-session', 'MeetingController@bookDemoSession');
         Route::get('demo-session-details', 'MeetingController@sessionDetail');
-        
+        Route::post('change-new-freelance-status', 'ServiceProviderController@changeNewFreelanceStatus');
     });
 
 });
