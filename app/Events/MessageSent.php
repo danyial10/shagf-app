@@ -9,10 +9,12 @@ use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Support\Facades\Log;
 use App\User;
 use App\Message;
 
-class MessageSent
+class MessageSent implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
@@ -37,7 +39,8 @@ class MessageSent
      */
     public function broadcastOn()
     {
+        $test=750;
         log::info("brod cast",[$this->message->trainer_id]);
-//        return new PrivateChannel('shagf-chat-app'. $this->message->trainer_id);
+        return new PrivateChannel('shagf-chat-app'. $test);
     }
 }
