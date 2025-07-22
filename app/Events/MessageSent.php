@@ -39,6 +39,7 @@ class MessageSent implements ShouldBroadcastNow
      */
     public function broadcastOn()
     {
+//        return new Channel('shagf-chat-app');
         return new PrivateChannel('shagf-chat-app'. $this->message->receiver_id);
     }
 }

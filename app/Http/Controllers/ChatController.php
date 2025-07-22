@@ -18,11 +18,6 @@ class ChatController extends Controller
         $receiverId = $request->input('receiver_id');
         log::info("receiverId test",[$receiverId]);
 
-        $message = $user->sentMessages()->create([
-            'message' => $request->input('message'),
-            'receiver_id' => $receiverId,
-            'sender_id' => $user->id,
-        ]);
         $message= new Message();
         $message->message= $request->input('message');
         $message->sender_id= $user->id;
@@ -31,6 +26,9 @@ class ChatController extends Controller
 
         broadcast(new MessageSent($user, $message))->toOthers();
 
-        return ['status' => 'Message Sent susss!'];
+        return response()->json([
+            'status' => 'Message Sent Successfully!',
+            'message' => $message
+        ]);
     }
 }
