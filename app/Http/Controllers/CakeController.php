@@ -1233,7 +1233,7 @@ class CakeController extends ApiBaseController
         $q = Cake::with(['addons' => function ($query) {
             $query->select('cake_id', 'price'); 
         }])
-        ->where('status', 'active')
+        ->whereIn('status', ['active', 'inactive'])
         ->where('country_code_id', $country_code_id)
         ->orderBy('title', 'asc');
         if($request->type == 'global') {
