@@ -1269,7 +1269,7 @@ class PromoCodeController extends ApiBaseController
         $valid_to = $promocode->valid_to;
         $dt = Carbon::now();
         $today = $dt->toDateString();
-        $valid_from_result = $valid_from > $today;
+        $valid_from_result = $valid_from >= $today;
 
         if ($valid_from_result) {
             return $this->sendNotOk('Invalid promo code', '304');
