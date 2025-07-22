@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Message;
 use Illuminate\Http\Request;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use Illuminate\Support\Facades\Log;
@@ -14,25 +15,19 @@ class ChatController extends Controller
     {
         $user = JWTAuth::parseToken()->toUser();
         log::info("start chating",[$user]);
-        $receiverId = $request->input('trainer_id');
-
-        // Validate receiver type
-        $receiver = User::find($receiverId);
-
-//        log::info("is receiver",[$receiver]);
-//        log::info("is customer",[$user->isCustomer()]);
-//        log::info("is isTrainer",[$user->isTrainer()]);
-//        if ($user->isCustomer() && !$receiver->isTrainer()) {
-//            return response()->json(['error' => 'Customers can only chat with trainers'], 403);
-//        }
-//        if ($user->isTrainer() && !$receiver->isCustomer()) {
-//            return response()->json(['error' => 'Trainers can only chat with customers'], 403);
-//        }
+        $receiverId = $request->input('receiver_id');
+        log::info("receiverId test",[$receiverId]);
 
         $message = $user->sentMessages()->create([
             'message' => $request->input('message'),
             'receiver_id' => $receiverId,
+            'sender_id' => $user->id,
         ]);
+        $message= new Message();
+        $message->message= $request->input('message');
+        $message->sender_id= $user->id;
+        $message->receiver_id= $receiverId;
+        $message->save();
 
         broadcast(new MessageSent($user, $message))->toOthers();
 

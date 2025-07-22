@@ -39,8 +39,6 @@ class MessageSent implements ShouldBroadcastNow
      */
     public function broadcastOn()
     {
-        $test=750;
-        log::info("brod cast",[$this->message->trainer_id]);
-        return new PrivateChannel('shagf-chat-app'. $test);
+        return new PrivateChannel('shagf-chat-app'. $this->message->receiver_id);
     }
 }

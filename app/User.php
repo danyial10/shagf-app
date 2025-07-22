@@ -24,7 +24,6 @@ class User extends Authenticatable
         'mobileno',
         'password',
         'country_code_id',
-        'type',
     ];
 
     /**
@@ -172,38 +171,12 @@ class User extends Authenticatable
     {
         return $this->hasOne(DemoSession::class, 'service_provider_id', 'id');
     }
-
-    // Messages sent by this user
     public function sentMessages()
     {
-        return $this->hasMany(Message::class, 'user_id');
+        return $this->hasMany(Message::class, 'sender_id');
     }
-
-    // Messages received by this user
     public function receivedMessages()
     {
-        return $this->hasMany(Message::class, 'trainer_id');
-    }
-
-    // Get conversation with another user
-//    public function conversationWith($userId)
-//    {
-//        return Message::where(function ($query) use ($userId) {
-//            $query->where('sender_id', $this->id)->where('receiver_id', $userId);
-//        })->orWhere(function ($query) use ($userId) {
-//            $query->where('sender_id', $userId)->where('receiver_id', $this->id);
-//        })->with('sender', 'receiver')->orderBy('created_at', 'asc')->get();
-//    }
-
-    // Check if user is a customer
-    public function isCustomer()
-    {
-        return $this->type == 6;
-    }
-
-    // Check if user is a trainer
-    public function isTrainer()
-    {
-        return $this->type == 7;
+        return $this->hasMany(Message::class, 'receiver_id');
     }
 }

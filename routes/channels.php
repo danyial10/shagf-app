@@ -18,6 +18,5 @@ Broadcast::channel('App.User.{id}', function ($user, $id) {
 });
 
 Broadcast::channel('shagf-chat-app.{id}', function ($user, $id) {
-    log::info("broadcast chat",[$this->message->trainer_id]);
     return (int) $user->id === (int) $id;
 });
