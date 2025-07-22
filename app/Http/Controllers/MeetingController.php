@@ -267,6 +267,10 @@ Time: {$startTime}.";
     public function redirectToGoogle()
     {
         $client = $this->getClient();
+        dd([
+            'auth_url' => $client->createAuthUrl(),
+            'client' => $client,
+        ]);
         return redirect($client->createAuthUrl());
     }
 
