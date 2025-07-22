@@ -7,6 +7,7 @@ use App\Cake;
 use App\CartGroup;
 use App\CartNew;
 use App\Device_token;
+use App\LanguagesTranslation;
 use App\LoyaltyPointsLog;
 use App\Notification;
 use App\Order;
@@ -94,6 +95,22 @@ class OrderStoreController extends ApiBaseController
                 return $this->sendNotOk('Store is closed. Please try again', '500');
             }
 
+            $translations=LanguagesTranslation::where('label', "allowedFreeSession")->first();
+            if($translations && $translations->label !== $translations->translation){
+                if ($request->payment_option === 'cod') {
+                    $newOrderDate =Carbon::today()->toDateString();
+                    $existingFreeSession = DB::table('orders')
+                        ->where('user_id', $user->id)
+                        ->where('package_id', 384)
+                        ->whereDate('date_of_purchase', $newOrderDate)
+                        ->exists();
+                    if ($existingFreeSession) {
+                        $alreadyUseFreeSessionMessage = $this->getTranslations('page16', 'alreadyUseFreeSession', $lang);
+                        return $this->sendNotOk($alreadyUseFreeSessionMessage, 204);
+                    }
+                }
+            }
+
             $total_price = 0;
             $attributeAmount = 0;
             $productQtyPrice = 0;
@@ -151,7 +168,6 @@ class OrderStoreController extends ApiBaseController
                 ->where('cart.user_id', $user_id)
                 ->get();
             
-
             $cartTotal = 0;
             
             $cart_product_ids = array();
@@ -489,8 +505,10 @@ class OrderStoreController extends ApiBaseController
             $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
 
             foreach ($cart as $order_item) {
+                $product_item = Cake::find($order_item->cake_id);
                 $order = new Order;
                 $order->remarks = $remarks;
+                $order->package_id = $product_item->id;
                 $order->instant_delivery = $request->instant_delivery;
                 $order->instant_delivery_charge = $instant_delivery_charge;
                 $order->transaction_type = $request->transaction_type;
@@ -532,6 +550,16 @@ class OrderStoreController extends ApiBaseController
                 $order->source = $request->source;
                 $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
                 $order->created_at = $created_at;
+                $order->starting_date = isset($request['starting_days'])
+                    ? Carbon::today()->addDays($request['starting_days'])->toDateString()
+                    : null;
+                if ($request->starting_days) {
+                    // If starting date is provided, base expiry date on it
+                    $order->expiry_date = Carbon::parse($order->starting_date)->addDays($cartItem->cake->validity_days);
+                } else {
+                    // Otherwise, use current date
+                    $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
+                }
                 if(isset($cartItem->cartGroup))
                 {
                     $order->service_provider_id = $cartItem->cartGroup->service_provider_id;
@@ -544,7 +572,7 @@ class OrderStoreController extends ApiBaseController
                 $createdOrderId = $order->id;
 
                
-                $product_item = Cake::find($order_item->cake_id);
+//                $product_item = Cake::find($order_item->cake_id);
 
                 if (!$product_item) {
                     continue;
@@ -561,6 +589,7 @@ class OrderStoreController extends ApiBaseController
                 $orderItemQuantity = $order_item->qty;
                 $ordered_item = new Order_item();
                 $ordered_item->item_name = $product_item->title;
+                $ordered_item->item_name_ar = $product_item->title_ar;
                 $ordered_item->code = $product_item->code;
                 $ordered_item->product_id = $product_item->id;
                 $ordered_item->description = $product_item->description;
@@ -782,6 +811,54 @@ class OrderStoreController extends ApiBaseController
             DB::rollback();
             return $this->sendNotOk($e . 'Something went wrong', '500');
         }
+    }
+    public function editCustomerStartingDays(Request $request, $id)
+    {
+        $request->validate([
+            'days' => 'required|integer|min:0',
+        ]);
+        // dd($id);
+        $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
+        if ($user->status != "active") {
+            return $this->sendNotOk('Please logout and login again', '500');
+        }
+        $order = Order::find($id);
+
+        if (!$order) {
+
+            return $this->sendNotOk('Order not found', '404');
+        }
+
+        $days = $request->days;
+
+        // Update starting_date = today + X days
+
+        $newStartingDate = Carbon::today()->addDays($days);
+
+        // Calculate the number of days shifted forward (if any)
+        $oldStartingDate = $order->starting_date ? Carbon::parse($order->starting_date) : null;
+        $newStartingDate = Carbon::today()->addDays($request->days);
+
+        $daysShifted = $newStartingDate->diffInDays($oldStartingDate, false);
+        // dd($daysShifted);
+        // Update starting_date
+        $order->starting_date = $newStartingDate;
+
+        // Adjust expiry_date only if it exists and starting date was moved forward
+        if ($order->expiry_date && $daysShifted > 0) {
+            $order->expiry_date = Carbon::parse($order->expiry_date)->subDays($daysShifted);
+        }
+        $order->starting_date = Carbon::parse($order->starting_date)->toDateString();
+        $order->expiry_date = $order->expiry_date ? Carbon::parse($order->expiry_date)->toDateString() : null;
+        $order->save();
+        return $this->sendOk($order, "Starting date set to {$newStartingDate->toDateString()} and expiry updated.", '200');
+        // return response()->json([
+        //     'success' => true,
+        //     'message' => "Starting date set to {$newStartingDate->toDateString()} and expiry updated.",
+        //     'starting_date' => $order->starting_date->toDateString(),
+        //     'expiry_date' => optional($order->expiry_date)->toDateString(),
+        // ]);
     }
 
     public function autoAssignTrainer1($orderId, Request $request, $address_id)
@@ -1986,6 +2063,8 @@ class OrderStoreController extends ApiBaseController
                  }
              
                  $customerGender = $userprofile->gender;
+                 $customerCity = $userprofile->city_id;
+                 log::info("city customer",[$customerCity]);
                  $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
              
                  // Get user address
@@ -1999,14 +2078,14 @@ class OrderStoreController extends ApiBaseController
                  $userAge = \Carbon\Carbon::parse($userprofile->dob)->age;
              
                  // First attempt - exclude trainers who already have this user in take_free_session_user_id
-                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge, true);
+                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge,$customerCity, true);
                  Log::info("First attempt", [$bestTrainer]);
                  if ($bestTrainer) {
                      return $this->assignTrainerToOrder($orderId, $bestTrainer, $user);
                  }
              
                  // Second attempt - include all trainers (even those who already have this user)
-                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge, false);
+                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge,$customerCity, false);
                  Log::info("Second attempt", [$bestTrainer]);
                  
                  if ($bestTrainer) {
@@ -2014,7 +2093,7 @@ class OrderStoreController extends ApiBaseController
                  }
              
                  // Third attempt - include ALL trainers regardless of assignment
-                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge, null);
+                 $bestTrainer = $this->findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge,$customerCity, null);
                  Log::info("Third attempt", [$bestTrainer]);
              
                  if ($bestTrainer) {
@@ -2022,14 +2101,14 @@ class OrderStoreController extends ApiBaseController
                  }
              
                  // Final fallback - try to assign any available trainer outside zones
-                 $bestTrainer = $this->autoAsignTrainerOutSideZone($user, $customerGender, $userGoals, $userAge, $orderId);
+                 $bestTrainer = $this->autoAsignTrainerOutSideZone($user, $customerGender, $userGoals, $userAge,$customerCity, $orderId);
                  if ($bestTrainer) {
                      return $this->assignTrainerToOrder($orderId, $bestTrainer, $user);
                  }
              
                  return response()->json(['message' => 'No suitable trainer found within your area.'], 404);
              }
-             private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge, $excludeAssigned = true)
+             private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge,$customerCity, $excludeAssigned = true)
 {
     Log::info("findBestTrainer start", ['excludeAssigned' => $excludeAssigned]);
 
@@ -2043,13 +2122,21 @@ class OrderStoreController extends ApiBaseController
         ->value('service_provider_id');
 
     // Query active trainers matching gender and free session availability
-    $query = ServiceProviderProfile::with(['serviceProviderGoals'])
+    $query = ServiceProviderProfile::with(['serviceProviderGoals', 'trainercity'])
         ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
         ->select('service_provider_profiles.*')
         ->where('users.status', 'active')
         ->where('users.type', 7)
         ->where('service_provider_profiles.gender', $customerGender)
-        ->where('service_provider_profiles.allow_free_session', 'active');
+        ->where('service_provider_profiles.allow_free_session', 'active')
+        ->whereExists(function ($subQuery) use ($customerCity) {
+            $subQuery->select(DB::raw(1))
+                ->from('assign_city')
+                ->whereColumn('assign_city.service_provider_id', 'service_provider_profiles.service_provider_id')
+                ->where('assign_city.city_id', $customerCity);
+        });
+
+        log::info("bbbbb new ",[$query]);
 
     if ($excludeAssigned === true) {
         $query->where(function ($q) use ($user) {
@@ -2249,7 +2336,7 @@ class OrderStoreController extends ApiBaseController
              
              
         
- private function autoAsignTrainerOutSideZone($user, $customerGender, $userGoals, $userAge, $orderId = null)
+ private function autoAsignTrainerOutSideZone($user, $customerGender, $userGoals, $userAge, $customerCity,  $orderId = null)
 {
     Log::info("outsidezoneeee", [$user]);
 
@@ -2257,38 +2344,35 @@ class OrderStoreController extends ApiBaseController
      $next30days = Carbon::now()->addDays(30)->toDateString();
     
     // Get the last assigned trainer ID for this user
-    $lastAssignedTrainerId = Order::where('user_id', $user->id)
-        ->whereNotNull('service_provider_id')
-        ->latest()
-        ->value('service_provider_id');
+    // $lastAssignedTrainerId = Order::where('user_id', $user->id)
+    //     ->whereNotNull('service_provider_id')
+    //     ->latest()
+    //     ->value('service_provider_id');
     
-    $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
+    // CHANGE: Filter trainers by customer's city
+    $trainers = ServiceProviderProfile::with(['serviceProviderGoals','trainercity'])
         ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
         ->select('service_provider_profiles.*')
         ->where('users.status', 'active')
         ->where('users.type', 7)
         ->where('service_provider_profiles.gender', $customerGender)
-        ->where('service_provider_profiles.allow_free_session', "active")
-        // Exclude the last assigned trainer if one exists
-        ->when($lastAssignedTrainerId, function($query, $lastTrainerId) {
-            return $query->where('service_provider_profiles.service_provider_id', '!=', $lastTrainerId);
+        ->where('service_provider_profiles.allow_free_session', 'active')
+        ->whereExists(function ($subQuery) use ($customerCity) {
+            $subQuery->select(DB::raw(1))
+                ->from('assign_city')
+                ->whereColumn('assign_city.service_provider_id', 'service_provider_profiles.service_provider_id')
+                ->where('assign_city.city_id', $customerCity);
         })
+        // ->when($lastAssignedTrainerId, function($query, $lastTrainerId) {
+        //     return $query->where('service_provider_profiles.service_provider_id', '!=', $lastTrainerId);
+        // })
         ->get();
-    
+    // END CHANGE
+
+    // CHANGE: Remove fallback to trainers from any city; return null if no trainers found
     if ($trainers->isEmpty()) {
-        // If no trainers found (after excluding last assigned), try again without the exclusion
-        $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
-            ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
-            ->select('service_provider_profiles.*')
-            ->where('users.status', 'active')
-            ->where('users.type', 7)
-            ->where('service_provider_profiles.gender', $customerGender)
-            ->where('service_provider_profiles.allow_free_session', "active")
-            ->get();
-            
-        if ($trainers->isEmpty()) {
-            return null;
-        }
+        Log::info("No trainers found in customer city {$customerCity} for outside zone assignment");
+        return null;
     }
     
     $bestTrainer = null;

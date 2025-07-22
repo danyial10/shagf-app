@@ -32,6 +32,7 @@ use Excel;
 use Illuminate\Support\Facades\DB;
 use App\User_address;
 
+use Illuminate\Support\Facades\Storage;
 
 class ServiceProviderSlotController extends ApiBaseController
 {
@@ -217,27 +218,54 @@ class ServiceProviderSlotController extends ApiBaseController
             'slot_id' => 'required|integer',
             'address_id'=> 'required|integer'
         ]);
+        
  
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
         
         $orderId=$request->order_id;
+
         $user = JWTAuth::parseToken()->toUser();
         $lang = $user->userprofile->language;
+        $session_status = Order::where('id', $request->order_id)->first();
+// dd($session_status);
+        if ($session_status->starting_date) {
+            if (Carbon::today()->lt(Carbon::parse($session_status->starting_date))) {
+                $cannotScheduleSession = $this->getTranslations($page_id = 'page43', $label = 'scheduleSessionStartingDate', $lang);
+                return $this->sendNotOk($cannotScheduleSession, '403');
+            }
+        }
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
+
+    
+         $today = Carbon::today();
+    //   if ($data->order->freeze_end_date && Carbon::parse($data->order->freeze_end_date)->gte($today)) {
+    //         $freezeMessage = $this->getTranslations($page_id = 'page24', $label = 'notSchFreezePeriod', $lang);
+    //         return $this->sendNotOk($freezeMessage, '302');
+    //   } 
+       $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+        // if($order && $order->freeze_session_status === "freeze"){
+        //       $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
+        //     return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
+        // }
+
+        if ($order && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
+         $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
+         return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
+        } 
+      
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
        
-        // $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
         // Check if the order has been transferred
 
-        // if ($order && $order->transfer_type === 'transferred') {
-        //     $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'canotScheduleTransfSes', $lang);
-        //     return $this->sendNotOk($failTransferMessage, '302'); 
-        //  }
+        if ($order && $order->transfer_type === 'transferred') {
+            $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'canotScheduleTransfSes', $lang);
+            return $this->sendNotOk($failTransferMessage, '302'); 
+         }
         
-
         // $now = now(); // Current time
 
         // // Find the most recent session that was actually scheduled
@@ -722,6 +750,12 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         $logged_in_user_id = auth()->id();
         $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
+            $today = Carbon::today();
+         if ($data_old->order->freeze_end_date && Carbon::parse($data_old->order->freeze_end_date)->gte($today)) {
+            $freezeMessage = $this->getTranslations($page_id = 'page24', $label = 'notReSchFreezePeriod', $lang);
+            return $this->sendNotOk($freezeMessage, '302');
+      }
+
 
         // Check if the session status is "complete" or "confirm"
         if (in_array($data_old->status, ['completed', 'confirmed','enroute','arrived','cancelled','rejected'])) {
@@ -2361,36 +2395,84 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Session available', '302');
         }
     }
-    
-    public function rejectSession(Request $request) {
-        $validator = Validator::make($request->all(), [
-            'slot_id' => 'required|integer'
-        ]);
- 
-        if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
-        }
-        
+
+    public function rejectSession(Request $request)
+    {
         $user = JWTAuth::parseToken()->toUser();
 
+        // 🧠 Set locale based on user language
+        app()->setLocale($user->userprofile->language === 'ar' ? 'ar' : 'en');
+
+        // 🧾 Validation messages (optional custom Arabic)
+        $messages = [];
+
+        if (app()->getLocale() === 'ar') {
+            $messages = [
+                'note.required' => 'حقل الملاحظة مطلوب.',
+                'slot_id.required' => 'حقل رقم الموعد مطلوب.',
+                'slot_id.integer' => 'رقم الموعد يجب أن يكون رقمًا صحيحًا.',
+                'image.image' => 'يجب أن يكون الملف صورة.',
+                'image.max' => 'يجب ألا يزيد حجم الصورة عن 5 ميغابايت.',
+            ];
+        }
+
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'slot_id' => 'required|integer',
+                'note' => 'required',
+                'image' => 'nullable|image|max:5120',
+            ],
+            $messages
+        );
+
+        if ($validator->fails()) {
+            $firstError = $validator->errors()->first();
+            return $this->sendError($firstError, $validator->errors());
+        }
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')->where('id', $request->slot_id)->first();
         $data->status = "rejected";
-        $data->save();
+        $data->user_id = $user->id;
+        if ($request->note) {
+            $data->note = $request->note;
+        }
+        if ($request->hasFile('image')) {
+            // Delete old image if it exists
+            if (!empty($data->image_path)) {
+                $oldPath = str_replace('storage/', 'public/', $data->image_path); // convert to storage path
+                if (Storage::exists($oldPath)) {
+                    Storage::delete($oldPath);
+                }
+            }
 
-        if($data) {
+            // Upload new image
+            $image = $request->file('image');
+            $imageName = 'rejection_' . time() . '.' . $image->getClientOriginalExtension();
+            $imagePath = $image->storeAs('public/rejection_images', $imageName); // saves to storage/app/public/rejection_images
+
+            // Save new image path
+            $data->image_path = 'storage/rejection_images/' . $imageName;
+        }
+
+
+        $data->save();
+        // dd($data);
+        if ($data) {
+            // dd($data);
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
-            
-            $customer_name = $data['customer']['userprofile']['name'];
+
+            $customer_name = $data->customer && $data->customer->userprofile ? $data->customer->userprofile->name : 'N/A';
+
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
-            
+
             $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
             $sendDataTrainer['sms'] = true;
             $sendDataTrainer['email'] = false;
             $sendDataTrainer['push'] = true;
             $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
-            
+
             // if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
             //     $messageTrainer = "مرحبًا $trainer_name
             // رفض العميل: $customer_name الجلسة التي قمت بتقديمها في $date / $time.
@@ -2413,24 +2495,24 @@ class ServiceProviderSlotController extends ApiBaseController
                     ]
                 );
                 $messageTrainer = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                           
-                        ],
-                        [
-                            $customer_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time, 
-                            
-                        ],
-                        $messageTrainer
-                    );
+                    [
+                        "{customer_name}",
+                        "{trainer_name}",
+                        "{session_schedule_date}",
+                        "{session_schedule_time}",
+                        "{session_delivery_date}",
+                        "{session_delivery_time}",
+
+                    ],
+                    [
+                        $customer_name,
+                        $trainer_name,
+                        $date,
+                        $time,
+
+                    ],
+                    $messageTrainer
+                );
             } else {
                 $messageTrainer = getTranslation(
                     'trainer_rejection_message', // English translation key
@@ -2443,34 +2525,34 @@ class ServiceProviderSlotController extends ApiBaseController
                     ]
                 );
                 $messageTrainer = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                            "{customer_care_email}", 
-                           
-                        ],
-                        [
-                            $customer_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time,  
-                            
-                        ],
-                        $messageTrainer
-                    );
+                    [
+                        "{customer_name}",
+                        "{trainer_name}",
+                        "{session_schedule_date}",
+                        "{session_schedule_time}",
+                        "{session_delivery_date}",
+                        "{session_delivery_time}",
+                        "{customer_care_email}",
+
+                    ],
+                    [
+                        $customer_name,
+                        $trainer_name,
+                        $date,
+                        $time,
+
+                    ],
+                    $messageTrainer
+                );
             }
-            
-            
+
+
             $sendDataTrainer['message'] = $messageTrainer;
             $sendDataTrainer['subject'] = "Shagf - Session confirmed";
             (new CommonController())->SendTrainerNotification($sendDataTrainer);
-            
+
             // send notification end
-            
+
             return $this->sendOk($data, 'Sessions updated Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');
@@ -6545,6 +6627,11 @@ class ServiceProviderSlotController extends ApiBaseController
             $invalidNumberMessage = $this->getTranslations($page_id = 'page61', $label = 'invalidNumber', $lang);
             return $this->sendNotOk($invalidNumberMessage, '302');
         }
+         // Check if recipient is the same as the authenticated user
+      if ($recipient->id === $user_id) {
+           $cannotTransferToSelfMessage = $this->getTranslations($page_id = 'page61', $label = 'cannotTransferToSelf', $lang);
+          return $this->sendNotOk($cannotTransferToSelfMessage, '302');
+      }
         // Verify order belongs to the authenticated user
         $order = Order::where('id', $orderId)->where('user_id', $user_id)->first();
 
@@ -6631,6 +6718,79 @@ class ServiceProviderSlotController extends ApiBaseController
                       }
                     }
             DB::commit();
+
+            $sendData['customer_tokens'] = Device_token::where('user_id', $recipient->id)->pluck('token')->toArray();
+            $package_name = $orderItem->item_name ?? "";
+            $customer_name= $user->userprofile->name;
+               
+                // Fetch the Arabic message dynamically using the getTranslation function
+                $message_ar = getTranslation(
+                    'session_transfer_message',  // Translation key
+                    'ar',  // Arabic language
+                    [
+                        'customer_name' => $customer_name,
+                        'package_name'  => $package_name,
+                        
+                    ]
+                );
+
+                $message_ar = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{package_name}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $package_name, 
+                          
+                        ],
+                        $message_ar
+                    );
+
+                    //   $package_name = $slot['order']['orderitems'][0]['product']['title'];
+                     $package_name = $orderItem->item_name ?? "";
+                $customer_name= $user->userprofile->name;
+                // Fetch the English message dynamically using the getTranslation function
+                $message_en = getTranslation(
+                    'session_transfer_message',  // Translation key
+                    'en',  // English language
+                    [
+                        'customer_name' => $customer_name,
+                        'package_name'  => $package_name,
+                       
+                    ]
+                );
+
+                $message_en = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{package_name}", 
+                        ],
+                        [
+                            $customer_name, 
+                            $package_name, 
+                    
+                        ],
+                        $message_en
+                    );
+
+        
+                $sendData['message_en'] = $message_en;
+                $sendData['message_ar'] = $message_ar;
+                $sendData['message'] = ($recipient->userprofile->language == 'ar') ? $message_ar : $message_en;
+                $sendData['subject'] = "Shagf Session Transfer";
+                $sendData['subject_ar'] = "شغف - تم جدولة جلسة جديدة";
+         $sendData['customer'] = $recipient;
+        //   $sendData['message'] = "Order #{$newOrder->order_id} has been transferred to you by {$user->userprofile->name}.";
+         
+            $sendData['sms'] =  false;
+            $sendData['email'] =  false;
+            $sendData['push'] =  true;
+
+
+        $notificationResponse = (new CommonController())->SendNotification($sendData);
+        Log::info("Notification sent to recipient", ['notification_response' => $notificationResponse]);
               // Prepare dynamic response
         $responseData = [
             'original_order_id' => $orderId,
@@ -6638,14 +6798,58 @@ class ServiceProviderSlotController extends ApiBaseController
             'recipient_id' => $recipient->id,
             'recipient_mobile' => $mobileNumber,
             'is_transfer' => true,
+            'notifications' => $notificationResponse,
             // 'transferred_sessions' => $newSlotCount
         ];
         $successTransferPackageMessage = $this->getTranslations($page_id = 'page61', $label = 'successTransferPackage', $lang);
         return $this->sendOk($responseData, $successTransferPackageMessage, 200);
         } catch (\Exception $e) {
+            log::info("error",[$e]);
             DB::rollBack();
             $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'failTransfer', $lang);
             return $this->sendNotOk($failTransferMessage, '302'); 
         }
     }
+
+public function getRecipientDetails(Request $request, $phone_number)
+{
+    Log::info("Fetching recipient details for session transfer");
+
+    // Get authenticated user
+    try {
+        $user = JWTAuth::parseToken()->authenticate();
+        Log::info("Authenticated user", [$user]);
+        $user_id = $user->id;
+    } catch (\Exception $e) {
+        return $this->sendNotOk('Unauthorized', 401);
+    }
+
+    $lang = $user->userprofile->language;
+
+    // Validate phone number format
+    if (!is_numeric($phone_number)) {
+        $invalidNumberMessage = $this->getTranslations('page61', 'invalidNumber', $lang);
+        return $this->sendNotOk($invalidNumberMessage, 302);
+    }
+
+    // Find recipient by mobile number
+    $recipient = User::where('mobileno', $phone_number)->first();
+
+    if (!$recipient) {
+        $invalidNumberMessage = $this->getTranslations('page61', 'invalidNumber', $lang);
+        return $this->sendNotOk($invalidNumberMessage, 302);
+    }
+
+    // Prepare response
+    $responseData = [
+        'recipient_id' => $recipient->id,
+        'recipient_name' => $recipient->userprofile->name,
+    ];
+
+    $successMessage = $this->getTranslations('page61', 'recipientDetailsFetched', $lang);
+    return $this->sendOk($responseData, $successMessage, 200);
+}
+
+
+
 }
