@@ -118,7 +118,7 @@ class ServiceProviderController extends ApiBaseController
                 'digits_between:8,10'
             ],
             'country_code_id' => 'required',
-            'otp_sms' => 'required',
+            'otp' => 'required',
         ]);
 
         if ($validator->fails()) {
