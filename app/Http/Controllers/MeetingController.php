@@ -103,7 +103,7 @@ class MeetingController extends Controller
             ], 200);
         }
     }
-    public function sessionDetail()
+   public function sessionDetail()
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
  
