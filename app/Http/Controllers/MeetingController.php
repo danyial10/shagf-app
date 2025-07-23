@@ -106,17 +106,17 @@ class MeetingController extends Controller
     public function sessionDetail()
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
-
+ 
         // Fetch the current user's session
         $session = DemoSession::where('service_provider_id', $loginuser->id)->first();
-
+ 
         if (!$session) {
             return response()->json([
                 'status' => 404,
                 'message' => 'No demo session found for the current user.',
             ], 404);
         }
-
+ 
         return response()->json([
             'status' => 200,
             'message' => 'Demo session retrieved successfully.',
