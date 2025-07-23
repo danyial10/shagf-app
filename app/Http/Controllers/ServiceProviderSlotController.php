@@ -5978,6 +5978,30 @@ class ServiceProviderSlotController extends ApiBaseController
             $error4 = $this->getTranslations($page_id = 'page32', $label = 'error4', $lang);
             return $this->sendNotOk($error4 ?? 'You cant update same status again', '302');
         }
+
+        $now = Carbon::now();
+
+        if ($request->status === 'enroute') {
+            $data->enroute_at = $now;
+        }
+
+        if ($request->status === 'arrived') {
+            $data->arrived_at = $now;
+        }
+
+        if ($request->status === 'completed') {
+            $data->completed_at = $now;
+
+            // Calculate travel time if enroute and arrived times exist
+            if ($data->enroute_at && $data->arrived_at) {
+                $data->travel_duration_minutes = Carbon::parse($data->arrived_at)->diffInMinutes(Carbon::parse($data->enroute_at));
+            }
+
+            // Calculate session time if arrived and completed times exist
+            if ($data->arrived_at && $data->completed_at) {
+                $data->session_duration_minutes = Carbon::parse($data->completed_at)->diffInMinutes(Carbon::parse($data->arrived_at));
+            }
+        }
             
         if($request->status == 'completed')
             $data->completed_on = Carbon::now();
