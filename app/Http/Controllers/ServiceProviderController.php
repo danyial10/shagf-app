@@ -200,7 +200,7 @@ class ServiceProviderController extends ApiBaseController
             'statuscode' => '200',
             'message' => $message,
             'token' => $token,
-            'data' => $user,
+            'data' => ['id' => $user->id]
             // 'qb_token' => $qbToken
         ]);
     }
