@@ -313,7 +313,7 @@ class ServiceProviderController extends ApiBaseController
         
     }
     
-    public function adminServiceProviders(Request $request)
+   public function adminServiceProviders(Request $request)
     {
         $type = $request->user_type;
         if(!empty($type))
