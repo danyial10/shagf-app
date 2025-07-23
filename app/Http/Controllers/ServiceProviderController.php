@@ -152,7 +152,7 @@ class ServiceProviderController extends ApiBaseController
         }
 
         // Fetch user with unverified or verified status
-        $user = User::with('ServiceProviderProfile')->where('mobileno', $mobile)
+        $user = User::with('ServiceProviderProfile','serviceProviderDemoSession')->where('mobileno', $mobile)
             ->where('country_code_id', $country_code)
             // ->whereIn('status', ['unverified', 'verified','under-review','accepted-for-demo','active','inactive'])
             ->where('type', 7)
@@ -164,26 +164,18 @@ class ServiceProviderController extends ApiBaseController
         if ($user->status == 'inactive') {
             return  $this->sendNotOk('You can login after approving the credintials', '305');
         }
-
-        if ($user->status == 'unverified') {
-            return  $this->sendNotOk('You can login after verification', '305');
-        }
         if ($user->status == 'under-review') {
             return  $this->sendNotOk('You cannot login. your profile is under review', '305');
         }
         $message = 'Otp verified successfully. User login successful.';
 
-        // Update user if unverified
-        
-        // if ($user->status === 'unverified') {
-        //     $user->status = 'verified';
-        //     $user->registration_step = 2;
-        //     $user->save();
-        // } 
-        // else {
-        //     $message = 'User is already verified.';
-        // }
-
+        if ($user->status === 'unverified') {
+            $user->status = 'verified';
+            $user->registration_step = 2;
+            $user->save();
+        } else {
+            $message = 'User is already verified.';
+        }
         $token = JWTAuth::fromUser($user);
 
         $quickBloxActive = SettingsModule::query()
@@ -213,7 +205,35 @@ class ServiceProviderController extends ApiBaseController
         ]);
     }
 
-    
+    public function changeNewFreelanceStatus(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|exists:users,id',
+            'status' => 'required|in:accepted-for-demo,active,inactive',
+        ]);
+
+        $user = User::findOrFail($request->user_id);
+        $user->status = $request->status;
+        $user->save();
+
+        // Set string values instead of boolean
+        $isNew = $request->status === 'active' ? 'false' : 'true';
+
+        $profile = ServiceProviderProfile::where('user_id', $user->id)->first();
+
+        if ($profile) {
+            $profile->is_new = $isNew; // string 'true' or 'false'
+            $profile->save();
+        }
+
+        $data = [
+            'user_status' => $user->status,
+            'is_new' => $isNew,
+        ];
+
+        return $this->sendOk($data, 'Status updated successfully', 200);
+    }
+
 
     public function trainerresendotp(Request $request)
     {
@@ -1316,7 +1336,6 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
     }
     
     public function login(Request $request){
-        Log::info('trainer request login', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'mobileno' => 'required',
             "country_code_id" => 'required'
@@ -1360,12 +1379,15 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         if ($user->status == 'inactive') {
             return  $this->sendNotOk('You can login after approving the credintials', '305');
         }
+
+        if ($user->status == 'Under-Review') {
+            return  $this->sendNotOk('Your account is under review and cannot log in', '302');
+        }
+//        if (is_null($user->registration_step) || in_array($user->registration_step, [1, 2, 3])) {
+//            return $this->sendNotOk('Registration step incomplete or invalid', '302');
+//        }
       
       $credentials['type']=7;
-      
-      Log::info('jwt cred array ', [$credentials]);
-      //return;
-
         if(!empty($request->password)){
     		$token = null;
     		try {
@@ -1440,9 +1462,6 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
                 Log::error("OTP Sending Failed: " . $e->getMessage());
                 return $this->sendNotOk('OTP service error', '1007');
             }
-
-            Log::info("OTP Sent Successfully");
-
             return response()->json([
                 'status' => 'ok',
                 'statuscode' => '402',
@@ -1518,9 +1537,6 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
                 'data' => []
             ]);
         }
-         
-        
-
 		
     }
     

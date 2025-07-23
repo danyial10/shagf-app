@@ -7,6 +7,7 @@ use App\Cake;
 use App\CartGroup;
 use App\CartNew;
 use App\Device_token;
+use App\LanguagesTranslation;
 use App\LoyaltyPointsLog;
 use App\Notification;
 use App\Order;
@@ -92,6 +93,22 @@ class OrderStoreController extends ApiBaseController
             
             if($store->status != 'active') {
                 return $this->sendNotOk('Store is closed. Please try again', '500');
+            }
+
+            $translations=LanguagesTranslation::where('label', "allowedFreeSession")->first();
+            if($translations && $translations->label !== $translations->translation){
+                if ($request->payment_option === 'cod') {
+                    $newOrderDate =Carbon::today()->toDateString();
+                    $existingFreeSession = DB::table('orders')
+                        ->where('user_id', $user->id)
+                        ->where('package_id', 384)
+                        ->whereDate('date_of_purchase', $newOrderDate)
+                        ->exists();
+                    if ($existingFreeSession) {
+                        $alreadyUseFreeSessionMessage = $this->getTranslations('page16', 'alreadyUseFreeSession', $lang);
+                        return $this->sendNotOk($alreadyUseFreeSessionMessage, 204);
+                    }
+                }
             }
 
             $total_price = 0;
@@ -488,10 +505,10 @@ class OrderStoreController extends ApiBaseController
             $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
 
             foreach ($cart as $order_item) {
-// dd($order_item->starting_date);
-                
+                $product_item = Cake::find($order_item->cake_id);
                 $order = new Order;
                 $order->remarks = $remarks;
+                $order->package_id = $product_item->id;
                 $order->instant_delivery = $request->instant_delivery;
                 $order->instant_delivery_charge = $instant_delivery_charge;
                 $order->transaction_type = $request->transaction_type;
@@ -555,7 +572,7 @@ class OrderStoreController extends ApiBaseController
                 $createdOrderId = $order->id;
 
                
-                $product_item = Cake::find($order_item->cake_id);
+//                $product_item = Cake::find($order_item->cake_id);
 
                 if (!$product_item) {
                     continue;
