@@ -649,8 +649,13 @@ class ServiceProviderController extends ApiBaseController
  public function adminViewServiceProvider(Request $request, $id)
     {
         $service_provider = User::with(
-            'serviceProviderProfile'
-        )->findOrFail($id);
+                'serviceProviderProfile',
+                'serviceProviderProfile.nationality',
+                'serviceProviderProfile.trainergoal.goal',
+                'serviceProviderProfile.trainerzone.zone',
+                'serviceProviderProfile.trainercity.cities',
+                'countrycode'
+            )->findOrFail($id);
 
       $startDate = $request->input('date_from', now()->subDays(15)->toDateString());
       $endDate = $request->input('date_to', now()->addDays(15)->toDateString());
