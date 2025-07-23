@@ -195,14 +195,14 @@ class ServiceProviderController extends ApiBaseController
             }
         }
 
-        $data = $user->toArray();
-return response()->json([
-    'status' => 'ok',
-    'statuscode' => '200',
-    'message' => $message,
-    'token' => $token,
-    'data' => $data,
-]);
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => '200',
+            'message' => $message,
+            'token' => $token,
+            'data' => $user,
+            // 'qb_token' => $qbToken
+        ]);
     }
 
     public function changeNewFreelanceStatus(Request $request)
