@@ -46,7 +46,6 @@ class MyFatoorahController extends Controller {
                 Log::info('myfatoorah getPayLoadData', [$curlData]);
                 $data     = $this->mfObj->getInvoiceURL($curlData, $paymentMethodId);
 
-               dd($data);
                 Log::info('myfatoorah getInvoiceURL', [$data]);
             } catch (\Exception $e) {
                 Log::error('myfatoorah rerror ' . $e->getMessage());
