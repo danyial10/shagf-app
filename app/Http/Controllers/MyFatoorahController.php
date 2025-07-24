@@ -35,17 +35,18 @@ class MyFatoorahController extends Controller {
     public function index(Request $request) {
 
         $order = Order::with('user', 'user.countrycode')->where('id', $request->order_id)->first();
-        dd($order);
+       
         if($order) {
             $data = null;
             try {
                 $paymentMethodId = 0; // 0 for MyFatoorah invoice or 1 for Knet in test mode
     
                 $curlData = $this->getPayLoadData($order);
+
                 Log::info('myfatoorah getPayLoadData', [$curlData]);
                 $data     = $this->mfObj->getInvoiceURL($curlData, $paymentMethodId);
 
-               
+               dd($data);
                 Log::info('myfatoorah getInvoiceURL', [$data]);
             } catch (\Exception $e) {
                 Log::error('myfatoorah rerror ' . $e->getMessage());
@@ -62,27 +63,7 @@ class MyFatoorahController extends Controller {
         
     }
 
-    public function getInvoiceURL(
-        $curlData,
-        $gatewayId = 0,
-        $orderId = null,
-        $sessionId = null,
-        $notificationOption = "Lnk"
-    ) {
-        $this->log(
-            "------------------------------------------------------------"
-        );
-        $this->isDirectPayment = false;
-        if (!empty($sessionId)) {
-            return $this->embeddedPayment($curlData, $sessionId, $orderId);
-        } elseif ($gatewayId == "myfatoorah" || empty($gatewayId)) {
-            return $this->sendPayment($curlData, $orderId, $notificationOption);
-        } else {
-            return $this->excutePayment($curlData, $gatewayId, $orderId);
-        }
-    }
-
-
+    
     /**
      * 
      * @param int|string $orderId
