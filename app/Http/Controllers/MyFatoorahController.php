@@ -43,10 +43,13 @@ class MyFatoorahController extends Controller {
                 $curlData = $this->getPayLoadData($order);
                 Log::info('myfatoorah getPayLoadData', [$curlData]);
                 $data     = $this->mfObj->getInvoiceURL($curlData, $paymentMethodId);
+
+                dd($data['invoiceURL']);
                 Log::info('myfatoorah getInvoiceURL', [$data]);
             } catch (\Exception $e) {
                 Log::error('myfatoorah rerror ' . $e->getMessage());
             }
+            dd($data['invoiceURL']);
             // return $response;
             if (!isset($data['invoiceURL'])) {
                 return response()->json(['error' => 'Invoice URL is missing'], 400);
