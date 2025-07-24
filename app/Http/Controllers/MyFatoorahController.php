@@ -58,6 +58,26 @@ class MyFatoorahController extends Controller {
         
     }
 
+    public function getInvoiceURL(
+        $curlData,
+        $gatewayId = 0,
+        $orderId = null,
+        $sessionId = null,
+        $notificationOption = "Lnk"
+    ) {
+        $this->log(
+            "------------------------------------------------------------"
+        );
+        $this->isDirectPayment = false;
+        if (!empty($sessionId)) {
+            return $this->embeddedPayment($curlData, $sessionId, $orderId);
+        } elseif ($gatewayId == "myfatoorah" || empty($gatewayId)) {
+            return $this->sendPayment($curlData, $orderId, $notificationOption);
+        } else {
+            return $this->excutePayment($curlData, $gatewayId, $orderId);
+        }
+    }
+
 
     /**
      * 
