@@ -35,6 +35,7 @@ class MyFatoorahController extends Controller {
     public function index(Request $request) {
 
         $order = Order::with('user', 'user.countrycode')->where('id', $request->order_id)->first();
+        dd($order);
        
         if($order) {
             $data = null;
