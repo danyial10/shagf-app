@@ -35,6 +35,7 @@ class MyFatoorahController extends Controller {
     public function index(Request $request) {
 
         $order = Order::with('user', 'user.countrycode')->where('id', $request->order_id)->first();
+        dd($order);
         if($order) {
             $data = null;
             try {
@@ -44,12 +45,12 @@ class MyFatoorahController extends Controller {
                 Log::info('myfatoorah getPayLoadData', [$curlData]);
                 $data     = $this->mfObj->getInvoiceURL($curlData, $paymentMethodId);
 
-                dd($data['invoiceURL']);
+               
                 Log::info('myfatoorah getInvoiceURL', [$data]);
             } catch (\Exception $e) {
                 Log::error('myfatoorah rerror ' . $e->getMessage());
             }
-            dd($data['invoiceURL']);
+           
             // return $response;
             if (!isset($data['invoiceURL'])) {
                 return response()->json(['error' => 'Invoice URL is missing'], 400);
