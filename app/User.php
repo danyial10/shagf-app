@@ -171,4 +171,10 @@ class User extends Authenticatable
     {
         return $this->hasOne(DemoSession::class, 'service_provider_id', 'id');
     }
+
+    // User.php (Leader has many followers via TrainerTeam)
+    public function followers()
+    {
+        return $this->hasMany(TrainerTeam::class, 'leader_id');
+    }
 }
