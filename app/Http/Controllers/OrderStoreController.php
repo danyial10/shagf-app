@@ -2622,9 +2622,13 @@ public function placeOrder(Request $request)
                     return $this->sendNotOk('Your promo code is invalid', '304');
                 }
 
-                if ($cart[0]['cake_id'] != 384 && $today > $promocode->valid_to) {
-                    return $this->sendNotOk('Promo code has expired', '305');
-                }
+               
+
+                // if ($cart[0]['cake_id'] != 384 && $today > $promocode->valid_to) {
+                //     return $this->sendNotOk('Promo code has expired', '305');
+                // }
+
+
 
                 // Validate promo code usage limit
                 $no_of_times = $promocode->no_of_times;
