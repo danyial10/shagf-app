@@ -681,7 +681,7 @@ class ProductItemController extends ApiBaseController
             $query->where('user_id', $user->id)->select('id','cake_id','user_id');
           }])
           ->with('category', 'categories', 'available')
-          ->where('status','active')
+          ->whereIn('status', ['active', 'inactive'])
           ->find($id);
 
           Log::info("product_items->id", [$product_items->id]);
