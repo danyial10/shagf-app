@@ -108,7 +108,10 @@ class MeetingController extends Controller
         $loginuser = JWTAuth::parseToken()->authenticate();
 
         // Fetch the current user's session
-        $session = DemoSession::where('service_provider_id', $loginuser->id)->first();
+
+        $session = DemoSession::where('service_provider_id', $loginuser->id)
+            ->where('end_date_time', '>=', Carbon::now()) // compare with current full datetime
+            ->first();
 
         if (!$session) {
             return response()->json([
