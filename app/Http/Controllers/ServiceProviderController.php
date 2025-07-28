@@ -1764,7 +1764,8 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
             return  $this->sendError('Validation Failed',$validator->messages());
     
         }
-        
+
+        $lang = $request->language ?? 'en';
         //try {
         
         $country_code=$request->country_code_id;
