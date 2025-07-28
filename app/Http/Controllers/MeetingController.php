@@ -117,15 +117,15 @@ class MeetingController extends Controller
             return response()->json([
                 'status' => 301,
                 'message' => 'No demo session found for the current user.',
-            ], 404);
+            ], 301);
         }
 
         // Check if the session is expired
-        if (Carbon::parse($session->end_date)->lt(Carbon::now())) {
+        if (Carbon::parse($session->end_date_time)->lt(Carbon::now())) {
             return response()->json([
                 'status' => 301, // 410 Gone (used for expired resources)
                 'message' => 'Your session has expired.',
-            ], 410);
+            ], 301);
         }
 
         return response()->json([
