@@ -103,20 +103,31 @@ class MeetingController extends Controller
             ], 200);
         }
     }
-   public function sessionDetail()
+    public function sessionDetail()
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
- 
-        // Fetch the current user's session
-        $session = DemoSession::where('service_provider_id', $loginuser->id)->first();
- 
+
+        // Fetch the current user's demo session
+        $session = DemoSession::where('service_provider_id', $loginuser->id)
+            ->orderBy('id', 'desc')
+            ->first();
+
+
         if (!$session) {
             return response()->json([
-                'status' => 404,
+                'status' => 301,
                 'message' => 'No demo session found for the current user.',
-            ], 404);
+            ], 301);
         }
- 
+
+        // Check if the session is expired
+        if (Carbon::parse($session->end_date_time)->lt(Carbon::now())) {
+            return response()->json([
+                'status' => 301, // 410 Gone (used for expired resources)
+                'message' => 'Your session has expired.',
+            ], 301);
+        }
+
         return response()->json([
             'status' => 200,
             'message' => 'Demo session retrieved successfully.',
