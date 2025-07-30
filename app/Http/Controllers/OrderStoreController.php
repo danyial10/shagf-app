@@ -2831,16 +2831,15 @@ public function placeOrder(Request $request)
                 $order->source = $request->source;
                 $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
                 $order->created_at = $created_at;
-                $order->starting_date = $request->starting_date ?? null;
-
-                if ($order->starting_date) {
-                    // If starting_date is provided, base expiry_date on it
-                    $order->expiry_date = Carbon::parse($order->starting_date)
-                        ->addDays($cartItem->cake->validity_days);
+                $order->starting_date = isset($request['starting_days'])
+                    ? Carbon::today()->addDays($request['starting_days'])->toDateString()
+                    : null;
+                if ($request->starting_days) {
+                    // If starting date is provided, base expiry date on it
+                    $order->expiry_date = Carbon::parse($order->starting_date)->addDays($cartItem->cake->validity_days);
                 } else {
-                    // Otherwise, use current date as the base
-                    $order->expiry_date = Carbon::now()
-                        ->addDays($cartItem->cake->validity_days);
+                    // Otherwise, use current date
+                    $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
                 }
                 if(isset($cartItem->cartGroup))
                 {
