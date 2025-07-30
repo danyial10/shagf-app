@@ -887,78 +887,7 @@ class ServiceProviderController extends ApiBaseController
 
         $service_provider->expired_package_user_count = $expired_package_user_count;
 
-        $free_sessions_rate_r = 50;
-        $free_sessions_weight = 35;
-
-        $free_renewl_rate_r = 70;
-        $free_renewl_weight = 30;
-
-        $free_usage_rate_r = 75;
-        $free_usage_weight = 20;
-
-        $satisfication = 100;
-        $sats_req = 95;
-        $sat_w = 10;
-
-        $free_session_ratio = $total_free_sessions > 0
-            ? round(($users_with_free_sessions / $total_free_sessions) * 100, 2)
-            : 0;
-
-        $free_rate = round((($free_session_ratio /$free_sessions_rate_r)*$free_sessions_weight),2);
-
-        $renew_session_ratio = $total_expired_users > 0
-            ? round(($total_renewed_users / $total_expired_users) * 100, 2)
-            : 0;
-
-        $renew_rate = round((($renew_session_ratio /$free_renewl_rate_r)*$free_renewl_weight),2);
-
-        $usage_session_ratio = $total_expired_users > 0
-            ? round(($users_with_free_sessions / $total_expired_users) * 100, 2)
-            : 0;
-
-        $usage_ratio = round((($usage_session_ratio /$free_usage_rate_r)*$free_usage_weight),2);
-
-        $staisfication_ratio = round((($satisfication /$sats_req)*$sat_w),2);
-       
-        $total = $free_rate + $renew_rate + $usage_ratio + $staisfication_ratio;
-
-        $month = strtolower($request->input('month'));
-
-        $service_provider->session_summary = [
-            'Month' => ucfirst($month),
-            'Conversation Rate'=>'',
-            'Free Sessions' => $total_free_sessions,
-            'Sales' => $users_with_free_sessions,
-            'Ratio F'=>$free_session_ratio . '%',
-            'Required F'=>$free_sessions_rate_r . '%',
-            'Weight F'=>$free_sessions_weight . '%',
-            'Achieved F' => $free_rate . '%',
-            'Renewals'=>'',
-            'Expired'=>$total_expired_users,
-            'Renew' => $total_renewed_users,
-            'Ratio R'=>$renew_session_ratio . '%',
-            'Required R'=>$free_renewl_rate_r . '%',
-            'Weight R'=>$free_renewl_weight . '%',
-            'Achieved R' => $renew_rate . '%',
-            'Usage'=>'',
-            'Expiry Session'=>$total_expired_users,
-            'Usage U'=>$users_with_free_sessions,
-            'Ratio U'=>$usage_session_ratio . '%',
-            'Required U'=>$free_usage_rate_r . '%',
-            'Weight U'=>$free_usage_weight . '%',
-            'Achieved U' => $usage_ratio . '%',
-            'Satisfication'=>'',
-            'Satisfication S'=>$satisfication . '%',
-            'Required S'=>$sats_req . '%',
-            'Weight S'=> $sat_w . '%',
-            'Achieved S' => $staisfication_ratio . '%',
-            'Total' => $total . '%',
-        ];
-
-        if ($request->export === 'summary') {
-            return $this->downloadSummaryReport($service_provider, $startDate, $endDate);
-        }
-
+    
         if ($request->export == 'yes') {
             return $this->downloadTrainerList($service_provider, $startDate, $endDate);
         }
