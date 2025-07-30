@@ -2578,7 +2578,16 @@ class OrderController extends ApiBaseController
 
                     $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
                     $remainingSessions = $totalSessions - $scheduleSession;
-                    $orderCount = Order::where('user_id', $value->user_id)->where('id', '<=', $value->id)->count();
+//                    $orderCount = Order::where('user_id', $value->user_id)->where('id', '<=', $value->id)->count();
+//                    $subscriptionType = $orderCount > 1 ? 'Renewal' : 'New';
+
+                    $orderItems = $value->orderitem()->with('product')->first();
+                    $productId = $orderItems->product_id ?? null;
+                    $orderCount = $productId ? Order::where('user_id', $value->user_id)
+                        ->where('id', '<=', $value->id)
+                        ->whereHas('orderitem', function ($query) use ($productId) {
+                            $query->where('product_id', $productId);
+                        })->count() : 0;
                     $subscriptionType = $orderCount > 1 ? 'Renewal' : 'New';
 
                     $previousOrder = Order::where('user_id', $value->user_id)->where('id', '<', $value->id)->orderBy('id', 'desc')->first();
@@ -2602,14 +2611,14 @@ class OrderController extends ApiBaseController
                     $tax = $value->tax ?? 0.0; // Tax
                     $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
                     $subtotal = abs($invoiceAmount - $tax); // Subtotal
-                    // $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date)) ? 'Active' : 'Inactive';
-                    // Determine subscription status
-                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-                        ->exists();
+//                     $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date)) ? 'Active' : 'Inactive';
+//                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
+//                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+//                        ->exists();
 
-
-                    $subscriptionStatus = $hasScheduledSession ? 'Active' : 'Inactive';
+                    $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date) && ServiceProviderSlot::where('order_id', $value->id)
+                            ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                            ->exists()) ? 'Active' : 'Inactive';
 
                     $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
                     $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
