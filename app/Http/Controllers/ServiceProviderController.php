@@ -896,7 +896,7 @@ class ServiceProviderController extends ApiBaseController
         $free_usage_rate_r = 75;
         $free_usage_weight = 20;
 
-        $satisfication = 200;
+        $satisfication = 10;
         $sats_req = 95;
         $sat_w = 10;
 
@@ -2006,8 +2006,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
             return  $this->sendError('Validation Failed',$validator->messages());
     
         }
-
-        $lang = $request->language ?? 'en';
+        
         //try {
         
         $country_code=$request->country_code_id;
@@ -2235,7 +2234,6 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
              return  $this->sendError($error1, $validator->messages());
 
         }
-        $lang = $request->language ?? 'en';
 
         $user = JWTAuth::parseToken()->toUser(); 
         
@@ -2310,7 +2308,6 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         if(!$user) {
             return $this->sendNotOk('Invalid User','303');
         }
-        $lang = $request->language ?? 'en';
         
         if($user->status == 'active'){
             
