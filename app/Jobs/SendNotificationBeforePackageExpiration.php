@@ -43,7 +43,8 @@ class SendNotificationBeforePackageExpiration implements ShouldQueue
             ->pluck('id');
 
         $orders = Order::with('user.userProfile', 'orderItem.product')->whereIn('id', $latestOrderIds)
-            ->whereBetween('expiry_date', [$now, $in5Days])
+            ->whereDate('expiry_date', '<=', $in5Days)
+            ->whereDate('expiry_date', '>=', $now)
             ->whereNull('expiry_notification_sent_at') // <-- Only if not emailed yet
             ->with('user')
             ->get();
@@ -67,7 +68,9 @@ class SendNotificationBeforePackageExpiration implements ShouldQueue
 
         $sendData['message_en'] = "";
         $sendData['message_ar'] = "";
-        $sendData['message'] = "Dear {$order->user->userprofile->name},\nYour current package {$order->orderitem->product->title} is expiring on " . $order->expiry_date->format('d M Y') . ".\nPlease renew it soon to avoid interruption of services.";
+        $sendData['message'] = "Dear {$order->user->userprofile->name},\nYour current package {$order->orderitem->product->title} is expiring on " 
+        . Carbon::parse($order->expiry_date)->format('d M Y') . 
+        ".\nPlease renew it soon to avoid interruption of services.";
         $sendData['subject'] = "Your Package is Expiring Soon";
         $sendData['subject_ar'] = "";
         $sendData['customer'] = $user;
