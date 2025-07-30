@@ -628,6 +628,7 @@ Route::prefix('admin')->group( function () {
     Route::post('add-service-provider', 'ServiceProviderController@adminAddServiceProvider');
     Route::get('gettrainer', 'ServiceProviderController@gettrainer');
     Route::get('service-provider/{id}', 'ServiceProviderController@adminViewServiceProvider');
+    Route::get('service-provider-trianerkpi/{id}', 'ServiceProviderController@admintrainerkpireport');
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
     Route::post('update-service-providerfreelancer/{id}', 'ServiceProviderController@adminUpdateServiceProviderfreelancer');
