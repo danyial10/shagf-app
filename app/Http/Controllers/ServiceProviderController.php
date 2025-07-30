@@ -896,7 +896,7 @@ class ServiceProviderController extends ApiBaseController
         $free_usage_rate_r = 75;
         $free_usage_weight = 20;
 
-        $satisfication = 200;
+        $satisfication = 10;
         $sats_req = 95;
         $sat_w = 10;
 
