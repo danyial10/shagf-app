@@ -53,9 +53,9 @@ class SendPackageExpiryEmails extends Command
 
         $orders = Order::with('user.userProfile', 'orderitem.product')
             ->whereIn('id', $latestOrderIds)
-            ->whereBetween('expiry_date', [$now, $in5Days])
+            ->whereDate('expiry_date', '<=', $in5Days)
+            ->whereDate('expiry_date', '>=', $now)
             ->whereNull('expiry_email_sent_at')
-            ->with('user')
             ->get();
 
         Log::info('orders', [$orders]);

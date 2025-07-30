@@ -38,7 +38,7 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        $schedule->command('emails:send-expiry-alerts')->daily();
+        $schedule->command('emails:send-expiry-alerts')->everyMinute();
         $schedule->command('trainer:send-report')->hourly();
     }
 
