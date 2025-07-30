@@ -1116,10 +1116,6 @@ class ServiceProviderController extends ApiBaseController
             return $this->downloadSummaryReport($service_provider, $startDate, $endDate);
         }
 
-        if ($request->export == 'yes') {
-            return $this->downloadTrainerList($service_provider, $startDate, $endDate);
-        }
-
         return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
     }
 
