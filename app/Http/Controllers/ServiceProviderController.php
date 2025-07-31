@@ -1107,6 +1107,12 @@ class ServiceProviderController extends ApiBaseController
        
         $total = $free_rate + $renew_rate + $usage_ratio + $staisfication_ratio;
 
+        $total = $free_rate + $renew_rate + $usage_ratio + $staisfication_ratio;
+
+        if ($total > 100) {
+            $total = 100;
+        }
+
         $month = strtolower($request->input('month'));
 
         $service_provider->session_summary = [
