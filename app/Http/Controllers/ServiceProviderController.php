@@ -909,17 +909,45 @@ class ServiceProviderController extends ApiBaseController
         // $startDate = $request->input('date_from', now()->subDays(15)->toDateString());
         // $endDate = $request->input('date_to', now()->addDays(15)->toDateString());
 
+        // if ($request->filled('month')) {
+        //     $monthName = strtolower($request->input('month'));
+        //     $year = $request->input('year', now()->year); // optional year
+        //     $monthNumber = date('m', strtotime("1 $monthName"));
+
+        //     $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
+        //     $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
+        // } else {
+        //     $startDate = Carbon::parse($request->input('date_from', now()->subDays(15)))->startOfDay();
+        //     $endDate = Carbon::parse($request->input('date_to', now()->addDays(15)))->endOfDay();
+        // }
+
         if ($request->filled('month')) {
             $monthName = strtolower($request->input('month'));
             $year = $request->input('year', now()->year); // optional year
             $monthNumber = date('m', strtotime("1 $monthName"));
 
-            $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
-            $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
+            $selectedMonth = (int)$monthNumber;
+            $selectedYear = (int)$year;
+
+            $currentDate = now();
+            $currentMonth = $currentDate->month;
+            $currentYear = $currentDate->year;
+
+            // If requested month and year match current month and year → use 15-day window
+            if ($selectedMonth === $currentMonth && $selectedYear === $currentYear) {
+                $startDate = $currentDate->copy()->subDays(15)->startOfDay();
+                $endDate = $currentDate->copy()->addDays(15)->endOfDay();
+            } else {
+                // Use full month
+                $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
+                $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
+            }
         } else {
+            // fallback to date_from / date_to or ±15 days
             $startDate = Carbon::parse($request->input('date_from', now()->subDays(15)))->startOfDay();
             $endDate = Carbon::parse($request->input('date_to', now()->addDays(15)))->endOfDay();
         }
+
 
         $orders = Order::with('user.userProfile', 'orderItems.cake')
             ->where('service_provider_id', $id)
