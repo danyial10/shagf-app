@@ -951,9 +951,14 @@ class ServiceProviderController extends ApiBaseController
         $renew_session_ratio = $total_expired_users > 0 ? round(($total_renewed_users / $total_expired_users) * 100, 2) : 0;
         $renew_rate = round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2);
 
-        $usage_session_ratio = $total_expired_users > 0 ? round(($users_with_free_sessions / $total_expired_users) * 100, 2) : 0;
+        $usage_session_ratio_raw = $total_expired_users > 0
+            ? round(($users_with_free_sessions / $total_expired_users) * 100, 2)
+            : 0;
 
-         $usage_ratio_raw = round((($usage_session_ratio / $free_usage_rate_r) * $free_usage_weight), 2);
+        $usage_session_ratio = $usage_session_ratio_raw > 100 ? 100 : $usage_session_ratio_raw;
+
+
+        $usage_ratio_raw = round((($usage_session_ratio / $free_usage_rate_r) * $free_usage_weight), 2);
         $usage_ratio = $usage_ratio_raw > 100 ? 100 : $usage_ratio_raw;
 
         $staisfication_ratio = round((($satisfication / $sats_req) * $sat_w), 2);
