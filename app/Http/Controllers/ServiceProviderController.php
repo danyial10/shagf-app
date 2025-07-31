@@ -1015,7 +1015,9 @@ class ServiceProviderController extends ApiBaseController
             ? round(($users_with_free_sessions / $total_expired_users) * 100, 2)
             : 0;
 
-        $usage_ratio = min(round((($usage_session_ratio / $free_usage_rate_r) * $free_usage_weight), 2), 100);
+        $usage_ratio_raw = round((($usage_session_ratio / $free_usage_rate_r) * $free_usage_weight), 2);
+        $usage_ratio = $usage_ratio_raw > 100 ? 100 : $usage_ratio_raw;
+
 
         $staisfication_ratio = round((($satisfication /$sats_req)*$sat_w),2);
        
