@@ -682,7 +682,6 @@ class ProductItemController extends ApiBaseController
             $query->where('user_id', $user->id)->select('id','cake_id','user_id');
           }])
           ->with('category', 'categories', 'available')
-          ->where('status','active')
           ->find($id);
           
          
@@ -759,7 +758,6 @@ class ProductItemController extends ApiBaseController
           ->with('category', 'categories')
           ->where('status','active')
           ->find($id);
-          dd($product_items);
         }
 
         // $product_items = Cake::select('id','title','type','image','description','cake_category_id','is_popular','price','available_from','available_to','from_time','from_time_section','to_time','to_time_section')
