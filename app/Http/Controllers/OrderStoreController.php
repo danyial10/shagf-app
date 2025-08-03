@@ -508,17 +508,18 @@ class OrderStoreController extends ApiBaseController
             $created_at = Carbon::now()->setTimezone($store->city->country->time_zone);
             $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
 
-            $latest_expiry_date = Order::where('user_id', $user->id)
-                ->where('expiry_date', '>=', Carbon::today()->toDateString())
-                ->max('expiry_date');
+//            $latest_expiry_date = Order::where('user_id', $user->id)
+//                ->where('expiry_date', '>=', Carbon::today()->toDateString())
+//                ->max('expiry_date');
 
-            if ($latest_expiry_date) {
-                $starting_date = Carbon::parse($latest_expiry_date)->addDay()->toDateString();
-            } else {
-                $starting_date = $request->starting_date
-                    ? Carbon::parse($request->starting_date)->toDateString()
-                    : $date_of_purchase;
-            }
+//            if ($latest_expiry_date) {
+//                $starting_date = Carbon::parse($latest_expiry_date)->addDay()->toDateString();
+//            } else {
+//            }
+
+            $starting_date = $request->starting_date
+                ? Carbon::parse($request->starting_date)->toDateString()
+                : $date_of_purchase;
 
             foreach ($cart as $order_item) {
                 $product_item = Cake::find($order_item->cake_id);
