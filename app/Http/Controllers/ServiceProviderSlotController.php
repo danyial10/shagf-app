@@ -229,13 +229,6 @@ class ServiceProviderSlotController extends ApiBaseController
         $user = JWTAuth::parseToken()->toUser();
         $lang = $user->userprofile->language;
         $session_status = Order::where('id', $request->order_id)->first();
-// dd($session_status);
-        if ($session_status->starting_date) {
-            if (Carbon::today()->lt(Carbon::parse($session_status->starting_date))) {
-                $cannotScheduleSession = $this->getTranslations($page_id = 'page43', $label = 'scheduleSessionStartingDate', $lang);
-                return $this->sendNotOk($cannotScheduleSession, '403');
-            }
-        }
         $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
 
@@ -256,8 +249,21 @@ class ServiceProviderSlotController extends ApiBaseController
          return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
         } 
       
-        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);   
-       
+        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);
+        if ($session_status->starting_date) {
+            $sessionDate = Carbon::parse($data->date);
+            $startingDate = Carbon::parse($session_status->starting_date);
+
+            if ($sessionDate->lt($startingDate)) {
+                $cannotScheduleSessionMessage = $this->getTranslations(
+                    $page_id = 'page43',
+                    $label = 'cannotScheduleSessionbs',
+                    $lang
+                );
+                return $this->sendNotOk($cannotScheduleSessionMessage, '403');
+            }
+        }
+
         $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
         // Check if the order has been transferred
 
