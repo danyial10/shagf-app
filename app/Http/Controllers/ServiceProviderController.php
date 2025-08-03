@@ -37,6 +37,7 @@ use App\Trainerzone;
 use App\Assignzone;
 use App\Assigncity;
 use App\DemoSession;
+use App\CustomerHealthProfile;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -2847,6 +2848,28 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
             ->get();
 
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
+    }
+    public function createHealthProfile(Request $request)
+    {
+        $validatedData = $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+            'right_arm_circumference' => 'required|numeric',
+            'left_arm_circumference' => 'required|numeric',
+            'chest_circumference' => 'required|numeric',
+            'waistline' => 'required|numeric',
+            'abdominal_circumference' => 'required|numeric',
+            'hip_or_pelvis_circumference' => 'required|numeric',
+            'left_thigh_circumference' => 'required|numeric',
+            'right_thigh_circumference' => 'required|numeric',
+        ]);
+        $validatedData['service_provider_id'] = auth()->id();
+        $profile = CustomerHealthProfile::create($validatedData);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Health profile saved successfully.',
+            'data' => $profile
+        ]);
     }
 
    

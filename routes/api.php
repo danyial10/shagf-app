@@ -251,6 +251,8 @@ Route::prefix('service-provider')->group(function() {
         Route::post('book-demo-session', 'MeetingController@bookDemoSession');
         Route::get('demo-session-details', 'MeetingController@sessionDetail');
         Route::post('change-new-freelance-status', 'ServiceProviderController@changeNewFreelanceStatus');
+        Route::post('customer/health-profile', 'ServiceProviderController@createHealthProfile');
+
     });
 
 });
