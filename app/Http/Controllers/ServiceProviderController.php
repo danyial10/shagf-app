@@ -333,6 +333,42 @@ class ServiceProviderController extends ApiBaseController
             ->where('users.type', 7);
            
         }
+
+        log::info("ssssss");
+
+        if (isset($request->s_gender)) {
+            $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
+                $q->where('gender', $request->s_gender);
+            });
+        }
+
+        if ($request->has('s_birth_user') && $request->s_birth_user === 'true') {
+            $startDate = \Carbon\Carbon::today();
+            $endDate = \Carbon\Carbon::today()->addDays(31);
+
+            $query->whereHas('serviceProviderProfile', function ($q) use ($startDate, $endDate) {
+                $q->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                    $startDate->month * 100 + $startDate->day,
+                    $endDate->month * 100 + $endDate->day
+                ]);
+            });
+        }
+
+        if ($request->has('s_minAge') || $request->has('s_maxAge')) {
+            $minAge = $request->has('s_minAge') ? (int)$request->s_minAge : null;
+            $maxAge = $request->has('s_maxAge') ? (int)$request->s_maxAge : null;
+
+            $query->whereHas('serviceProviderProfile', function ($q) use ($minAge, $maxAge) {
+                if (!is_null($minAge)) {
+                    $minDob = now()->subYears($minAge)->toDateString(); // youngest
+                    $q->where('dob', '<=', $minDob); // age >= minAge
+                }
+                if (!is_null($maxAge)) {
+                    $maxDob = now()->subYears($maxAge + 1)->toDateString(); // oldest
+                    $q->where('dob', '>=', $maxDob); // age <= maxAge
+                }
+            });
+        }
             
         if (isset($request->s_trainer_name)) {
             $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
