@@ -581,11 +581,13 @@ class CustomerController extends ApiBaseController
 
     
     // Apply free_session filter only if true
-    if ($freeSession === true) {
-        $userQuery->whereHas('orders', function ($query) {
-            $query->where('payment_option', 'Free');
-        });
-    }
+        if ($freeSession === true) {
+            $userQuery->whereHas('orders', function ($query) {
+                $query->where('payment_option', 'Free');
+            })->whereDoesntHave('orders', function ($query) {
+                $query->whereIn('payment_option', ['online_payment','Tamara','Bank Transfer','Tabby','By Cash','Manual MyFatoora','Commission Promoter','Generate Payment Link']);
+            });
+        }
 
     // Apply age_range filter only if provided
     if ($ageRange !== null) {
