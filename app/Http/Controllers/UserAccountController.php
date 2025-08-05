@@ -1155,7 +1155,7 @@ class UserAccountController extends ApiBaseController
             });
         }
 
-        if ($request->has('s_expiring_soon') && $request->s_expiring_soon === 'true') {
+        if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
             $query->whereHas('orders', function ($q) {
                 $q->where('order_status_id', 1)
                     ->whereDate('expiry_date', '>=', now()->toDateString())
