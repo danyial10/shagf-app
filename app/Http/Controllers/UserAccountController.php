@@ -1168,7 +1168,7 @@ class UserAccountController extends ApiBaseController
                 $query->where('payment_option', 'Free');
             })->whereDoesntHave('orders', function ($query) {
                 $query->whereIn('payment_option', [
-                    'online_payment', 'Tamara', 'Bank Transfer', 'Tabby', 'By Cash',
+                    'online-payment', 'Tamara', 'Bank Transfer', 'Tabby', 'By Cash',
                     'Manual MyFatoora', 'Commission Promoter', 'Generate Payment Link'
                 ]);
             });
