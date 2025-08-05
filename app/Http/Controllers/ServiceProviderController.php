@@ -1897,23 +1897,29 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         }
         
 
-        $existingUser = User::where('mobileno', $request->mobileno)->first();
+        $existingUser = User::where('mobileno', $request->mobileno)->where('type', 7)->first();
 
         if ($existingUser) {
             if ($existingUser->status === 'active') {
-                return $this->sendNotOk('The Customer has already exists.', '304');
+                $trainerAlreayExistMessage = $this->getTranslations($page_id = 'page3', $label = 'trainerAlreayExist', $lang);
+                return  $this->sendNotOk($trainerAlreayExistMessage, '302');
             }
             else if ($existingUser->status === 'deleted') {
-                return $this->sendNotOk('Your account has been deleted. Please contact customer care for recovery', '304');
+                $trainerDeleteMessage = $this->getTranslations($page_id = 'page3', $label = 'trainerDelete', $lang);
+                return  $this->sendNotOk($trainerDeleteMessage, '302');
             } 
              else if ($existingUser->status === 'unverified') {
                 $error8 = $this->getTranslations($page_id = 'page3', $label = 'error8', $lang);
-                return  $this->sendNotOk($error8, '200');
-                // return $this->sendNotOk('Your account has alreday exits. Please Login', '304');
-            } 
-            else
+                return  $this->sendNotOk($error8, '302');
+            }
+             else if ($existingUser->status === 'inactive') {
+                 $trainerAlreayExistInactive = $this->getTranslations($page_id = 'page3', $label = 'trainerAlreayExistInactive', $lang);
+                 return  $this->sendNotOk($trainerAlreayExistInactive, '302');
+             }
+             else
             {
-                return $this->sendNotOk('The Customer has already exists. Please Contact cutsomer care', '304');
+                $trainerAlreayExistMessage = $this->getTranslations($page_id = 'page3', $label = 'trainerAlreayExist', $lang);
+                return  $this->sendNotOk($trainerAlreayExistMessage, '302');
             }
         }
         
