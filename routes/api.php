@@ -198,6 +198,8 @@ Route::prefix('customer')->group(function() {
 
         Route::get('newnotification','CustomerController@newnotification');
 
+        Route::post('saveanalytics','CustomerController@saveanalytics');
+
         
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
@@ -481,6 +483,8 @@ Route::prefix('admin')->group( function () {
     Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
     Route::get('order-refund/{order_id}', 'OrderController@adminOrderRefund');
     Route::post('update-demo-session', 'MeetingController@updateDemoSession');
+
+    Route::get('showanalytics','ServiceProviderController@showanalytics');
 
 
     // help

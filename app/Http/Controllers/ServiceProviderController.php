@@ -37,6 +37,7 @@ use App\Trainerzone;
 use App\Assignzone;
 use App\Assigncity;
 use App\DemoSession;
+use App\ClickEvent;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -2885,5 +2886,11 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
     }
 
+    public function showanalytics()
+    {
+        $data = ClickEvent::get();
+
+        return $this->sendOk($data,'Analytics Data Fetched Successfully','200');
+    }
    
 }
