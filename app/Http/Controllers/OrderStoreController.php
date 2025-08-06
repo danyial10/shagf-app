@@ -85,20 +85,20 @@ class OrderStoreController extends ApiBaseController
         try {
             $user = JWTAuth::parseToken()->toUser();
             $lang = $user->userprofile->language;
-            if($user->status != "active") {
+            if ($user->status != "active") {
                 return $this->sendNotOk('Please logout and login again', '500');
             }
 
             $store = Branch::with(['city', 'city.country'])->find($request->store);
 
-            if($store->status != 'active') {
+            if ($store->status != 'active') {
                 return $this->sendNotOk('Store is closed. Please try again', '500');
             }
 
-            $translations=LanguagesTranslation::where('label', "allowedFreeSession")->first();
-            if($translations && $translations->label !== $translations->translation){
+            $translations = LanguagesTranslation::where('label', "allowedFreeSession")->first();
+            if ($translations && $translations->label !== $translations->translation) {
                 if ($request->payment_option === 'cod') {
-                    $newOrderDate =Carbon::today()->toDateString();
+                    $newOrderDate = Carbon::today()->toDateString();
                     $existingFreeSession = DB::table('orders')
                         ->where('user_id', $user->id)
                         ->where('package_id', 384)
@@ -171,17 +171,17 @@ class OrderStoreController extends ApiBaseController
             $cartTotal = 0;
 
             $cart_product_ids = array();
-            foreach($cart as $cartItem){
+            foreach ($cart as $cartItem) {
                 $cart_product_ids[] = $cartItem->cake_id;
                 $cartIndividualTotal = 0;
                 $cartIndividualTotal += $cartItem->cake->price;
-                foreach($cartItem->cartAddons as $cartAddon){
+                foreach ($cartItem->cartAddons as $cartAddon) {
                     $totalCartAddonPrice = $cartAddon->quantity * $cartAddon->price;
                     $cartIndividualTotal += $totalCartAddonPrice;
                 }
-                foreach($cartItem->itemsList as $cartItemsList){
-                    foreach($cartItemsList->cartItemAttributes as $cartItemAttribute){
-                        if($cartItemAttribute->productItemAttributeValues){
+                foreach ($cartItem->itemsList as $cartItemsList) {
+                    foreach ($cartItemsList->cartItemAttributes as $cartItemAttribute) {
+                        if ($cartItemAttribute->productItemAttributeValues) {
                             $cartItemAttributeValue = $cartItemAttribute->productItemAttributeValues;
                             //foreach($cartItemAttributeValue as $value){
                             $totalCartItemAttributePrice = $cartItemAttribute->quantity * $cartItemAttributeValue->price;
@@ -194,11 +194,11 @@ class OrderStoreController extends ApiBaseController
                 $cartTotal += $cartItem->total;
             }
 
-            $orderMin = Settings::where('attribute_name','minimum_order_amount')->first();
+            $orderMin = Settings::where('attribute_name', 'minimum_order_amount')->first();
 
             $calculated_amount = 0;
             $product_total = $cartTotal;
-            if($product_total <= 0) $payment_option = 'cod';
+            if ($product_total <= 0) $payment_option = 'cod';
             if ($product_total < $orderMin->attribute_value && $payment_option != 'cod') {
                 return $this->sendNotOk('Minimum order amount should be ' . $orderMin->attribute_value, '305');
             }
@@ -373,8 +373,7 @@ class OrderStoreController extends ApiBaseController
                     ->pluck('cake_id')
                     ->toArray();
 
-                if(empty($cartGroup->type))
-                {
+                if (empty($cartGroup->type)) {
                     if (!empty($promoProductIds)) {
 
                         // Get all product IDs from the cart
@@ -412,25 +411,23 @@ class OrderStoreController extends ApiBaseController
             }
 
             ///VALUE CARD CHECK
-            if($request->value_card=="YES"){
-                $card_data=Card::where('user_id',Auth::user()->id)->first();
+            if ($request->value_card == "YES") {
+                $card_data = Card::where('user_id', Auth::user()->id)->first();
 
-                $amount = round(($card_data->balance > $calculated_amount )? $calculated_amount :$calculated_amount- $card_data->balance, 2);;
-                $card_balance = round(($card_data->balance < $calculated_amount )? 0 :$card_data->balance - $calculated_amount, 2);
+                $amount = round(($card_data->balance > $calculated_amount) ? $calculated_amount : $calculated_amount - $card_data->balance, 2);;
+                $card_balance = round(($card_data->balance < $calculated_amount) ? 0 : $card_data->balance - $calculated_amount, 2);
                 Log::debug("amounts " . $amount . " + " . $card_balance);
-                $calculated_amount = round(($card_data->balance > $calculated_amount )? 0 :$calculated_amount- $card_data->balance, 2);
+                $calculated_amount = round(($card_data->balance > $calculated_amount) ? 0 : $calculated_amount - $card_data->balance, 2);
                 Log::debug("calc amount new " . $calculated_amount);
-
-
             }
 
             if (!$store) {
                 return   $this->sendNotOk('Invalid Store', 54);
             }
 
-            if($default_address) {
-                $delivery_km_min = Settings::where('attribute_name','delivery_km_min')->first();
-                $delivery_km_buffer = Settings::where('attribute_name','delivery_km_buffer')->first();
+            if ($default_address) {
+                $delivery_km_min = Settings::where('attribute_name', 'delivery_km_min')->first();
+                $delivery_km_buffer = Settings::where('attribute_name', 'delivery_km_buffer')->first();
                 $base_charge = $store->city->country->delivery_base_charge;
 
                 $distance = round(app(CartController::class)->distance($default_address->latitude, $default_address->longitude, $store->latitude, $store->longitude, "K"));
@@ -442,32 +439,32 @@ class OrderStoreController extends ApiBaseController
                 $calculated_amount = $calculated_amount + $delivery_charge;
             }
 
-            if($store->city->country->packing_charge_global >0 && in_array($request->transaction_type, ['global_takeaway', 'global_delivery'])) {
+            if ($store->city->country->packing_charge_global > 0 && in_array($request->transaction_type, ['global_takeaway', 'global_delivery'])) {
                 $packing_charge = $store->city->country->packing_charge_global;
                 $calculated_amount = $calculated_amount + $packing_charge;
             }
 
-            $uaePromotionModule = Settings::where('attribute_name','uae_promotion')->first();
+            $uaePromotionModule = Settings::where('attribute_name', 'uae_promotion')->first();
 
-            if($request->source == 'android' || $request->source == 'ios') {
+            if ($request->source == 'android' || $request->source == 'ios') {
                 $orderSource = "mobileApp";
             } else {
                 $orderSource = "web";
             }
 
-            if(in_array($request->transaction_type, ['global_takeaway', 'global_delivery']) && $uaePromotionModule->attribute_value == 'yes' && $orderSource == 'mobileApp') {
+            if (in_array($request->transaction_type, ['global_takeaway', 'global_delivery']) && $uaePromotionModule->attribute_value == 'yes' && $orderSource == 'mobileApp') {
                 $promotion = round($calculated_amount * .15, 2);
                 $discount_value = $discount_value + $promotion;
 
                 $calculated_amount = $calculated_amount - $promotion;
             }
 
-            if($store->city->country->tax_included == 'no') {
+            if ($store->city->country->tax_included == 'no') {
                 $tax = ($calculated_amount * $store->city->country->tax_percentage) / 100;
                 $tax = number_format($tax, 2);
                 $calculated_amount = $calculated_amount + $tax;
             } else {
-                $tax = ($calculated_amount * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage) ;
+                $tax = ($calculated_amount * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage);
                 $original_amount = round($calculated_amount + $discount_value - $tax, 2);
             }
 
@@ -507,19 +504,6 @@ class OrderStoreController extends ApiBaseController
             $current_timestamp = Carbon::now()->timestamp;
             $created_at = Carbon::now()->setTimezone($store->city->country->time_zone);
             $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
-
-//            $latest_expiry_date = Order::where('user_id', $user->id)
-//                ->where('expiry_date', '>=', Carbon::today()->toDateString())
-//                ->max('expiry_date');
-
-//            if ($latest_expiry_date) {
-//                $starting_date = Carbon::parse($latest_expiry_date)->addDay()->toDateString();
-//            } else {
-//            }
-
-            $starting_date = $request->starting_date
-                ? Carbon::parse($request->starting_date)->toDateString()
-                : $date_of_purchase;
 
             foreach ($cart as $order_item) {
                 $product_item = Cake::find($order_item->cake_id);
@@ -567,32 +551,38 @@ class OrderStoreController extends ApiBaseController
                 $order->source = $request->source;
                 $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
                 $order->created_at = $created_at;
-                $order->starting_date = $starting_date;
-                $order->expiry_date = Carbon::parse($starting_date)->addDays($order_item->cake->validity_days);
-                if(isset($cartItem->cartGroup))
-                {
-                    $order->service_provider_id = $cartItem->cartGroup->service_provider_id;
+                $order->starting_date = $request->starting_date ?? null;
+
+                if ($order->starting_date) {
+                    // If starting_date is provided, base expiry_date on it
+                    $order->expiry_date = Carbon::parse($order->starting_date)
+                        ->addDays($cartItem->cake->validity_days);
+                } else {
+                    // Otherwise, use current date as the base
+                    $order->expiry_date = Carbon::now()
+                        ->addDays($cartItem->cake->validity_days);
                 }
-                else
-                {
+                if (isset($cartItem->cartGroup)) {
+                    $order->service_provider_id = $cartItem->cartGroup->service_provider_id;
+                } else {
                     return $this->sendNotOk('Something went wrong', '30');
                 }
                 $user->orders()->save($order);
                 $createdOrderId = $order->id;
 
 
-//                $product_item = Cake::find($order_item->cake_id);
+                //                $product_item = Cake::find($order_item->cake_id);
 
                 if (!$product_item) {
                     continue;
                 }
-                log::info("product_item",[$product_item->title]);
+                log::info("product_item", [$product_item->title]);
 
                 if ($product_item->title === "Free trial (one session)") {
-                    log::info("auto assign function",[$product_item->title]);
+                    log::info("auto assign function", [$product_item->title]);
 
 
-                    $this->autoAssignTrainer($createdOrderId, $request,$addess_id);
+                    $this->autoAssignTrainer($createdOrderId, $request, $addess_id);
                 }
 
                 $orderItemQuantity = $order_item->qty;
@@ -623,13 +613,13 @@ class OrderStoreController extends ApiBaseController
                         $ordered_addon->title = $addon->addon_details->title;
                         $ordered_addon->code = $addon->addon_details->code ? $addon->addon_details->code : $addon->code;
 
-                        if($ordered_item->price == 0) {
+                        if ($ordered_item->price == 0) {
                             $addon_qty = $ordered_item->qty;
                         } else {
                             $addon_qty = $order_addon->quantity;
                         }
 
-                        $ordered_addon->qty =  $addon_qty ;
+                        $ordered_addon->qty =  $addon_qty;
                         $ordered_addon->price = $addon->price * $addon_qty;
                         $order_item_save->order_item_addon_relation()->save($ordered_addon);
                     }
@@ -640,7 +630,7 @@ class OrderStoreController extends ApiBaseController
 
                     foreach ($order_item_lists as $order_item_list) {
 
-                        $product_item= $order_item_list->productItem;
+                        $product_item = $order_item_list->productItem;
                         $product_item_list = $product_item->item_details;
                         $ordered_item_list = new OrderItemList();
 
@@ -658,7 +648,7 @@ class OrderStoreController extends ApiBaseController
                             foreach ($order_item_list_attributes as $order_item_list_attribute) {
                                 $product_item_list_attribute = $order_item_list_attribute->productItemAttributeValues;
 
-                                if($product_item_list_attribute){
+                                if ($product_item_list_attribute) {
                                     $ordered_item_list_attribute = new OrderItemListAttribute();
                                     $ordered_item_list_attribute->title = $product_item_list_attribute->attribute_value_details->title;
                                     $order_item_list_attribute_save = $order_item_list_save->order_item_list_attribute_relation()->save($ordered_item_list_attribute);
@@ -746,9 +736,8 @@ class OrderStoreController extends ApiBaseController
                         $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
                         $customer_care_email = "customercare@shagfapp.com";
 
-                        if($data['customer']['userprofile']['language'] == 'ar') {
-                            $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short."). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
-
+                        if ($data['customer']['userprofile']['language'] == 'ar') {
+                            $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
                         } else {
                             $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no . For any assistance please contact us at $customer_care_email";
                         }
@@ -798,19 +787,18 @@ class OrderStoreController extends ApiBaseController
                     }
                 } else if ($payment_option == "online-payment") {
                     if ($store->payment_gateway_id == 1) {
-                        return StripePayment::stripeIntent($order->id, $user,$addess_id);
+                        return StripePayment::stripeIntent($order->id, $user, $addess_id);
                     } else if ($store->payment_gateway_id == 4) {
                         return RazorpaySdk::razorpayIntent($order->id, $user);
-                    } else if($store->payment_gateway_id == 5){
+                    } else if ($store->payment_gateway_id == 5) {
 
-                        return NetworkPayment::networkPaymentIntent( $order->id,$user,$request->source);
-
-                    } else if($store->payment_gateway_id == 3) {
+                        return NetworkPayment::networkPaymentIntent($order->id, $user, $request->source);
+                    } else if ($store->payment_gateway_id == 3) {
                         return $this->sendStatus('pending', env("APP_URL", NULL) . 'ccavenue-india/process/' . $order->id, 'Order Added Successfully,Payment pending', '308');
-                    } else if($store->payment_gateway_id == 8) {
+                    } else if ($store->payment_gateway_id == 8) {
                         Log::info('OrderStoreController - payment url myfatoorah', [env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id]);
                         return $this->sendStatus('pending', env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id, 'Order Added Successfully,Payment pending', '308');
-                    } else if($store->payment_gateway_id == 6) {
+                    } else if ($store->payment_gateway_id == 6) {
                         return $this->sendStatus('pending', env("APP_URL", NULL) . 'ccavenue-uae/process/' . $order->id, 'Order Added Successfully,Payment pending', '308');
                     }
                 }
