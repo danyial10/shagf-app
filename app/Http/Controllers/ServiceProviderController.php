@@ -326,17 +326,12 @@ class ServiceProviderController extends ApiBaseController
                 $q->where('type', $type);
             });
         }
-
         else
         {
-
             $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
             ->where('users.type', 7);
            
         }
-
-        log::info("ssssss");
-
         if (isset($request->s_gender)) {
             $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
                 $q->where('gender', $request->s_gender);
