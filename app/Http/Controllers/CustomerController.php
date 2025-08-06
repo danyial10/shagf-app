@@ -474,11 +474,28 @@ class CustomerController extends ApiBaseController
             'filter' => 'required|string|in:all,selected,except_selected',
             'customer_ids' => 'array', // Optional, required only for "selected" and "except_selected"
             'customer_ids.*' => 'integer|exists:users,id',
-            'notification_types' => 'required|array|min:1', // At least one notification type required
-            'notification_types.*' => 'string|in:push,sms,email' // Valid notification types
-        ]);
+            'gender' => 'nullable|string|in:male,female,all',
+            'expiring_soon' => 'nullable|boolean',
+            'free_session' => 'nullable|boolean',
+            'age_range' => [
+             'nullable',
+             'array',
+             'size:2',
+             function ($attribute, $value, $fail) {
+                 if ($value[1] < $value[0]) {
+                     $fail('The maximum age must be greater than or equal to the minimum age.');
+                 }
+             },
+         ],
+         'age_range.*' => 'integer|min:0', // Each element must be a non-negative integer
+         'birthday_range' => 'nullable|boolean',
+         'active_user_not_take_free_session' => 'nullable|boolean',
+             'notification_types' => 'required|array|min:1', // At least one notification type required
+             'notification_types.*' => 'string|in:push,sms,email' // Valid notification types
+         ]);
 
         $loginuser = JWTAuth::parseToken()->authenticate();
+          log::info("userrr",[$loginuser]);
 
         $usertype = UserType::where('id',$loginuser->type)->first();
         
@@ -504,63 +521,159 @@ class CustomerController extends ApiBaseController
         $customerIds = $validated['customer_ids'] ?? [];
         $notificationTypes = $validated['notification_types'];
         $update_id = $request->input('id'); 
+        $gender = $validated['gender'] ?? null;
+        $expiringSoon = $validated['expiring_soon'] ?? null;
+        $freeSession = $validated['free_session'] ?? null;
+        $ageRange = $validated['age_range'] ?? null;
+        $birthdayRange = $validated['birthday_range'] ?? null;
+        $active_user_not_take_free_session = $validated['active_user_not_take_free_session'] ?? null; 
 
+        
+
+         // Base query for users
+    $userQuery = User::whereHas('userType', function ($query) use ($type) {
         if ($type === 'all') {
-            if ($filter === 'all') {
-                $users = User::whereHas('userType', function ($query) {
-                    $query->whereIn('type', [6, 7]);
-                })->limit(10)->get();
-            } elseif ($filter === 'selected') {
-                $users = User::whereHas('userType', function ($query) {
-                    $query->whereIn('type', [6, 7]);
-                })->whereIn('id', $customerIds)->get();
-            } elseif ($filter === 'except_selected') {
-                $users = User::whereHas('userType', function ($query) {
-                    $query->whereIn('type', [6, 7]);
-                })->whereNotIn('id', $customerIds)->get();
-            } else {
-                return response()->json(['message' => 'Invalid filter'], 400);
-            }
-
+            $query->whereIn('type', [6, 7]);
         } elseif ($type === 'customer') {
-            if ($filter === 'all') {
-                $users = User::whereHas('userType', function ($query) use ($type) {
-                    $query->whereIn('type', [6]);
-                })->get();
-            } elseif ($filter === 'selected') {
-                $users = User::whereHas('userType', function ($query) use ($type) {
-                    $query->where('name', $type);
-                })->whereIn('id', $customerIds)->get();
-            } elseif ($filter === 'except_selected') {
-                $users = User::whereHas('userType', function ($query) use ($type) {
-                    $query->where('name', $type);
-                })->whereNotIn('id', $customerIds)->get();
-            } else {
-                return response()->json(['message' => 'Invalid filter'], 400);
-            }
+            $query->where('type', 6);
+        } elseif ($type === 'service provider') {
+            $query->where('type', 7);
         }
-        elseif ($type === 'service provider') {
-            if ($filter === 'all') {
-                $users = User::whereHas('userType', function ($query) use ($type) {
-                    $query->whereIn('type', [7]);
-                })->get();
-            } elseif ($filter === 'selected') {
-                $users = User::whereHas('userType', function ($query) use ($type) {
-                    $query->where('name', $type);
-                })->whereIn('id', $customerIds)->get();
-            } elseif ($filter === 'except_selected') {
-                $users = User::whereHas('userType', function ($query) use ($type) {
-                    $query->where('name', $type);
-                })->whereNotIn('id', $customerIds)->get();
-            } else {
-                return response()->json(['message' => 'Invalid filter'], 400);
-            }
+    });
+
+    // Apply gender filter only if provided
+    if ($gender !== null) {
+        if ($type === 'customer') {
+            $userQuery->whereHas('userprofile', function ($query) use ($gender) {
+                $query->where('gender', $gender);
+            });
+        } elseif ($type === 'service provider') {
+            $userQuery->whereHas('serviceProviderProfile', function ($query) use ($gender) {
+                $query->where('gender', $gender);
+            });
+        } elseif ($type === 'all') {
+            $userQuery->where(function ($query) use ($gender) {
+                $query->whereHas('userprofile', function ($subQuery) use ($gender) {
+                    $subQuery->where('gender', $gender);
+                })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($gender) {
+                    $subQuery->where('gender', $gender);
+                });
+            });
         }
-        else {
-            return response()->json(['message' => 'Invalid type'], 400);
+    }
+
+       // Apply paid_active_orders filter only if true
+    if ($active_user_not_take_free_session === true) {
+        $userQuery->whereHas('orders', function ($query) {
+            $query->where('order_status_id', 1)
+                  ->where('payment_option', '!=', 'Free');
+        });
+    }
+
+      // Apply expiring_soon filter only if true
+    if ($expiringSoon === true) {
+        $userQuery->whereHas('orders', function ($query) {
+            $query->where('order_status_id', 1)
+                  ->where('expiry_date', '<=', now()->addDays(7))
+                  ->where('expiry_date', '>=', now());
+        });
+    }
+
+    
+    // Apply free_session filter only if true
+        if ($freeSession === true) {
+            $userQuery->whereHas('orders', function ($query) {
+                $query->where('payment_option', 'Free');
+            })->whereDoesntHave('orders', function ($query) {
+                $query->whereIn('payment_option', ['online_payment','Tamara','Bank Transfer','Tabby','By Cash','Manual MyFatoora','Commission Promoter','Generate Payment Link']);
+            });
         }
+
+    // Apply age_range filter only if provided
+    if ($ageRange !== null) {
+        $minAge = $ageRange[0];
+        $maxAge = $ageRange[1];
+        $minDate = now()->subYears($minAge)->toDateString();
+        $maxDate = now()->subYears($maxAge + 1)->toDateString();
+
+        if ($type === 'customer') {
+            $userQuery->whereHas('userprofile', function ($query) use ($minDate, $maxDate) {
+                $query->where('dob', '>=', $maxDate)
+                      ->where('dob', '<=', $minDate);
+            });
+        } elseif ($type === 'service provider') {
+            $userQuery->whereHas('serviceProviderProfile', function ($query) use ($minDate, $maxDate) {
+                $query->where('dob', '>=', $maxDate)
+                      ->where('dob', '<=', $minDate);
+            });
+        } elseif ($type === 'all') {
+            $userQuery->where(function ($query) use ($minDate, $maxDate) {
+                $query->whereHas('userprofile', function ($subQuery) use ($minDate, $maxDate) {
+                    $subQuery->where('dob', '>=', $maxDate)
+                             ->where('dob', '<=', $minDate);
+                })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($minDate, $maxDate) {
+                    $subQuery->where('dob', '>=', $maxDate)
+                             ->where('dob', '<=', $minDate);
+                });
+            });
+        }
+    }
+
+     // Apply birthday_range filter only if true
+    if ($birthdayRange === true) {
+        $startDate = \Carbon\Carbon::today();
+        $endDate = \Carbon\Carbon::today()->addDays(31);
+
+        if ($type === 'customer') {
+            $userQuery->whereHas('userprofile', function ($query) use ($startDate, $endDate) {
+                $query->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                    $startDate->month * 100 + $startDate->day,
+                    $endDate->month * 100 + $endDate->day
+                ]);
+            });
+        } elseif ($type === 'service provider') {
+            $userQuery->whereHas('serviceProviderProfile', function ($query) use ($startDate, $endDate) {
+                $query->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                    $startDate->month * 100 + $startDate->day,
+                    $endDate->month * 100 + $endDate->day
+                ]);
+            });
+        } elseif ($type === 'all') {
+            $userQuery->where(function ($query) use ($startDate, $endDate) {
+                $query->whereHas('userprofile', function ($subQuery) use ($startDate, $endDate) {
+                    $subQuery->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                        $startDate->month * 100 + $startDate->day,
+                        $endDate->month * 100 + $endDate->day
+                    ]);
+                })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($startDate, $endDate) {
+                    $subQuery->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                        $startDate->month * 100 + $startDate->day,
+                        $endDate->month * 100 + $endDate->day
+                    ]);
+                });
+            });
+        }
+    }
+
+    // Apply filter for selected/except_selected
+    if ($filter === 'all') {
+        $users = $userQuery->get();
+        // $users = $userQuery->limit(10)->get();
+    } elseif ($filter === 'selected') {
+        $users = $userQuery->whereIn('id', $customerIds)->get();
+    } elseif ($filter === 'except_selected') {
+        $users = $userQuery->whereNotIn('id', $customerIds)->get();
+    } else {
+        return response()->json(['message' => 'Invalid filter'], 400);
+    }
+
+    if ($users->isEmpty()) {
+        return response()->json(['message' => 'No users found matching the criteria'], 404);
+    }
 
         // Logic for sending push notification
+        // log::info("usermmm",[$users]);
+        // log::info("usermmm count",[$users->count()]);
         foreach ($users as $user) {
             $customerVariables = [
                 '{name}' => $user->type == "6"
