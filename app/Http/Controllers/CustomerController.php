@@ -1387,8 +1387,8 @@ class CustomerController extends ApiBaseController
         $event = new ClickEvent();
         $event->event_type = $request->event_type;
         $event->user_id = $user->id;
-        $event->ip_address = $request->ip_address;
-        $event->user_agent = $request->user_agent;
+        $event->banner_id = $request->banner_id;
+        $event->banner_name = $request->banner_name;
         $event->save();
 
         return $this->sendOK($event, 'Event Save successfully.', 200); 

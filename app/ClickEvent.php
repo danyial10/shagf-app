@@ -8,8 +8,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ClickEvent extends Model
 {
-    use SoftDeletes;
-    protected $dates = ['deleted_at'];
-
+  
 
 }
