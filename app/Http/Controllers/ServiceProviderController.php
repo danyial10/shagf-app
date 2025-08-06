@@ -1900,7 +1900,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         $existingUser = User::where('mobileno', $request->mobileno)->where('type', 7)->first();
 
         if ($existingUser) {
-            if ($existingUser->status === 'active') {
+            if ($existingUser->status === 'active' || $existingUser->status === 'verified') {
                 $trainerAlreayExistMessage = $this->getTranslations($page_id = 'page2', $label = 'trainerAlreayExist', $lang);
                 return  $this->sendNotOk($trainerAlreayExistMessage, '302');
             }
