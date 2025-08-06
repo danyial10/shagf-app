@@ -1901,11 +1901,11 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
 
         if ($existingUser) {
             if ($existingUser->status === 'active') {
-                $trainerAlreayExistMessage = $this->getTranslations($page_id = 'page3', $label = 'trainerAlreayExist', $lang);
+                $trainerAlreayExistMessage = $this->getTranslations($page_id = 'page2', $label = 'trainerAlreayExist', $lang);
                 return  $this->sendNotOk($trainerAlreayExistMessage, '302');
             }
             else if ($existingUser->status === 'deleted') {
-                $trainerDeleteMessage = $this->getTranslations($page_id = 'page3', $label = 'trainerDelete', $lang);
+                $trainerDeleteMessage = $this->getTranslations($page_id = 'page2', $label = 'trainerDelete', $lang);
                 return  $this->sendNotOk($trainerDeleteMessage, '302');
             } 
              else if ($existingUser->status === 'unverified') {
@@ -1913,12 +1913,12 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
                 return  $this->sendNotOk($error8, '302');
             }
              else if ($existingUser->status === 'inactive') {
-                 $trainerAlreayExistInactive = $this->getTranslations($page_id = 'page3', $label = 'trainerAlreayExistInactive', $lang);
+                 $trainerAlreayExistInactive = $this->getTranslations($page_id = 'page2', $label = 'trainerAlreayExistInactive', $lang);
                  return  $this->sendNotOk($trainerAlreayExistInactive, '302');
              }
              else
             {
-                $trainerAlreayExistMessage = $this->getTranslations($page_id = 'page3', $label = 'trainerAlreayExist', $lang);
+                $trainerAlreayExistMessage = $this->getTranslations($page_id = 'page2', $label = 'trainerAlreayExist', $lang);
                 return  $this->sendNotOk($trainerAlreayExistMessage, '302');
             }
         }
