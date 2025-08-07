@@ -1389,9 +1389,15 @@ class CustomerController extends ApiBaseController
         $event->user_id = $user->id;
         $event->banner_id = $request->banner_id;
         $event->banner_name = $request->banner_name;
+        $event->screen_type = $request->screen_type;
         $event->save();
 
-        return $this->sendOK($event, 'Event Save successfully.', 200); 
+        $clickCount = ClickEvent::where('banner_id', $request->banner_id)->count();
+
+        return $this->sendOK([
+            'event' => $event,
+            'click_count' => $clickCount
+        ], 'Event saved successfully.', 200); 
     }
 
 }
