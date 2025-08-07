@@ -55,7 +55,7 @@ class SendNotificationBeforePackageExpiration implements ShouldQueue
             $this->sendNotification($order);
         }
     }
-    protected function sendNotification($order)
+    protected function sendNotification1($order)
     {
         $user = $order->user;
         log::info("userrr", [$user->mobileno]);
@@ -85,4 +85,86 @@ class SendNotificationBeforePackageExpiration implements ShouldQueue
         $order->expiry_notification_sent_at = now();
         $order->save();
     }
+
+    protected function sendNotification($order)
+    {
+        $user = $order->user;
+
+        if (!$user) {
+            return;
+        }
+
+        $tokens = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+
+        // Data for replacement
+        $replacements = [
+            'customer_name'        => $user->userprofile->name ?? '',
+            'package_name'         => $order->orderitem->product->title ?? '',
+            'package_expiry_date'  => Carbon::parse($order->expiry_date)->format('d M Y'),
+            'customer_care_phone'  => config('app.customer_care_phone', '+123456789'), // fallback
+            'package_start_date'   => Carbon::parse($order->created_at)->format('d M Y'),
+        ];
+
+        // Get message from translations table
+        $message_en = getTranslation('package_expiry_message', 'en', $replacements);
+        $message_ar = getTranslation('package_expiry_message', 'ar', $replacements);
+
+        // Fallback replace for curly braces (optional: if your getTranslation doesn't replace)
+        $message_en = str_replace(
+            [
+                '{customer_name}',
+                '{package_name}',
+                '{package_expiry_date}',
+                '{customer_care_phone}',
+                '{package_start_date}',
+            ],
+            [
+                $replacements['customer_name'],
+                $replacements['package_name'],
+                $replacements['package_expiry_date'],
+                $replacements['customer_care_phone'],
+                $replacements['package_start_date'],
+            ],
+            $message_en
+        );
+
+        $message_ar = str_replace(
+            [
+                '{customer_name}',
+                '{package_name}',
+                '{package_expiry_date}',
+                '{customer_care_phone}',
+                '{package_start_date}',
+            ],
+            [
+                $replacements['customer_name'],
+                $replacements['package_name'],
+                $replacements['package_expiry_date'],
+                $replacements['customer_care_phone'],
+                $replacements['package_start_date'],
+            ],
+            $message_ar
+        );
+
+        $sendData = [
+            'customer_tokens' => $tokens,
+            'message_en'      => $message_en,
+            'message_ar'      => $message_ar,
+            'message'         => $message_en, // fallback
+            'subject'         => 'Your Package is Expiring Soon',
+            'subject_ar'      => '', // Add Arabic subject if needed
+            'customer'        => $user,
+            'sms'             => false,
+            'email'           => false,
+            'push'            => 'active',
+        ];
+
+        \Log::info("Notification Tokens", [$tokens]);
+
+        (new CommonController())->SendNotification($sendData);
+
+        $order->expiry_notification_sent_at = now();
+        $order->save();
+    }
+
 }
