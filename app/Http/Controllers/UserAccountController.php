@@ -1139,7 +1139,7 @@ class UserAccountController extends ApiBaseController
 
     public function usersLists(Request $request)
     {
-        $query = User::with('userprofile', 'countrycode', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders','orders.orderitems', 'sessions', 'countPurchasedProduct')
+        $query = User::with('userprofile', 'countrycode', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
               ->where('type', '6');
 
         
@@ -1155,7 +1155,7 @@ class UserAccountController extends ApiBaseController
             });
         }
 
-        if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
+        if ($request->has('s_expiring_soon') && $request->s_expiring_soon === 'true') {
             $query->whereHas('orders', function ($q) {
                 $q->where('order_status_id', 1)
                     ->whereDate('expiry_date', '>=', now()->toDateString())
@@ -1164,18 +1164,31 @@ class UserAccountController extends ApiBaseController
         }
 
         if ($request->has('s_fs_type') && $request->s_fs_type === 'true') {
-            $query->whereHas('orders', function ($q) {
-                $q->whereHas('orderitems', function ($subQ) {
-                    $subQ->where('product_id', 384);
-                });
-            });
 
-            $query->whereDoesntHave('orders', function ($q) {
-                $q->whereHas('orderitems', function ($subQ) {
-                    $subQ->where('product_id', '!=', 384);
-                });
-            });
-        }
+    $query->whereHas('orders', function ($query) {
+        $query->where('payment_option', 'Free');
+    });
+
+    $query->whereDoesntHave('orders', function ($query) {
+        $query->whereIn('payment_option', [
+            'online_payment', 'Tamara', 'Bank Transfer', 'Tabby', 'By Cash',
+            'Manual MyFatoora', 'Commission Promoter', 'Generate Payment Link'
+        ]);
+    });
+
+    $query->whereHas('orders', function ($q) {
+        $q->whereHas('orderitems', function ($subQ) {
+            $subQ->where('product_id', 384);
+        });
+    });
+
+    $query->whereDoesntHave('orders', function ($q) {
+        $q->whereHas('orderitems', function ($subQ) {
+            $subQ->where('product_id', '!=', 384);
+        });
+    });
+}
+
 
         if ($request->has('s_birth_user') && $request->s_birth_user === 'true') {
             $startDate = \Carbon\Carbon::today();

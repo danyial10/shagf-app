@@ -37,6 +37,7 @@ use App\Trainerzone;
 use App\Assignzone;
 use App\Assigncity;
 use App\DemoSession;
+use App\ClickEvent;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -2886,5 +2887,16 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
     }
 
+    public function showanalytics()
+    {
+        // $data = ClickEvent::select('id','event_type','banner_id', 'banner_name','user_id','screen_type', DB::raw('COUNT(*) as total_clicks'))
+        //             ->groupBy('banner_id', 'banner_name')
+        //             ->get();
+
+
+        $data = ClickEvent::whereDate('created_at', today())->get();
+
+        return $this->sendOk($data, 'Analytics Data Fetched Successfully', 200);
+    }
    
 }
