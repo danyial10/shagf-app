@@ -2079,7 +2079,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         }
 
         // Check if the email or mobile number already exists
-        $existingUser = User::where('mobileno', $request->mobileno)->first();
+        $existingUser = User::where('mobileno', $request->mobileno)->where('type',6)->first();
 
         if ($existingUser) {
             if ($existingUser->status === 'active') {
