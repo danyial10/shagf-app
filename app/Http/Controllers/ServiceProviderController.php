@@ -2883,9 +2883,14 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
 
     public function showanalytics()
     {
-        $data = ClickEvent::get();
+        // $data = ClickEvent::select('id','event_type','banner_id', 'banner_name','user_id','screen_type', DB::raw('COUNT(*) as total_clicks'))
+        //             ->groupBy('banner_id', 'banner_name')
+        //             ->get();
 
-        return $this->sendOk($data,'Analytics Data Fetched Successfully','200');
+
+        $data = ClickEvent::whereDate('created_at', today())->get();
+
+        return $this->sendOk($data, 'Analytics Data Fetched Successfully', 200);
     }
    
 }
