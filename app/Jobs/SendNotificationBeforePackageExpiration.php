@@ -101,29 +101,22 @@ class SendNotificationBeforePackageExpiration implements ShouldQueue
             'customer_name'        => $user->userprofile->name ?? '',
             'package_name'         => $order->orderitem->product->title ?? '',
             'package_expiry_date'  => Carbon::parse($order->expiry_date)->format('d M Y'),
-            'customer_care_phone'  => config('app.customer_care_phone', '+123456789'), // fallback
-            'package_start_date'   => Carbon::parse($order->created_at)->format('d M Y'),
         ];
 
         // Get message from translations table
-        $message_en = getTranslation('package_expiry_message', 'en', $replacements);
-        $message_ar = getTranslation('package_expiry_message', 'ar', $replacements);
+        $message_en = getTranslation('session_expiry_message', 'en', $replacements);
+        $message_ar = getTranslation('session_expiry_message', 'ar', $replacements);
 
-        // Fallback replace for curly braces (optional: if your getTranslation doesn't replace)
         $message_en = str_replace(
             [
                 '{customer_name}',
                 '{package_name}',
                 '{package_expiry_date}',
-                '{customer_care_phone}',
-                '{package_start_date}',
             ],
             [
                 $replacements['customer_name'],
                 $replacements['package_name'],
                 $replacements['package_expiry_date'],
-                $replacements['customer_care_phone'],
-                $replacements['package_start_date'],
             ],
             $message_en
         );
@@ -133,15 +126,11 @@ class SendNotificationBeforePackageExpiration implements ShouldQueue
                 '{customer_name}',
                 '{package_name}',
                 '{package_expiry_date}',
-                '{customer_care_phone}',
-                '{package_start_date}',
             ],
             [
                 $replacements['customer_name'],
                 $replacements['package_name'],
                 $replacements['package_expiry_date'],
-                $replacements['customer_care_phone'],
-                $replacements['package_start_date'],
             ],
             $message_ar
         );
