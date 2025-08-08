@@ -141,7 +141,7 @@ class SendNotificationBeforePackageExpiration implements ShouldQueue
             'message_ar'      => $message_ar,
             'message'         => $message_en, // fallback
             'subject'         => 'Your Package is Expiring Soon',
-            'subject_ar'      => '', // Add Arabic subject if needed
+            'subject_ar'      => 'Your Package is Expiring Soon', 
             'customer'        => $user,
             'sms'             => false,
             'email'           => false,
