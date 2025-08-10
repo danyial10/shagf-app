@@ -5264,6 +5264,54 @@ class OrderController extends ApiBaseController
 
     return $this->sendOk($init, 'Refund initiated successfully', '304');
 }
+    public function changePackageStartingDate(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|integer|exists:users,id',
+            'order_id' => 'required|integer|exists:orders,id',
+            'starting_date' => 'required|date',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 302);
+        }
+
+        $order = Order::where('id', $request->order_id)
+            ->where('user_id', $request->user_id)
+            ->with(['orderitems.cake'])
+            ->first();
+
+        if (!$order) {
+            return $this->sendNotOk("Order not found for the given user", '302');
+        }
+
+        $validityDays = 0;
+        foreach ($order->orderitems as $item) {
+            if ($item->cake && $item->cake->validity_days) {
+                $validityDays += $item->cake->validity_days;
+            }
+        }
+
+        if ($validityDays <= 0) {
+            return $this->sendNotOk("Validity days not found for the order items", '302');
+        }
+
+        $startingDate = Carbon::parse($request->starting_date);
+        $expiryDate = $startingDate->copy()->addDays($validityDays);
+
+        $order->starting_date = $startingDate->format('Y-m-d');
+        $order->expiry_date = $expiryDate->format('Y-m-d');
+        $order->save();
+
+        $data = $order;
+        return $this->sendOK($data, "Package starting date and expiry date updated successfully", 200);
+    }
+
+
 
 
 

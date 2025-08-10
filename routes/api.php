@@ -538,6 +538,7 @@ Route::prefix('admin')->group( function () {
     Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
     Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
     Route::post('freelance-update-status/{id}', 'UserAccountController@freelanceUpdateStatus');
+    Route::post('change-pkg-starting-date','OrderController@changePackageStartingDate');
 
     //cake
     Route::post('cakeStore', 'CakeController@cakeStore');
