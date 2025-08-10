@@ -5266,11 +5266,19 @@ class OrderController extends ApiBaseController
 }
     public function changePackageStartingDate(Request $request)
     {
-        $request->validate([
+        $validator = Validator::make($request->all(), [
             'user_id' => 'required|integer|exists:users,id',
             'order_id' => 'required|integer|exists:orders,id',
             'starting_date' => 'required|date',
         ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 302);
+        }
 
         $order = Order::where('id', $request->order_id)
             ->where('user_id', $request->user_id)
