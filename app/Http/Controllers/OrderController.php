@@ -5264,6 +5264,29 @@ class OrderController extends ApiBaseController
 
     return $this->sendOk($init, 'Refund initiated successfully', '304');
 }
+    public function changePackageStartingDate(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+            'order_id' => 'required|integer|exists:orders,id',
+            'starting_date' => 'required|date',
+        ]);
+
+        $order = Order::where('id', $request->order_id)
+            ->where('user_id', $request->user_id)
+            ->first();
+
+        if (!$order) {
+            return $this->sendNotOk("Order not found for the given user", '302');
+        }
+
+        // Update starting_date
+        $order->starting_date = $request->starting_date;
+        $order->save();
+        $data=$order;
+        return $this->sendOK($data, "Package starting date updated successfully", 200);
+    }
+
 
 
 
