@@ -198,6 +198,8 @@ Route::prefix('customer')->group(function() {
 
         Route::get('newnotification','CustomerController@newnotification');
 
+        Route::post('saveanalytics','CustomerController@saveanalytics');
+
         
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
@@ -250,7 +252,7 @@ Route::prefix('service-provider')->group(function() {
         Route::post('/create-meeting', 'MeetingController@create'); // meeting link by moeed
         Route::post('book-demo-session', 'MeetingController@bookDemoSession');
         Route::get('demo-session-details', 'MeetingController@sessionDetail');
-        
+        Route::post('change-new-freelance-status', 'ServiceProviderController@changeNewFreelanceStatus');
     });
 
 });
@@ -487,6 +489,9 @@ Route::prefix('admin')->group( function () {
     Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
     Route::get('order-refund/{order_id}', 'OrderController@adminOrderRefund');
     Route::post('update-demo-session', 'MeetingController@updateDemoSession');
+    Route::post('freeze-package','CustomerController@adminFreezePackage');
+
+    Route::get('showanalytics','ServiceProviderController@showanalytics');
 
 
     // help
@@ -540,6 +545,7 @@ Route::prefix('admin')->group( function () {
     Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
     Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
     Route::post('freelance-update-status/{id}', 'UserAccountController@freelanceUpdateStatus');
+    Route::post('change-pkg-starting-date','OrderController@changePackageStartingDate');
 
     //cake
     Route::post('cakeStore', 'CakeController@cakeStore');
@@ -634,6 +640,7 @@ Route::prefix('admin')->group( function () {
     Route::post('add-service-provider', 'ServiceProviderController@adminAddServiceProvider');
     Route::get('gettrainer', 'ServiceProviderController@gettrainer');
     Route::get('service-provider/{id}', 'ServiceProviderController@adminViewServiceProvider');
+    Route::get('service-provider-trianerkpi/{id}', 'ServiceProviderController@admintrainerkpireport');
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
     Route::post('update-service-providerfreelancer/{id}', 'ServiceProviderController@adminUpdateServiceProviderfreelancer');

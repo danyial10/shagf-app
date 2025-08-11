@@ -1148,6 +1148,93 @@ class UserAccountController extends ApiBaseController
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
             });
         }
+
+        if (isset($request->s_gender)) {
+            $query->whereHas('userprofile', function ($q) use ($request) {
+                $q->where('gender', $request->s_gender);
+            });
+        }
+
+        if ($request->has('s_expiring_soon') && $request->s_expiring_soon === 'true') {
+            $query->whereHas('orders', function ($q) {
+                $q->where('order_status_id', 1)
+                    ->whereDate('expiry_date', '>=', now()->toDateString())
+                    ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString());
+            });
+        }
+
+        if ($request->has('s_fs_type') && $request->s_fs_type === 'true') {
+
+    $query->whereHas('orders', function ($query) {
+        $query->where('payment_option', 'Free');
+    });
+
+    $query->whereDoesntHave('orders', function ($query) {
+        $query->whereIn('payment_option', [
+            'online_payment', 'Tamara', 'Bank Transfer', 'Tabby', 'By Cash',
+            'Manual MyFatoora', 'Commission Promoter', 'Generate Payment Link'
+        ]);
+    });
+
+    $query->whereHas('orders', function ($q) {
+        $q->whereHas('orderitems', function ($subQ) {
+            $subQ->where('product_id', 384);
+        });
+    });
+
+    $query->whereDoesntHave('orders', function ($q) {
+        $q->whereHas('orderitems', function ($subQ) {
+            $subQ->where('product_id', '!=', 384);
+        });
+    });
+}
+
+
+        if ($request->has('s_birth_user') && $request->s_birth_user === 'true') {
+            $startDate = \Carbon\Carbon::today();
+            $endDate = \Carbon\Carbon::today()->addDays(31);
+
+            $query->whereHas('userprofile', function ($q) use ($startDate, $endDate) {
+                $q->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                    $startDate->month * 100 + $startDate->day,
+                    $endDate->month * 100 + $endDate->day
+                ]);
+            });
+        }
+
+        if ($request->has('s_minAge') && $request->has('s_maxAge')) {
+            $minAge = (int)$request->s_minAge;
+            $maxAge = (int)$request->s_maxAge;
+
+            if ($maxAge >= $minAge) {
+                $minDate = now()->subYears($minAge)->toDateString();
+                $maxDate = now()->subYears($maxAge + 1)->toDateString();
+
+                $query->whereHas('userprofile', function ($q) use ($minDate, $maxDate) {
+                    $q->where('dob', '>=', $maxDate)
+                        ->where('dob', '<=', $minDate);
+                });
+            }
+        }
+
+        if ($request->has('s_minAge') || $request->has('s_maxAge')) {
+            $minAge = $request->has('s_minAge') ? (int)$request->s_minAge : null;
+            $maxAge = $request->has('s_maxAge') ? (int)$request->s_maxAge : null;
+
+            $query->whereHas('userprofile', function ($q) use ($minAge, $maxAge) {
+                if (!is_null($minAge)) {
+                    $minDob = now()->subYears($minAge)->toDateString(); // younger limit
+                    $q->where('dob', '<=', $minDob); // age >= minAge
+                }
+                if (!is_null($maxAge)) {
+                    $maxDob = now()->subYears($maxAge + 1)->toDateString(); // older limit
+                    $q->where('dob', '>=', $maxDob); // age <= maxAge
+                }
+            });
+        }
+
+
+
         if (isset($request->s_sort_by_name) && in_array($request->s_sort_by_name, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = $request->s_sort_by_name === 'sort_asc' ? 'ASC' : 'DESC';
 
@@ -1992,7 +2079,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         }
 
         // Check if the email or mobile number already exists
-        $existingUser = User::where('mobileno', $request->mobileno)->first();
+        $existingUser = User::where('mobileno', $request->mobileno)->where('type',6)->first();
 
         if ($existingUser) {
             if ($existingUser->status === 'active') {
@@ -3183,7 +3270,7 @@ public function userArea($user_id){
         //     $unverified_user->delete();
         // }
 
-        $existingUser = User::where('mobileno', $request->mobileno)->first();
+        $existingUser = User::where('mobileno', $request->mobileno)->where('type',6)->first();
 
         if ($existingUser) {
             if ($existingUser->status === 'active') {

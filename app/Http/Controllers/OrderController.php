@@ -2578,7 +2578,16 @@ class OrderController extends ApiBaseController
 
                     $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
                     $remainingSessions = $totalSessions - $scheduleSession;
-                    $orderCount = Order::where('user_id', $value->user_id)->where('id', '<=', $value->id)->count();
+//                    $orderCount = Order::where('user_id', $value->user_id)->where('id', '<=', $value->id)->count();
+//                    $subscriptionType = $orderCount > 1 ? 'Renewal' : 'New';
+
+                    $orderItems = $value->orderitem()->with('product')->first();
+                    $productId = $orderItems->product_id ?? null;
+                    $orderCount = $productId ? Order::where('user_id', $value->user_id)
+                        ->where('id', '<=', $value->id)
+                        ->whereHas('orderitem', function ($query) use ($productId) {
+                            $query->where('product_id', $productId);
+                        })->count() : 0;
                     $subscriptionType = $orderCount > 1 ? 'Renewal' : 'New';
 
                     $previousOrder = Order::where('user_id', $value->user_id)->where('id', '<', $value->id)->orderBy('id', 'desc')->first();
@@ -2602,14 +2611,14 @@ class OrderController extends ApiBaseController
                     $tax = $value->tax ?? 0.0; // Tax
                     $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
                     $subtotal = abs($invoiceAmount - $tax); // Subtotal
-                    // $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date)) ? 'Active' : 'Inactive';
-                    // Determine subscription status
-                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-                        ->exists();
+//                     $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date)) ? 'Active' : 'Inactive';
+//                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
+//                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+//                        ->exists();
 
-
-                    $subscriptionStatus = $hasScheduledSession ? 'Active' : 'Inactive';
+                    $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date) && ServiceProviderSlot::where('order_id', $value->id)
+                            ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                            ->exists()) ? 'Active' : 'Inactive';
 
                     $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
                     $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
@@ -5255,6 +5264,54 @@ class OrderController extends ApiBaseController
 
     return $this->sendOk($init, 'Refund initiated successfully', '304');
 }
+    public function changePackageStartingDate(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|integer|exists:users,id',
+            'order_id' => 'required|integer|exists:orders,id',
+            'starting_date' => 'required|date',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 302);
+        }
+
+        $order = Order::where('id', $request->order_id)
+            ->where('user_id', $request->user_id)
+            ->with(['orderitems.cake'])
+            ->first();
+
+        if (!$order) {
+            return $this->sendNotOk("Order not found for the given user", '302');
+        }
+
+        $validityDays = 0;
+        foreach ($order->orderitems as $item) {
+            if ($item->cake && $item->cake->validity_days) {
+                $validityDays += $item->cake->validity_days;
+            }
+        }
+
+        if ($validityDays <= 0) {
+            return $this->sendNotOk("Validity days not found for the order items", '302');
+        }
+
+        $startingDate = Carbon::parse($request->starting_date);
+        $expiryDate = $startingDate->copy()->addDays($validityDays);
+
+        $order->starting_date = $startingDate->format('Y-m-d');
+        $order->expiry_date = $expiryDate->format('Y-m-d');
+        $order->save();
+
+        $data = $order;
+        return $this->sendOK($data, "Package starting date and expiry date updated successfully", 200);
+    }
+
+
 
 
 
