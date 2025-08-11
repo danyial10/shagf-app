@@ -483,6 +483,7 @@ Route::prefix('admin')->group( function () {
     Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
     Route::get('order-refund/{order_id}', 'OrderController@adminOrderRefund');
     Route::post('update-demo-session', 'MeetingController@updateDemoSession');
+    Route::post('freeze-package','CustomerController@adminFreezePackage');
 
     Route::get('showanalytics','ServiceProviderController@showanalytics');
 
@@ -538,6 +539,7 @@ Route::prefix('admin')->group( function () {
     Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
     Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
     Route::post('freelance-update-status/{id}', 'UserAccountController@freelanceUpdateStatus');
+    Route::post('change-pkg-starting-date','OrderController@changePackageStartingDate');
 
     //cake
     Route::post('cakeStore', 'CakeController@cakeStore');
