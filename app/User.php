@@ -24,6 +24,7 @@ class User extends Authenticatable
         'mobileno',
         'password',
         'country_code_id',
+        'role'
     ];
 
     /**

@@ -12,7 +12,7 @@ class TrainerTeam extends Model
         'leader_id',
     ];
     // TrainerTeam.php
-    public function user() // follower user
+    public function users() // follower user
     {
         return $this->belongsTo(User::class, 'follower_id');
     }
