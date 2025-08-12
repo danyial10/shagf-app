@@ -6,7 +6,7 @@ namespace App\Http\Controllers;
 use App\Helpers\QuickBlox;
 use App\Models\UserReference;
 use App\SettingsModule;
-use DB;
+// use DB;
 use Auth;
 use Illuminate\Http\Request;
 use App\Http\Requests;
@@ -21,7 +21,8 @@ use App\User_profile;
 use App\UserType;
 use App\Userpermission;
 use App\Country_code;
-use Validator;
+// use Validator;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
 use App\SettingsSmsProvider;
 use App\Otp_log;
@@ -42,11 +43,321 @@ use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
-
+use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
+use App\TrainerTeam;
 
 class ServiceProviderController extends ApiBaseController
 {
+    public function assignTeamlead(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'follower_id' => 'required|exists:users,id',
+            'leader_id'  => 'required|exists:users,id',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Fetch both users with type = 7 in a single query
+        $users = User::whereIn('id', [$request->follower_id, $request->leader_id])
+            ->where('type', 7)
+            ->get()
+            ->keyBy('id');
+
+        $follower = $users[$request->follower_id] ?? null;
+        $leader  = $users[$request->leader_id] ?? null;
+
+        // Validate trainer
+        if (!$follower) {
+            return $this->sendError('Validation Failed', ['follower_id' => ['Trainer not found or invalid type.']]);
+        }
+
+        if ($follower->role === 'leader') {
+            return $this->sendError('Validation Failed', ['follower_id' => ['This user has a leader role and cannot be assigned as follower.']]);
+        }
+
+        // Validate leader
+        if (!$leader) {
+            return $this->sendError('Validation Failed', ['leader_id' => ['Leader not found or invalid type.']]);
+        }
+
+        if ($leader->role !== 'leader') {
+            return $this->sendError('Validation Failed', ['leader_id' => ['This user is not a leader and cannot be assigned as leader.']]);
+        }
+
+        $existingTrainer = TrainerTeam::where('follower_id', $follower->id)->first();
+        if ($existingTrainer) {
+            return $this->sendError('Validation Failed', ['follower_id' => ['This follower is already assigned to a leader.']]);
+        }
+
+        // Assign 'follower' role if follower has no role
+        if (is_null($follower->role)) {
+            $follower->role = 'follower';
+            $follower->save();
+        }
+        // Create the assignment
+        TrainerTeam::create([
+            'follower_id' => $follower->id,
+            'leader_id'  => $leader->id,
+        ]);
+
+        return $this->sendOk(null, "Leader Assigned Successfully", 200);
+    }
+
+
+
+    public function assignTrainerLeaderRole(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'trainer_ids'   => 'required|array',
+            'trainer_ids.*' => 'exists:users,id',
+            'role'          => 'required|exists:user_types,id',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Validation Failed',
+                'errors'  => $validator->messages()
+            ], 422);
+        }
+        User::whereIn('id', $request->trainer_ids)
+            ->where('type', 7) // Only trainers
+            ->update([
+                'type' => $request->role,
+                'role' => 'role' // literal string "role"
+            ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Trainer(s) assigned role successfully'
+        ], 200);
+    }
+    
+    public function getTeamLeaders()
+    {
+        // Fetch all leaders who have at least one follower
+        // $teamLeaderRoleId = DB::table('user_types')
+        //     ->where('name', 'Team Leader')
+        //     ->value('id');
+
+        // if (!$teamLeaderRoleId) {
+        //     return $this->sendOk([], 'No Team Leader role found.', 200);
+        // }
+        $leaders = User::where('type', '24')
+            ->with(['serviceProviderProfile'])
+            ->get();
+
+        return $this->sendOk($leaders, 'Team leaders  fetched successfully.', 200);
+    }
+    public function getTrainers()
+    {
+        // $trainers = ServiceProviderProfile::with('users.userType')
+        //     ->whereHas('users.userType', function ($q) {
+        //         $q->where('name', '!=', 'Team Leader');
+        //     })
+        //     ->whereNotIn('user_id', function ($q) {
+        //         $q->select('leader_id')->from('trainer_teams');
+        //     })
+        //     ->whereNotIn('user_id', function ($q) {
+        //         $q->select('follower_id')->from('trainer_teams');
+        //     })
+        //     ->get();
+        $trainers = User::with('serviceProviderProfile')
+            ->whereNotIn('id', function ($q) {
+                $q->select('leader_id')->from('trainer_teams');
+            })
+            ->whereNotIn('id', function ($q) {
+                $q->select('follower_id')->from('trainer_teams');
+            })
+            ->where('type', '7')
+            ->where('status', 'active')
+
+            ->get();
+        return $this->sendOk($trainers, 'Trainers fetched successfully', 200);
+    }
+
+    public function createTeam(Request $request)
+    {
+        $validated = $request->validate([
+            'leader_id'   => 'required|exists:users,id',
+            'follower_ids' => 'required|array|min:1',
+            'follower_ids.*' => 'exists:users,id|different:leader_id',
+        ]);
+
+        DB::transaction(function () use ($validated) {
+            
+            DB::table('trainer_teams')
+                ->whereIn('follower_id', $validated['follower_ids'])
+                ->delete();
+                
+            foreach ($validated['follower_ids'] as $followerId) {
+                DB::table('trainer_teams')->insert([
+                    'leader_id'   => $validated['leader_id'],
+                    'follower_id' => $followerId,
+                    'created_at'  => now(),
+                    'updated_at'  => now(),
+                ]);
+            }
+        });
+
+        return $this->sendOk(null, 'Team created successfully', 201);
+    }
+
+    public function myTeam()
+    {
+        $leaderId = auth()->id();
+
+        $team = TrainerTeam::where('leader_id', $leaderId)
+            ->with('users', 'users.serviceProviderProfile')
+            ->get();
+
+        return response()->json([
+            // 'leader_id' => $leaderId,
+            'followers' => $team
+        ]);
+    }
+
+
+
+    //     public function reassignTeamToNewLeader(Request $request)
+    //     {
+    //         $validator = Validator::make($request->all(), [
+    //             'old_leader_id' => 'required|exists:users,id',
+    //             'new_leader_id' => 'required|exists:users,id|different:old_leader_id',
+    //         ]);
+
+    //         if ($validator->fails()) {
+    //             return $this->sendError('Validation Failed', $validator->messages());
+    //         }
+
+    //         $oldLeader = User::where('id', $request->old_leader_id)->where('type', 7)->first();
+    //         $newLeader = User::where('id', $request->new_leader_id)->where('type', 7)->first();
+
+    //         // Validation of leader roles
+    //         if (!$oldLeader || $oldLeader->role !== 'leader') {
+    //             return $this->sendError('Old leader not found or not a leader.');
+    //         }
+
+    //         if (!$newLeader || $newLeader->role !== 'leader') {
+    //             return $this->sendError('New leader not found or not a leader.');
+    //         }
+
+    //         // Reassign all trainers from old leader to new leader
+    //         $updated = TrainerTeam::where('leader_id', $oldLeader->id)
+    //             ->update(['leader_id' => $newLeader->id]);
+
+    //         return $this->sendOk(null, "$updated trainers reassigned from Leader ID {$oldLeader->id} to Leader ID {$newLeader->id}",200);
+    //     }
+
+    //     public function reassignSingleFollower(Request $request)
+    //     {
+    //         $validator = Validator::make($request->all(), [
+    //             'follower_id'   => 'required|exists:users,id',
+    //             'new_leader_id' => 'required|exists:users,id',
+    //         ]);
+
+    //         if ($validator->fails()) {
+    //             return $this->sendError('Validation Failed', $validator->messages());
+    //         }
+
+    //         // Fetch follower
+    //         $follower = User::where('id', $request->follower_id)->where('type', 7)->first();
+    //         if (!$follower) {
+    //             return $this->sendError('Follower not found or invalid type.');
+    //         }
+
+    //         // Fetch new leader
+    //         $newLeader = User::where('id', $request->new_leader_id)->where('type', 7)->first();
+    //         if (!$newLeader || $newLeader->role !== 'leader') {
+    //             return $this->sendError('New leader is not valid or not a leader.');
+    //         }
+
+    //         // Check if follower is already assigned to a leader
+    //         $assignment = TrainerTeam::where('follower_id', $follower->id)->first();
+    //         // Prevent reassignment to the same leader
+    //         if ($assignment->leader_id == $newLeader->id) {
+    //             return $this->sendError('Follower is already assigned to this leader.');
+    //         }
+
+    //         // Update assignment
+    //         $assignment->leader_id = $newLeader->id;
+    //         $assignment->save();
+
+    //         return $this->sendOk(null, "Follower reassigned to new leader successfully.",200);
+    //     }
+
+    //     public function removeFollowerFromTeam(Request $request)
+    //     {
+    //         $validator = Validator::make($request->all(), [
+    //             'follower_id' => 'required|exists:users,id',
+    //         ]);
+
+    //         if ($validator->fails()) {
+    //             return $this->sendError('Validation Failed', $validator->messages());
+    //         }
+
+    //         // Fetch follower
+    //         $follower = User::where('id', $request->follower_id)
+    //             ->where('type', 7)
+    //             ->first();
+
+    //         if (!$follower) {
+    //             return $this->sendError('Follower not found or invalid type.');
+    //         }
+
+    //         // Check if follower is in a team
+    //         $teamEntry = TrainerTeam::where('follower_id', $follower->id)->first();
+
+    //         if (!$teamEntry) {
+    //             return $this->sendError('This follower is not assigned to any leader.');
+    //         }
+
+    //         // Delete the team entry
+    //         $teamEntry->delete();
+
+    //         // Set role to null
+    //         $follower->role = null;
+    //         $follower->save();
+
+    //         return $this->sendOk(null, 'Follower removed from team and role reset successfully.',200);
+    //     }
+
+    //     public function removeAllFollowersByLeader(Request $request)
+    // {
+    //     $validator = Validator::make($request->all(), [
+    //         'leader_id' => 'required|exists:users,id',
+    //     ]);
+
+    //     if ($validator->fails()) {
+    //         return $this->sendError('Validation Failed', $validator->messages());
+    //     }
+
+    //     // Check that the user is a valid leader
+    //     $leader = User::where('id', $request->leader_id)->where('type', 7)->first();
+    //     if (!$leader || $leader->role !== 'leader') {
+    //         return $this->sendError('Leader not found or not valid.');
+    //     }
+
+    //     // Get all follower_ids (followers) assigned to this leader
+    //     $followerIds = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id');
+
+    //     if ($followerIds->isEmpty()) {
+    //         return $this->sendError('This leader has no followers assigned.');
+    //     }
+
+    //     // Delete all team entries for this leader
+    //     TrainerTeam::where('leader_id', $leader->id)->delete();
+
+    //     // Set role to null for all followers
+    //     User::whereIn('id', $followerIds)->update(['role' => null]);
+
+    //     return $this->sendOk(null, 'All followers removed from team and roles reset.',200);
+    // }
+
+
     public function getStarted(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -136,7 +447,6 @@ class ServiceProviderController extends ApiBaseController
         }
 
         $smsProvider = $country_codes_details->smsProvider;
-
         if ($smsProvider == SettingsSmsProvider::MSG91) {
             $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobile, $country_code, $otp);
             if ($otp_exist['status'] == "smserror") {
