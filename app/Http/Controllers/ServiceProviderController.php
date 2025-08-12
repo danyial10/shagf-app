@@ -631,7 +631,7 @@ class ServiceProviderController extends ApiBaseController
         {
            
         $query = User::with('serviceProviderProfile','serviceProviderDemoSession')
-            ->where('users.type', 7)
+                ->whereIn('users.type', [7, 24])
             ->whereHas('serviceProviderProfile', function ($q) use ($type) {
                 $q->where('type', $type);
             });
@@ -639,7 +639,7 @@ class ServiceProviderController extends ApiBaseController
         else
         {
             $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
-            ->where('users.type', 7);
+                ->whereIn('users.type', [7, 24]);
            
         }
         if (isset($request->s_gender)) {
