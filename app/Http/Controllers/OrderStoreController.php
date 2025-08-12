@@ -549,6 +549,7 @@ class OrderStoreController extends ApiBaseController
                 $order->tax = $tax;
                 $order->packing_charge = $packing_charge;
                 $order->source = $request->source;
+                $order->address_id = $request->user_address_id;
                 $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
                 $order->created_at = $created_at;
                 $order->starting_date = $request->starting_date ?? null;
