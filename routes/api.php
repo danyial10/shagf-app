@@ -504,7 +504,7 @@ Route::prefix('admin')->group( function () {
     Route::get('help-requests', 'HelpRequestController@adminHelpRequests');
     
     // slots
-    Route::get('bookings', 'ServiceProviderSlotController@adminBookingsList');
+    Route::get('bookings', 'ServiceProviderSlotController@adminBookingsList')->middleware('jwt.auth');
     Route::get('packages/{user_id}', 'OrderController@adminPackagesCustomer');
     Route::get('custompackages/{user_id}', 'OrderController@custompackages');
     Route::get('slots/{trainer_id}', 'ServiceProviderSlotController@adminTrainerSlots');
@@ -525,7 +525,7 @@ Route::prefix('admin')->group( function () {
     Route::get('FullProductList', 'CakeController@FullProductList');
     Route::get('BannersList', 'BannerController@BannersList');
     Route::get('usersLists', 'UserAccountController@usersLists');
-    Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
+    Route::get('ongoingorderLists', 'OrderController@ongoingorderLists')->middleware('jwt.auth');
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
@@ -638,7 +638,7 @@ Route::prefix('admin')->group( function () {
     Route::post('/update-settings', 'SettingsController@updateSettings');
     
     // Service Providers
-    Route::get('service-providers', 'ServiceProviderController@adminServiceProviders');
+    Route::get('service-providers', 'ServiceProviderController@adminServiceProviders')->middleware('jwt.auth');
     Route::get('trainerzone', 'ServiceProviderController@trainerzone');
     Route::get('trainerzoneview/{id}', 'ServiceProviderController@trainerzoneview');
     Route::post('addtrainerzone','ServiceProviderController@addtrainerzone');
