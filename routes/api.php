@@ -267,6 +267,18 @@ Route::group(['middleware' => ['jwt.auth']], function() {
 Route::prefix('admin')->group(function() {
     Route::group(['middleware' => ['jwt.auth']], function() {
         Route::post('orders/failed/send-xml', 'OrderController@sendXMLfailedOrders');
+        
+        Route::post('create-team', 'ServiceProviderController@createTeam');
+        Route::post('assign-trainer-role', 'ServiceProviderController@assignTrainerLeaderRole');
+        Route::get('get-teamleaders', 'ServiceProviderController@getTeamLeaders');
+        Route::get('get-trainers', 'ServiceProviderController@getTrainers');
+        Route::get('my-team', 'ServiceProviderController@myTeam');
+
+
+        // Route::post('assign-teamlead', 'ServiceProviderController@assignTeamlead');
+        // Route::post('assign-new-leader', 'ServiceProviderController@reassignTeamToNewLeader');
+        // Route::post('change-follower-leader', 'ServiceProviderController@reassignSingleFollower');
+        // Route::post('remove-follower', 'ServiceProviderController@removeFollowerFromTeam');
     });
 });
 
