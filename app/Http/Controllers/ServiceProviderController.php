@@ -42,6 +42,7 @@ use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use PDF;
 
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 
@@ -2865,6 +2866,29 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         $validatedData['service_provider_id'] = auth()->id();
         $profile = CustomerHealthProfile::create($validatedData);
 
+        $pdfData = [
+            'profile' => $profile
+        ];
+        $pdf = PDF::loadView('pdf.customer_health_profile', $pdfData);
+
+        log::info("customer health pdf",[$pdf]);
+
+        // File name and directory
+//        $directoryPath = 'app/public/health_profiles/';
+        $directoryPath = 'app/public/health_profiles/';
+        $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
+
+        // Ensure directory exists
+        if (!file_exists(storage_path($directoryPath))) {
+            mkdir(storage_path($directoryPath), 0777, true);
+        }
+
+        // Save PDF in storage
+        $pdf->save(storage_path($directoryPath . $pdfFileName));
+
+//        $profile->pdf_path = 'storage/health_profiles/' . $pdfFileName;
+        $profile->pdf_path = 'storage/health_profiles/' . $pdfFileName;
+        $profile->save();
         return response()->json([
             'success' => true,
             'message' => 'Health profile saved successfully.',
@@ -2872,5 +2896,4 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         ]);
     }
 
-   
 }
