@@ -627,21 +627,39 @@ class ServiceProviderController extends ApiBaseController
     public function adminServiceProviders(Request $request)
     {
         $type = $request->user_type;
-        if(!empty($type))
-        {
-           
-        $query = User::with('serviceProviderProfile','serviceProviderDemoSession')
-                ->whereIn('users.type', [7, 24])
-            ->whereHas('serviceProviderProfile', function ($q) use ($type) {
-                $q->where('type', $type);
-            });
+        $leader = auth()->user();
+// dd($leader->type);
+        if (!empty($type)) {
+            if ($leader->type == 24) {
+                $followerIds = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->toArray();
+                // dd($followerIds);
+
+                $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
+                    ->where('users.type', 7)
+                    ->whereIn('users.id', $followerIds)
+                    ->whereHas('serviceProviderProfile', function ($q) use ($type) {
+                        $q->where('type', $type);
+                    });
+            } else {
+                $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
+                    ->whereIn('users.type', [7, 24])
+                    ->whereHas('serviceProviderProfile', function ($q) use ($type) {
+                        $q->where('type', $type);
+                    });
+            }
+        } else {
+            if ($leader->type == 24) {
+                $followerIds = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->toArray();
+
+                $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
+                    ->where('users.type', 7)
+                    ->whereIn('users.id', $followerIds);
+            } else {
+                $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
+                    ->whereIn('users.type', [7, 24]);
+            }
         }
-        else
-        {
-            $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
-                ->whereIn('users.type', [7, 24]);
-           
-        }
+
         if (isset($request->s_gender)) {
             $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
                 $q->where('gender', $request->s_gender);

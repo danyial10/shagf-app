@@ -73,6 +73,7 @@ use App\Helpers\MShastra;
 use App\Mail\PaymentLinkEmail;
 use Illuminate\Support\Facades\Mail;
 use App\Helpers\TinyUrlHelper;
+use App\TrainerTeam;
 
 class OrderController extends ApiBaseController
 {
@@ -2095,11 +2096,38 @@ class OrderController extends ApiBaseController
 
     public function ongoingorderLists(Request $request)
     {
-        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails','sessions')
+        // $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails','sessions')
+        //     ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
+
+        $leader = auth()->user();
+
+        $query = Order::with(
+            'orderitems',
+            'orderstatus',
+            'user.userprofile',
+            'user.countrycode',
+            'paymentStatus',
+            'orderitems.product',
+            'orderitems.product.categories',
+            'serviceProvider',
+            'serviceProvider.serviceProviderProfile',
+            'paymentDetails',
+            'sessions'
+        )
             ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
 
-        
-            
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            $ids = array_merge([$leader->id], $followerIds);
+
+            $query->whereIn('service_provider_id', $ids);
+        }
+
+
+
         if (isset($request->s_customer_name)) {
             $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
         }

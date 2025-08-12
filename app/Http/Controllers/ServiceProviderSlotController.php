@@ -20,6 +20,7 @@ use App\Userpermission;
 use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
 use App\Gymdetail;
+use App\TrainerTeam;
 use Illuminate\Http\Request;
 use Validator;
 use JWTAuth;
@@ -2648,6 +2649,8 @@ class ServiceProviderSlotController extends ApiBaseController
     // Admin 
     
     public function adminBookingsList(Request $request) {
+        $leader = auth()->user();
+
         $query = ServiceProviderSlot::with([
             'order', 
             'order.orderitems', 
@@ -2663,8 +2666,20 @@ class ServiceProviderSlotController extends ApiBaseController
             'order.sessions',
             'userAddress'
         ])
+        
         ->where('service_provider_slots.status', '<>', 'free');
         // ->orderBy('id', 'DESC');  // Apply ordering at query level
+        if ($leader->type == 24) {
+            // dd($leader->type);
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            $ids = array_merge([$leader->id], $followerIds);
+            // dd($ids);
+
+            $query->whereIn('service_provider_id', $ids);
+        }
 
         if (isset($request->s_status)) {
           $query->where('service_provider_slots.status', $request->s_status);
