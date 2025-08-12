@@ -2578,18 +2578,33 @@ class OrderController extends ApiBaseController
 
                     $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
                     $remainingSessions = $totalSessions - $scheduleSession;
-//                    $orderCount = Order::where('user_id', $value->user_id)->where('id', '<=', $value->id)->count();
-//                    $subscriptionType = $orderCount > 1 ? 'Renewal' : 'New';
 
                     $orderItems = $value->orderitem()->with('product')->first();
-                    $productId = $orderItems->product_id ?? null;
-                    $orderCount = $productId ? Order::where('user_id', $value->user_id)
-                        ->where('id', '<=', $value->id)
-                        ->whereHas('orderitem', function ($query) use ($productId) {
-                            $query->where('product_id', $productId);
-                        })->count() : 0;
-                    $subscriptionType = $orderCount > 1 ? 'Renewal' : 'New';
+                    $productId  = $orderItems->product_id ?? null;
 
+                    if ($productId) {
+                        $previousOrder = Order::where('user_id', $value->user_id)
+                            ->where('id', '<', $value->id)
+                            ->orderBy('id', 'desc')
+                            ->first();
+
+                        if ($previousOrder) {
+                            $previousEndDate = Carbon::parse($previousOrder->expiry_date);
+                            $newStartDate    = Carbon::parse($value->date_of_purchase);
+
+                            $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
+
+                            if (abs($daysDiff) <= 30) {
+                                $subscriptionType = 'Renewal';
+                            } else {
+                                $subscriptionType = 'New';
+                            }
+                        } else {
+                            $subscriptionType = 'New';
+                        }
+                    } else {
+                        $subscriptionType = 'New'; // no product linked
+                    }
                     $previousOrder = Order::where('user_id', $value->user_id)->where('id', '<', $value->id)->orderBy('id', 'desc')->first();
                     $previousSubscriptionType = $previousOrder ? (Order::where('user_id', $value->user_id)->where('id', '<=', $previousOrder->id)->count() > 1 ? 'Renewal' : 'New') : 'NA';
 
