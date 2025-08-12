@@ -2019,61 +2019,49 @@ if (isset($shouldSortByExpiredPackageAmount)) {
 
     public function userView($id)
     {
-        $user = User::with(
-            'userprofile',
-            'user_address.areaDetails',
-            'countrycode',
-            'userprofile.city',
-            'userprofile.nationality',
-            'userGoals.goal',
-            'userfilemedical',
-            'userfilebody'
-        )->find($id);
+        $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal','userfilemedical','userfilebody')
+        ->find($id);
 
         if (!$user) {
             return $this->sendNotOk('Invalid ID', '304');
         }
 
-        // Latest order
+        // Latest order (can be null)
         $order = Order::where('user_id', $id)
                       ->latest('created_at')
                       ->first();
 
-        if (!$order) {
-            return $this->sendNotOk('No orders found for this user', '305');
-        }
-
-        // User's order address
-        $user_address = User_address::where('user_id', $id)
-                                    ->where('id', $order->address_id)
-                                    ->first();
-
-        if (!$user_address) {
-            return $this->sendNotOk('No address found for latest order', '306');
-        }
-
-        $userLat = $user_address->latitude;
-        $userLng = $user_address->longitude;
-
-        // Get all trainer zones
-        $zones = Trainerzone::all();
-
+        $user_address = null;
         $nearestZone = null;
-        $minDistance = PHP_FLOAT_MAX;
 
-        foreach ($zones as $zone) {
-            // Calculate Google Maps distance
-            $distance = $this->getGoogleMapsDistance(
-                $userLat,
-                $userLng,
-                $zone->latitude,
-                $zone->longitude
-            );
+        if ($order) {
+            // Get address from latest order
+            $user_address = User_address::where('user_id', $id)
+                                        ->where('id', $order->address_id)
+                                        ->first();
 
-            if ($distance !== null && $distance < $minDistance) {
-                $minDistance = $distance;
-                $nearestZone = $zone;
-                $nearestZone->distance = $distance; // Attach distance in km
+            if ($user_address && !empty($user_address->latitude) && !empty($user_address->longitude)) {
+                $userLat = $user_address->latitude;
+                $userLng = $user_address->longitude;
+
+                // Find nearest zone using Google Maps distance
+                $zones = Trainerzone::all();
+                $minDistance = PHP_FLOAT_MAX;
+
+                foreach ($zones as $zone) {
+                    $distance = $this->getGoogleMapsDistance(
+                        $userLat,
+                        $userLng,
+                        $zone->latitude,
+                        $zone->longitude
+                    );
+
+                    if ($distance !== null && $distance < $minDistance) {
+                        $minDistance = $distance;
+                        $nearestZone = $zone;
+                        $nearestZone->distance = $distance; // in km
+                    }
+                }
             }
         }
 
@@ -2084,6 +2072,8 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             'matching_zone' => $nearestZone
         ], 'User fetched successfully', '309');
     }
+
+
 
 
     private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
