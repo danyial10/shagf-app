@@ -442,6 +442,16 @@ class ServiceProviderController extends ApiBaseController
         return  $this->sendOk($data, 'Service Providers fetched successfully', '304');
     }
 
+    public function adminServiceProvidersActivezone(Request $request)
+    {
+        $data = User::with('serviceProviderProfile')
+            ->where('type', 7)
+            ->where('status', 'active')
+            ->latest()
+            ->get();
+        return  $this->sendOk($data, 'Service Providers fetched successfully', '304');
+    }
+
     public function adminAddServiceProvider1(Request $request)
     {
 
