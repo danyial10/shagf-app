@@ -443,69 +443,6 @@ class ServiceProviderController extends ApiBaseController
         return  $this->sendOk($data, 'Service Providers fetched successfully', '304');
     }
 
-    public function adminServiceProvidersActivezone1(Request $request,$id)
-    {
-        $user = User::with(
-            'userprofile',
-            'user_address.areaDetails')->find($id);
-
-        $order = Order::where('user_id', $id)
-                      ->latest('created_at')
-                      ->first();
-
-        if (!$order) {
-            return $this->sendNotOk('No orders found for this user', '305');
-        }
-
-        // User's order address
-        $user_address = User_address::where('user_id', $id)
-                                    ->where('id', $order->address_id)
-                                    ->first();
-
-        if (!$user_address) {
-            return $this->sendNotOk('No address found for latest order', '306');
-        }
-
-        $userLat = $user_address->latitude;
-        $userLng = $user_address->longitude;
-
-        // Get all trainer zones
-        $zones = Trainerzone::all();
-
-        $nearestZone = null;
-        $minDistance = PHP_FLOAT_MAX;
-
-        foreach ($zones as $zone) {
-            // Calculate Google Maps distance
-            $distance = $this->getGoogleMapsDistance(
-                $userLat,
-                $userLng,
-                $zone->latitude,
-                $zone->longitude
-            );
-
-            if ($distance !== null && $distance < $minDistance) {
-                $minDistance = $distance;
-                $nearestZone = $zone;
-                $nearestZone->distance = $distance; // Attach distance in km
-            }
-        }
-
-        $zone_id = $nearestZone->id;
-
-
-        $trainer = Assignzone::with('serviceprovider')
-                         ->where('zone_id', $zone_id)
-                         ->get();
-
-        return $this->sendOk([
-            'user' => $user,
-            'matching_zone' => $nearestZone,
-            'assign_zone'=>$trainer
-        ], 'User fetched successfully', '309');
-
-        
-    }
 
     public function adminServiceProvidersActivezone(Request $request, $id)
     {
@@ -565,9 +502,9 @@ class ServiceProviderController extends ApiBaseController
 
         // Get assign zones with service provider profile
        $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
-    ->whereHas('serviceprovider') // only where profile exists
-    ->with('serviceprovider')
-    ->get();
+                    ->whereHas('serviceprovider') // only where profile exists
+                    ->with('serviceprovider')
+                    ->get();
 
         return $this->sendOk([
             'user' => $user,
