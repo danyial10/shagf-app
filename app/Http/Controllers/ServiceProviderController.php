@@ -787,6 +787,8 @@ class ServiceProviderController extends ApiBaseController
     public function adminServiceProvidersActivezone(Request $request, $id)
     {
         // Get user with profile and address
+        $leader = auth()->user();
+
         $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
 
         // Get latest order (if exists)
@@ -841,10 +843,25 @@ class ServiceProviderController extends ApiBaseController
         }
 
         // Get assign zones with service provider profile
-       $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
-                    ->whereHas('serviceprovider') // only where profile exists
-                    ->with('serviceprovider')
-                    ->get();
+
+        $followerIds = [];
+
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with('serviceprovider')
+            ->get();
+
+
 
         return $this->sendOk([
             'user' => $user,
