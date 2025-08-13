@@ -28,6 +28,7 @@ use App\Helpers\PlaceholderHelper;
 use DB;
 use App\ServiceProviderSlot;
 use App\Order_item;
+use Illuminate\Support\Facades\Hash;
 
 class CustomerController extends ApiBaseController
 {
@@ -964,7 +965,8 @@ class CustomerController extends ApiBaseController
         }
         
 
-            $user->password = bcrypt(md5($request->new_password));
+            // $user->password = bcrypt(md5($request->new_password));
+            $user->password = Hash::make($request->new_password);
             $user->save();
              return  $this->sendResponse('Password reset successfully','200');
 
