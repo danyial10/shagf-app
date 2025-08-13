@@ -21,8 +21,8 @@ use App\User_profile;
 use App\UserType;
 use App\Userpermission;
 use App\Country_code;
-// use Validator;
 use Illuminate\Support\Facades\Validator;
+use App\User_address;
 use Illuminate\Support\Facades\Log;
 use App\SettingsSmsProvider;
 use App\Otp_log;
@@ -627,21 +627,39 @@ class ServiceProviderController extends ApiBaseController
    public function adminServiceProviders(Request $request)
     {
         $type = $request->user_type;
-        if(!empty($type))
-        {
-           
-        $query = User::with('serviceProviderProfile','serviceProviderDemoSession')
-            ->where('users.type', 7)
-            ->whereHas('serviceProviderProfile', function ($q) use ($type) {
-                $q->where('type', $type);
-            });
+        $leader = auth()->user();
+// dd($leader->type);
+        if (!empty($type)) {
+            if ($leader->type == 24) {
+                $followerIds = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->toArray();
+                // dd($followerIds);
+
+                $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
+                    ->where('users.type', 7)
+                    ->whereIn('users.id', $followerIds)
+                    ->whereHas('serviceProviderProfile', function ($q) use ($type) {
+                        $q->where('type', $type);
+                    });
+            } else {
+                $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
+                    ->whereIn('users.type', [7, 24])
+                    ->whereHas('serviceProviderProfile', function ($q) use ($type) {
+                        $q->where('type', $type);
+                    });
+            }
+        } else {
+            if ($leader->type == 24) {
+                $followerIds = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->toArray();
+
+                $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
+                    ->where('users.type', 7)
+                    ->whereIn('users.id', $followerIds);
+            } else {
+                $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
+                    ->whereIn('users.type', [7, 24]);
+            }
         }
-        else
-        {
-            $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession')
-            ->where('users.type', 7);
-           
-        }
+
         if (isset($request->s_gender)) {
             $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
                 $q->where('gender', $request->s_gender);
@@ -750,6 +768,183 @@ class ServiceProviderController extends ApiBaseController
             ->get();
 
         return  $this->sendOk($data, 'Service Providers fetched successfully', '304');
+    }
+
+    public function adminServiceProvidersActivezone1(Request $request,$id)
+    {
+        $user = User::with(
+            'userprofile',
+            'user_address.areaDetails')->find($id);
+
+        $order = Order::where('user_id', $id)
+                      ->latest('created_at')
+                      ->first();
+
+        if (!$order) {
+            return $this->sendNotOk('No orders found for this user', '305');
+        }
+
+        // User's order address
+        $user_address = User_address::where('user_id', $id)
+                                    ->where('id', $order->address_id)
+                                    ->first();
+
+        if (!$user_address) {
+            return $this->sendNotOk('No address found for latest order', '306');
+        }
+
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
+
+        // Get all trainer zones
+        $zones = Trainerzone::all();
+
+        $nearestZone = null;
+        $minDistance = PHP_FLOAT_MAX;
+
+        foreach ($zones as $zone) {
+            // Calculate Google Maps distance
+            $distance = $this->getGoogleMapsDistance(
+                $userLat,
+                $userLng,
+                $zone->latitude,
+                $zone->longitude
+            );
+
+            if ($distance !== null && $distance < $minDistance) {
+                $minDistance = $distance;
+                $nearestZone = $zone;
+                $nearestZone->distance = $distance; // Attach distance in km
+            }
+        }
+
+        $zone_id = $nearestZone->id;
+
+
+        $trainer = Assignzone::with('serviceprovider')
+                         ->where('zone_id', $zone_id)
+                         ->get();
+
+        return $this->sendOk([
+            'user' => $user,
+            'matching_zone' => $nearestZone,
+            'assign_zone'=>$trainer
+        ], 'User fetched successfully', '309');
+
+        
+    }
+
+    public function adminServiceProvidersActivezone(Request $request, $id)
+{
+    // Get user with profile and address
+    $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
+
+    // Get latest order (if exists)
+    $order = Order::where('user_id', $id)
+                  ->latest('created_at')
+                  ->first();
+
+    // Default lat/lng to null
+    $userLat = null;
+    $userLng = null;
+
+    // If order found, try to get user address from that order
+    if ($order) {
+        $user_address = User_address::where('user_id', $id)
+                                    ->where('id', $order->address_id)
+                                    ->first();
+
+        if ($user_address) {
+            $userLat = $user_address->latitude;
+            $userLng = $user_address->longitude;
+        }
+    }
+
+    // Get all trainer zones
+    $zones = Trainerzone::all();
+
+    $nearestZone = null;
+    $minDistance = PHP_FLOAT_MAX;
+
+    if ($userLat && $userLng) {
+        // If we have coordinates, calculate nearest zone
+        foreach ($zones as $zone) {
+            $distance = $this->getGoogleMapsDistance(
+                $userLat,
+                $userLng,
+                $zone->latitude,
+                $zone->longitude
+            );
+
+            if ($distance !== null && $distance < $minDistance) {
+                $minDistance = $distance;
+                $nearestZone = $zone;
+                $nearestZone->distance = $distance;
+            }
+        }
+    }
+
+    // If no location found, just pick first active zone (fallback)
+    if (!$nearestZone && !$zones->isEmpty()) {
+        $nearestZone = $zones->first();
+        $nearestZone->distance = null;
+    }
+
+    // Get assign zones with service provider profile
+    $trainer = Assignzone::with('serviceprovider')
+                         ->where('zone_id', $nearestZone->id ?? null)
+                         ->get();
+
+    return $this->sendOk([
+        'user' => $user,
+        'matching_zone' => $nearestZone,
+        'assign_zone' => $trainer,
+    ], 'User fetched successfully', '309');
+}
+
+
+    private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
+    {
+        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Keep your key secure
+
+        $cacheKey = 'distance_' . md5("$originLat,$originLng|$destLat,$destLng");
+
+        if (cache()->has($cacheKey)) {
+            return cache()->get($cacheKey);
+        }
+
+        $client = new \GuzzleHttp\Client();
+        $url = 'https://maps.googleapis.com/maps/api/distancematrix/json';
+
+        try {
+            $response = $client->request('GET', $url, [
+                'query' => [
+                    'origins' => "$originLat,$originLng",
+                    'destinations' => "$destLat,$destLng",
+                    'key' => $apiKey,
+                ],
+                'timeout' => 5,             // total request timeout
+                'connect_timeout' => 2,     // time to connect to server
+            ]);
+
+            $body = json_decode($response->getBody(), true);
+
+            if (
+                isset($body['rows'][0]['elements'][0]['status']) &&
+                $body['rows'][0]['elements'][0]['status'] === 'OK'
+            ) {
+                $distance = $body['rows'][0]['elements'][0]['distance']['value'] / 1000; // in KM
+
+                // Cache the result
+                cache()->put($cacheKey, $distance, now()->addMinutes(60));
+
+                return $distance;
+            }
+        } catch (\Exception $e) {
+            \Log::error('Google Distance API error: ' . $e->getMessage());
+        }
+
+        return null;
     }
 
     public function adminAddServiceProvider1(Request $request)
