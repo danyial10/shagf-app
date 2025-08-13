@@ -508,72 +508,73 @@ class ServiceProviderController extends ApiBaseController
     }
 
     public function adminServiceProvidersActivezone(Request $request, $id)
-{
-    // Get user with profile and address
-    $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
+    {
+        // Get user with profile and address
+        $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
 
-    // Get latest order (if exists)
-    $order = Order::where('user_id', $id)
-                  ->latest('created_at')
-                  ->first();
+        // Get latest order (if exists)
+        $order = Order::where('user_id', $id)
+                      ->latest('created_at')
+                      ->first();
 
-    // Default lat/lng to null
-    $userLat = null;
-    $userLng = null;
+        // Default lat/lng to null
+        $userLat = null;
+        $userLng = null;
 
-    // If order found, try to get user address from that order
-    if ($order) {
-        $user_address = User_address::where('user_id', $id)
-                                    ->where('id', $order->address_id)
-                                    ->first();
+        // If order found, try to get user address from that order
+        if ($order) {
+            $user_address = User_address::where('user_id', $id)
+                                        ->where('id', $order->address_id)
+                                        ->first();
 
-        if ($user_address) {
-            $userLat = $user_address->latitude;
-            $userLng = $user_address->longitude;
-        }
-    }
-
-    // Get all trainer zones
-    $zones = Trainerzone::all();
-
-    $nearestZone = null;
-    $minDistance = PHP_FLOAT_MAX;
-
-    if ($userLat && $userLng) {
-        // If we have coordinates, calculate nearest zone
-        foreach ($zones as $zone) {
-            $distance = $this->getGoogleMapsDistance(
-                $userLat,
-                $userLng,
-                $zone->latitude,
-                $zone->longitude
-            );
-
-            if ($distance !== null && $distance < $minDistance) {
-                $minDistance = $distance;
-                $nearestZone = $zone;
-                $nearestZone->distance = $distance;
+            if ($user_address) {
+                $userLat = $user_address->latitude;
+                $userLng = $user_address->longitude;
             }
         }
+
+        // Get all trainer zones
+        $zones = Trainerzone::all();
+
+        $nearestZone = null;
+        $minDistance = PHP_FLOAT_MAX;
+
+        if ($userLat && $userLng) {
+            // If we have coordinates, calculate nearest zone
+            foreach ($zones as $zone) {
+                $distance = $this->getGoogleMapsDistance(
+                    $userLat,
+                    $userLng,
+                    $zone->latitude,
+                    $zone->longitude
+                );
+
+                if ($distance !== null && $distance < $minDistance) {
+                    $minDistance = $distance;
+                    $nearestZone = $zone;
+                    $nearestZone->distance = $distance;
+                }
+            }
+        }
+
+        // If no location found, just pick first active zone (fallback)
+        if (!$nearestZone && !$zones->isEmpty()) {
+            $nearestZone = $zones->first();
+            $nearestZone->distance = null;
+        }
+
+        // Get assign zones with service provider profile
+       $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
+    ->whereHas('serviceprovider') // only where profile exists
+    ->with('serviceprovider')
+    ->get();
+
+        return $this->sendOk([
+            'user' => $user,
+            'matching_zone' => $nearestZone,
+            'assign_zone' => $trainer,
+        ], 'User fetched successfully', '309');
     }
-
-    // If no location found, just pick first active zone (fallback)
-    if (!$nearestZone && !$zones->isEmpty()) {
-        $nearestZone = $zones->first();
-        $nearestZone->distance = null;
-    }
-
-    // Get assign zones with service provider profile
-    $trainer = Assignzone::with('serviceprovider')
-                         ->where('zone_id', $nearestZone->id ?? null)
-                         ->get();
-
-    return $this->sendOk([
-        'user' => $user,
-        'matching_zone' => $nearestZone,
-        'assign_zone' => $trainer,
-    ], 'User fetched successfully', '309');
-}
 
 
     private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
