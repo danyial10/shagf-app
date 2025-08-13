@@ -761,12 +761,25 @@ class ServiceProviderController extends ApiBaseController
     
     public function adminServiceProvidersActive(Request $request)
     {
-        $data = User::with('serviceProviderProfile')
+        $leader = auth()->user();
+
+        $query = User::with('serviceProviderProfile')
             ->where('type', 7)
             ->where('status', 'active')
-            ->latest()
-            ->get();
+            ->latest();
 
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            $ids = array_merge([$leader->id], $followerIds);
+
+            $query->whereIn('id', $ids);
+        }
+
+        $data = $query->get();
+        
         return  $this->sendOk($data, 'Service Providers fetched successfully', '304');
     }
 
