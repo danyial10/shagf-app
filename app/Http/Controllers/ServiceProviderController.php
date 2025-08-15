@@ -2871,12 +2871,10 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         ];
         $pdf = PDF::loadView('pdf.customer_health_profile', $pdfData);
 
-        log::info("customer health pdf",[$pdf]);
-
         // File name and directory
 //        $directoryPath = 'app/public/health_profiles/';
-        $directoryPath = 'app/public/health_profiles/';
-        $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
+          $directoryPath = 'app/public/customers/';
+          $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
 
         // Ensure directory exists
         if (!file_exists(storage_path($directoryPath))) {
@@ -2887,7 +2885,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         $pdf->save(storage_path($directoryPath . $pdfFileName));
 
 //        $profile->pdf_path = 'storage/health_profiles/' . $pdfFileName;
-        $profile->pdf_path = 'storage/health_profiles/' . $pdfFileName;
+        $profile->pdf_path = 'storage/customers/' . $pdfFileName;
         $profile->save();
         return response()->json([
             'success' => true,
