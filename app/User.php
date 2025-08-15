@@ -24,6 +24,7 @@ class User extends Authenticatable
         'mobileno',
         'password',
         'country_code_id',
+        'role'
     ];
 
     /**
@@ -170,5 +171,11 @@ class User extends Authenticatable
     public function serviceProviderDemoSession()
     {
         return $this->hasOne(DemoSession::class, 'service_provider_id', 'id');
+    }
+
+    // User.php (Leader has many followers via TrainerTeam)
+    public function followers()
+    {
+        return $this->hasMany(TrainerTeam::class, 'leader_id');
     }
 }
