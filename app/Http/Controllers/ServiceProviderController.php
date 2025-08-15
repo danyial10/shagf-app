@@ -2489,7 +2489,7 @@ class ServiceProviderController extends ApiBaseController
 
         $start = Carbon::parse($request->start_date);
         $end = Carbon::parse($request->end_date);
-        $days = $start->diffInDays($end) + 1; // +1 to include the start day
+        $days = $start->diffInDays($end) + 1; 
         
         $employee = new LeaveRequest();
         $employee->service_provider_id = $loginuser->id;
@@ -2501,7 +2501,7 @@ class ServiceProviderController extends ApiBaseController
         $employee->status = "Pending";
         $employee->save();
         
-        return $this->sendOk($employee,'Employee Request send Successfully','200');
+        return $this->sendOk($employee,'Employee Request Send Successfully','200');
     }
 
     public function employeeviewrequest()
@@ -2510,7 +2510,7 @@ class ServiceProviderController extends ApiBaseController
 
         $employee = LeaveRequest::where('service_provider_id',$loginuser->id)->get();
 
-        return $this->sendOk($employee,'Employee Request view Successfully','200');   
+        return $this->sendOk($employee,'Employee Request View Successfully','200');   
 
 
     }
@@ -2519,7 +2519,7 @@ class ServiceProviderController extends ApiBaseController
     {
         $employee = LeaveRequest::get();
         
-        return $this->sendOk($employee,'Employee Request view Successfully','200');   
+        return $this->sendOk($employee,'Employee Request View Successfully','200');   
     }
 
     public function adminupdateemployeerequest(Request $request,$id)
