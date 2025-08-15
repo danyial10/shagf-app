@@ -38,12 +38,14 @@ use App\Trainerzone;
 use App\Assignzone;
 use App\Assigncity;
 use App\DemoSession;
+use App\CustomerHealthProfile;
 use App\ClickEvent;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
+use PDF;
+
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 use App\TrainerTeam;
 
@@ -3580,6 +3582,50 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
 
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
     }
+    public function createHealthProfile(Request $request)
+    {
+        $validatedData = $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+            'right_arm_circumference' => 'required|numeric',
+            'left_arm_circumference' => 'required|numeric',
+            'chest_circumference' => 'required|numeric',
+            'waistline' => 'required|numeric',
+            'abdominal_circumference' => 'required|numeric',
+            'hip_or_pelvis_circumference' => 'required|numeric',
+            'left_thigh_circumference' => 'required|numeric',
+            'right_thigh_circumference' => 'required|numeric',
+        ]);
+        $validatedData['service_provider_id'] = auth()->id();
+        $profile = CustomerHealthProfile::create($validatedData);
+
+        $pdfData = [
+            'profile' => $profile
+        ];
+        $pdf = PDF::loadView('pdf.customer_health_profile', $pdfData);
+
+        // File name and directory
+//        $directoryPath = 'app/public/health_profiles/';
+          $directoryPath = 'app/public/customers/';
+          $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
+
+        // Ensure directory exists
+        if (!file_exists(storage_path($directoryPath))) {
+            mkdir(storage_path($directoryPath), 0777, true);
+        }
+
+        // Save PDF in storage
+        $pdf->save(storage_path($directoryPath . $pdfFileName));
+
+//        $profile->pdf_path = 'storage/health_profiles/' . $pdfFileName;
+        $profile->pdf_path = 'storage/customers/' . $pdfFileName;
+        $profile->save();
+        return response()->json([
+            'success' => true,
+            'message' => 'Health profile saved successfully.',
+            'data' => $profile
+        ]);
+    }
+
 
     public function showanalytics()
     {
