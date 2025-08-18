@@ -230,16 +230,17 @@ class ServiceProviderController extends ApiBaseController
 
         // Group by leader_id
         $grouped = $teams->groupBy('leader_id')->map(function ($teamGroup) {
-            $leader = $teamGroup->first()->leader; // same leader for this group
+            $leader = $teamGroup->first()->leader->toArray(); // convert leader to array
 
-            return [
-                'leader' => $leader,
-                'followers' => $teamGroup->pluck('follower')->filter()->values()
-            ];
-        })->values();
+            // Add followers inside leader
+            $leader['followers'] = $teamGroup->pluck('follower')->filter()->values()->toArray();
+
+            return $leader;
+        })->values()->toArray();
 
         return response()->json($grouped);
     }
+
 
 
     //     public function reassignTeamToNewLeader(Request $request)
