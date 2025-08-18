@@ -253,6 +253,8 @@ Route::prefix('service-provider')->group(function() {
         Route::post('book-demo-session', 'MeetingController@bookDemoSession');
         Route::get('demo-session-details', 'MeetingController@sessionDetail');
         Route::post('change-new-freelance-status', 'ServiceProviderController@changeNewFreelanceStatus');
+        Route::post('customer/health-profile', 'ServiceProviderController@createHealthProfile');
+
     });
 
 });
@@ -490,7 +492,7 @@ Route::prefix('admin')->group( function () {
     // sales
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
     Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive')->middleware('jwt.auth');
-    Route::get('active-trainers-zone/{id}', 'ServiceProviderController@adminServiceProvidersActivezone');
+    Route::get('active-trainers-zone/{id}', 'ServiceProviderController@adminServiceProvidersActivezone')->middleware('jwt.auth');
     Route::post('update-trainer', 'OrderController@adminUpdateTrainer');
     Route::post('update-expiry', 'OrderController@adminUpdateExpiry');
     Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
