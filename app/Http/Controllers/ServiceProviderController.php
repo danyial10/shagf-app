@@ -166,16 +166,15 @@ class ServiceProviderController extends ApiBaseController
         //     })
         //     ->get();
         $trainers = User::with('serviceProviderProfile')
-            ->whereNotIn('id', function ($q) {
-                $q->select('leader_id')->from('trainer_teams');
-            })
-            ->whereNotIn('id', function ($q) {
-                $q->select('follower_id')->from('trainer_teams');
-            })
-            ->where('type', '7')
+            ->whereIn('type', [24, 7])
             ->where('status', 'active')
-
+            ->select('users.*')
+            ->selectRaw('EXISTS (SELECT 1 FROM trainer_teams WHERE trainer_teams.leader_id = users.id) as is_leader')
+            ->selectRaw('EXISTS (SELECT 1 FROM trainer_teams WHERE trainer_teams.follower_id = users.id) as is_follower')
+            ->selectRaw('(SELECT leader_id FROM trainer_teams WHERE trainer_teams.follower_id = users.id LIMIT 1) as leader_id')
             ->get();
+
+
         return $this->sendOk($trainers, 'Trainers fetched successfully', 200);
     }
 
