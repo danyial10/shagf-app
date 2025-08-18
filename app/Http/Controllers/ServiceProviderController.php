@@ -38,12 +38,14 @@ use App\Trainerzone;
 use App\Assignzone;
 use App\Assigncity;
 use App\DemoSession;
+use App\CustomerHealthProfile;
 use App\ClickEvent;
 use App\Device_token;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
+use PDF;
+
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
 use App\TrainerTeam;
 
@@ -166,16 +168,15 @@ class ServiceProviderController extends ApiBaseController
         //     })
         //     ->get();
         $trainers = User::with('serviceProviderProfile')
-            ->whereNotIn('id', function ($q) {
-                $q->select('leader_id')->from('trainer_teams');
-            })
-            ->whereNotIn('id', function ($q) {
-                $q->select('follower_id')->from('trainer_teams');
-            })
-            ->where('type', '7')
+            ->whereIn('type', [24, 7])
             ->where('status', 'active')
-
+            ->select('users.*')
+            ->selectRaw('EXISTS (SELECT 1 FROM trainer_teams WHERE trainer_teams.leader_id = users.id) as is_leader')
+            ->selectRaw('EXISTS (SELECT 1 FROM trainer_teams WHERE trainer_teams.follower_id = users.id) as is_follower')
+            ->selectRaw('(SELECT leader_id FROM trainer_teams WHERE trainer_teams.follower_id = users.id LIMIT 1) as leader_id')
             ->get();
+
+
         return $this->sendOk($trainers, 'Trainers fetched successfully', 200);
     }
 
@@ -787,6 +788,8 @@ class ServiceProviderController extends ApiBaseController
     public function adminServiceProvidersActivezone(Request $request, $id)
     {
         // Get user with profile and address
+        $leader = auth()->user();
+
         $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
 
         // Get latest order (if exists)
@@ -841,10 +844,25 @@ class ServiceProviderController extends ApiBaseController
         }
 
         // Get assign zones with service provider profile
-       $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
-                    ->whereHas('serviceprovider') // only where profile exists
-                    ->with('serviceprovider')
-                    ->get();
+
+        $followerIds = [];
+
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with('serviceprovider')
+            ->get();
+
+
 
         return $this->sendOk([
             'user' => $user,
@@ -1502,7 +1520,7 @@ class ServiceProviderController extends ApiBaseController
 
             $startDate = $request->input('start_date');
             
-            $EndtDate = $request->input('end_date');
+            $endDate = $request->input('end_date');
 
         // Date range logic
         if ($request->filled('month')) {
@@ -1519,24 +1537,28 @@ class ServiceProviderController extends ApiBaseController
             $currentYear = $currentDate->year;
 
             if ($selectedMonth === $currentMonth && $selectedYear === $currentYear) {
+                
                 $startDate = $currentDate->copy()->subDays(15)->startOfDay();
                 $endDate = $currentDate->copy()->addDays(15)->endOfDay();
             } else {
+        
                 $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
                 $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
             }
         }
 
-        elseif ($request->filled('year')) {
+        elseif ($request->filled('year') && $request->filled('start_date') && $request->filled('end_date')) {
             
             $year = (int)$request->input('year');
-            $startDate = Carbon::createFromDate($year, 1, 1)->startOfDay();      // Jan 1st
-            $endDate = Carbon::createFromDate($year, 12, 31)->endOfDay();        // Dec 31st
+            $startDate = Carbon::parse($request->input('start_date'))->startOfDay();
+            $endDate = Carbon::parse($request->input('end_date'))->endOfDay();
         }
-         else {
-            $startDate = Carbon::parse($request->input('date_from', now()->subDays(15)))->startOfDay();
-            $endDate = Carbon::parse($request->input('date_to', now()->addDays(15)))->endOfDay();
+        elseif ($request->filled('year')) {
+            $year = (int)$request->input('year');
+            $startDate = Carbon::createFromDate($year, 1, 1)->startOfDay();      
+            $endDate = Carbon::createFromDate($year, 12, 31)->endOfDay();       
         }
+
 
         $orders = Order::with('user.userProfile', 'orderItems.cake')
             ->where('service_provider_id', $id)
@@ -1618,7 +1640,7 @@ class ServiceProviderController extends ApiBaseController
 
             $rated_sessions = ServiceProviderSlot::where('user_id', $user->id)
                 ->where('service_provider_id', $service_provider->id)
-                ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
+                ->whereBetween('date', [$startDate, $endDate])
                 ->whereNotNull('rating')
                 ->get(['id', 'date', 'rating'])
                 ->map(fn($slot) => ['slot_id' => $slot->id, 'date' => $slot->date, 'rating' => $slot->rating]);
@@ -3563,6 +3585,50 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
 
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
     }
+    public function createHealthProfile(Request $request)
+    {
+        $validatedData = $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+            'right_arm_circumference' => 'required|numeric',
+            'left_arm_circumference' => 'required|numeric',
+            'chest_circumference' => 'required|numeric',
+            'waistline' => 'required|numeric',
+            'abdominal_circumference' => 'required|numeric',
+            'hip_or_pelvis_circumference' => 'required|numeric',
+            'left_thigh_circumference' => 'required|numeric',
+            'right_thigh_circumference' => 'required|numeric',
+        ]);
+        $validatedData['service_provider_id'] = auth()->id();
+        $profile = CustomerHealthProfile::create($validatedData);
+
+        $pdfData = [
+            'profile' => $profile
+        ];
+        $pdf = PDF::loadView('pdf.customer_health_profile', $pdfData);
+
+        // File name and directory
+//        $directoryPath = 'app/public/health_profiles/';
+          $directoryPath = 'app/public/customers/';
+          $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
+
+        // Ensure directory exists
+        if (!file_exists(storage_path($directoryPath))) {
+            mkdir(storage_path($directoryPath), 0777, true);
+        }
+
+        // Save PDF in storage
+        $pdf->save(storage_path($directoryPath . $pdfFileName));
+
+//        $profile->pdf_path = 'storage/health_profiles/' . $pdfFileName;
+        $profile->pdf_path = 'storage/customers/' . $pdfFileName;
+        $profile->save();
+        return response()->json([
+            'success' => true,
+            'message' => 'Health profile saved successfully.',
+            'data' => $profile
+        ]);
+    }
+
 
     public function showanalytics()
     {
