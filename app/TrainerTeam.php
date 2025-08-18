@@ -16,4 +16,14 @@ class TrainerTeam extends Model
     {
         return $this->belongsTo(User::class, 'follower_id');
     }
+    public function leader()
+{
+    return $this->belongsTo(User::class, 'leader_id');
+}
+
+public function follower()
+{
+    return $this->belongsTo(User::class, 'follower_id');
+}
+
 }

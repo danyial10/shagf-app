@@ -275,6 +275,9 @@ Route::prefix('admin')->group(function() {
         Route::get('get-teamleaders', 'ServiceProviderController@getTeamLeaders');
         Route::get('get-trainers', 'ServiceProviderController@getTrainers');
         Route::get('my-team', 'ServiceProviderController@myTeam');
+        Route::get('all-team', 'ServiceProviderController@allTeams');
+        
+
 
 
         // Route::post('assign-teamlead', 'ServiceProviderController@assignTeamlead');

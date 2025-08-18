@@ -221,6 +221,25 @@ class ServiceProviderController extends ApiBaseController
         ]);
     }
 
+    public function allTeams()
+    {
+        $teams = TrainerTeam::with([
+            'leader.serviceProviderProfile',
+            'follower.serviceProviderProfile'
+        ])->get();
+
+        // Group by leader_id
+        $grouped = $teams->groupBy('leader_id')->map(function ($teamGroup) {
+            $leader = $teamGroup->first()->leader; // same leader for this group
+
+            return [
+                'leader' => $leader,
+                'followers' => $teamGroup->pluck('follower')->filter()->values()
+            ];
+        })->values();
+
+        return response()->json($grouped);
+    }
 
 
     //     public function reassignTeamToNewLeader(Request $request)
