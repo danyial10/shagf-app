@@ -568,6 +568,17 @@ class OrderStoreController extends ApiBaseController
                 } else {
                     return $this->sendNotOk('Something went wrong', '30');
                 }
+
+                if ($product_item->title === "Free trial (one session)") {
+                    $existingFreeSession = Order::where('user_id', $user->id)
+                        ->where('package_id', $product_item->id) // same package
+                        ->whereNotIn('order_status_id', [0])     // ignore cancelled
+                        ->exists();
+
+                    if ($existingFreeSession) {
+                        return $this->sendNotOk('You have already Placed Free Trail Session Order.', '204');
+                    }
+                }
                 $user->orders()->save($order);
                 $createdOrderId = $order->id;
 
