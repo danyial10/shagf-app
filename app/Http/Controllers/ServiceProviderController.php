@@ -1046,7 +1046,7 @@ class ServiceProviderController extends ApiBaseController
 
             $startDate = $request->input('start_date');
             
-            $EndtDate = $request->input('end_date');
+            $endDate = $request->input('end_date');
 
         // Date range logic
         if ($request->filled('month')) {
@@ -1063,24 +1063,28 @@ class ServiceProviderController extends ApiBaseController
             $currentYear = $currentDate->year;
 
             if ($selectedMonth === $currentMonth && $selectedYear === $currentYear) {
+                
                 $startDate = $currentDate->copy()->subDays(15)->startOfDay();
                 $endDate = $currentDate->copy()->addDays(15)->endOfDay();
             } else {
+        
                 $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
                 $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
             }
         }
 
-        elseif ($request->filled('year')) {
+        elseif ($request->filled('year') && $request->filled('start_date') && $request->filled('end_date')) {
             
             $year = (int)$request->input('year');
-            $startDate = Carbon::createFromDate($year, 1, 1)->startOfDay();      // Jan 1st
-            $endDate = Carbon::createFromDate($year, 12, 31)->endOfDay();        // Dec 31st
+            $startDate = Carbon::parse($request->input('start_date'))->startOfDay();
+            $endDate = Carbon::parse($request->input('end_date'))->endOfDay();
         }
-         else {
-            $startDate = Carbon::parse($request->input('date_from', now()->subDays(15)))->startOfDay();
-            $endDate = Carbon::parse($request->input('date_to', now()->addDays(15)))->endOfDay();
+        elseif ($request->filled('year')) {
+            $year = (int)$request->input('year');
+            $startDate = Carbon::createFromDate($year, 1, 1)->startOfDay();      
+            $endDate = Carbon::createFromDate($year, 12, 31)->endOfDay();       
         }
+
 
         $orders = Order::with('user.userProfile', 'orderItems.cake')
             ->where('service_provider_id', $id)
@@ -1162,7 +1166,7 @@ class ServiceProviderController extends ApiBaseController
 
             $rated_sessions = ServiceProviderSlot::where('user_id', $user->id)
                 ->where('service_provider_id', $service_provider->id)
-                ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
+                ->whereBetween('date', [$startDate, $endDate])
                 ->whereNotNull('rating')
                 ->get(['id', 'date', 'rating'])
                 ->map(fn($slot) => ['slot_id' => $slot->id, 'date' => $slot->date, 'rating' => $slot->rating]);
