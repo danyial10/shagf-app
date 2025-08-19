@@ -3028,6 +3028,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
             'id_copy'   => 'required|mimes:jpeg,jpg,png,heif',
             'picture'   => 'required|mimes:jpeg,jpg,png,heif',
         ]);
+        $lang = $request->language ?? 'en';
 
         $lang = $request->language ?? 'en';
         if($validator->fails())
