@@ -32,6 +32,7 @@ use Spatie\IcalendarGenerator\Components\Event;
 use Excel;
 use Illuminate\Support\Facades\DB;
 use App\User_address;
+use App\Models\WaitingList;
 
 use Illuminate\Support\Facades\Storage;
 
@@ -368,6 +369,82 @@ class ServiceProviderSlotController extends ApiBaseController
                     $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
                     return $this->sendNotOk($book_today_only_message, '302');
                 }
+            }
+        }
+
+         if ($data->status !== 'free') {
+            if ($data->status === 'scheduled') {
+                // NEW: Add customer to waiting list
+                $waiting = new WaitingList();
+                $waiting->service_provider_slot_id = $request->slot_id;
+                $waiting->user_id = $user->id;
+                $waiting->order_id = $request->order_id;
+                $waiting->address_id = $request->address_id;
+                $saved = $waiting->save();
+
+                if ($saved) {
+                    // NEW: Send notification to customer about being added to waiting list
+                    $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+
+                    if (empty($sendData['customer_tokens'])) {
+                        Log::warning('Customer tokens not found for user ID ' . $user->id);
+                        return $this->sendOk([], 'Added to waiting list, but no customer tokens found for notification.', '302');
+                    }
+
+                    $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
+                    $customer_name = $customer['userprofile']['name'];
+                    $date = $data->date;
+                    $time = $data->time;
+                    $customer_care_email = "customercare@shagfapp.com";
+                    $customer_care_phone = "+966 55 130 9323";
+
+                    if ($customer['userprofile']['language'] == 'ar') {
+                        $message = getTranslation(
+                            'added_to_waiting',
+                            'ar',
+                            [
+                                'customer_name' => $customer_name,
+                                'trainer_name' => $trainer_name,
+                                'date' => $date,
+                                'time' => $time,
+                                'customer_care_email' => $customer_care_email,
+                                'customer_care_phone' => $customer_care_phone
+                            ]
+                        );
+                    } else {
+                        $message = getTranslation(
+                            'added_to_waiting',
+                            'en',
+                            [
+                                'customer_name' => $customer_name,
+                                'trainer_name' => $trainer_name,
+                                'date' => $date,
+                                'time' => $time,
+                                'customer_care_email' => $customer_care_email,
+                                'customer_care_phone' => $customer_care_phone
+                            ]
+                        );
+                    }
+
+                    $customerProfile = $customer['userprofile'];
+                    $sendData['sms'] = $customerProfile['sms_notify'];
+                    $sendData['email'] = $customerProfile['email_notify'];
+                    $sendData['push'] = true;
+                    $sendData['customer'] = $customer;
+                    $sendData['message'] = $message;
+                    $sendData['subject'] = "Shagf - Added to Waiting List";
+                    $sendData['subject_ar'] = "شغف - تمت الإضافة إلى قائمة الانتظار";
+
+                    if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                        (new CommonController())->SendNotification($sendData);
+                    }
+
+                    return $this->sendOk([], 'Added to waiting list successfully', '302');
+                } else {
+                    return $this->sendNotOk('Failed to add to waiting list', '302');
+                }
+            } else {
+                return $this->sendNotOk('Slot not available for scheduling', '302');
             }
         }
 
@@ -916,6 +993,67 @@ class ServiceProviderSlotController extends ApiBaseController
                 $order->service_provider_id = $request->trainer_id;
                 $order->save(); // Save the order with the updated trainer ID
             }
+
+            
+                $waitingCustomer = User::with('userprofile', 'countrycode')->where('id', $waitingEntry->user_id)->first();
+                if (!$waitingCustomer) continue;
+
+                $sendDataWaiting['customer_tokens'] = Device_token::where('user_id', $waitingEntry->user_id)->pluck('token')->toArray();
+                if (empty($sendDataWaiting['customer_tokens'])) {
+                    Log::warning('Customer tokens not found for user ID ' . $waitingEntry->user_id);
+                    continue;
+                }
+
+                $trainer_name = $data_old['serviceProvider']['serviceProviderProfile']['name'];
+                $customer_name = $waitingCustomer['userprofile']['name'];
+                $date = $data_old->date;
+                $time = $data_old->time;
+                $customer_care_email = "customercare@shagfapp.com";
+                $customer_care_phone = "+966 55 130 9323";
+
+                if ($waitingCustomer['userprofile']['language'] == 'ar') {
+                    $message = getTranslation(
+                        'slot_now_free',
+                        'ar',
+                        [
+                            'customer_name' => $customer_name,
+                            'trainer_name' => $trainer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                            'customer_care_phone' => $customer_care_phone
+                        ]
+                    );
+                } else {
+                    $message = getTranslation(
+                        'slot_now_free',
+                        'en',
+                        [
+                            'customer_name' => $customer_name,
+                            'trainer_name' => $trainer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                            'customer_care_phone' => $customer_care_phone
+                        ]
+                    );
+                }
+
+                $customerProfile = $waitingCustomer['userprofile'];
+                $sendDataWaiting['sms'] = $customerProfile['sms_notify'];
+                $sendDataWaiting['email'] = $customerProfile['email_notify'];
+                $sendDataWaiting['push'] = true;
+                $sendDataWaiting['customer'] = $waitingCustomer;
+                $sendDataWaiting['message'] = $message;
+                $sendDataWaiting['subject'] = "Shagf - Slot Now Available";
+                $sendDataWaiting['subject_ar'] = "شغف - الفتحة متاحة الآن";
+
+                if ($sendDataWaiting['sms'] || $sendDataWaiting['email'] || $sendDataWaiting['push']) {
+                    (new CommonController())->SendNotification($sendDataWaiting);
+                }
+            }
+
+             WaitingList::where('service_provider_slot_id', $data_old->id)->delete();
             
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
             
