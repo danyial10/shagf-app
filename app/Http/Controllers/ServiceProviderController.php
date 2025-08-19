@@ -3025,10 +3025,12 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
     public function trainerregisterStep2(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'id_copy'   => 'required|mimes:jpeg,jpg,png',
-            'picture'   => 'required|mimes:jpeg,jpg,png',
+            'id_copy'   => 'required|mimes:jpeg,jpg,png,heif',
+            'picture'   => 'required|mimes:jpeg,jpg,png,heif',
         ]);
+        $lang = $request->language ?? 'en';
 
+        $lang = $request->language ?? 'en';
         if($validator->fails())
         {
              $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);
