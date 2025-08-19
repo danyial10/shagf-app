@@ -3025,8 +3025,10 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
     public function trainerregisterStep2(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'id_copy'   => 'required|mimes:jpeg,jpg,png,heif,heic',
-            'picture'   => 'required|mimes:jpeg,jpg,png,heif,heic',
+            'id_copy' => 'required|mimetypes:image/jpeg,image/png,image/heif,image/heic,image/heif-sequence,image/heic-sequence',
+
+            'picture' => 'required|mimetypes:image/jpeg,image/png,image/heif,image/heic,image/heif-sequence,image/heic-sequence',
+
         ]);
         $lang = $request->language ?? 'en';
 
