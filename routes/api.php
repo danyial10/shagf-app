@@ -505,7 +505,8 @@ Route::prefix('admin')->group( function () {
 
     Route::get('showanalytics','ServiceProviderController@showanalytics');
 
-
+    Route::post('saveticket','ServiceProviderController@saveticket');
+    Route::get('showticket','ServiceProviderController@showticket');
     // help
     Route::get('help-requests', 'HelpRequestController@adminHelpRequests');
     

@@ -41,6 +41,7 @@ use App\DemoSession;
 use App\CustomerHealthProfile;
 use App\ClickEvent;
 use App\Device_token;
+use App\Ticket;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -3659,6 +3660,39 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         $data = ClickEvent::whereDate('created_at', today())->get();
 
         return $this->sendOk($data, 'Analytics Data Fetched Successfully', 200);
+    }
+
+    public function saveticket(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'title' => 'required|string',
+            'description' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $ticket = new Ticket();
+        $ticket->title = $request->title;
+        $ticket->description = $request->description;
+        $ticket->user_id = $loginuser->id;
+        $ticket->assign_to = $request->assign_to;
+        $ticket->priority = $request->priority;
+        $ticket->status = $request->status;
+        $ticket->due_date = $request->due_date;
+        $ticket->save();
+
+        return $this->sendOk($ticket, 'Ticket assigned Successfully', 200);
+    }
+
+    public function showticket()
+    {
+        $data = Ticket::get();
+
+        return $this->sendOk($data, 'Ticket Data Fetched Successfully', 200);
     }
    
 }
