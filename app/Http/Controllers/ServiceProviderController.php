@@ -3679,13 +3679,20 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         $ticket->title = $request->title;
         $ticket->description = $request->description;
         $ticket->user_id = $loginuser->id;
-        $ticket->assign_to = $request->assign_to;
         $ticket->priority = $request->priority;
-        $ticket->status = $request->status;
-        $ticket->due_date = $request->due_date;
+        $ticket->status = "pending";
+
+        if ($request->hasFile('image')) {
+            $file = $request->file('image');
+            $fileName = time() . '_image_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $destinationPath = public_path('images/ticket');
+            if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
+            $file->move($destinationPath, $fileName);
+            $ticket->image = "images/ticket/$fileName";
+        }
         $ticket->save();
 
-        return $this->sendOk($ticket, 'Ticket assigned Successfully', 200);
+        return $this->sendOk($ticket, 'Ticket Send Successfully', 200);
     }
 
     public function showticket()
@@ -3693,6 +3700,21 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         $data = Ticket::get();
 
         return $this->sendOk($data, 'Ticket Data Fetched Successfully', 200);
+    }
+
+    public function updateticketstatus(Request $request, $id)
+    {
+
+        $ticket = Ticket::find($id);
+        if (!$ticket) {
+            return  $this->sendNotOK('Ticket not found', 404);
+            
+        }
+
+        $ticket->status = $request->status;
+        $ticket->save();
+
+        return  $this->sendOK($ticket, 'Ticket Status updated successfully', 200);
     }
    
 }
