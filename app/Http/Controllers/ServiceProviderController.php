@@ -3627,6 +3627,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         $pdfData = [
             'profile' => $profile
         ];
+        log::info("lll",[$pdfData]);
         $pdf = PDF::loadView('pdf.customer_health_profile', $pdfData);
 
         // File name and directory
@@ -3643,13 +3644,10 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         $pdf->save(storage_path($directoryPath . $pdfFileName));
 
 //        $profile->pdf_path = 'storage/health_profiles/' . $pdfFileName;
-        $profile->pdf_path = 'storage/customers/' . $pdfFileName;
+        // $profile->pdf_path = 'storage/customers/' . $pdfFileName;
+        $profile->pdf_path = asset('storage/customers/' . $pdfFileName);
         $profile->save();
-        return response()->json([
-            'success' => true,
-            'message' => 'Health profile saved successfully.',
-            'data' => $profile
-        ]);
+        return $this->sendOk($profile, 'Health profile saved successfully', '200');
     }
 
 
@@ -3664,5 +3662,6 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
 
         return $this->sendOk($data, 'Analytics Data Fetched Successfully', 200);
     }
+
    
 }
