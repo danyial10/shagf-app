@@ -3697,9 +3697,9 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
 
     public function showticket()
     {
-        $data = Ticket::get();
+        $ticket = Ticket::get();
 
-        return $this->sendOk($data, 'Ticket Data Fetched Successfully', 200);
+        return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
     }
 
     public function updateticketstatus(Request $request, $id)
@@ -3712,7 +3712,24 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         }
 
         $ticket->status = $request->status;
+
+
         $ticket->save();
+
+        $user = $ticket;
+
+        $userProfile = User::with('userProfile')->where('id',$user->user_id)->first();
+
+        
+       
+        $sendData['customer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
+        $sendData['sms'] = 'active';
+        $sendData['email'] = "";
+        $sendData['push'] =  'active';
+        $sendData['customer'] = $userProfile;
+        $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
+        $sendData['subject'] = "Ticket Status Updated";
+        (new CommonController())->SendticketNotification($sendData);
 
         return  $this->sendOK($ticket, 'Ticket Status updated successfully', 200);
     }
