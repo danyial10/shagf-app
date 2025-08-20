@@ -3611,7 +3611,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
     public function createHealthProfile(Request $request)
     {
         $validatedData = $request->validate([
-            'user_id' => 'required|integer|exists:users,id',
+            // 'user_id' => 'required|integer|exists:users,id',
             'right_arm_circumference' => 'required|numeric',
             'left_arm_circumference' => 'required|numeric',
             'chest_circumference' => 'required|numeric',
@@ -3621,13 +3621,21 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
             'left_thigh_circumference' => 'required|numeric',
             'right_thigh_circumference' => 'required|numeric',
         ]);
+     
+        $user = User::where('id', $request->user_id)
+                  ->where('type', 6)
+                 ->first();
+
+        if (!$user) {
+            return $this->sendNotOk('User not found', '302');
+        }
+
         $validatedData['service_provider_id'] = auth()->id();
         $profile = CustomerHealthProfile::create($validatedData);
 
         $pdfData = [
             'profile' => $profile
         ];
-        log::info("lll",[$pdfData]);
         $pdf = PDF::loadView('pdf.customer_health_profile', $pdfData);
 
         // File name and directory
