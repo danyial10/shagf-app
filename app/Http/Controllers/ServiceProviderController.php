@@ -41,6 +41,7 @@ use App\DemoSession;
 use App\CustomerHealthProfile;
 use App\ClickEvent;
 use App\Device_token;
+use App\Ticket;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -3671,5 +3672,76 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         return $this->sendOk($data, 'Analytics Data Fetched Successfully', 200);
     }
 
+    public function saveticket(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'title' => 'required|string',
+            'description' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $ticket = new Ticket();
+        $ticket->title = $request->title;
+        $ticket->description = $request->description;
+        $ticket->user_id = $loginuser->id;
+        $ticket->priority = $request->priority;
+        $ticket->status = "pending";
+
+        if ($request->hasFile('image')) {
+            $file = $request->file('image');
+            $fileName = time() . '_image_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $destinationPath = public_path('images/ticket');
+            if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
+            $file->move($destinationPath, $fileName);
+            $ticket->image = "images/ticket/$fileName";
+        }
+        $ticket->save();
+
+        return $this->sendOk($ticket, 'Ticket Send Successfully', 200);
+    }
+
+    public function showticket()
+    {
+        $ticket = Ticket::get();
+
+        return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
+    }
+
+    public function updateticketstatus(Request $request, $id)
+    {
+
+        $ticket = Ticket::find($id);
+        if (!$ticket) {
+            return  $this->sendNotOK('Ticket not found', 404);
+            
+        }
+
+        $ticket->status = $request->status;
+
+
+        $ticket->save();
+
+        $user = $ticket;
+
+        $userProfile = User::with('userProfile')->where('id',$user->user_id)->first();
+
+        
+       
+        $sendData['customer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
+        $sendData['sms'] = 'active';
+        $sendData['email'] = "";
+        $sendData['push'] =  'active';
+        $sendData['customer'] = $userProfile;
+        $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
+        $sendData['subject'] = "Ticket Status Updated";
+        (new CommonController())->SendticketNotification($sendData);
+
+        return  $this->sendOK($ticket, 'Ticket Status updated successfully', 200);
+    }
    
 }

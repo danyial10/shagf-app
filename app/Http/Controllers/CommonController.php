@@ -2876,6 +2876,143 @@ class CommonController extends ApiBaseController
         return "Push notifications were not enabled for this message";
     }
 
+    public function SendticketNotification($data) 
+    {
+        Log::info('SendPromotionalNotification', [$data]);
+
+        $smsProvider = $data['customer']['countrycode']['sms_provider'];
+        $params['country_code'] = $data['customer']['countrycode']['country_code'];
+        $params['mobile'] = isset($data['customer']['mobileno']) ? $data['customer']['mobileno'] : '';
+        $params['email'] = isset($data['customer']['email']) ? $data['customer']['email'] : '';
+        $params['message'] = $data['message'];
+        $params['customer_name'] = isset($data['customer']['userprofile']['name']) ? $data['customer']['userprofile']['name'] : "Customer";
+        $params['customer_care_email'] = 'customercare@shagfapp.com';
+        $params['subject'] = isset($data['subject']) ? $data['subject'] : '';
+        
+        if ($data['sms'] === 'active'  && isset($data['customer']['mobileno'])) {
+            switch ($smsProvider) {
+
+                case(\App\SettingsSmsProvider::MSG91):
+                    $response = (new \App\Helpers\Msg91)->sendTxSMS($mobileno, $country_codes_details->country_code, $message);
+                    break;
+                case(\App\SettingsSmsProvider::XPRESS_SMS):
+                    $response = (new \App\Helpers\XpressSms)->sendTxSMS($country_code.$mobileno);
+                    
+                    break;
+                case(\App\SettingsSmsProvider::TWILIO):
+                    $response = (new \App\Helpers\Twilio)->sendTxSMS($params);
+                    break;
+                case(\App\SettingsSmsProvider::TEXT_LOCAL):
+                    $response = (new \App\Helpers\TextLocalMessaging)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+
+                case(\App\SettingsSmsProvider::CONNECT_BIND):
+                    $response = (new \App\Helpers\ConnectBind)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+
+                case(\App\SettingsSmsProvider::I_SMART):
+                    $response = (new \App\Helpers\ISmart)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::BROADNET):
+                    $response = (new \App\Helpers\Broadnet)->sendTxSMS($country_codes_details->country_code.$mobileno, $message);
+                    break;
+                    
+                case(\App\SettingsSmsProvider::MSHASTRA):
+                    $response = (new \App\Helpers\MShastra)->sendTxSMS($params);
+                    break;
+            }
+        }
+        
+        if ($data['email'] === 'active' && isset($data['customer']['email'])) {
+            try {
+                $mail_sent = Mail::send(new SendTransactionMail($params));
+                Log::info("mail sent", [$mail_sent]);
+            } catch (\Exception $e) {
+                Log::info("mail sent error", [$e->getMessage()]);
+            }
+        }
+
+         if ($data['push'] === 'active') {
+
+
+            try {
+                // Firebase setup
+                $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
+                $messaging = $firebase->createMessaging();
+                $notification = Notification::create($data['subject'], $data['message']);
+
+              
+                // Fetch device tokens from the database based on user ID and provided tokens
+                $deviceTokens = DB::table('device_tokens')
+                    ->where('user_id', $data['customer']['id'])
+                    ->whereIn('token', $data['customer_tokens'])
+                    ->pluck('device', 'token')
+                    ->toArray(); // Convert to an array for better processing
+                // Separate Android and iOS tokens
+                $androidTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'android'));
+                $iosTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'ios'));
+                // Log the retrieved tokens
+                Log::info('Tokens retrieved', compact('androidTokens', 'iosTokens'));
+
+                // Function to send notifications
+                $sendNotification = function ($tokens, $platform) use ($messaging, $notification) {
+                    foreach ($tokens as $token) {
+                        Log::info("Sending notification to $platform", ['token' => $token]);
+                        try {
+                            $message = CloudMessage::withTarget('token', $token)->withNotification($notification);
+
+                            $messaging->send($message);
+
+
+                            
+                        } catch (\Exception $e) {
+
+                            Log::error("Failed to send $platform notification", [
+                                'token' => $token,
+                                'error' => $e->getMessage()
+                            ]);
+                        }
+                    }
+                };
+
+                // Send notifications
+                $sendNotification($androidTokens, 'Android');
+                $sendNotification($iosTokens, 'iOS');
+
+                $data =  DB::table('notification_message')->insert([
+                'user_id' => $data['customer']['id'],
+                'title' => $params['subject'],
+                'message' => $params['message'],
+                'message_ar' => $params['message'],
+                'mark_read' => false,
+                'type'=>"tickets",
+            ]);
+        
+
+                
+
+                // Log if no tokens were found for a platform
+                if (empty($iosTokens)) {
+                    Log::warning('No iOS tokens found for the user.');
+                }
+                if (empty($androidTokens)) {
+                    Log::warning('No Android tokens found for the user.');
+                }
+
+                return true;
+            } catch (\Exception $e) {
+                Log::error('Push notification failed', ['error' => $e->getMessage()]);
+                return false;
+            }
+        }
+
+
+       
+          
+        return "Push notifications were not enabled for this message";
+    }
+
     
     public function SendNotificationAdmin($data) {
         Log::info('data', [$data]);
