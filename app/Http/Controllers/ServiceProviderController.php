@@ -3647,7 +3647,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         // $profile->pdf_path = 'storage/customers/' . $pdfFileName;
         $profile->pdf_path = asset('storage/customers/' . $pdfFileName);
         $profile->save();
-        return $this->sendOk($profile, 'Health profile saved successfully', '200');
+        return $this->sendResponse('Health profile saved successfully', '200');
     }
 
 
