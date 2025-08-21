@@ -3702,7 +3702,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
     }
 
-    public function updateticketstatus(Request $request, $id)
+    public function updateticketstatus1(Request $request, $id)
     {
 
         $ticket = Ticket::find($id);
@@ -3733,5 +3733,51 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
 
         return  $this->sendOK($ticket, 'Ticket Status updated successfully', 200);
     }
+
+    public function updateticketstatus(Request $request, $id)
+    {
+        $ticket = Ticket::find($id);
+        if (!$ticket) {
+            return  $this->sendNotOK('Ticket not found', 404);
+        }
+
+        $ticket->status = $request->status;
+        $ticket->save();
+
+        $user = $ticket;
+
+        $userProfile = User::with('userProfile')->where('id', $user->user_id)->first();
+
+        // Base notification data
+       
+
+        // Check user type
+        if ($userProfile->type == 6) {
+            $sendData['customer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
+            $sendData['sms'] = 'active';
+            $sendData['email'] = "";
+            $sendData['push'] =  'active';
+            $sendData['customer'] = $userProfile;
+            $sendData['subject'] = "Ticket Status Updated";
+            $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
+            (new CommonController())->SendticketNotification($sendData);
+            
+        } elseif ($userProfile->type == 7) {
+
+            $sendData['trainer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
+            $sendData['sms'] = 'active';
+            $sendData['email'] = "";
+            $sendData['push'] =  'active';
+            $sendData['mobile']= $userProfile->mobileno;
+            $sendData['customer'] = $userProfile;
+            $sendData['subject'] = "Ticket Status Updated";
+            $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
+            $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
+            (new CommonController())->SendTrainerNotification($sendData);
+        } 
+
+        return  $this->sendOK($ticket, 'Ticket Status updated successfully', 200);
+    }
+
    
 }
