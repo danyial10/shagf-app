@@ -6,7 +6,7 @@ namespace App\Http\Controllers;
 use App\Helpers\QuickBlox;
 use App\Models\UserReference;
 use App\SettingsModule;
-// use DB;
+use DB;
 use Auth;
 use Illuminate\Http\Request;
 use App\Http\Requests;
