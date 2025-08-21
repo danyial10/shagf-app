@@ -90,6 +90,7 @@ class AdminController extends ApiBaseController
 		}
 		$user = User::where('mobileno', $mobileno)
 			->where('role', 'role') // replace 'role' with actual admin role value
+			->whereNotIn('type', [6, 7])
 			->first();
 
 
