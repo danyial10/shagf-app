@@ -155,8 +155,7 @@ Route::prefix('customer')->group(function() {
         Route::get('return-reasons', 'OrderReturnController@getAllReturnReason');
         Route::post('cancel-session', 'ServiceProviderSlotController@cancelSession');
 
-        Route::post('saveticket','ServiceProviderController@saveticket');
-
+    
 
          //Transfer session
 
@@ -507,6 +506,7 @@ Route::prefix('admin')->group( function () {
 
     Route::get('showanalytics','ServiceProviderController@showanalytics');
 
+    Route::post('saveticket','ServiceProviderController@saveticket');
     Route::get('showticket','ServiceProviderController@showticket');
     Route::post('updateticketstatus/{id}','ServiceProviderController@updateticketstatus');
 
