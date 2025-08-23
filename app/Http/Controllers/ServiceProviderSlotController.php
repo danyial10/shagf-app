@@ -5288,6 +5288,81 @@ class ServiceProviderSlotController extends ApiBaseController
 
             $data_old->save();
 
+
+            // Check if there are any waiting list entries for this slot
+            $waitingListEntries = WaitingList::where('service_provider_slot_id', $request->session_id)
+                ->orderBy('created_at', 'asc')
+                ->get();
+
+            if ($waitingListEntries->isNotEmpty()) {
+                foreach ($waitingListEntries as $waitingEntry) {
+                    $waitingCustomer = User::with('userprofile', 'countrycode')
+                        ->where('id', $waitingEntry->user_id)
+                        ->first();
+
+                    if ($waitingCustomer) {
+                        $sendDataWaiting['customer_tokens'] = Device_token::where('user_id', $waitingCustomer->id)
+                            ->pluck('token')->toArray();
+
+                        $trainer_name = $data_old->serviceProvider->serviceProviderProfile->name;
+                        $customer_name = $waitingCustomer->userprofile->name;
+                        $date = $data_old->date;
+                        $time = $data_old->time;
+                        $customer_care_email = "customercare@shagfapp.com";
+                        $customer_care_phone = "+966 55 130 9323";
+
+                        if ($waitingCustomer->userprofile->language == 'ar') {
+                            $message = getTranslation(
+                                'slot_available',
+                                'ar',
+                                [
+                                    'customer_name' => $customer_name,
+                                    'trainer_name' => $trainer_name,
+                                    'date' => $date,
+                                    'time' => $time,
+                                    'customer_care_email' => $customer_care_email,
+                                    'customer_care_phone' => $customer_care_phone
+                                ]
+                            );
+                        } else {
+                            $message = getTranslation(
+                                'slot_available',
+                                'en',
+                                [
+                                    'customer_name' => $customer_name,
+                                    'trainer_name' => $trainer_name,
+                                    'date' => $date,
+                                    'time' => $time,
+                                    'customer_care_email' => $customer_care_email,
+                                    'customer_care_phone' => $customer_care_phone
+                                ]
+                            );
+                        }
+
+                        $customerProfile = $waitingCustomer->userprofile;
+                        $sendDataWaiting['sms'] = $customerProfile['sms_notify'];
+                        $sendDataWaiting['email'] = $customerProfile['email_notify'];
+                        $sendDataWaiting['push'] = "active";
+                        $sendDataWaiting['customer'] = $waitingCustomer;
+                        $sendDataWaiting['message'] = $message;
+                        $sendDataWaiting['subject'] = "Shagf - Slot Available";
+                        $sendDataWaiting['subject_ar'] = "شغف - فتحة متاحة";
+
+                        log::info("waiting from admin",[$sendDataWaiting['message']]);
+
+                        // Send notification
+                        if ($sendDataWaiting['sms'] || $sendDataWaiting['email'] || $sendDataWaiting['push'] === "active") {
+                            (new CommonController())->SendNotification($sendDataWaiting);
+                        }
+
+                        // Remove from waiting list after notification
+                        $waitingEntry->delete();
+                        break;
+                    }
+                }
+            }
+            // END: New functionality to notify waiting list customers
+
             $order = $data_old->order; // Get the associated order
 
             if ($order) {
