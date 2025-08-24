@@ -7193,18 +7193,9 @@ public function getRecipientDetails(Request $request, $phone_number)
             ->get();
 
         if ($queueData->isEmpty()) {
-            return response()->json([
-                'status' => false,
-                'message' => 'No queued bookings found for this user',
-                'data' => []
-            ], 200);
+            return $this->sendNotOk('No queued bookings found for this user', '302');
         }
-
-        return response()->json([
-            'status' => true,
-            'message' => 'Queued bookings fetched successfully',
-            'data' => $queueData
-        ], 200);
+        return $this->sendOk($queueData, 'Queued bookings fetched successfully', '200');
     }
 
 
