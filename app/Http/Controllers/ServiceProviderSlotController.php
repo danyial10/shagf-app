@@ -32,7 +32,7 @@ use Spatie\IcalendarGenerator\Components\Event;
 use Excel;
 use Illuminate\Support\Facades\DB;
 use App\User_address;
-use App\WaitingList;
+use App\QueueBookedCustomer;
 
 use Illuminate\Support\Facades\Storage;
 
@@ -375,7 +375,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
          if ($data->status !== 'free') {
             if ($data->status === 'scheduled') {
-                $waiting = new WaitingList();
+                $waiting = new QueueBookedCustomer();
                 $waiting->service_provider_slot_id = $request->slot_id;
                 $waiting->user_id = $user->id;
                 $waiting->order_id = $request->order_id;
@@ -988,8 +988,8 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->save();
 
             // Check if there are any waiting list entries for this slot
-//            $waitingListEntries = WaitingList::where('service_provider_slot_id', $data_old->id)->get();
-            $waitingListEntries = WaitingList::where('service_provider_slot_id', $request->session_id)
+//            $waitingListEntries = QueueBookedCustomer::where('service_provider_slot_id', $data_old->id)->get();
+            $waitingListEntries = QueueBookedCustomer::where('service_provider_slot_id', $request->session_id)
                 ->orderBy('created_at', 'asc')
                 ->get();
 
@@ -5290,7 +5290,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
 
             // Check if there are any waiting list entries for this slot
-            $waitingListEntries = WaitingList::where('service_provider_slot_id', $request->session_id)
+            $waitingListEntries = QueueBookedCustomer::where('service_provider_slot_id', $request->session_id)
                 ->orderBy('created_at', 'asc')
                 ->get();
 
@@ -7178,6 +7178,34 @@ public function getRecipientDetails(Request $request, $phone_number)
     $successMessage = $this->getTranslations('page61', 'recipientDetailsFetched', $lang);
     return $this->sendOk($responseData, $successMessage, 200);
 }
+
+
+    public function getQueueCustomer(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer',
+        ]);
+
+        $userId = $request->input('user_id');
+
+        $queueData = QueueBookedCustomer::with(['serviceProviderSlot','user.userprofile'])
+            ->where('user_id', $userId)
+            ->get();
+
+        if ($queueData->isEmpty()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'No queued bookings found for this user',
+                'data' => []
+            ], 200);
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Queued bookings fetched successfully',
+            'data' => $queueData
+        ], 200);
+    }
 
 
 
