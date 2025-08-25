@@ -3836,63 +3836,89 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
     public function saveticket(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'title' => 'required|string',
+            'title'       => 'required|string',
             'description' => 'required|string',
         ]);
 
-        if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
         }
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        $username = User_profile::where('user_id',$loginuser->id)->first();
+        // Try to get from User_profile
+        $userProfile = User_profile::where('user_id', $loginuser->id)->first();
+
+        // Try to get from ServiceProviderProfile if userProfile not found
+        $serviceProfile = ServiceProviderProfile::where('service_provider_id', $loginuser->id)->first();
+
+        $username = null;
+        if ($userProfile) {
+            $username = $userProfile->name;
+        } elseif ($serviceProfile) {
+            $username = $serviceProfile->name;
+        }
 
         $ticket = new Ticket();
-        $ticket->title = $request->title;
+        $ticket->title       = $request->title;
         $ticket->description = $request->description;
-        $ticket->user_id = $loginuser->id;
-        $ticket->user_name = $username->name;
-        $ticket->priority = $request->priority;
-        $ticket->status = "pending";
+        $ticket->user_id     = $loginuser->id;
+        $ticket->user_name   = $username;  // picked based on condition
+        $ticket->priority    = $request->priority;
+        $ticket->status      = "pending";
 
         if ($request->hasFile('image')) {
             $file = $request->file('image');
             $fileName = time() . '_image_' . uniqid() . '.' . $file->getClientOriginalExtension();
             $destinationPath = public_path('images/ticket');
-            if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
+            if (!file_exists($destinationPath)) {
+                mkdir($destinationPath, 0755, true);
+            }
             $file->move($destinationPath, $fileName);
             $ticket->image = "images/ticket/$fileName";
         }
+
         $ticket->save();
 
-        return $this->sendOk($ticket, 'Ticket Send Successfully', 200);
+        return $this->sendOk($ticket, 'Ticket Sent Successfully', 200);
     }
 
-    public function updateticket(Request $request,$id)
+
+    public function updateticket(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
-            'title' => 'required|string',
-            'description' => 'required|string',
+            'title'       => 'sometimes|required|string',
+            'description' => 'sometimes|required|string',
+            'priority'    => 'nullable|string',
         ]);
 
-        if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
         }
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
+        // Only fetch ticket belonging to this user (security)
         $ticket = Ticket::where('id', $id)
-                    ->first();
+            ->where('user_id', $loginuser->id)
+            ->first();
 
         if (!$ticket) {
             return $this->sendError('Ticket not found or not authorized.');
         }
 
-        
+        // Try to get username from User_profile first
+        $userProfile = User_profile::where('user_id', $loginuser->id)->first();
+        $serviceProfile = ServiceProviderProfile::where('service_provider_id', $loginuser->id)->first();
 
-        $username = User_profile::where('user_id',$loginuser->id)->first();
+        $username = null;
+        if ($userProfile) {
+            $username = $userProfile->name;
+        } elseif ($serviceProfile) {
+            $username = $serviceProfile->name;
+        }
 
+        // Update fields only if provided
         if ($request->has('title')) {
             $ticket->title = $request->title;
         }
@@ -3906,27 +3932,27 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
             $ticket->status = $request->status;
         }
 
-        if ($request->has('user_id')) {
-            $ticket->user_id = $loginuser->id;
-        }
+        // Always set correct user_id + user_name
+        $ticket->user_id   = $loginuser->id;
+        $ticket->user_name = $username;
 
-        
-        $ticket->user_name = $username->name;
-        
-
+        // Handle image upload
         if ($request->hasFile('image')) {
             $file = $request->file('image');
             $fileName = time() . '_image_' . uniqid() . '.' . $file->getClientOriginalExtension();
             $destinationPath = public_path('images/ticket');
-            if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
+            if (!file_exists($destinationPath)) {
+                mkdir($destinationPath, 0755, true);
+            }
             $file->move($destinationPath, $fileName);
             $ticket->image = "images/ticket/$fileName";
         }
-        $ticket->user_id = $loginuser->id;
+
         $ticket->save();
 
         return $this->sendOk($ticket, 'Ticket Updated Successfully', 200);
     }
+
 
     public function showticket()
     {
