@@ -1293,7 +1293,6 @@ class ServiceProviderController extends ApiBaseController
             ->where('service_provider_id', $service_provider_id)
             ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
             ->whereBetween('date_of_purchase', [$startDate, $endDate])
-            ->groupBy('user_id');
             ->get();
         
 
