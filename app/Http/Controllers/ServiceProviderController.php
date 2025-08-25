@@ -1135,8 +1135,8 @@ class ServiceProviderController extends ApiBaseController
                 &$scheduled_paid_sessions, &$booked_paid_sessions, &$delivered_paid_sessions,
                 &$cancelled_paid_sessions, &$rejected_paid_sessions
             ) {
-                $free_sessions = $this->getFreeSessionsForUser($order->user_id, $order->service_provider_id, $startDate, $endDate);
-                $used_sessions_data = $this->getUsedSessionsForUser($order->user_id, $order->id, $order->service_provider_id, $startDate, $endDate);
+                $free_sessions = $this->getFreeSessionsForUserkp($order->user_id, $order->service_provider_id, $startDate, $endDate);
+                $used_sessions_data = $this->getUsedSessionsForUserkp($order->user_id, $order->id, $order->service_provider_id, $startDate, $endDate);
 
                 $order->user_name = $order->user->userProfile->name ?? 'N/A';
                 $order->free_sessions = $free_sessions;
@@ -1285,7 +1285,169 @@ class ServiceProviderController extends ApiBaseController
         return $free_trial_session_count;
     }
 
+
+    private function getFreeSessionsForUserkp($user_id, $service_provider_id, $startDate, $endDate)
+    {
+        $orders = Order::with(['orderitems.cake', 'sessions','serviceProviderSlots'])
+            ->where('user_id', $user_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->whereBetween('date_of_purchase', [$startDate, $endDate])
+            ->groupBy('user_id');
+            ->get();
+        
+
+        $free_trial_session_count = 0;
+
+        foreach ($orders as $order) {
+            foreach ($order->orderitems as $item) {
+                if (isset($item->cake) && $item->cake->title === 'Free trial (one session)') {
+                    foreach ($order->sessions as $session) {
+                        if ($session->service_provider_id == $service_provider_id && in_array($session->status, ['scheduled', 'completed', 'confirmed', 'enroute', 'arrived', 'rejected'])) {
+                            $free_trial_session_count++;
+                        }
+                    }
+                }
+            }
+        }
+        
+        return $free_trial_session_count;
+    }
+
+
+
     private function getUsedSessionsForUser($user_id, $order_id, $service_provider_id, $startDate, $endDate)
+    {
+        $used_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->get();
+
+
+
+        $freeTrialFilter = function ($query) {
+            $query->whereHas('orderItems', function ($subQuery) {
+                $subQuery->whereIn('product_id', function ($query) {
+                    $query->select('id')->from('cakes')->where('title', 'Free trial (one session)');
+                });
+            });
+        };
+
+        $paidSessionFilter = function ($query) {
+            $query->whereHas('orderItems', function ($subQuery) {
+                $subQuery->whereIn('product_id', function ($query) {
+                    $query->select('id')->from('cakes')->where('title', '!=', 'Free trial (one session)');
+                });
+            });
+        };
+
+        $order = Order::with('orderItems.cake')
+        ->where('id', $order_id)
+        ->where('user_id', $user_id)
+        ->where('service_provider_id', $service_provider_id)
+        ->where('order_status_id', 1)
+        ->whereBetween('date_of_purchase', [$startDate, $endDate])
+        ->first();
+
+        $booked_free_sessions = 0;
+        $booked_paid_sessions = 0;
+
+        if ($order) {
+            foreach ($order->orderItems as $item) {
+                if (isset($item->cake)) {
+                    if ($item->cake->title === 'Free trial (one session)') {
+                        $booked_free_sessions ++; 
+                    } else {
+                        $booked_paid_sessions ++;
+                    }
+                }
+            }
+        }
+
+        // Free Sessions Queries
+        $scheduled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+            ->whereHas('order', $freeTrialFilter)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->count();
+
+        $cancelled_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->where('status', 'cancelled')
+            ->whereHas('order', $freeTrialFilter)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->count();
+
+        $delivered_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->whereIn('status', ['confirmed', 'completed'])
+            ->whereHas('order', $freeTrialFilter)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->count();
+
+        $rejected_free_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->where('status', 'rejected')
+            ->whereHas('order', $freeTrialFilter)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->count();
+
+        // Paid Sessions Queries
+        $scheduled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+            ->whereHas('order', $paidSessionFilter)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->count();
+
+        $cancelled_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->where('status', 'cancelled')
+            ->whereHas('order', $paidSessionFilter)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->count();
+
+        $delivered_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->whereIn('status', ['confirmed', 'completed'])
+            ->whereHas('order', $paidSessionFilter)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->count();
+
+        $rejected_paid_sessions = ServiceProviderSlot::where('user_id', $user_id)
+            ->where('order_id', $order_id)
+            ->where('service_provider_id', $service_provider_id)
+            ->where('status', 'rejected')
+            ->whereHas('order', $paidSessionFilter)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->count();
+
+        return [
+            'total_sessions' => $used_sessions->count(),
+            'sessions_details' => $used_sessions,
+            'scheduled_free_sessions' => $scheduled_free_sessions,
+            'booked_free_sessions' => $booked_free_sessions,
+            'cancelled_free_sessions' => $cancelled_free_sessions,
+            'rejected_free_sessions' => $rejected_free_sessions,
+            'delivered_free_sessions' => $delivered_free_sessions,
+            'scheduled_paid_sessions' => $scheduled_paid_sessions,
+            'booked_paid_sessions' => $booked_paid_sessions,
+            'cancelled_paid_sessions' => $cancelled_paid_sessions,
+            'delivered_paid_sessions' => $delivered_paid_sessions,
+            'rejected_paid_sessions' => $rejected_paid_sessions,
+        ];
+    }
+
+    private function getUsedSessionsForUserkp($user_id, $order_id, $service_provider_id, $startDate, $endDate)
     {
         $used_sessions = ServiceProviderSlot::where('user_id', $user_id)
             ->where('order_id', $order_id)
