@@ -3757,7 +3757,8 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
 
     public function showticket()
     {
-        $ticket = Ticket::get();
+        $ticket = Ticket::with(['user.UserType']) // eager load user and userType
+        ->get();
 
         return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
     }
