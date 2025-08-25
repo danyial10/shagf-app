@@ -3960,8 +3960,17 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
     public function showticket()
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
-        $ticket = Ticket::with(['user.UserType'])->where('user_id',$loginuser->id) 
-        ->get();
+        if($loginuser->id==1)
+        {
+            $ticket = Ticket::with(['user.UserType']) 
+                ->get();
+        }
+        else
+        {
+             $ticket = Ticket::with(['user.UserType'])->where('user_id',$loginuser->id) 
+            ->get();
+        }
+       
 
         return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
     }
