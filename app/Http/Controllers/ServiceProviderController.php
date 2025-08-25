@@ -487,7 +487,7 @@ class ServiceProviderController extends ApiBaseController
         $user = User::with('ServiceProviderProfile','serviceProviderDemoSession')->where('mobileno', $mobile)
             ->where('country_code_id', $country_code)
             // ->whereIn('status', ['unverified', 'verified','under-review','accepted-for-demo','active','inactive'])
-            ->where('type', 7)
+            ->whereIn('type', [7, 24])
             ->first();
 
         if (!$user) {
@@ -3061,13 +3061,13 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
             $user= User::
             where('mobileno', $request->mobileno)
             ->where('country_code_id', $request->country_code_id)
-            ->where('type',7)
+            ->whereIn('type', [7, 24])
             ->latest()
             ->first();
         } else {
             $user= User::
             where('email', $request->email)
-            ->where('type',7)
+            ->whereIn('type', [7, 24])
             ->latest()
             ->first();
         }
