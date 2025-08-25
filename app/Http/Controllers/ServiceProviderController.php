@@ -3796,6 +3796,7 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         }
 
         $validatedData['service_provider_id'] = auth()->id();
+        $validatedData['user_id'] = $request->user_id;
         $profile = CustomerHealthProfile::create($validatedData);
 
         $pdfData = [
@@ -3817,11 +3818,28 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         $pdf->save(storage_path($directoryPath . $pdfFileName));
 
 //        $profile->pdf_path = 'storage/health_profiles/' . $pdfFileName;
-        // $profile->pdf_path = 'storage/customers/' . $pdfFileName;
         $profile->pdf_path = asset('storage/customers/' . $pdfFileName);
         $profile->save();
         return $this->sendResponse('Health profile saved successfully', '200');
     }
+
+    public function getHealthProfilePdf(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $profile = CustomerHealthProfile::where('service_provider_id', auth()->id())
+            ->where('user_id', $request->user_id)
+            ->latest()
+            ->first();
+
+        if (!$profile || !$profile->pdf_path) {
+            return $this->sendNotOk('PDF not found for this user', '404');
+        }
+        return  $this->sendOk($profile->pdf_path,'succcessful pdf generate','200');
+    }
+
 
 
     public function showanalytics()
@@ -3960,8 +3978,17 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
     public function showticket()
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
-        $ticket = Ticket::with(['user.UserType'])->where('user_id',$loginuser->id) 
-        ->get();
+        if($loginuser->id==1)
+        {
+            $ticket = Ticket::with(['user.UserType']) 
+                ->get();
+        }
+        else
+        {
+             $ticket = Ticket::with(['user.UserType'])->where('user_id',$loginuser->id) 
+            ->get();
+        }
+       
 
         return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
     }
