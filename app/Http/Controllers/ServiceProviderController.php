@@ -2563,22 +2563,22 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
             
             $user = User::with('ServiceProviderProfile')->where('mobileno', $mobileno)
                 ->where('country_code_id', 3)
-                ->where('type', 7)
+               ->whereIn('type', [7, 24]) 
                 ->first();
             
             $credentials = [
                 'mobileno' => $mobileno,
                 'password' => md5($request->password),
-                'type' => 7,
+               
             ];
         
         if(!$user){
             $error2 = $this->getTranslations($page_id = 'page31', $label = 'error2', $lang);
             return  $this->sendNotOk($error2 ?? 'Trainer not found','309');
            }
-        if($user->type != '7'){
-            return  $this->sendNotOk('No permission','304');  
-        }
+        if (!in_array($user->type, [7, 24])) {
+        return $this->sendNotOk('No permission', '304');
+    }
 
         if ($user->status == 'inactive') {
             return  $this->sendNotOk('You can login after approving the credintials', '305');
@@ -2591,15 +2591,18 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
 //            return $this->sendNotOk('Registration step incomplete or invalid', '302');
 //        }
       
-      $credentials['type']=7;
+      
         if(!empty($request->password)){
     		$token = null;
     		try {
+                $credentials['type'] = $user->type;
     		     $token = JWTAuth::attempt($credentials);
+
                 if (!$token) {
                     $credentials = [
                         'mobileno' => $mobileno,
                         'password' => $request->password,
+                        'type'     => $user->type,
                     ];
                     $token = JWTAuth::attempt($credentials);
                 }
