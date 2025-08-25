@@ -3880,14 +3880,16 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
             return  $this->sendError('Validation Failed',$validator->messages());
         }
 
-         $ticket = Ticket::where('id', $id)
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $ticket = Ticket::where('id', $id)
                     ->first();
 
         if (!$ticket) {
             return $this->sendError('Ticket not found or not authorized.');
         }
 
-        $loginuser = JWTAuth::parseToken()->authenticate();
+        
 
         $username = User_profile::where('user_id',$loginuser->id)->first();
 
@@ -3928,7 +3930,8 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
 
     public function showticket()
     {
-        $ticket = Ticket::with(['user.UserType']) // eager load user and userType
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        $ticket = Ticket::with(['user.UserType'])->where('user_id',$loginuser->id) 
         ->get();
 
         return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
