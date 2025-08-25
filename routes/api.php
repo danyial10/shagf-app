@@ -509,6 +509,7 @@ Route::prefix('admin')->group( function () {
     Route::post('saveticket','ServiceProviderController@saveticket');
     Route::get('showticket','ServiceProviderController@showticket');
     Route::post('updateticketstatus/{id}','ServiceProviderController@updateticketstatus');
+    Route::post('updateticket/{id}','ServiceProviderController@updateticket');
 
     // help
     Route::get('help-requests', 'HelpRequestController@adminHelpRequests');

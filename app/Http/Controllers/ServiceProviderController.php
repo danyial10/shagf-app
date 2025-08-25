@@ -3846,10 +3846,13 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
+        $username = User_profile::where('user_id',$loginuser->id)->first();
+
         $ticket = new Ticket();
         $ticket->title = $request->title;
         $ticket->description = $request->description;
         $ticket->user_id = $loginuser->id;
+        $ticket->user_name = $username->name;
         $ticket->priority = $request->priority;
         $ticket->status = "pending";
 
@@ -3864,6 +3867,63 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         $ticket->save();
 
         return $this->sendOk($ticket, 'Ticket Send Successfully', 200);
+    }
+
+    public function updateticket(Request $request,$id)
+    {
+        $validator = Validator::make($request->all(), [
+            'title' => 'required|string',
+            'description' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+         $ticket = Ticket::where('id', $id)
+                    ->first();
+
+        if (!$ticket) {
+            return $this->sendError('Ticket not found or not authorized.');
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $username = User_profile::where('user_id',$loginuser->id)->first();
+
+        if ($request->has('title')) {
+            $ticket->title = $request->title;
+        }
+        if ($request->has('description')) {
+            $ticket->description = $request->description;
+        }
+        if ($request->has('priority')) {
+            $ticket->priority = $request->priority;
+        }
+        if ($request->has('status')) {
+            $ticket->status = $request->status;
+        }
+
+        if ($request->has('user_id')) {
+            $ticket->user_id = $loginuser->id;
+        }
+
+        
+        $ticket->user_name = $username->name;
+        
+
+        if ($request->hasFile('image')) {
+            $file = $request->file('image');
+            $fileName = time() . '_image_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $destinationPath = public_path('images/ticket');
+            if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
+            $file->move($destinationPath, $fileName);
+            $ticket->image = "images/ticket/$fileName";
+        }
+        $ticket->user_id = $loginuser->id;
+        $ticket->save();
+
+        return $this->sendOk($ticket, 'Ticket Updated Successfully', 200);
     }
 
     public function showticket()
