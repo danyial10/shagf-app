@@ -3900,6 +3900,24 @@ $session_id = $service_provider->serviceProviderDemoSession->id;
         $employee->status = $request->status;
         $employee->save();
 
+        $user = $employee;
+
+
+        $userProfile = User::where('id', $user->service_provider_id)->first();
+
+
+        $sendData['trainer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
+        $sendData['sms'] = 'active';
+        $sendData['email'] = "";
+        $sendData['push'] =  'active';
+        $sendData['mobile']= $userProfile->mobileno;
+        $sendData['customer'] = $userProfile;
+        $sendData['subject'] = "Leave Request Status Updated";
+        $sendData['message'] = "Your Leave Request status is updated to {$employee->status}";
+        $sendData['message'] = "Your Leave Request status is updated to {$employee->status}";
+        (new CommonController())->SendTrainerNotification($sendData);
+
+
         return $this->sendOk($employee,'Employee Request Updated Successfully','200');
 
     }

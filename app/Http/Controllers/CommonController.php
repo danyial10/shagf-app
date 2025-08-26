@@ -2717,33 +2717,36 @@ class CommonController extends ApiBaseController
             }
         }
         if($data['push']) {
-        try {
-            foreach($data['trainer_tokens'] as $token) {
-                $notificationData = [
-                    'to' => $token,
-                    'title' => $data['subject'],
-                    'body' => $data['message'],
-                ];
+            try {
 
-                log::info('Notification',[$notificationData]);
+                dd($data);
+                foreach($data['trainer_tokens'] as $token) {
+                    $notificationData = [
+                        'to' => $token,
+                        'title' => $data['subject'],
+                        'body' => $data['message'],
+                    ];
+
+
+                    log::info('Notification',[$notificationData]);
+                    
+                    // Instantiate Guzzle HTTP client
+                    $client = new Client();
+            
+                    // Send notification to Expo using Guzzle HTTP client
+                    $response = $client->post('https://exp.host/--/api/v2/push/send', [
+                        'headers' => [
+                            'Accept' => 'application/json',
+                            'Content-Type' => 'application/json',
+                        ],
+                        'json' => $notificationData,
+                    ]);
+                }
                 
-                // Instantiate Guzzle HTTP client
-                $client = new Client();
-        
-                // Send notification to Expo using Guzzle HTTP client
-                $response = $client->post('https://exp.host/--/api/v2/push/send', [
-                    'headers' => [
-                        'Accept' => 'application/json',
-                        'Content-Type' => 'application/json',
-                    ],
-                    'json' => $notificationData,
-                ]);
+                
+            } catch (\Exception $e){
+                Log::info("push sent error", [$e->getMessage()]);  
             }
-            
-            
-        } catch (\Exception $e){
-            Log::info("push sent error", [$e->getMessage()]);  
-        }
         }
         
         return true;
