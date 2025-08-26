@@ -1,20 +1,24 @@
 <?php
 
 namespace App\Http\Controllers;
-use Hash;
+
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 use App\Admin;
 use App\Usermanagment;
 use Auth;
 use Illuminate\Http\Request;
 use App\Country_code;
 use App\Http\Requests;
+
 use Config;
 use JWTAuth;
 use JWTAuthException;
 use App\User;
 use App\UserType;
-use Validator;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
+use Illuminate\Support\Facades\Hash as FacadesHash;
+
 class AdminController extends ApiBaseController
 {
     public function __construct()
@@ -84,13 +88,26 @@ class AdminController extends ApiBaseController
              return  $this->sendError('Validation Failed',$validator->messages());
 
 		}
-		$user = User::where('mobileno', $mobileno)->where('password',$password)->where('role','role')->first();
+		$user = User::where('mobileno', $mobileno)
+			->where('role', 'role') // replace 'role' with actual admin role value
+			->whereNotIn('type', [6, 7])
+			->first();
 
 
-		 if(!$user){
+
+		if(!$user){
 			return  $this->sendNotOk('Your username and password is not match','309');
 		 }
+		//  dd($user);
+		// dd([
+		// 	'plain_password'   => $password,
+		// 	'plain_password_hashed_now' => Hash::make($password),
+		// 	'hashed_password_from_db' => $user->password
+		// ]);
+		if (!Hash::check($password, $user->password)) {
 
+			return $this->sendNotOk('Your username and password do not match', '309');
+		}
 		 if($user->status == 'inactive'){
 			return  $this->sendNotOk('User status is inactive','305');
 		 }

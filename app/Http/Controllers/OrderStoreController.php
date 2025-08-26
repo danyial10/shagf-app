@@ -549,6 +549,7 @@ class OrderStoreController extends ApiBaseController
                 $order->tax = $tax;
                 $order->packing_charge = $packing_charge;
                 $order->source = $request->source;
+                $order->address_id = $request->user_address_id;
                 $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
                 $order->created_at = $created_at;
                 $order->starting_date = $request->starting_date ?? null;
@@ -566,6 +567,17 @@ class OrderStoreController extends ApiBaseController
                     $order->service_provider_id = $cartItem->cartGroup->service_provider_id;
                 } else {
                     return $this->sendNotOk('Something went wrong', '30');
+                }
+
+                if ($product_item->title === "Free trial (one session)") {
+                    $existingFreeSession = Order::where('user_id', $user->id)
+                        ->where('package_id', $product_item->id) // same package
+                        ->whereNotIn('order_status_id', [0])     // ignore cancelled
+                        ->exists();
+
+                    if ($existingFreeSession) {
+                        return $this->sendNotOk('You have already Placed Free Trail Session Order.', '204');
+                    }
                 }
                 $user->orders()->save($order);
                 $createdOrderId = $order->id;
