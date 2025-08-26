@@ -1,5 +1,9 @@
 <?php
 
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\RazorpayPaymentController;
+// use App\Http\Controllers\GoogleCalendarController;
 /*
 |--------------------------------------------------------------------------
 | Web Routes
@@ -104,3 +108,7 @@ Route::get('fatoorah/process/{id}', 'FatoorahController@processPayemnt');
 Route::post('fatoorah/after-payment', 'FatoorahController@afterPayment');
 Route::get('fatoorah/success', 'FatoorahController@successWeb')->name('FatoorahSuccess');
 Route::get('fatoorah/cancelled', 'FatoorahController@cancelWeb')->name('FatoorahCancel');
+
+Route::get('/google-auth', 'MeetingController@redirectToGoogle');
+Route::get('/oauth2callback', 'MeetingController@handleGoogleCallback');
+Route::post('/api/create-meeting', 'MeetingController@create');

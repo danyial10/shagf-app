@@ -73,6 +73,7 @@ use App\Helpers\MShastra;
 use App\Mail\PaymentLinkEmail;
 use Illuminate\Support\Facades\Mail;
 use App\Helpers\TinyUrlHelper;
+use App\TrainerTeam;
 
 class OrderController extends ApiBaseController
 {
@@ -215,6 +216,7 @@ class OrderController extends ApiBaseController
             // Create the order item
             $ordered_item = new Order_item();
             $ordered_item->item_name = $product_item->title;
+            $ordered_item->item_name_ar = $product_item->title_ar;
             $ordered_item->code = $product_item->code;
             $ordered_item->product_id = $product_item->id;
             $ordered_item->description = $product_item->description;
@@ -1825,6 +1827,14 @@ class OrderController extends ApiBaseController
             // ->select('id', 'user_id', 'order_status_id','orders.assigned_to', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'building', 'street', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to', 'transaction_type')
             ->find($id);
             // dd($user_orders);
+
+            // NEW: Calculate freeze_days_count dynamically if order is frozen
+    if ($user_orders && $user_orders->freeze_session_status === 'freeze' && $user_orders->freeze_end_date) {
+        $today = Carbon::today();
+        $freezeEndDate = Carbon::parse($user_orders->freeze_end_date);
+        $user_orders->freeze_days_count = $freezeEndDate->gte($today) ? $today->diffInDays($freezeEndDate) : 0;
+        $user_orders->save();
+    }
            
             $new_date =  Carbon::parse($user_orders->created_at);
     
@@ -1876,6 +1886,18 @@ class OrderController extends ApiBaseController
         if ($user->id != $user_orders->user_id) {
             return $this->sendNotOk('No permission', '301');
         }
+        // Calculate remaining days till starting_date if it's in the future
+        if (!empty($user_orders->starting_date)) {
+            $startingDate = Carbon::parse($user_orders->starting_date);
+            $today = Carbon::today();
+        
+            if ($startingDate->greaterThan($today)) {
+                $user_orders->remaining_days_to_start = $today->diffInDays($startingDate);
+            } else {
+                $user_orders->remaining_days_to_start = 0;
+            }
+        }
+
         // $datas=json_encode($user_orders);
         // $data_array=json_decode($datas);
         //  $data_array->new_stuff = $delivery_boy_details;
@@ -1883,6 +1905,7 @@ class OrderController extends ApiBaseController
         // array_push( (array)$data_array,$delivery_boy_details);
       
       //  dd($response);
+        $user_orders->freeze_days_count = $user_orders->freeze_days_count ?? 0;
         return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
 
     }
@@ -2073,11 +2096,38 @@ class OrderController extends ApiBaseController
 
     public function ongoingorderLists(Request $request)
     {
-        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails','sessions')
+        // $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails','sessions')
+        //     ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
+
+        $leader = auth()->user();
+
+        $query = Order::with(
+            'orderitems',
+            'orderstatus',
+            'user.userprofile',
+            'user.countrycode',
+            'paymentStatus',
+            'orderitems.product',
+            'orderitems.product.categories',
+            'serviceProvider',
+            'serviceProvider.serviceProviderProfile',
+            'paymentDetails',
+            'sessions'
+        )
             ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
 
-        
-            
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            $ids = array_merge([$leader->id], $followerIds);
+
+            $query->whereIn('service_provider_id', $ids);
+        }
+
+
+
         if (isset($request->s_customer_name)) {
             $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
         }
@@ -2556,9 +2606,33 @@ class OrderController extends ApiBaseController
 
                     $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
                     $remainingSessions = $totalSessions - $scheduleSession;
-                    $orderCount = Order::where('user_id', $value->user_id)->where('id', '<=', $value->id)->count();
-                    $subscriptionType = $orderCount > 1 ? 'Renewal' : 'New';
 
+                    $orderItems = $value->orderitem()->with('product')->first();
+                    $productId  = $orderItems->product_id ?? null;
+
+                    if ($productId) {
+                        $previousOrder = Order::where('user_id', $value->user_id)
+                            ->where('id', '<', $value->id)
+                            ->orderBy('id', 'desc')
+                            ->first();
+
+                        if ($previousOrder) {
+                            $previousEndDate = Carbon::parse($previousOrder->expiry_date);
+                            $newStartDate    = Carbon::parse($value->date_of_purchase);
+
+                            $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
+
+                            if (abs($daysDiff) <= 30) {
+                                $subscriptionType = 'Renewal';
+                            } else {
+                                $subscriptionType = 'New';
+                            }
+                        } else {
+                            $subscriptionType = 'New';
+                        }
+                    } else {
+                        $subscriptionType = 'New'; // no product linked
+                    }
                     $previousOrder = Order::where('user_id', $value->user_id)->where('id', '<', $value->id)->orderBy('id', 'desc')->first();
                     $previousSubscriptionType = $previousOrder ? (Order::where('user_id', $value->user_id)->where('id', '<=', $previousOrder->id)->count() > 1 ? 'Renewal' : 'New') : 'NA';
 
@@ -2580,14 +2654,14 @@ class OrderController extends ApiBaseController
                     $tax = $value->tax ?? 0.0; // Tax
                     $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
                     $subtotal = abs($invoiceAmount - $tax); // Subtotal
+//                     $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date)) ? 'Active' : 'Inactive';
+//                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
+//                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+//                        ->exists();
 
-                    // Determine subscription status
-                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-                        ->exists();
-
-
-                    $subscriptionStatus = $hasScheduledSession ? 'Active' : 'Inactive';
+                    $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date) && ServiceProviderSlot::where('order_id', $value->id)
+                            ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                            ->exists()) ? 'Active' : 'Inactive';
 
                     $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
                     $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
@@ -5233,9 +5307,56 @@ class OrderController extends ApiBaseController
 
     return $this->sendOk($init, 'Refund initiated successfully', '304');
 }
+    public function changePackageStartingDate(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|integer|exists:users,id',
+            'order_id' => 'required|integer|exists:orders,id',
+            'starting_date' => 'required|date',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 302);
+        }
+
+        $order = Order::where('id', $request->order_id)
+            ->where('user_id', $request->user_id)
+            ->with(['orderitems.cake'])
+            ->first();
+
+        if (!$order) {
+            return $this->sendNotOk("Order not found for the given user", '302');
+        }
+
+        $validityDays = 0;
+        foreach ($order->orderitems as $item) {
+            if ($item->cake && $item->cake->validity_days) {
+                $validityDays += $item->cake->validity_days;
+            }
+        }
+
+        if ($validityDays <= 0) {
+            return $this->sendNotOk("Validity days not found for the order items", '302');
+        }
+
+        $startingDate = Carbon::parse($request->starting_date);
+        $expiryDate = $startingDate->copy()->addDays($validityDays);
+
+        $order->starting_date = $startingDate->format('Y-m-d');
+        $order->expiry_date = $expiryDate->format('Y-m-d');
+        $order->save();
+
+        $data = $order;
+        return $this->sendOK($data, "Package starting date and expiry date updated successfully", 200);
+    }
+
+
 
 
 
 
 }
-

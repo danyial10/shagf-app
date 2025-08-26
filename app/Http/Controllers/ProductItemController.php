@@ -668,6 +668,7 @@ class ProductItemController extends ApiBaseController
 
     public function productDetails(Request $request, $id, $cart_id)
     {
+
         $token = $request->bearerToken();
         // return $token;
         if($token != '') {
@@ -681,12 +682,12 @@ class ProductItemController extends ApiBaseController
             $query->where('user_id', $user->id)->select('id','cake_id','user_id');
           }])
           ->with('category', 'categories', 'available')
-          ->where('status','active')
           ->find($id);
-
-          Log::info("product_items->id", [$product_items->id]);
+          
+         
           
           if($cart_id == 0) {
+            
             $cart = CartNew::with(['cake', 'cartAddons' => function($query){
             $query->join('product_addons', 'cart_addons.product_addon_id', 'product_addons.id')
                 ->select(
@@ -716,6 +717,7 @@ class ProductItemController extends ApiBaseController
                 ->first();
             
         } else {
+            
             $cart = CartNew::with(['cake', 'cartAddons' => function($query){
             $query->join('product_addons', 'cart_addons.product_addon_id', 'product_addons.id')
                 ->select(
