@@ -530,7 +530,7 @@ Route::prefix('admin')->group( function () {
     Route::get('viewPermission', 'UserAccountController@viewPermission');
     Route::get('FullProductList', 'CakeController@FullProductList');
     Route::get('BannersList', 'BannerController@BannersList');
-    Route::get('usersLists', 'UserAccountController@usersLists');
+    Route::get('usersLists', 'UserAccountController@usersLists')->middleware('jwt.auth');
     Route::get('ongoingorderLists', 'OrderController@ongoingorderLists')->middleware('jwt.auth');
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
@@ -574,13 +574,13 @@ Route::prefix('admin')->group( function () {
 
     //session
 
-    Route::get('activesession', 'ServiceProviderSlotController@activesession');
-    Route::get('inactivesession', 'ServiceProviderSlotController@inactivesession');
+    Route::get('activesession', 'ServiceProviderSlotController@activesession')->middleware('jwt.auth');
+    Route::get('inactivesession', 'ServiceProviderSlotController@inactivesession')->middleware('jwt.auth');
 
     //sales
 
-    Route::get('activesubscrption', 'OrderController@activesubscrption');
-    Route::get('inactivesubscrption', 'OrderController@inactivesubscrption');
+    Route::get('activesubscrption', 'OrderController@activesubscrption')->middleware('jwt.auth');
+    Route::get('inactivesubscrption', 'OrderController@inactivesubscrption')->middleware('jwt.auth');
 
     // citites
 

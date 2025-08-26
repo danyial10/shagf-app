@@ -2410,6 +2410,7 @@ class OrderController extends ApiBaseController
 
     public function activesubscrption(Request $request)
     {
+        $leader = auth()->user();
         $query = Order::whereHas('serviceProviderSlots', function ($query) {
                 $query->whereIn('status', ['scheduled', 'enroute', 'arrived', 'free']);
             })
@@ -2431,6 +2432,15 @@ class OrderController extends ApiBaseController
                 'sessions',
                 'serviceProviderSlots'
             ]);
+if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            $ids = array_merge([$leader->id], $followerIds);
+
+            $query->whereIn('service_provider_id', $ids);
+        }
 
         $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
@@ -2441,6 +2451,7 @@ class OrderController extends ApiBaseController
 
     public function inactivesubscrption(Request $request)
     {
+        $leader = auth()->user();
        $query = Order::whereHas('serviceProviderSlots', function ($query) {
                 $query->whereNotIn('status', ['scheduled','free']);
             })
@@ -2462,6 +2473,15 @@ class OrderController extends ApiBaseController
                 'sessions',
                 'serviceProviderSlots'
             ]);
+    if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            $ids = array_merge([$leader->id], $followerIds);
+
+            $query->whereIn('service_provider_id', $ids);
+        }
 
         $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 

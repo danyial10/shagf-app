@@ -3194,6 +3194,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
     public function activesession(Request $request) 
     {
+        $leader = auth()->user();
         $query = ServiceProviderSlot::with(
                 'order', 
                 'order.orderitems', 
@@ -3211,7 +3212,15 @@ class ServiceProviderSlotController extends ApiBaseController
             ->whereIn('status', ['scheduled','enroute','arrived'])
             ->whereDate('date', '>=', now()); // Filter sessions with schedule date >= today
 
+  if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
 
+            $ids = array_merge([$leader->id], $followerIds);
+
+            $query->whereIn('service_provider_id', $ids);
+        }
          if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
@@ -3396,6 +3405,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
     public function inactivesession(Request $request) 
     {
+               $leader = auth()->user();
         $query = ServiceProviderSlot::with(
                 'order', 
                 'order.orderitems', 
@@ -3411,6 +3421,16 @@ class ServiceProviderSlotController extends ApiBaseController
                 'userAddress'
             )
            ->whereNotIn('status', ['scheduled', 'free']);
+             if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            $ids = array_merge([$leader->id], $followerIds);
+
+            $query->whereIn('service_provider_id', $ids);
+        }
+
 
          if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
