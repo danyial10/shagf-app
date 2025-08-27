@@ -449,7 +449,7 @@ class ServiceProviderController extends ApiBaseController
         $validator = Validator::make($request->all(), [
             'mobileno' => [
                 'required',
-                'digits:8'
+                'digits_between:8,12'
             ],
             'country_code_id' => 'required',
             'otp_sms' => 'required',
