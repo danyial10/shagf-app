@@ -405,8 +405,8 @@ class OrderController extends ApiBaseController
             $trainer = ServiceProviderProfile::with('serviceProviderGoals')
             ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
             ->select('service_provider_profiles.*')
-            ->where('users.status', 'active')
-            ->where('users.type', 7)
+//            ->where('users.status', 'active')
+                ->whereIn('users.type', [7, 24])
             ->where('service_provider_profiles.service_provider_id', $trainer_id)
             ->first();
 
