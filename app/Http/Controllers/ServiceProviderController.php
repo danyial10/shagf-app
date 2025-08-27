@@ -2219,8 +2219,8 @@ class ServiceProviderController extends ApiBaseController
             $service_provider->mobileno = $request->get('mobileno');
             $service_provider->email = $request->get('email');
             $service_provider->country_code_id = $request->get('country_code_id');
-            $service_provider->type = 7;
-            $service_provider->password = bcrypt(md5($request->password));
+            $service_provider->type = $service_provider->type;
+            $service_provider->password = bcrypt($request->password);
             $service_provider->status = $request->status;
             $service_provider->save();
 
