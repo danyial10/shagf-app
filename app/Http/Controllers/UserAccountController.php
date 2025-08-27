@@ -2017,7 +2017,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
 
     }
 
-    public function userView($id)
+    public function userView2($id)
     {
         $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal','userfilemedical','userfilebody')
         ->find($id);
@@ -2071,6 +2071,73 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             'address' => $user_address,
             'matching_zone' => $nearestZone
         ], 'User fetched successfully', '309');
+    }
+
+    public function userView($id)
+    {
+        $user = User::with(
+            'userprofile',
+            'user_address.areaDetails',
+            'countrycode',
+            'userprofile.city',
+            'userprofile.nationality',
+            'userGoals.goal',
+            'userfilemedical',
+            'userfilebody'
+        )->find($id);
+
+        if (!$user) {
+            return $this->sendNotOk('Invalid ID', '304');
+        }
+
+        // Latest order (can be null)
+        $order = Order::where('user_id', $id)
+                      ->latest('created_at')
+                      ->first();
+
+        $user_address = null;
+        $nearestZone = null;
+
+        if ($order) {
+            // Get address from latest order
+            $user_address = User_address::where('user_id', $id)
+                                        ->where('id', $order->address_id)
+                                        ->first();
+
+            if ($user_address && !empty($user_address->latitude) && !empty($user_address->longitude)) {
+                $userLat = $user_address->latitude;
+                $userLng = $user_address->longitude;
+
+                // Find nearest zone using Google Maps distance
+                $zones = Trainerzone::all();
+                $minDistance = PHP_FLOAT_MAX;
+
+                foreach ($zones as $zone) {
+                    $distance = $this->getGoogleMapsDistance(
+                        $userLat,
+                        $userLng,
+                        $zone->latitude,
+                        $zone->longitude
+                    );
+
+                    if ($distance !== null && $distance < $minDistance) {
+                        $minDistance = $distance;
+                        $nearestZone = $zone;
+                        $nearestZone->distance = $distance; // in km
+                    }
+                }
+            }
+        }
+
+        // Merge user object into root of response
+        return $this->sendOk(array_merge(
+            $user->toArray(),
+            [
+                'latest_order' => $order,
+                'address' => $user_address,
+                'matching_zone' => $nearestZone
+            ]
+        ), 'User fetched successfully', '309');
     }
 
 
