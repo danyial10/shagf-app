@@ -3770,8 +3770,7 @@ class ServiceProviderController extends ApiBaseController
         $data = User::select('id', 'email','status')->with(['serviceProviderProfile' => function($query) {
                 $query->select('service_provider_id', 'name');
             }])
-            ->where('type', 7)
-            ->where('status','active')
+           ->whereIn('type', [24, 7])
             ->get();
 
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
