@@ -3420,7 +3420,13 @@ class ServiceProviderSlotController extends ApiBaseController
                 'order.sessions',
                 'userAddress'
             )
-           ->whereNotIn('status', ['scheduled', 'free']);
+            ->where(function ($q) {
+                $q->whereNotIn('status', ['scheduled', 'free'])
+                    ->orWhere(function ($q2) {
+                        $q2->where('status', 'scheduled')
+                            ->whereDate('date', '<', now()->toDateString());
+                    });
+            });
              if ($leader->type == 24) {
             $followerIds = TrainerTeam::where('leader_id', $leader->id)
                 ->pluck('follower_id')
