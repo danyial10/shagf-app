@@ -4490,10 +4490,10 @@ if($country_codes_details->sms_provider_id ===8){
             $user->country_code_id = $request->country_code_id;
         }
 
-        // if(isset($request->password))
-        // {
-        //     $user->password = md5($request->password);
-        // }
+        if(isset($request->password))
+        {
+            $user->password = bcrypt($request->password);
+        }
 
         if(isset($request->status))
         {
@@ -4511,29 +4511,56 @@ if($country_codes_details->sms_provider_id ===8){
         $user->save();
 
         $userProfile = User_profile::where('user_id',$user->id)->first();
+        $serviceProvider = ServiceProviderProfile::where('service_provider_id',$user->id)->first();
 
-        if(isset($request->name))
+        if(!empty($userProfile))
         {
-            $userProfile->name = $request->name;
-        }
-        if(isset($request->dob))
-        {
-            $userProfile->dob = $request->dob;
-        }
-        if(isset($request->gender))
-        {
-            $userProfile->gender = $request->gender;
-        }
-        if(isset($request->nationality))
-        {
-            $userProfile->nationality = $request->nationality;
-        }
-        if(isset($request->description))
-        {
-            $userProfile->description = $request->description;
+            if(isset($request->name))
+            {
+                $userProfile->name = $request->name;
+            }
+            if(isset($request->dob))
+            {
+                $userProfile->dob = $request->dob;
+            }
+            if(isset($request->gender))
+            {
+                $userProfile->gender = $request->gender;
+            }
+            if(isset($request->nationality))
+            {
+                $userProfile->nationality = $request->nationality;
+            }
+            if(isset($request->description))
+            {
+                $userProfile->description = $request->description;
+            }
+
+            $userProfile->save();
         }
 
-        $userProfile->save();
+        else
+        {
+             if(isset($request->name))
+            {
+                $serviceProvider->name = $request->name;
+            }
+            if(isset($request->dob))
+            {
+                $serviceProvider->dob = $request->dob;
+            }
+            if(isset($request->gender))
+            {
+                $serviceProvider->gender = $request->gender;
+            }
+            
+            if(isset($request->description))
+            {
+                $serviceProvider->description = $request->description;
+            }
+
+            $serviceProvider->save();
+        }
 
         return $this->sendResponse('User details updated successfully', 200);
     }
