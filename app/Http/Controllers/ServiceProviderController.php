@@ -2298,7 +2298,7 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($service_provider, 'Service provider updated successfully', '304');
     }
 
-     public function adminUpdateServiceProviderfreelancer($id, Request $request)
+    public function adminUpdateServiceProviderfreelancer($id, Request $request)
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required',
@@ -2355,6 +2355,7 @@ class ServiceProviderController extends ApiBaseController
 
             $service_provider->serviceProviderProfile()->update([
                 'name' => $request->get('name'),
+                'email' => $request->get('email'),
                 'dob' => $request->get('dob'),
                 'type' => $request->get('type'),
                 'work_type' => $request->get('work_type'),
@@ -2382,20 +2383,21 @@ class ServiceProviderController extends ApiBaseController
                 }
             }
             
-if($service_provider->serviceProviderDemoSession->id){
-$session_id = $service_provider->serviceProviderDemoSession->id;
-        $response = $this->adminUpdateDemoSession($request,$session_id);
-
-        // If the demo session update failed (non-200 response)
-        if ($response->getStatusCode() !== 200) {
-            return $response; // return the same validation or not found response
+        $demoSession = $service_provider->serviceProviderDemoSession;
+        if ($demoSession) {
+            $response = $this->adminUpdateDemoSession($request, $demoSession->id);
+            if ($response->getStatusCode() !== 200) {
+                return $response;
+            }
         }
-    }
         if (!$service_provider) {
             return $this->sendNotOk('Service provider not updated', '305');
         }
         return $this->sendOk($service_provider, 'Service provider Freelancer updated successfully', '304');
     }
+
+    
+
 
     private function adminUpdateDemoSession(Request $request,$session_id)
     {
