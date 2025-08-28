@@ -3708,8 +3708,14 @@ class ServiceProviderSlotController extends ApiBaseController
                 $rating = $value->rating ?? '';
                 $comments = $value->comments ?? '';
 
-                $session_duration = $value->session_duration_minutes ?? 'NA';
-                $travel_duration = $value->travel_duration_minutes ?? 'NA';
+                $session_duration = $value->session_duration_minutes !== null 
+                                    ? $value->session_duration_minutes . " min" 
+                                    : 'NA';
+
+                $travel_duration = $value->travel_duration_minutes !== null 
+                                    ? $value->travel_duration_minutes . " min" 
+                                    : 'NA';
+
                 
                 // Fill in the sheet cells
                 $sheet->cell('A' . $row, (string)$sessionId);
