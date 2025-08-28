@@ -1166,16 +1166,13 @@ class UserAccountController extends ApiBaseController
         }
 
         if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
+            
             $query->whereHas('orders', function ($q) {
                 $q->where('order_status_id', 1)
                     ->whereDate('expiry_date', '>=', now()->toDateString())
-                    ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString())
-                    ->whereHas('orderitems', function ($subQ) {
-                        $subQ->where('product_id', '!=', 384); 
-                    });
+                    ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString());
             });
         }
-
 
         if ($request->has('s_fs_type')) {
             $query->whereHas('orders', function ($q) {
