@@ -2124,7 +2124,7 @@ class ServiceProviderController extends ApiBaseController
         return response()->download(storage_path('app/public/' . $fileName))->deleteFileAfterSend(true);
     }
 
-    public function downloadSummaryReport($service_provider, $startDate, $endDate)
+    public function downloadSummaryReport1($service_provider, $startDate, $endDate)
     {
         Log::info("Exporting session summary report", [$service_provider]);
 
@@ -2154,6 +2154,58 @@ class ServiceProviderController extends ApiBaseController
 
         return response()->download(storage_path('app/public/' . $fileName))->deleteFileAfterSend(true);
     }
+
+    public function downloadSummaryReport($service_provider, $startDate, $endDate)
+{
+    Log::info("Exporting session summary report", [$service_provider]);
+
+    $fileName = 'session_summary_' . now()->format('Y-m-d_H-i-s') . '.csv';
+    $filePath = 'public/' . $fileName;
+
+    if (!Storage::disk('public')->exists('/')) {
+        Storage::disk('public')->makeDirectory('/');
+    }
+
+    $stream = fopen('php://temp', 'w');
+
+    // Trainer Info
+    fputcsv($stream, ['Trainer ID:', $service_provider->id, 'Trainer Name:', $service_provider->serviceProviderProfile->name ?? 'N/A']);
+    fputcsv($stream, []); // Blank line
+
+    // === Summary Section ===
+    fputcsv($stream, ['Session KPI Summary']);
+    fputcsv($stream, ['Title', 'Value']);
+    foreach ($service_provider->session_summary as $key => $value) {
+        fputcsv($stream, [$key, $value]);
+    }
+
+    fputcsv($stream, []); // Blank line
+
+    // === Customer Free Session Section ===
+    fputcsv($stream, ['Customer Free Session Details']);
+    fputcsv($stream, [
+        'Customer ID',
+        'Customer Name',
+        'Free Sessions'
+    ]);
+
+    foreach ($service_provider->orders as $orderData) {
+        if ($orderData['free_sessions'] > 0) { // ✅ only include customers with free sessions
+            fputcsv($stream, [
+                $orderData['user_id'],
+                $orderData['user_name'],
+                $orderData['free_sessions']
+            ]);
+        }
+    }
+
+    rewind($stream);
+    Storage::disk('public')->put($fileName, stream_get_contents($stream));
+    fclose($stream);
+
+    return response()->download(storage_path('app/public/' . $fileName))->deleteFileAfterSend(true);
+}
+
 
 
  
