@@ -1157,6 +1157,16 @@ class UserAccountController extends ApiBaseController
         }
 
         if ($request->has('s_expiring_soon') && $request->s_expiring_soon === 'true') {
+
+            $query->whereHas('orders', function ($q) {
+                $q->where('order_status_id', 1)
+                    ->whereDate('expiry_date', '>=', now()->toDateString())
+                    ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString());
+            });
+        }
+
+        if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
+            
             $query->whereHas('orders', function ($q) {
                 $q->where('order_status_id', 1)
                     ->whereDate('expiry_date', '>=', now()->toDateString())
@@ -1191,15 +1201,23 @@ class UserAccountController extends ApiBaseController
 }
 
 
-        if ($request->has('s_birth_user') && $request->s_birth_user === 'true') {
-            $startDate = \Carbon\Carbon::today();
-            $endDate = \Carbon\Carbon::today()->addDays(31);
+        // if ($request->has('s_birth_user') && $request->s_birth_user === 'true') {
+        //     $startDate = \Carbon\Carbon::today();
+        //     $endDate = \Carbon\Carbon::today()->addDays(31);
 
-            $query->whereHas('userprofile', function ($q) use ($startDate, $endDate) {
-                $q->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
-                    $startDate->month * 100 + $startDate->day,
-                    $endDate->month * 100 + $endDate->day
-                ]);
+        //     $query->whereHas('userprofile', function ($q) use ($startDate, $endDate) {
+        //         $q->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+        //             $startDate->month * 100 + $startDate->day,
+        //             $endDate->month * 100 + $endDate->day
+        //         ]);
+        //     });
+        // }
+
+        if ($request->has('s_birth_user') && $request->s_birth_user === 'true') {
+            $currentMonth = \Carbon\Carbon::today()->month;
+
+            $query->whereHas('userprofile', function ($q) use ($currentMonth) {
+                $q->whereMonth('dob', $currentMonth);
             });
         }
 
