@@ -300,9 +300,18 @@
 		<!-- New Trainer Page -->
 		<div class="trainer-page">
 			<h1>Trainer Privacy Policy <span class="ar">سياسة خصوصية المدرب</span></h1>
+
+			@php
+
+				$invoice_en = \App\LanguagesTranslation::where('page_id', 'Page49')->value('translation');
+
+				$invoice_ar = \App\LanguagesTranslation::where('page_id', 'Page49')->value('translation_ar');
+
+			@endphp
+
 			<p>
-				We are committed to protecting the privacy of our trainers' personal information. Any data collected, such as names, contact details, or session records, is used solely to facilitate training services and is securely stored in compliance with applicable regulations. We do not share your information with third parties without consent, except as required by law.
-				<span class="ar">نحن ملتزمون بحماية خصوصية المعلومات الشخصية للمدربين. أي بيانات يتم جمعها، مثل الأسماء أو تفاصيل الاتصال أو سجلات الجلسات، تُستخدم فقط لتسهيل خدمات التدريب ويتم تخزينها بأمان وفقًا للوائح المعمول بها. لا نشارك معلوماتك مع أطراف ثالثة دون موافقة، إلا إذا اقتضى القانون ذلك.</span>
+				{!! $invoice_en !!}
+				<span class="ar">{!! $invoice_ar !!}</span>
 			</p>
 		</div>
 	</body>
