@@ -3654,6 +3654,9 @@ class ServiceProviderSlotController extends ApiBaseController
                 'X1' => 'ETA',
                 'Y1' => 'Rating',
                 'Z1' => 'Comments',
+                'AA1' => 'Session Duration',
+                'AB1' => 'Travel Duration',
+                
             ];
             
             // Add headers to the sheet
@@ -3665,9 +3668,12 @@ class ServiceProviderSlotController extends ApiBaseController
             $row = 2;
 
             $sortedData = collect($data)->sortByDesc('id');
+
+
             
             // Iterate through each data item
             foreach ($sortedData as $value) {
+                
                 // Retrieve values using null coalescing operators
                 $sessionId = $value->id ?? '';
                 $customerName = $value->order->user->userprofile->name ?? '';
@@ -3701,6 +3707,9 @@ class ServiceProviderSlotController extends ApiBaseController
                 $eta = 'NA';
                 $rating = $value->rating ?? '';
                 $comments = $value->comments ?? '';
+
+                $session_duration = $value->session_duration_minutes ?? 'NA';
+                $travel_duration = $value->travel_duration_minutes ?? 'NA';
                 
                 // Fill in the sheet cells
                 $sheet->cell('A' . $row, (string)$sessionId);
@@ -3729,6 +3738,8 @@ class ServiceProviderSlotController extends ApiBaseController
                 $sheet->cell('X' . $row, (string)$eta);
                 $sheet->cell('Y' . $row, (string)$rating);
                 $sheet->cell('Z' . $row, (string)$comments);
+                $sheet->cell('AA' . $row, (string)$session_duration);
+                $sheet->cell('AB' . $row, (string)$travel_duration);
                 
                 // Increment the row counter
                 $row++;
