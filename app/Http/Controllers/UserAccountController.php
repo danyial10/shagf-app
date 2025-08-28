@@ -1174,31 +1174,15 @@ class UserAccountController extends ApiBaseController
             });
         }
 
-        if ($request->has('s_fs_type') && $request->s_fs_type === 'true') {
+        if ($request->has('s_fs_type')) {
+            $query->whereHas('orders', function ($q) {
+                $q->where('payment_option', 'Free')
+                  ->whereHas('orderitems', function ($subQ) {
+                      $subQ->where('product_id', 384);
+                  });
+            });
+        }
 
-    $query->whereHas('orders', function ($query) {
-        $query->where('payment_option', 'Free');
-    });
-
-    $query->whereDoesntHave('orders', function ($query) {
-        $query->whereIn('payment_option', [
-            'online_payment', 'Tamara', 'Bank Transfer', 'Tabby', 'By Cash',
-            'Manual MyFatoora', 'Commission Promoter', 'Generate Payment Link'
-        ]);
-    });
-
-    $query->whereHas('orders', function ($q) {
-        $q->whereHas('orderitems', function ($subQ) {
-            $subQ->where('product_id', 384);
-        });
-    });
-
-    $query->whereDoesntHave('orders', function ($q) {
-        $q->whereHas('orderitems', function ($subQ) {
-            $subQ->where('product_id', '!=', 384);
-        });
-    });
-}
 
 
         // if ($request->has('s_birth_user') && $request->s_birth_user === 'true') {
