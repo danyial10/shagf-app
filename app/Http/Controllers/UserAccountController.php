@@ -1197,13 +1197,23 @@ class UserAccountController extends ApiBaseController
         //     });
         // }
 
-        if ($request->has('s_birth_user') && $request->s_birth_user === 'true') {
-            $currentMonth = \Carbon\Carbon::today()->month;
+        // if ($request->has('s_birth_user') && $request->s_birth_user === 'true') {
+        //     $currentMonth = \Carbon\Carbon::today()->month;
 
-            $query->whereHas('userprofile', function ($q) use ($currentMonth) {
-                $q->whereMonth('dob', $currentMonth);
+        //     $query->whereHas('userprofile', function ($q) use ($currentMonth) {
+        //         $q->whereMonth('dob', $currentMonth);
+        //     });
+        // }
+
+        if ($request->has('s_birth_user') && $request->s_birth_user === 'true') {
+            $today = \Carbon\Carbon::today();
+
+            $query->whereHas('userprofile', function ($q) use ($today) {
+                $q->whereMonth('dob', $today->month)
+                  ->whereDay('dob', $today->day);
             });
         }
+
 
         if ($request->has('s_minAge') && $request->has('s_maxAge')) {
             $minAge = (int)$request->s_minAge;
