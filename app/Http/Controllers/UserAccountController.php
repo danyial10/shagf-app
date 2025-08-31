@@ -1165,14 +1165,24 @@ class UserAccountController extends ApiBaseController
             });
         }
 
+//        if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
+//
+//            $query->whereHas('orders', function ($q) {
+//                $q->where('order_status_id', 1)
+//                    ->whereDate('expiry_date', '>=', now()->toDateString())
+//                    ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString());
+//            });
+//        }
+
         if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
-            
-            $query->whereHas('orders', function ($q) {
-                $q->where('order_status_id', 1)
-                    ->whereDate('expiry_date', '>=', now()->toDateString())
-                    ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString());
-            });
+            $userIds = Order::where('order_status_id', 1)
+                ->whereBetween('expiry_date', [now()->startOfDay(), now()->addDays(7)->endOfDay()])
+                ->pluck('user_id')
+                ->unique();
+
+            $query->whereIn('id', $userIds);
         }
+
 
         if ($request->has('s_fs_type')) {
             $query->whereHas('orders', function ($q) {
