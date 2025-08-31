@@ -1416,11 +1416,18 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 //            ->orderBy('id', 'DESC')
 //            ->paginate(20);
         if (
-            ($request->filled('s_fs_type') && $request->s_fs_type === 'true') ||
-            ($request->filled('s_weekly_exp') && $request->s_weekly_exp === 'true') ||
-            ($request->filled('s_birth_user') && $request->s_birth_user === 'true')
+            ($request->has('s_fs_type') && $request->s_fs_type === 'true') ||
+            ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') ||
+            ($request->has('s_birth_user') && $request->s_birth_user === 'true')
         ) {
-            $data = $query->orderBy('created_at', 'DESC')->take(25)->get();
+            $latestIds = (clone $query)
+                ->orderBy('id', 'DESC')
+                ->limit(100)
+                ->pluck('id');
+
+            $data = $query->whereIn('id', $latestIds)
+                ->orderBy('id', 'DESC')
+                ->paginate(20);
         } else {
             $data = $query->orderBy('id', 'DESC')->paginate(20);
         }
