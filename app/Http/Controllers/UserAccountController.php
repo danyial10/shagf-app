@@ -1176,12 +1176,12 @@ class UserAccountController extends ApiBaseController
 
         if ($request->has('s_fs_type')) {
             $query->whereHas('orders', function ($q) {
-                $q->where('payment_option', 'Free')
-                  ->whereHas('orderitems', function ($subQ) {
-                      $subQ->where('product_id', 384);
-                  });
-            });
+                $q->whereHas('orderitem', function ($subQ) {
+                    $subQ->where('product_id', 384);
+                });
+            }, '=', 1);
         }
+
 
 
 
