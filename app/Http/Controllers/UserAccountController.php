@@ -1412,9 +1412,25 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
         }
 
         
-        $data = $query
-            ->orderBy('id', 'DESC')
-            ->paginate(20);
+//        $data = $query
+//            ->orderBy('id', 'DESC')
+//            ->paginate(20);
+        if (
+            ($request->has('s_fs_type') && $request->s_fs_type === 'true') ||
+            ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') ||
+            ($request->has('s_birth_user') && $request->s_birth_user === 'true')
+        ) {
+            $latestIds = (clone $query)
+                ->orderBy('id', 'DESC')
+                ->limit(100)
+                ->pluck('id');
+
+            $data = $query->whereIn('id', $latestIds)
+                ->orderBy('id', 'DESC')
+                ->paginate(20);
+        } else {
+            $data = $query->orderBy('id', 'DESC')->paginate(20);
+        }
 
 
             $data->each(function ($user) {
