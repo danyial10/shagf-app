@@ -111,6 +111,34 @@ class ServiceProviderController extends ApiBaseController
 
 
 
+//    public function assignTrainerLeaderRole(Request $request)
+//    {
+//        $validator = Validator::make($request->all(), [
+//            'trainer_ids'   => 'required|array',
+//            'trainer_ids.*' => 'exists:users,id',
+//            'role'          => 'required|exists:user_types,id',
+//        ]);
+//
+//        if ($validator->fails()) {
+//            return response()->json([
+//                'status'  => 'error',
+//                'message' => 'Validation Failed',
+//                'errors'  => $validator->messages()
+//            ], 422);
+//        }
+//        User::whereIn('id', $request->trainer_ids)
+//            ->where('type', 7) // Only trainers
+//            ->update([
+//                'type' => $request->role,
+//                'role' => 'role' // literal string "role"
+//            ]);
+//
+//        return response()->json([
+//            'status'  => 'success',
+//            'message' => 'Trainer(s) assigned role successfully'
+//        ], 200);
+//    }
+
     public function assignTrainerLeaderRole(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -126,11 +154,12 @@ class ServiceProviderController extends ApiBaseController
                 'errors'  => $validator->messages()
             ], 422);
         }
+
+        // Update only those users who are NOT already in that role
         User::whereIn('id', $request->trainer_ids)
-            ->where('type', 7) // Only trainers
+            ->where('type', '!=', $request->role)
             ->update([
-                'type' => $request->role,
-                'role' => 'role' // literal string "role"
+                'type' => $request->role
             ]);
 
         return response()->json([
