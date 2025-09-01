@@ -559,6 +559,7 @@ Route::prefix('admin')->group( function () {
 
     // cutomer 
     Route::get('userView/{id}', 'UserAccountController@userView');
+    Route::get('users-matching-zone/{id}', 'UserAccountController@matchingZone');
     Route::post('userEdit/{id}', 'UserAccountController@userEdit');
     Route::post('customeradd', 'UserAccountController@customeradd');
     Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');

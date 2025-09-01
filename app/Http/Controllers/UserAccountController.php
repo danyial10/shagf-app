@@ -2133,51 +2133,71 @@ if (isset($shouldSortByExpiredPackageAmount)) {
                       ->latest('created_at')
                       ->first();
 
-        $user_address = null;
-        $nearestZone = null;
-
-        if ($order) {
-            // Get address from latest order
-            $user_address = User_address::where('user_id', $id)
-                                        ->where('id', $order->address_id)
-                                        ->first();
-
-            if ($user_address && !empty($user_address->latitude) && !empty($user_address->longitude)) {
-                $userLat = $user_address->latitude;
-                $userLng = $user_address->longitude;
-
-                // Find nearest zone using Google Maps distance
-                $zones = Trainerzone::all();
-                $minDistance = PHP_FLOAT_MAX;
-
-                foreach ($zones as $zone) {
-                    $distance = $this->getGoogleMapsDistance(
-                        $userLat,
-                        $userLng,
-                        $zone->latitude,
-                        $zone->longitude
-                    );
-
-                    if ($distance !== null && $distance < $minDistance) {
-                        $minDistance = $distance;
-                        $nearestZone = $zone;
-                        $nearestZone->distance = $distance; // in km
-                    }
-                }
-            }
-        }
-
         // Merge user object into root of response
         return $this->sendOk(array_merge(
             $user->toArray(),
             [
-                'latest_order' => $order,
-                'address' => $user_address,
-                'matching_zone' => $nearestZone
+                'latest_order' => $order
             ]
         ), 'User fetched successfully', '309');
     }
 
+    public function matchingZone($id)
+    {
+        // Find latest order for the user
+        $order = Order::where('user_id', $id)
+            ->latest('created_at')
+            ->first();
+
+        if (!$order) {
+            return $this->sendNotOk('No order found for this user', '304');
+        }
+
+        // Get address from latest order
+        $user_address = User_address::where('user_id', $id)
+            ->where('id', $order->address_id)
+            ->first();
+
+        if (!$user_address || empty($user_address->latitude) || empty($user_address->longitude)) {
+            return $this->sendNotOk('No valid address found for this user', '304');
+        }
+
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
+
+        // Find nearest zone
+        $zones = Trainerzone::all();
+        $minDistance = PHP_FLOAT_MAX;
+        $nearestZone = null;
+
+        foreach ($zones as $zone) {
+            $distance = $this->getGoogleMapsDistance(
+                $userLat,
+                $userLng,
+                $zone->latitude,
+                $zone->longitude
+            );
+
+            if ($distance !== null && $distance < $minDistance) {
+                $minDistance = $distance;
+                $nearestZone = $zone;
+                $nearestZone->distance = $distance; // in km
+            }
+        }
+
+        if (!$nearestZone) {
+            return $this->sendNotOk('No matching zone found', '304');
+        }
+
+        return $this->sendOk(
+            [
+                'matching_zone' => $nearestZone,
+                'address' => $user_address
+            ],
+            'Matching zone fetched successfully',
+            '200'
+        );
+    }
 
 
 
