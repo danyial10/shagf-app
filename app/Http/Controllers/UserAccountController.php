@@ -1165,23 +1165,33 @@ class UserAccountController extends ApiBaseController
             });
         }
 
+//        if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
+//
+//            $query->whereHas('orders', function ($q) {
+//                $q->where('order_status_id', 1)
+//                    ->whereDate('expiry_date', '>=', now()->toDateString())
+//                    ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString());
+//            });
+//        }
+
         if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
-            
-            $query->whereHas('orders', function ($q) {
-                $q->where('order_status_id', 1)
-                    ->whereDate('expiry_date', '>=', now()->toDateString())
-                    ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString());
-            });
+            $userIds = Order::where('order_status_id', 1)
+                ->whereBetween('expiry_date', [now()->startOfDay(), now()->addDays(7)->endOfDay()])
+                ->pluck('user_id')
+                ->unique();
+
+            $query->whereIn('id', $userIds);
         }
+
 
         if ($request->has('s_fs_type')) {
             $query->whereHas('orders', function ($q) {
-                $q->where('payment_option', 'Free')
-                  ->whereHas('orderitems', function ($subQ) {
-                      $subQ->where('product_id', 384);
-                  });
-            });
+                $q->whereHas('orderitem', function ($subQ) {
+                    $subQ->where('product_id', 384);
+                });
+            }, '=', 1);
         }
+
 
 
 
@@ -1412,9 +1422,25 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
         }
 
         
-        $data = $query
-            ->orderBy('id', 'DESC')
-            ->paginate(20);
+//        $data = $query
+//            ->orderBy('id', 'DESC')
+//            ->paginate(20);
+        if (
+            ($request->has('s_fs_type') && $request->s_fs_type === 'true') ||
+            ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') ||
+            ($request->has('s_birth_user') && $request->s_birth_user === 'true')
+        ) {
+            $latestIds = (clone $query)
+                ->orderBy('id', 'DESC')
+                ->limit(100)
+                ->pluck('id');
+
+            $data = $query->whereIn('id', $latestIds)
+                ->orderBy('id', 'DESC')
+                ->paginate(20);
+        } else {
+            $data = $query->orderBy('id', 'DESC')->paginate(20);
+        }
 
 
             $data->each(function ($user) {
