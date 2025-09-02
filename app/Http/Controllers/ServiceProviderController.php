@@ -534,7 +534,7 @@ class ServiceProviderController extends ApiBaseController
             'statuscode' => '200',
             'message' => $message,
             'token' => $token,
-            'data' => $user,
+           'data' => $user,
             // 'qb_token' => $qbToken
         ]);
     }
@@ -647,7 +647,7 @@ class ServiceProviderController extends ApiBaseController
         
     }
     
-    public function adminServiceProviders(Request $request)
+   public function adminServiceProviders(Request $request)
     {
         $type = $request->user_type;
         $leader = auth()->user();
