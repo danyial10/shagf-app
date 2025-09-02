@@ -1516,6 +1516,27 @@ class ServiceProviderController extends ApiBaseController
             })
             ->count();
 
+            $expiry_user = Order::with(
+                'orderitems',
+                'orderstatus',
+                'user.userprofile',
+                'user.countrycode',
+                'paymentStatus',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'serviceProvider',
+                'serviceProvider.serviceProviderProfile',
+                'paymentDetails',
+                'sessions'
+            )
+            ->whereIn('order_status_id', [1,2,3,4,5,6])
+            ->where('service_provider_id', $service_provider->id)
+            ->whereBetween('expiry_date', [$startDate, $endDate])
+            ->whereHas('orderitems.product', function ($q) {
+                $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->count();
+
             $sales1 = Order::with(
                     'orderitems',
                     'orderstatus',
@@ -1580,11 +1601,11 @@ class ServiceProviderController extends ApiBaseController
 
         $free_rate = round((($free_session_ratio / $free_sessions_rate_r) * $free_sessions_weight), 2);
 
-        $renew_session_ratio = $total_expired_users > 0 ? round(($renewalCount / $total_expired_users) * 100, 2) : 0;
+        $renew_session_ratio = $expiry_user > 0 ? round(($renewalCount / $expiry_user) * 100, 2) : 0;
         $renew_rate = round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2);
 
-        $usage_session_ratio_raw = $total_expired_users > 0
-            ? round(($sales / $total_expired_users) * 100, 2)
+        $usage_session_ratio_raw = $expiry_user > 0
+            ? round(($sales / $expiry_user) * 100, 2)
             : 0;
 
         $usage_session_ratio = $usage_session_ratio_raw > 100 ? 100 : $usage_session_ratio_raw;
@@ -1607,13 +1628,13 @@ class ServiceProviderController extends ApiBaseController
             'Required F' => $free_sessions_rate_r . '%',
             'Weight F' => $free_sessions_weight . '%',
             'Achieved F' => $free_rate . '%',
-            'Expired' => $total_expired_users,
+            'Expired' => $expiry_user,
             'Renew' => $renewalCount,
             'Ratio R' => $renew_session_ratio . '%',
             'Required R' => $free_renewl_rate_r . '%',
             'Weight R' => $free_renewl_weight . '%',
             'Achieved R' => $renew_rate . '%',
-            'Expiry Session' => $total_expired_users,
+            'Expiry Session' => $expiry_user,
             'Usage U' => $sales,
             'Ratio U' => $usage_session_ratio . '%',
             'Required U' => $free_usage_rate_r . '%',
