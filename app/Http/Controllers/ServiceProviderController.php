@@ -29,6 +29,7 @@ use App\Otp_log;
 use Carbon\Carbon;
 use App\Order;
 use App\Order_item;
+use App\LeaveRequest;
 use App\ServiceProviderGoal;
 use App\Cake;
 use App\ServiceProviderSlot;
@@ -3840,6 +3841,87 @@ class ServiceProviderController extends ApiBaseController
         return  $this->sendOk($profile->pdf_path,'succcessful pdf generate','200');
     }
 
+    public function employeerequest(Request $request)
+    {
+         $validator = Validator::make($request->all(), [
+            'type' => 'required|in:annual,sick,other',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'reason' => 'nullable|string'
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $start = Carbon::parse($request->start_date);
+        $end = Carbon::parse($request->end_date);
+        $days = $start->diffInDays($end) + 1; 
+        
+        $employee = new LeaveRequest();
+        $employee->service_provider_id = $loginuser->id;
+        $employee->type = $request->type;
+        $employee->start_date = $request->start_date;
+        $employee->end_date = $request->end_date;
+        $employee->reason = $request->reason;
+        $employee->leave_days  = $days;
+        $employee->status = "Pending";
+        $employee->save();
+        
+        return $this->sendOk($employee,'Employee Request Send Successfully','200');
+    }
+
+    public function employeeviewrequest()
+    {
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $employee = LeaveRequest::where('service_provider_id',$loginuser->id)->get();
+
+        return $this->sendOk($employee,'Employee Request View Successfully','200');   
+
+
+    }
+
+    public function adminviewemployeerequest()
+    {
+        $employee = LeaveRequest::get();
+        
+        return $this->sendOk($employee,'Employee Request View Successfully','200');   
+    }
+
+    public function adminupdateemployeerequest(Request $request,$id)
+    {
+
+        $employee = LeaveRequest::where('service_provider_id',$id)->first();
+
+        $employee->status = $request->status;
+        $employee->save();
+
+        $user = $employee;
+
+
+        $userProfile = User::where('id', $user->service_provider_id)->first();
+
+
+        $sendData['trainer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
+        $sendData['sms'] = 'active';
+        $sendData['email'] = "";
+        $sendData['push'] =  'active';
+        $sendData['mobile']= $userProfile->mobileno;
+        $sendData['customer'] = $userProfile;
+        $sendData['subject'] = "Leave Request Status Updated";
+        $sendData['message'] = "Your Leave Request status is updated to {$employee->status}";
+        $sendData['message'] = "Your Leave Request status is updated to {$employee->status}";
+        (new CommonController())->SendTrainerNotification($sendData);
+
+
+        return $this->sendOk($employee,'Employee Request Updated Successfully','200');
+
+    }
+
 
 
     public function showanalytics()
@@ -4072,3 +4154,4 @@ class ServiceProviderController extends ApiBaseController
 
    
 }
+
