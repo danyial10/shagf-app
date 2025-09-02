@@ -1232,10 +1232,12 @@ class CustomerController extends ApiBaseController
 
         if ($request->action === 'freeze') {
             $requestedFreezeDays = Carbon::parse($request->freeze_session_end_date)->diffInDays($today);
-            $startingDate = Carbon::parse($order->starting_date);
-            if ($startingDate->gt($today)) {
-                $cannotFreezeBeforeStartMessage = $this->getTranslations('page63', 'cannotFreezeBeforeStartDate', $lang);
-                return $this->sendNotOk($cannotFreezeBeforeStartMessage, 302);
+            if (!empty($order->starting_date)) {
+                $startingDate = Carbon::parse($order->starting_date);
+              if ($startingDate->gt($today)) {
+                   $cannotFreezeBeforeStartMessage = $this->getTranslations('page63', 'cannotFreezeBeforeStartDate', $lang);
+                   return $this->sendNotOk($cannotFreezeBeforeStartMessage, 302);
+              }
             }
 
             $dayUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
