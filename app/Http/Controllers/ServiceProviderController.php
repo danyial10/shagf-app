@@ -29,6 +29,7 @@ use App\Otp_log;
 use Carbon\Carbon;
 use App\Order;
 use App\Order_item;
+use App\LeaveRequest;
 use App\ServiceProviderGoal;
 use App\Cake;
 use App\ServiceProviderSlot;
@@ -1516,6 +1517,27 @@ class ServiceProviderController extends ApiBaseController
             })
             ->count();
 
+            $expiry_user = Order::with(
+                'orderitems',
+                'orderstatus',
+                'user.userprofile',
+                'user.countrycode',
+                'paymentStatus',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'serviceProvider',
+                'serviceProvider.serviceProviderProfile',
+                'paymentDetails',
+                'sessions'
+            )
+            ->whereIn('order_status_id', [1,2,3,4,5,6])
+            ->where('service_provider_id', $service_provider->id)
+            ->whereBetween('expiry_date', [$startDate, $endDate])
+            ->whereHas('orderitems.product', function ($q) {
+                $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->count();
+
             $sales1 = Order::with(
                     'orderitems',
                     'orderstatus',
@@ -1580,11 +1602,11 @@ class ServiceProviderController extends ApiBaseController
 
         $free_rate = round((($free_session_ratio / $free_sessions_rate_r) * $free_sessions_weight), 2);
 
-        $renew_session_ratio = $total_expired_users > 0 ? round(($renewalCount / $total_expired_users) * 100, 2) : 0;
+        $renew_session_ratio = $expiry_user > 0 ? round(($renewalCount / $expiry_user) * 100, 2) : 0;
         $renew_rate = round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2);
 
-        $usage_session_ratio_raw = $total_expired_users > 0
-            ? round(($sales / $total_expired_users) * 100, 2)
+        $usage_session_ratio_raw = $expiry_user > 0
+            ? round(($sales / $expiry_user) * 100, 2)
             : 0;
 
         $usage_session_ratio = $usage_session_ratio_raw > 100 ? 100 : $usage_session_ratio_raw;
@@ -1607,13 +1629,13 @@ class ServiceProviderController extends ApiBaseController
             'Required F' => $free_sessions_rate_r . '%',
             'Weight F' => $free_sessions_weight . '%',
             'Achieved F' => $free_rate . '%',
-            'Expired' => $total_expired_users,
+            'Expired' => $expiry_user,
             'Renew' => $renewalCount,
             'Ratio R' => $renew_session_ratio . '%',
             'Required R' => $free_renewl_rate_r . '%',
             'Weight R' => $free_renewl_weight . '%',
             'Achieved R' => $renew_rate . '%',
-            'Expiry Session' => $total_expired_users,
+            'Expiry Session' => $expiry_user,
             'Usage U' => $sales,
             'Ratio U' => $usage_session_ratio . '%',
             'Required U' => $free_usage_rate_r . '%',
@@ -3840,6 +3862,87 @@ class ServiceProviderController extends ApiBaseController
         return  $this->sendOk($profile->pdf_path,'succcessful pdf generate','200');
     }
 
+    public function employeerequest(Request $request)
+    {
+         $validator = Validator::make($request->all(), [
+            'type' => 'required|in:annual,sick,other',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'reason' => 'nullable|string'
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $start = Carbon::parse($request->start_date);
+        $end = Carbon::parse($request->end_date);
+        $days = $start->diffInDays($end) + 1; 
+        
+        $employee = new LeaveRequest();
+        $employee->service_provider_id = $loginuser->id;
+        $employee->type = $request->type;
+        $employee->start_date = $request->start_date;
+        $employee->end_date = $request->end_date;
+        $employee->reason = $request->reason;
+        $employee->leave_days  = $days;
+        $employee->status = "Pending";
+        $employee->save();
+        
+        return $this->sendOk($employee,'Employee Request Send Successfully','200');
+    }
+
+    public function employeeviewrequest()
+    {
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $employee = LeaveRequest::where('service_provider_id',$loginuser->id)->get();
+
+        return $this->sendOk($employee,'Employee Request View Successfully','200');   
+
+
+    }
+
+    public function adminviewemployeerequest()
+    {
+        $employee = LeaveRequest::get();
+        
+        return $this->sendOk($employee,'Employee Request View Successfully','200');   
+    }
+
+    public function adminupdateemployeerequest(Request $request,$id)
+    {
+
+        $employee = LeaveRequest::where('service_provider_id',$id)->first();
+
+        $employee->status = $request->status;
+        $employee->save();
+
+        $user = $employee;
+
+
+        $userProfile = User::where('id', $user->service_provider_id)->first();
+
+
+        $sendData['trainer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
+        $sendData['sms'] = 'active';
+        $sendData['email'] = "";
+        $sendData['push'] =  'active';
+        $sendData['mobile']= $userProfile->mobileno;
+        $sendData['customer'] = $userProfile;
+        $sendData['subject'] = "Leave Request Status Updated";
+        $sendData['message'] = "Your Leave Request status is updated to {$employee->status}";
+        $sendData['message'] = "Your Leave Request status is updated to {$employee->status}";
+        (new CommonController())->SendTrainerNotification($sendData);
+
+
+        return $this->sendOk($employee,'Employee Request Updated Successfully','200');
+
+    }
+
 
 
     public function showanalytics()
@@ -4072,3 +4175,4 @@ class ServiceProviderController extends ApiBaseController
 
    
 }
+
