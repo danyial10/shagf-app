@@ -1809,17 +1809,39 @@ if (isset($shouldSortByExpiredPackageAmount)) {
 
     }
 
+//    public function deleteuser($id)
+//    {
+//
+//        $user = User::find($id);
+//         if(!$user){
+//            return  $this->sendNotOk('Invalid ID','304');
+//        }
+//        if($user->delete()){
+//            return  $this->sendResponse('user deleted Successfully','309');
+//        }
+//    }
+
     public function deleteuser($id)
-    {   
-        
-        $user = User::find($id);
-         if(!$user){
-            return  $this->sendNotOk('Invalid ID','304');
+    {
+        $user = User::withTrashed()->find($id);
+        if (!$user) {
+            return $this->sendNotOk('Invalid ID', '304');
         }
-        if($user->delete()){
-            return  $this->sendResponse('user deleted Successfully','309');  
+        if ($user->type == 24) {
+            $user->type = 7;
+            $user->save();
+            return $this->sendResponse('User type changed to 7 successfully', '200');
+        } else {
+            if ($user->trashed()) {
+                $user->forceDelete();
+            } else {
+                $user->delete();
+            }
+            return $this->sendResponse('User deleted successfully', '309');
         }
     }
+
+
 
     public function usersunverifiedUpdate(Request $request, $id)
     {   
