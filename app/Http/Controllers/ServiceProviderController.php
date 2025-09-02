@@ -1494,6 +1494,79 @@ class ServiceProviderController extends ApiBaseController
             })
             ->whereIn('status', ['completed', 'confirmed'])
             ->count();
+
+        $sales = Order::with(
+                'orderitems',
+                'orderstatus',
+                'user.userprofile',
+                'user.countrycode',
+                'paymentStatus',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'serviceProvider',
+                'serviceProvider.serviceProviderProfile',
+                'paymentDetails',
+                'sessions'
+            )
+            ->whereIn('order_status_id', [1,2,3,4,5,6])
+            ->where('service_provider_id', $service_provider->id)
+            ->whereBetween('expiry_date', [$startDate, $endDate])
+            ->whereHas('orderitems.product', function ($q) {
+                $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->count();
+
+            $sales1 = Order::with(
+                    'orderitems',
+                    'orderstatus',
+                    'user.userprofile',
+                    'user.countrycode',
+                    'paymentStatus',
+                    'orderitems.product',
+                    'orderitems.product.categories',
+                    'serviceProvider',
+                    'serviceProvider.serviceProviderProfile',
+                    'paymentDetails',
+                    'sessions'
+                )
+                ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('service_provider_id', $service_provider->id)
+                ->whereBetween('expiry_date', [$startDate, $endDate])
+                ->whereHas('orderitems.product', function ($q) {
+                    $q->where('title', '!=', 'Free trial (one session)');
+                })
+                ->get();
+
+                $newCount = 0;
+                $renewalCount = 0;
+
+                foreach ($sales1 as $sale) {
+                    // Check previous order for this user
+                    $previousOrder = Order::where('user_id', $sale->user_id)
+                        ->where('id', '<', $sale->id)
+                        ->orderBy('id', 'desc')
+                        ->first();
+
+                    if ($previousOrder) {
+                        $previousEndDate = Carbon::parse($previousOrder->expiry_date);
+                        $newStartDate    = Carbon::parse($sale->date_of_purchase);
+
+                        $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
+
+                        if (abs($daysDiff) <= 30) {
+                            $renewalCount++;
+                        } else {
+                            $newCount++;
+                        }
+                    } else {
+                        // No previous order = always new
+                        $newCount++;
+                    }
+                }
+
+
+
+
         
         $free_sessions_rate_r = 50; $free_sessions_weight = 35;
         $free_renewl_rate_r = 70;  $free_renewl_weight = 30;
@@ -1501,17 +1574,17 @@ class ServiceProviderController extends ApiBaseController
         $sats_req = 95;            $sat_w = 10;
         $satisfication = $all_rated_sessions->count();
 
-        $free_sessionratio = $total_free_sessions > 0 ? round(($users_with_free_sessions / $total_free_sessions) * 100, 2) : 0;
+        $free_sessionratio = $total_free_sessions > 0 ? round(($sales / $total_free_sessions) * 100, 2) : 0;
 
         $free_session_ratio = $free_sessionratio > 100 ? 100 : $free_sessionratio;
 
         $free_rate = round((($free_session_ratio / $free_sessions_rate_r) * $free_sessions_weight), 2);
 
-        $renew_session_ratio = $total_expired_users > 0 ? round(($total_renewed_users / $total_expired_users) * 100, 2) : 0;
+        $renew_session_ratio = $total_expired_users > 0 ? round(($renewalCount / $total_expired_users) * 100, 2) : 0;
         $renew_rate = round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2);
 
         $usage_session_ratio_raw = $total_expired_users > 0
-            ? round(($users_with_free_sessions / $total_expired_users) * 100, 2)
+            ? round(($sales / $total_expired_users) * 100, 2)
             : 0;
 
         $usage_session_ratio = $usage_session_ratio_raw > 100 ? 100 : $usage_session_ratio_raw;
@@ -1529,19 +1602,19 @@ class ServiceProviderController extends ApiBaseController
         $service_provider->session_summary = [
            
             'Free Sessions' => $total_free_sessions,
-            'Sales' => $users_with_free_sessions,
+            'Sales' => $sales,
             'Ratio F' => $free_session_ratio . '%',
             'Required F' => $free_sessions_rate_r . '%',
             'Weight F' => $free_sessions_weight . '%',
             'Achieved F' => $free_rate . '%',
             'Expired' => $total_expired_users,
-            'Renew' => $total_renewed_users,
+            'Renew' => $renewalCount,
             'Ratio R' => $renew_session_ratio . '%',
             'Required R' => $free_renewl_rate_r . '%',
             'Weight R' => $free_renewl_weight . '%',
             'Achieved R' => $renew_rate . '%',
             'Expiry Session' => $total_expired_users,
-            'Usage U' => $users_with_free_sessions,
+            'Usage U' => $sales,
             'Ratio U' => $usage_session_ratio . '%',
             'Required U' => $free_usage_rate_r . '%',
             'Weight U' => $free_usage_weight . '%',
