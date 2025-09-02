@@ -2636,6 +2636,7 @@ if ($leader->type == 24) {
                         } else {
                             $previousOrder = Order::where('user_id', $value->user_id)
                                 ->where('id', '<', $value->id)
+                                ->where('order_status_id', 1)
                                 ->whereHas('orderitem', function ($q) {
                                     $q->where('product_id', '!=', 384);
                                 })
