@@ -109,36 +109,6 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk(null, "Leader Assigned Successfully", 200);
     }
 
-
-
-//    public function assignTrainerLeaderRole(Request $request)
-//    {
-//        $validator = Validator::make($request->all(), [
-//            'trainer_ids'   => 'required|array',
-//            'trainer_ids.*' => 'exists:users,id',
-//            'role'          => 'required|exists:user_types,id',
-//        ]);
-//
-//        if ($validator->fails()) {
-//            return response()->json([
-//                'status'  => 'error',
-//                'message' => 'Validation Failed',
-//                'errors'  => $validator->messages()
-//            ], 422);
-//        }
-//        User::whereIn('id', $request->trainer_ids)
-//            ->where('type', 7) // Only trainers
-//            ->update([
-//                'type' => $request->role,
-//                'role' => 'role' // literal string "role"
-//            ]);
-//
-//        return response()->json([
-//            'status'  => 'success',
-//            'message' => 'Trainer(s) assigned role successfully'
-//        ], 200);
-//    }
-
     public function assignTrainerLeaderRole(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -155,24 +125,30 @@ class ServiceProviderController extends ApiBaseController
             ], 422);
         }
 
-        foreach ($request->trainer_ids as $trainerId) {
-            $trainer = User::find($trainerId);
-
-            if ($trainer) {
-                $mobileno = $trainer->mobileno;
-                $duplicates = User::where('mobileno', $mobileno)
-                    ->where('id', '!=', $trainer->id)
-                    ->get();
-
-                foreach ($duplicates as $dup) {
-                    if (!in_array($dup->type, [6, 7])) {
-                        $dup->delete();
-                    }
-                }
-                $trainer->type = 24;
-                $trainer->save();
-            }
+        // Get the trainer's mobile number from the first trainer ID
+        $trainer = User::find($request->trainer_ids[0]);
+        if (!$trainer) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Trainer not found'
+            ], 302);
         }
+
+        $trainerMobileNo = $trainer->mobileno;
+
+        $usersWithSameMobile = User::where('mobileno', $trainerMobileNo)
+            ->whereNotIn('type', [6, 7,24])
+            ->get();
+
+        foreach ($usersWithSameMobile as $user) {
+            $user->forceDelete();
+        }
+
+        // Update the trainer's type to 24
+        User::whereIn('id', $request->trainer_ids)
+            ->update([
+                'type' => 24 // Change to type 24 as requested
+            ]);
 
         return response()->json([
             'status'  => 'success',
