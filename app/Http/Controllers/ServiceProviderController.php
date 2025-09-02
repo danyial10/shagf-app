@@ -1594,9 +1594,13 @@ class ServiceProviderController extends ApiBaseController
                 foreach ($sales1 as $sale) {
                     // Check previous order for this user
                     $previousOrder = Order::where('user_id', $sale->user_id)
-                        ->where('id', '<', $sale->id)
-                        ->orderBy('id', 'desc')
-                        ->first();
+                                ->where('id', '<', $sale->id)
+                                ->where('order_status_id', 1)
+                                ->whereHas('orderitem', function ($q) {
+                                    $q->where('product_id', '!=', 384);
+                                })
+                                ->orderBy('id', 'desc')
+                                ->first();
 
                     if ($previousOrder) {
                         $previousEndDate = Carbon::parse($previousOrder->expiry_date);
@@ -1664,7 +1668,7 @@ class ServiceProviderController extends ApiBaseController
             'Required R' => $free_renewl_rate_r . '%',
             'Weight R' => $free_renewl_weight . '%',
             'Achieved R' => $renew_rate . '%',
-            'Expiry Session' => $expiry_user,
+            'Expiry Session' => $total_expired_users,
             'Usage U' => $sales,
             'Ratio U' => $usage_session_ratio . '%',
             'Required U' => $free_usage_rate_r . '%',
