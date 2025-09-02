@@ -112,6 +112,34 @@ class ServiceProviderController extends ApiBaseController
 
 
 
+//    public function assignTrainerLeaderRole(Request $request)
+//    {
+//        $validator = Validator::make($request->all(), [
+//            'trainer_ids'   => 'required|array',
+//            'trainer_ids.*' => 'exists:users,id',
+//            'role'          => 'required|exists:user_types,id',
+//        ]);
+//
+//        if ($validator->fails()) {
+//            return response()->json([
+//                'status'  => 'error',
+//                'message' => 'Validation Failed',
+//                'errors'  => $validator->messages()
+//            ], 422);
+//        }
+//        User::whereIn('id', $request->trainer_ids)
+//            ->where('type', 7) // Only trainers
+//            ->update([
+//                'type' => $request->role,
+//                'role' => 'role' // literal string "role"
+//            ]);
+//
+//        return response()->json([
+//            'status'  => 'success',
+//            'message' => 'Trainer(s) assigned role successfully'
+//        ], 200);
+//    }
+
     public function assignTrainerLeaderRole(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -127,11 +155,12 @@ class ServiceProviderController extends ApiBaseController
                 'errors'  => $validator->messages()
             ], 422);
         }
+
+        // Update only those users who are NOT already in that role
         User::whereIn('id', $request->trainer_ids)
-            ->where('type', 7) // Only trainers
+            ->where('type', '!=', $request->role)
             ->update([
-                'type' => $request->role,
-                'role' => 'role' // literal string "role"
+                'type' => $request->role
             ]);
 
         return response()->json([
@@ -1565,9 +1594,13 @@ class ServiceProviderController extends ApiBaseController
                 foreach ($sales1 as $sale) {
                     // Check previous order for this user
                     $previousOrder = Order::where('user_id', $sale->user_id)
-                        ->where('id', '<', $sale->id)
-                        ->orderBy('id', 'desc')
-                        ->first();
+                                ->where('id', '<', $sale->id)
+                                ->where('order_status_id', 1)
+                                ->whereHas('orderitem', function ($q) {
+                                    $q->where('product_id', '!=', 384);
+                                })
+                                ->orderBy('id', 'desc')
+                                ->first();
 
                     if ($previousOrder) {
                         $previousEndDate = Carbon::parse($previousOrder->expiry_date);
@@ -1635,7 +1668,7 @@ class ServiceProviderController extends ApiBaseController
             'Required R' => $free_renewl_rate_r . '%',
             'Weight R' => $free_renewl_weight . '%',
             'Achieved R' => $renew_rate . '%',
-            'Expiry Session' => $expiry_user,
+            'Expiry Session' => $total_expired_users,
             'Usage U' => $sales,
             'Ratio U' => $usage_session_ratio . '%',
             'Required U' => $free_usage_rate_r . '%',
