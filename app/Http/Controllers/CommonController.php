@@ -2719,7 +2719,7 @@ class CommonController extends ApiBaseController
         if($data['push']) {
             try {
 
-                dd($data);
+                
                 foreach($data['trainer_tokens'] as $token) {
                     $notificationData = [
                         'to' => $token,
