@@ -155,12 +155,24 @@ class ServiceProviderController extends ApiBaseController
             ], 422);
         }
 
-        // Update only those users who are NOT already in that role
-        User::whereIn('id', $request->trainer_ids)
-            ->where('type', '!=', $request->role)
-            ->update([
-                'type' => $request->role
-            ]);
+        foreach ($request->trainer_ids as $trainerId) {
+            $trainer = User::find($trainerId);
+
+            if ($trainer) {
+                $mobileno = $trainer->mobileno;
+                $duplicates = User::where('mobileno', $mobileno)
+                    ->where('id', '!=', $trainer->id)
+                    ->get();
+
+                foreach ($duplicates as $dup) {
+                    if (!in_array($dup->type, [6, 7])) {
+                        $dup->delete();
+                    }
+                }
+                $trainer->type = 24;
+                $trainer->save();
+            }
+        }
 
         return response()->json([
             'status'  => 'success',
