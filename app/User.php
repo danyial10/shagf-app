@@ -14,6 +14,8 @@ class User extends Authenticatable
     use SoftDeletes, CascadeSoftDeletes;
     protected $cascadeDeletes = ['userprofile', 'user_address', 'userExternals'];
     protected $dates = ['deleted_at'];
+    protected $table = 'users';
+    protected $primaryKey = 'id';
 
     /**
      * The attributes that are mass assignable.
@@ -24,7 +26,8 @@ class User extends Authenticatable
         'mobileno',
         'password',
         'country_code_id',
-        'role'
+        'role',
+        'type'
     ];
 
     /**
