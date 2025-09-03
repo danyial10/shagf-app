@@ -386,6 +386,20 @@ class ServiceProviderController extends ApiBaseController
         return response()->json($grouped);
     }
 
+    public function removeTeam($id)
+    {
+        $team = TrainerTeam::where('follower_id', $id)->first();
+
+        if (!$team) {
+            return $this->sendOk($team, "Trainer not found in any team", 404);
+        }
+
+        // Delete the team membership
+        $team->delete();
+
+        return $this->sendOk($team, "Trainer removed from team successfully", 200);
+
+    }
 
 
 
