@@ -1540,7 +1540,7 @@ class ServiceProviderController extends ApiBaseController
             )
             ->whereIn('order_status_id', [1,2,3,4,5,6])
             ->where('service_provider_id', $service_provider->id)
-            ->whereBetween('expiry_date', [$startDate, $endDate])
+            ->whereBetween('date_of_purchase', [$startDate, $endDate])
             ->whereHas('orderitems.product', function ($q) {
                 $q->where('title', '!=', 'Free trial (one session)');
             })
