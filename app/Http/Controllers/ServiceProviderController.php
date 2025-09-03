@@ -273,52 +273,52 @@ class ServiceProviderController extends ApiBaseController
     }
 
     public function createTeam(Request $request)
-{
-    $validated = $request->validate([
-        'leader_id'      => 'required|exists:users,id',
-        'follower_ids'   => 'required|array|min:1',
-        'follower_ids.*' => 'exists:users,id',
-    ]);
+    {
+        $validated = $request->validate([
+            'leader_id'      => 'required|exists:users,id',
+            'follower_ids'   => 'required|array|min:1',
+            'follower_ids.*' => 'exists:users,id',
+        ]);
 
-    DB::transaction(function () use ($validated) {
-        $leaderId = $validated['leader_id'];
+        DB::transaction(function () use ($validated) {
+            $leaderId = $validated['leader_id'];
 
-        // Remove the leader if they are inside the followers list
-        $newFollowers = array_filter($validated['follower_ids'], function ($followerId) use ($leaderId) {
-            return $followerId != $leaderId;
+            // Remove the leader if they are inside the followers list
+            $newFollowers = array_filter($validated['follower_ids'], function ($followerId) use ($leaderId) {
+                return $followerId != $leaderId;
+            });
+
+            // Get current followers for this leader
+            $currentFollowers = DB::table('trainer_teams')
+                ->where('leader_id', $leaderId)
+                ->pluck('follower_id')
+                ->toArray();
+
+            // Followers to add
+            $toAdd = array_diff($newFollowers, $currentFollowers);
+
+            // Followers to remove
+            $toRemove = array_diff($currentFollowers, $newFollowers);
+
+            // Insert new followers
+            foreach ($toAdd as $followerId) {
+                DB::table('trainer_teams')->updateOrInsert(
+                    ['leader_id' => $leaderId, 'follower_id' => $followerId],
+                    ['created_at' => now(), 'updated_at' => now()]
+                );
+            }
+
+            // Remove followers not in the new list
+            if (!empty($toRemove)) {
+                DB::table('trainer_teams')
+                    ->where('leader_id', $leaderId)
+                    ->whereIn('follower_id', $toRemove)
+                    ->delete();
+            }
         });
 
-        // Get current followers for this leader
-        $currentFollowers = DB::table('trainer_teams')
-            ->where('leader_id', $leaderId)
-            ->pluck('follower_id')
-            ->toArray();
-
-        // Followers to add
-        $toAdd = array_diff($newFollowers, $currentFollowers);
-
-        // Followers to remove
-        $toRemove = array_diff($currentFollowers, $newFollowers);
-
-        // Insert new followers
-        foreach ($toAdd as $followerId) {
-            DB::table('trainer_teams')->updateOrInsert(
-                ['leader_id' => $leaderId, 'follower_id' => $followerId],
-                ['created_at' => now(), 'updated_at' => now()]
-            );
-        }
-
-        // Remove followers not in the new list
-        if (!empty($toRemove)) {
-            DB::table('trainer_teams')
-                ->where('leader_id', $leaderId)
-                ->whereIn('follower_id', $toRemove)
-                ->delete();
-        }
-    });
-
-    return $this->sendOk(null, 'Team updated successfully', 200);
-}
+        return $this->sendOk(null, 'Team updated successfully', 200);
+    }
 
 
 
