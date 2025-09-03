@@ -189,7 +189,7 @@ class ServiceProviderController extends ApiBaseController
         //     })
         //     ->get();
         $trainers = User::with('serviceProviderProfile')
-            ->where('type', 24)
+            ->where('type', 7)
             ->where('status', 'active')
             ->select('users.*')
             ->selectRaw('EXISTS (SELECT 1 FROM trainer_teams WHERE trainer_teams.leader_id = users.id) as is_leader')
