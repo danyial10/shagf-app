@@ -4222,7 +4222,7 @@ if($country_codes_details->sms_provider_id ===8){
     {   
        
         $user = UserType::whereNotIn('name', ['super admin', 'admin','customer','service provider'])->get();
-        return  $this->sendOk($user,'user fetched Successfully','309');  
+        return  $this->sendOk($user,'user fetched Successfully','200');
     }
 
     public function saverole(Request $request)
