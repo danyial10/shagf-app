@@ -147,7 +147,8 @@ class ServiceProviderController extends ApiBaseController
         // Update the trainer's type to 24
         User::whereIn('id', $request->trainer_ids)
             ->update([
-                'type' => 24 // Change to type 24 as requested
+                'type' => 24,
+                'role' => "role"
             ]);
 
         return response()->json([
