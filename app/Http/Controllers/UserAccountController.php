@@ -4440,7 +4440,7 @@ if($country_codes_details->sms_provider_id ===8){
     {
         $query = User::where('role','role')->where('type', '!=', 1)
             ->select('id', 'email', 'mobileno', 'type', 'status', 'role','created_at')
-            ->with(['roletype','userProfile','serviceProviderProfile' => function ($query) {
+            ->with(['roletype','userProfile' => function ($query) {
                 $query->select('user_id', 'name', 'dob', 'gender', 'description', 'nationality');
             }]);
 
