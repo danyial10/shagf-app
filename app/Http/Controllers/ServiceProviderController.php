@@ -240,7 +240,7 @@ class ServiceProviderController extends ApiBaseController
         ]);
     }
 
-    public function allTeams()
+    public function allTeams1()
     {
         $teams = TrainerTeam::with([
             'leader.serviceProviderProfile',
@@ -259,6 +259,39 @@ class ServiceProviderController extends ApiBaseController
 
         return response()->json($grouped);
     }
+
+    public function allTeams()
+{
+    $teams = TrainerTeam::with([
+        'leader.serviceProviderProfile',
+        'follower.serviceProviderProfile'
+    ])->get();
+
+    $grouped = $teams->groupBy('leader_id')->map(function ($teamGroup) {
+        $leaderModel = $teamGroup->first()->leader;
+
+        if (!$leaderModel) {
+            // Skip this group if leader is missing
+            return null;
+        }
+
+        $leader = $leaderModel->toArray();
+
+        // Add followers inside leader
+        $leader['followers'] = $teamGroup->pluck('follower')
+            ->filter() // remove nulls
+            ->values()
+            ->toArray();
+
+        return $leader;
+    })
+    ->filter() // remove null groups
+    ->values()
+    ->toArray();
+
+    return response()->json($grouped);
+}
+
 
 
 
