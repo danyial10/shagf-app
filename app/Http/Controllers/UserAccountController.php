@@ -4221,7 +4221,7 @@ if($country_codes_details->sms_provider_id ===8){
     public function Viewuserrole()
     {   
        
-        $user = UserType::whereNotIn('name', ['super admin', 'admin','customer','service provider'])->get();
+        $user = UserType::whereNotIn('name', ['super admin', 'admin','customer'])->get();
         return  $this->sendOk($user,'user fetched Successfully','309');  
     }
 
