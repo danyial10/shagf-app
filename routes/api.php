@@ -280,7 +280,7 @@ Route::prefix('admin')->group(function() {
         Route::post('assign-trainer-role', 'ServiceProviderController@assignTrainerLeaderRole');
         Route::get('get-teamleaders', 'ServiceProviderController@getTeamLeaders');
         Route::get('get-trainers', 'ServiceProviderController@getTrainers');
-        Route::get('my-team', 'ServiceProviderController@myTeam');
+        Route::get('my-team/{id}', 'ServiceProviderController@myTeam');
         Route::get('all-team', 'ServiceProviderController@allTeams');
         
 

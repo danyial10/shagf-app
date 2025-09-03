@@ -226,11 +226,11 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk(null, 'Team created successfully', 201);
     }
 
-    public function myTeam()
+    public function myTeam($id)
     {
         $leaderId = auth()->id();
 
-        $team = TrainerTeam::where('leader_id', $leaderId)
+        $team = TrainerTeam::where('leader_id', $id)
             ->with('users', 'users.serviceProviderProfile')
             ->get();
 
