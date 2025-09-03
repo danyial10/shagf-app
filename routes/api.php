@@ -668,6 +668,10 @@ Route::prefix('admin')->group( function () {
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
 
     Route::get('view-employee-request', 'ServiceProviderController@adminviewemployeerequest');
+    Route::post('savekpireport', 'ServiceProviderController@savekpireport');
+    Route::post('updatekpireport/{id}', 'ServiceProviderController@updatekpireport');
+    Route::get('getkpireport', 'ServiceProviderController@getkpireport');
+
     Route::post('update-employee-request/{id}', 'ServiceProviderController@adminupdateemployeerequest');
 
     Route::post('update-service-providerfreelancer/{id}', 'ServiceProviderController@adminUpdateServiceProviderfreelancer');
@@ -700,6 +704,8 @@ Route::prefix('admin')->group( function () {
     Route::post('products/store', 'ProductStoreController@saveProductsToStore')->name('products.store');
     
     Route::post('products/store/bulk', 'ProductStoreController@bulkSaveProductsToStore');
+
+
 });
 
 
