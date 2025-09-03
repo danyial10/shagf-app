@@ -108,24 +108,23 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk(null, "Leader Assigned Successfully", 200);
     }
-
     public function assignTrainerLeaderRole(Request $request)
     {
+        log::info("start new trainer");
         $validator = Validator::make($request->all(), [
-            'trainer_ids'   => 'required|array',
+            'trainer_ids'   => 'required|array|min:1',
             'trainer_ids.*' => 'exists:users,id',
-            'role'          => 'required|exists:user_types,id',
+            'role'          => 'required|in:24',
         ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'status'  => 'error',
-                'message' => 'Validation Failed',
-                'errors'  => $validator->messages()
-            ], 422);
+                'message' => 'Validation failed',
+                'errors'  => $validator->errors()
+            ], 302);
         }
 
-        // Get the trainer's mobile number from the first trainer ID
         $trainer = User::find($request->trainer_ids[0]);
         if (!$trainer) {
             return response()->json([
@@ -135,25 +134,20 @@ class ServiceProviderController extends ApiBaseController
         }
 
         $trainerMobileNo = $trainer->mobileno;
+        User::where('mobileno', $trainerMobileNo)
+            ->whereNotIn('type', [6, 7, 24])
+            ->forceDelete();
 
-        $usersWithSameMobile = User::where('mobileno', $trainerMobileNo)
-            ->whereNotIn('type', [6, 7,24])
-            ->get();
-
-        foreach ($usersWithSameMobile as $user) {
-            $user->forceDelete();
-        }
-
-        // Update the trainer's type to 24
+        // Update specified trainers' type to 24
         User::whereIn('id', $request->trainer_ids)
+            ->where('type', 7)
             ->update([
                 'type' => 24,
-                'role' => "role"
+                'role' => 'role'
             ]);
-
         return response()->json([
             'status'  => 'success',
-            'message' => 'Trainer(s) assigned role successfully'
+            'message' => 'Trainer(s) successfully assigned as team leader(s)'
         ], 200);
     }
     
