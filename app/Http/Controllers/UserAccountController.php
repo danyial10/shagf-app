@@ -1829,6 +1829,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         }
         if ($user->type == 24) {
             $user->type = 7;
+            $user->role=null;
             $user->save();
             return $this->sendResponse('User type changed to 7 successfully', '200');
         } else {
