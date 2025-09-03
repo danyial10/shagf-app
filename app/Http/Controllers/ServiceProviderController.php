@@ -43,6 +43,7 @@ use App\CustomerHealthProfile;
 use App\ClickEvent;
 use App\Device_token;
 use App\Ticket;
+use App\ReportKpi;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -4195,5 +4196,35 @@ class ServiceProviderController extends ApiBaseController
     }
 
    
+   public function savekpireport(Request $request)
+   {
+        $validator = Validator::make($request->all(), [
+            'con_weight' => 'required',
+            'con_required' => 'required',
+            'usage_weight' => 'required|',
+            'usage_required' => 'required|',
+            'renew_weight' => 'required|',
+            'renew_required' => 'required|',
+            'sat_weight' => 'required|',
+            'sat_required' => 'required|',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $kpi = new ReportKpi();
+        $kpi->con_weight       = $request->con_weight;
+        $kpi->con_required = $request->con_required;
+        $kpi->usage_weight     = $request->usage_weight;
+        $kpi->usage_required   = $request->usage_required; 
+        $kpi->renew_weight    = $request->renew_weight;
+        $kpi->renew_required    = $request->renew_required;
+        $kpi->sat_weight    = $request->sat_weight;
+        $kpi->sat_required    = $request->sat_required;
+        $kpi->save();
+
+        return  $this->sendOK($kpi, 'Kpi Report Added Successfully', 200);
+   }
 }
 
