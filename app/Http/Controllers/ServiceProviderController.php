@@ -1610,12 +1610,20 @@ class ServiceProviderController extends ApiBaseController
 
 
 
-
+        $kpidata = ReportKpi::first();
+       
         
-        $free_sessions_rate_r = 50; $free_sessions_weight = 35;
-        $free_renewl_rate_r = 70;  $free_renewl_weight = 30;
-        $free_usage_rate_r = 75;   $free_usage_weight = 20;
-        $sats_req = 95;            $sat_w = 10;
+        // $free_sessions_rate_r = 50; $free_sessions_weight = 35;
+        // $free_renewl_rate_r = 70;  $free_renewl_weight = 30;
+        // $free_usage_rate_r = 75;   $free_usage_weight = 20;
+        // $sats_req = 95;            $sat_w = 10;
+
+
+        $free_sessions_rate_r = $kpidata->con_required; $free_sessions_weight = $kpidata->con_weight;
+        $free_renewl_rate_r = $kpidata->renew_required;  $free_renewl_weight = $kpidata->renew_weight;
+        $free_usage_rate_r = $kpidata->usage_required;   $free_usage_weight = $kpidata->usage_weight;
+        $sats_req = $kpidata->sat_required;            $sat_w = $kpidata->sat_weight;
+
         $satisfication = $all_rated_sessions->count();
 
         $free_sessionratio = $total_free_sessions > 0 ? round(($sales / $total_free_sessions) * 100, 2) : 0;
@@ -4224,7 +4232,51 @@ class ServiceProviderController extends ApiBaseController
         $kpi->sat_required    = $request->sat_required;
         $kpi->save();
 
-        return  $this->sendOK($kpi, 'Kpi Report Added Successfully', 200);
+        return  $this->sendOK($kpi, 'Kpi Data Added Successfully', 200);
+   }
+
+   public function updatekpireport(Request $request,$id)
+   {
+        $validator = Validator::make($request->all(), [
+            'con_weight' => 'required',
+            'con_required' => 'required',
+            'usage_weight' => 'required|',
+            'usage_required' => 'required|',
+            'renew_weight' => 'required|',
+            'renew_required' => 'required|',
+            'sat_weight' => 'required|',
+            'sat_required' => 'required|',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $kpi = ReportKpi::where('id',$id)->first();
+
+        if (!$kpi) {
+            return  $this->sendNotOK('Kpi Data not found', 404);
+        }
+
+        $kpi->con_weight       = $request->con_weight;
+        $kpi->con_required = $request->con_required;
+        $kpi->usage_weight     = $request->usage_weight;
+        $kpi->usage_required   = $request->usage_required; 
+        $kpi->renew_weight    = $request->renew_weight;
+        $kpi->renew_required    = $request->renew_required;
+        $kpi->sat_weight    = $request->sat_weight;
+        $kpi->sat_required    = $request->sat_required;
+        $kpi->save();
+
+        return  $this->sendOK($kpi, 'Kpi Data Updated Successfully', 200);
+   }
+
+   public function getkpireport()
+   {
+        $kpidata = ReportKpi::get();
+
+        return  $this->sendOK($kpidata, 'Kpi Data fetched Successfully', 200);
+
    }
 }
 

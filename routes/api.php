@@ -669,6 +669,8 @@ Route::prefix('admin')->group( function () {
 
     Route::get('view-employee-request', 'ServiceProviderController@adminviewemployeerequest');
     Route::post('savekpireport', 'ServiceProviderController@savekpireport');
+    Route::post('updatekpireport/{id}', 'ServiceProviderController@updatekpireport');
+    Route::get('getkpireport', 'ServiceProviderController@getkpireport');
 
     Route::post('update-employee-request/{id}', 'ServiceProviderController@adminupdateemployeerequest');
 
