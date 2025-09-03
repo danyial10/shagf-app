@@ -201,7 +201,7 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($trainers, 'Trainers fetched successfully', 200);
     }
 
-    public function createTeam1(Request $request)
+    public function createTeam(Request $request)
     {
         $validated = $request->validate([
             'leader_id'   => 'required|exists:users,id',
@@ -228,7 +228,7 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk(null, 'Team created successfully', 201);
     }
 
-    public function createTeam2(Request $request)
+    public function createTeam1(Request $request)
     {
         $validated = $request->validate([
             'leader_id'      => 'required|exists:users,id',
@@ -272,7 +272,7 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk(null, 'Team updated successfully', 200);
     }
 
-    public function createTeam(Request $request)
+    public function createTeam2(Request $request)
     {
         $validated = $request->validate([
             'leader_id'      => 'required|exists:users,id',
