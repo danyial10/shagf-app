@@ -1381,8 +1381,8 @@ class ServiceProviderController extends ApiBaseController
 
             if ($selectedMonth === $currentMonth && $selectedYear === $currentYear) {
                 
-                $startDate = $currentDate->copy()->subDays(15)->startOfDay();
-                $endDate = $currentDate->copy()->addDays(15)->endOfDay();
+                $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
+                $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
             } else {
         
                 $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
