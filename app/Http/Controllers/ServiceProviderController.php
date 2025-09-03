@@ -1370,7 +1370,7 @@ class ServiceProviderController extends ApiBaseController
             if ($selectedMonth === $currentMonth && $selectedYear === $currentYear) {
                 
                 $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
-                $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
+                $endDate = Carbon::today();
             } else {
         
                 $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
@@ -1549,7 +1549,7 @@ class ServiceProviderController extends ApiBaseController
             )
             ->whereIn('order_status_id', [1,2,3,4,5,6])
             ->where('service_provider_id', $service_provider->id)
-            ->whereBetween('date_of_purchase', [$startDate, $endDate])
+            ->whereBetween('expiry_date', [$startDate, $endDate])
             ->whereHas('orderitems.product', function ($q) {
                 $q->where('title', '!=', 'Free trial (one session)');
             })
