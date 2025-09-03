@@ -4221,7 +4221,7 @@ if($country_codes_details->sms_provider_id ===8){
     public function Viewuserrole()
     {   
        
-        $user = UserType::whereNotIn('name', ['super admin', 'admin','customer','service provider'])->get();
+        $user = UserType::whereNotIn('name', ['super admin', 'admin','customer'])->get();
         return  $this->sendOk($user,'user fetched Successfully','309');  
     }
 
@@ -4440,7 +4440,7 @@ if($country_codes_details->sms_provider_id ===8){
     {
         $query = User::where('role','role')->where('type', '!=', 1)
             ->select('id', 'email', 'mobileno', 'type', 'status', 'role','created_at')
-            ->with(['roletype','userProfile' => function ($query) {
+            ->with(['roletype','userProfile','serviceProviderProfile' => function ($query) {
                 $query->select('user_id', 'name', 'dob', 'gender', 'description', 'nationality');
             }]);
 
