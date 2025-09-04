@@ -2731,6 +2731,29 @@ class ServiceProviderSlotController extends ApiBaseController
             });
         }
 
+        if (isset($request->s_package_type)) {
+            // filter by customer name
+            $query->whereHas('order.user.userprofile', function ($q) use ($request) {
+                if (!empty($request->s_customer_name)) {
+                    $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+                }
+            });
+
+            if ($request->s_package_type === 'free') {
+                $query->whereHas('order.orderitems.product', function ($q) {
+                    $q->whereIn('title', ['Free', 'Free trial (one session)']);
+                });
+            } elseif ($request->s_package_type === 'paid') {
+                $query->whereHas('order.orderitems.product', function ($q) {
+                    $q->whereNotIn('title', ['Free', 'Free trial (one session)']);
+                });
+            }
+            // if "all" → do nothing
+        }
+
+
+
+
         if (isset($request->s_trainer_country_code_id)) {
             $query->whereHas('serviceProvider', function ($q) use ($request) {
                 $q->where('country_code_id', $request->s_trainer_country_code_id);

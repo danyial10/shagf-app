@@ -2276,6 +2276,25 @@ class OrderController extends ApiBaseController
                 $query->orderBy('discount_code', 'DESC');
             }
         }
+        if (isset($request->s_package_type)) {
+            if (!empty($request->s_customer_name)) {
+                $query->whereHas('user.userprofile', function ($q) use ($request) {
+                    $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+                });
+            }
+
+            if ($request->s_package_type === 'free') {
+                $query->whereHas('orderitems.product', function ($q) {
+                    $q->whereIn('title', ['Free', 'Free trial (one session)']);
+                });
+            } elseif ($request->s_package_type === 'paid') {
+                $query->whereHas('orderitems.product', function ($q) {
+                    $q->whereNotIn('title', ['Free', 'Free trial (one session)']);
+                });
+            }
+        }
+
+
 
         if (isset($request->date_of_purchase)) {
             if($request->date_of_purchase == 'sort_asc') {

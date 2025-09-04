@@ -43,6 +43,7 @@ use App\CustomerHealthProfile;
 use App\ClickEvent;
 use App\Device_token;
 use App\Ticket;
+use App\ReportKpi;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -109,24 +110,23 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk(null, "Leader Assigned Successfully", 200);
     }
-
     public function assignTrainerLeaderRole(Request $request)
     {
+        log::info("start new trainer");
         $validator = Validator::make($request->all(), [
-            'trainer_ids'   => 'required|array',
+            'trainer_ids'   => 'required|array|min:1',
             'trainer_ids.*' => 'exists:users,id',
-            'role'          => 'required|exists:user_types,id',
+            'role'          => 'required|in:24',
         ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'status'  => 'error',
-                'message' => 'Validation Failed',
-                'errors'  => $validator->messages()
-            ], 422);
+                'message' => 'Validation failed',
+                'errors'  => $validator->errors()
+            ], 302);
         }
 
-        // Get the trainer's mobile number from the first trainer ID
         $trainer = User::find($request->trainer_ids[0]);
         if (!$trainer) {
             return response()->json([
@@ -136,24 +136,20 @@ class ServiceProviderController extends ApiBaseController
         }
 
         $trainerMobileNo = $trainer->mobileno;
+        User::where('mobileno', $trainerMobileNo)
+            ->whereNotIn('type', [6, 7, 24])
+            ->forceDelete();
 
-        $usersWithSameMobile = User::where('mobileno', $trainerMobileNo)
-            ->whereNotIn('type', [6, 7,24])
-            ->get();
-
-        foreach ($usersWithSameMobile as $user) {
-            $user->forceDelete();
-        }
-
-        // Update the trainer's type to 24
+        // Update specified trainers' type to 24
         User::whereIn('id', $request->trainer_ids)
+            ->where('type', 7)
             ->update([
-                'type' => 24 // Change to type 24 as requested
+                'type' => 24,
+                'role' => 'role'
             ]);
-
         return response()->json([
             'status'  => 'success',
-            'message' => 'Trainer(s) assigned role successfully'
+            'message' => 'Trainer(s) successfully assigned as team leader(s)'
         ], 200);
     }
     
@@ -187,7 +183,7 @@ class ServiceProviderController extends ApiBaseController
         //     })
         //     ->get();
         $trainers = User::with('serviceProviderProfile')
-            ->whereIn('type', [24, 7])
+            ->where('type', 7)
             ->where('status', 'active')
             ->select('users.*')
             ->selectRaw('EXISTS (SELECT 1 FROM trainer_teams WHERE trainer_teams.leader_id = users.id) as is_leader')
@@ -226,11 +222,105 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk(null, 'Team created successfully', 201);
     }
 
-    public function myTeam()
+    public function createTeam1(Request $request)
+    {
+        $validated = $request->validate([
+            'leader_id'      => 'required|exists:users,id',
+            'follower_ids'   => 'required|array|min:1',
+            'follower_ids.*' => 'exists:users,id|different:leader_id',
+        ]);
+
+        DB::transaction(function () use ($validated) {
+            $leaderId = $validated['leader_id'];
+            $newFollowers = $validated['follower_ids'];
+
+            // Get current followers for this leader
+            $currentFollowers = DB::table('trainer_teams')
+                ->where('leader_id', $leaderId)
+                ->pluck('follower_id')
+                ->toArray();
+
+            // Followers to add
+            $toAdd = array_diff($newFollowers, $currentFollowers);
+
+            // Followers to remove
+            $toRemove = array_diff($currentFollowers, $newFollowers);
+
+            // Insert new followers
+            foreach ($toAdd as $followerId) {
+                DB::table('trainer_teams')->updateOrInsert(
+                    ['leader_id' => $leaderId, 'follower_id' => $followerId],
+                    ['created_at' => now(), 'updated_at' => now()]
+                );
+            }
+
+            // Remove followers not in the new list
+            if (!empty($toRemove)) {
+                DB::table('trainer_teams')
+                    ->where('leader_id', $leaderId)
+                    ->whereIn('follower_id', $toRemove)
+                    ->delete();
+            }
+        });
+
+        return $this->sendOk(null, 'Team updated successfully', 200);
+    }
+
+    public function createTeam2(Request $request)
+    {
+        $validated = $request->validate([
+            'leader_id'      => 'required|exists:users,id',
+            'follower_ids'   => 'required|array|min:1',
+            'follower_ids.*' => 'exists:users,id',
+        ]);
+
+        DB::transaction(function () use ($validated) {
+            $leaderId = $validated['leader_id'];
+
+            // Remove the leader if they are inside the followers list
+            $newFollowers = array_filter($validated['follower_ids'], function ($followerId) use ($leaderId) {
+                return $followerId != $leaderId;
+            });
+
+            // Get current followers for this leader
+            $currentFollowers = DB::table('trainer_teams')
+                ->where('leader_id', $leaderId)
+                ->pluck('follower_id')
+                ->toArray();
+
+            // Followers to add
+            $toAdd = array_diff($newFollowers, $currentFollowers);
+
+            // Followers to remove
+            $toRemove = array_diff($currentFollowers, $newFollowers);
+
+            // Insert new followers
+            foreach ($toAdd as $followerId) {
+                DB::table('trainer_teams')->updateOrInsert(
+                    ['leader_id' => $leaderId, 'follower_id' => $followerId],
+                    ['created_at' => now(), 'updated_at' => now()]
+                );
+            }
+
+            // Remove followers not in the new list
+            if (!empty($toRemove)) {
+                DB::table('trainer_teams')
+                    ->where('leader_id', $leaderId)
+                    ->whereIn('follower_id', $toRemove)
+                    ->delete();
+            }
+        });
+
+        return $this->sendOk(null, 'Team updated successfully', 200);
+    }
+
+
+
+    public function myTeam($id)
     {
         $leaderId = auth()->id();
 
-        $team = TrainerTeam::where('leader_id', $leaderId)
+        $team = TrainerTeam::where('leader_id', $id)
             ->with('users', 'users.serviceProviderProfile')
             ->get();
 
@@ -240,7 +330,7 @@ class ServiceProviderController extends ApiBaseController
         ]);
     }
 
-    public function allTeams()
+    public function allTeams1()
     {
         $teams = TrainerTeam::with([
             'leader.serviceProviderProfile',
@@ -258,6 +348,53 @@ class ServiceProviderController extends ApiBaseController
         })->values()->toArray();
 
         return response()->json($grouped);
+    }
+
+    public function allTeams()
+    {
+        $teams = TrainerTeam::with([
+            'leader.serviceProviderProfile',
+            'follower.serviceProviderProfile'
+        ])->get();
+
+        $grouped = $teams->groupBy('leader_id')->map(function ($teamGroup) {
+            $leaderModel = $teamGroup->first()->leader;
+
+            if (!$leaderModel) {
+                // Skip this group if leader is missing
+                return null;
+            }
+
+            $leader = $leaderModel->toArray();
+
+            // Add followers inside leader
+            $leader['followers'] = $teamGroup->pluck('follower')
+                ->filter() // remove nulls
+                ->values()
+                ->toArray();
+
+            return $leader;
+        })
+        ->filter() // remove null groups
+        ->values()
+        ->toArray();
+
+        return response()->json($grouped);
+    }
+
+    public function removeTeam($id)
+    {
+        $team = TrainerTeam::where('follower_id', $id)->first();
+
+        if (!$team) {
+            return $this->sendOk($team, "Trainer not found in any team", 404);
+        }
+
+        // Delete the team membership
+        $team->delete();
+
+        return $this->sendOk($team, "Trainer removed from team successfully", 200);
+
     }
 
 
@@ -1609,12 +1746,20 @@ class ServiceProviderController extends ApiBaseController
 
 
 
-
+        $kpidata = ReportKpi::first();
+       
         
-        $free_sessions_rate_r = 50; $free_sessions_weight = 35;
-        $free_renewl_rate_r = 70;  $free_renewl_weight = 30;
-        $free_usage_rate_r = 75;   $free_usage_weight = 20;
-        $sats_req = 95;            $sat_w = 10;
+        // $free_sessions_rate_r = 50; $free_sessions_weight = 35;
+        // $free_renewl_rate_r = 70;  $free_renewl_weight = 30;
+        // $free_usage_rate_r = 75;   $free_usage_weight = 20;
+        // $sats_req = 95;            $sat_w = 10;
+
+
+        $free_sessions_rate_r = $kpidata->con_required; $free_sessions_weight = $kpidata->con_weight;
+        $free_renewl_rate_r = $kpidata->renew_required;  $free_renewl_weight = $kpidata->renew_weight;
+        $free_usage_rate_r = $kpidata->usage_required;   $free_usage_weight = $kpidata->usage_weight;
+        $sats_req = $kpidata->sat_required;            $sat_w = $kpidata->sat_weight;
+
         $satisfication = $all_rated_sessions->count();
 
         $free_sessionratio = $total_free_sessions > 0 ? round(($sales / $total_free_sessions) * 100, 2) : 0;
@@ -4195,5 +4340,79 @@ class ServiceProviderController extends ApiBaseController
     }
 
    
+   public function savekpireport(Request $request)
+   {
+        $validator = Validator::make($request->all(), [
+            'con_weight' => 'required',
+            'con_required' => 'required',
+            'usage_weight' => 'required|',
+            'usage_required' => 'required|',
+            'renew_weight' => 'required|',
+            'renew_required' => 'required|',
+            'sat_weight' => 'required|',
+            'sat_required' => 'required|',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $kpi = new ReportKpi();
+        $kpi->con_weight       = $request->con_weight;
+        $kpi->con_required = $request->con_required;
+        $kpi->usage_weight     = $request->usage_weight;
+        $kpi->usage_required   = $request->usage_required; 
+        $kpi->renew_weight    = $request->renew_weight;
+        $kpi->renew_required    = $request->renew_required;
+        $kpi->sat_weight    = $request->sat_weight;
+        $kpi->sat_required    = $request->sat_required;
+        $kpi->save();
+
+        return  $this->sendOK($kpi, 'Kpi Data Added Successfully', 200);
+   }
+
+   public function updatekpireport(Request $request,$id)
+   {
+        $validator = Validator::make($request->all(), [
+            'con_weight' => 'required',
+            'con_required' => 'required',
+            'usage_weight' => 'required|',
+            'usage_required' => 'required|',
+            'renew_weight' => 'required|',
+            'renew_required' => 'required|',
+            'sat_weight' => 'required|',
+            'sat_required' => 'required|',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $kpi = ReportKpi::where('id',$id)->first();
+
+        if (!$kpi) {
+            return  $this->sendNotOK('Kpi Data not found', 404);
+        }
+
+        $kpi->con_weight       = $request->con_weight;
+        $kpi->con_required = $request->con_required;
+        $kpi->usage_weight     = $request->usage_weight;
+        $kpi->usage_required   = $request->usage_required; 
+        $kpi->renew_weight    = $request->renew_weight;
+        $kpi->renew_required    = $request->renew_required;
+        $kpi->sat_weight    = $request->sat_weight;
+        $kpi->sat_required    = $request->sat_required;
+        $kpi->save();
+
+        return  $this->sendOK($kpi, 'Kpi Data Updated Successfully', 200);
+   }
+
+   public function getkpireport()
+   {
+        $kpidata = ReportKpi::get();
+
+        return  $this->sendOK($kpidata, 'Kpi Data fetched Successfully', 200);
+
+   }
 }
 
