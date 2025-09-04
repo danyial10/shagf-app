@@ -4343,14 +4343,14 @@ class ServiceProviderController extends ApiBaseController
    public function savekpireport(Request $request)
    {
         $validator = Validator::make($request->all(), [
-            'con_weight' => 'required',
-            'con_required' => 'required',
-            'usage_weight' => 'required|',
-            'usage_required' => 'required|',
-            'renew_weight' => 'required|',
-            'renew_required' => 'required|',
-            'sat_weight' => 'required|',
-            'sat_required' => 'required|',
+            'con_weight'     => 'required|integer',
+            'con_required'   => 'required|integer',
+            'usage_weight'   => 'required|integer',
+            'usage_required' => 'required|integer',
+            'renew_weight'   => 'required|integer',
+            'renew_required' => 'required|integer',
+            'sat_weight'     => 'required|integer',
+            'sat_required'   => 'required|integer',
         ]);
 
         if($validator->fails()) {
@@ -4374,14 +4374,14 @@ class ServiceProviderController extends ApiBaseController
    public function updatekpireport(Request $request,$id)
    {
         $validator = Validator::make($request->all(), [
-            'con_weight' => 'required',
-            'con_required' => 'required',
-            'usage_weight' => 'required|',
-            'usage_required' => 'required|',
-            'renew_weight' => 'required|',
-            'renew_required' => 'required|',
-            'sat_weight' => 'required|',
-            'sat_required' => 'required|',
+            'con_weight'     => 'required|integer',
+            'con_required'   => 'required|integer',
+            'usage_weight'   => 'required|integer',
+            'usage_required' => 'required|integer',
+            'renew_weight'   => 'required|integer',
+            'renew_required' => 'required|integer',
+            'sat_weight'     => 'required|integer',
+            'sat_required'   => 'required|integer',
         ]);
 
         if($validator->fails()) {
