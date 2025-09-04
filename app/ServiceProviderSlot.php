@@ -50,4 +50,11 @@ class ServiceProviderSlot extends Model
         return $this->belongsTo(ServiceProviderProfile::class, 'service_provider_id', 'service_provider_id');
     }
 
+    public function orderf()
+    {
+        return $this->belongsTo(Order::class, 'order_id', 'id');
+    }
+
+
+
 }
