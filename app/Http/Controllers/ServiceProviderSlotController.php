@@ -2745,9 +2745,7 @@ class ServiceProviderSlotController extends ApiBaseController
                     $q->whereNotIn('title', ['Free', 'Free trial (one session)']);
                 });
             }
-            elseif ($request->s_package_type === 'all') {
-                // 👇 do nothing → will show all packages
-            }
+            
         }
 
 
