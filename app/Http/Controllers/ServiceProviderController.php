@@ -44,6 +44,7 @@ use App\ClickEvent;
 use App\Device_token;
 use App\Ticket;
 use App\ReportKpi;
+use App\CustomPrices;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -4415,36 +4416,60 @@ class ServiceProviderController extends ApiBaseController
 
    }
 
-    public function savekpireport(Request $request)
-   {
+    public function addcustomprices(Request $request)
+    {
 
         $validator = Validator::make($request->all(), [
-            'con_weight' => 'required',
-            'con_required' => 'required',
-            'usage_weight' => 'required|',
-            'usage_required' => 'required|',
-            'renew_weight' => 'required|',
-            'renew_required' => 'required|',
-            'sat_weight' => 'required|',
-            'sat_required' => 'required|',
+            'sessions' => 'required|integer',
+            'prices' => 'required|integer',
+            'buddies' => 'required|integer',
         ]);
 
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
 
-        $kpi = new ReportKpi();
-        $kpi->con_weight       = $request->con_weight;
-        $kpi->con_required = $request->con_required;
-        $kpi->usage_weight     = $request->usage_weight;
-        $kpi->usage_required   = $request->usage_required; 
-        $kpi->renew_weight    = $request->renew_weight;
-        $kpi->renew_required    = $request->renew_required;
-        $kpi->sat_weight    = $request->sat_weight;
-        $kpi->sat_required    = $request->sat_required;
-        $kpi->save();
+        $customprices = new CustomPrices();
+        $customprices->sessions       = $request->sessions;
+        $customprices->prices = $request->prices;
+        $customprices->buddies     = $request->buddies;
+        $customprices->save();
 
-        return  $this->sendOK($kpi, 'Kpi Data Added Successfully', 200);
-   }
+        return  $this->sendOK($customprices, 'Custom Prices Added Successfully', 200);
+    }
+
+    public function updatecustomprices(Request $request,$id)
+    {
+        $validator = Validator::make($request->all(), [
+            'sessions' => 'required|integer',
+            'prices' => 'required|integer',
+            'buddies' => 'required|integer',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $customprices = CustomPrices::where('id',$id)->first();
+
+        if (!$customprices) {
+            return  $this->sendNotOK('Custom Prices Data not found', 404);
+        }
+
+        $customprices->sessions       = $request->sessions;
+        $customprices->prices = $request->prices;
+        $customprices->buddies     = $request->buddies;
+        $customprices->save();
+
+        return  $this->sendOK($customprices, 'Custom Prices Data Updated Successfully', 200);
+    }
+    public function getcustomprices()
+    {
+        $customprices = CustomPrices::get();
+
+        return  $this->sendOK($customprices, 'Custom Prices Data fetched Successfully', 200);
+
+    }
+
 }
 

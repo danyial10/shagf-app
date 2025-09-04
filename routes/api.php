@@ -670,6 +670,8 @@ Route::prefix('admin')->group( function () {
 
     Route::get('view-employee-request', 'ServiceProviderController@adminviewemployeerequest');
     Route::post('addcustomprices', 'ServiceProviderController@addcustomprices');
+    Route::post('updatecustomprices/{id}', 'ServiceProviderController@updatecustomprices');
+    Route::get('getcustomprices', 'ServiceProviderController@getcustomprices');
     Route::post('updatekpireport/{id}', 'ServiceProviderController@updatekpireport');
     Route::get('getkpireport', 'ServiceProviderController@getkpireport');
     Route::post('savekpireport', 'ServiceProviderController@savekpireport');
