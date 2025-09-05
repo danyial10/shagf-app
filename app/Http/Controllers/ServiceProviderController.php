@@ -4433,6 +4433,7 @@ class ServiceProviderController extends ApiBaseController
         $customprices->sessions       = $request->sessions;
         $customprices->prices = $request->prices;
         $customprices->buddies     = $request->buddies;
+        $customprices->buddies_prices     = $request->buddies_prices;
         $customprices->save();
 
         return  $this->sendOK($customprices, 'Custom Prices Added Successfully', 200);
@@ -4459,6 +4460,7 @@ class ServiceProviderController extends ApiBaseController
         $customprices->sessions       = $request->sessions;
         $customprices->prices = $request->prices;
         $customprices->buddies     = $request->buddies;
+        $customprices->buddies_prices     = $request->buddies_prices;
         $customprices->save();
 
         return  $this->sendOK($customprices, 'Custom Prices Data Updated Successfully', 200);
