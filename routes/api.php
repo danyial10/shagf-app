@@ -33,6 +33,8 @@ Route::prefix('customer')->group(function() {
 
     //starting date freezing and transfer api
      Route::post('account-freeze-session-wise','CustomerController@freezeAccountSessionWise');
+
+     Route::post('/request-trainer-change', 'CustomerController@requestTrainerChange');
     
     // Init
     Route::get('settings', 'SettingsController@commonSettings');
