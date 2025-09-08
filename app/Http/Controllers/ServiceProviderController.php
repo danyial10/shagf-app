@@ -4422,7 +4422,6 @@ class ServiceProviderController extends ApiBaseController
         $validator = Validator::make($request->all(), [
             'sessions' => 'required|integer',
             'prices' => 'required|integer',
-            'buddies' => 'required|integer',
         ]);
 
         if($validator->fails()) {
@@ -4434,6 +4433,10 @@ class ServiceProviderController extends ApiBaseController
         $customprices->prices = $request->prices;
         $customprices->buddies     = $request->buddies;
         $customprices->buddies_prices     = $request->buddies_prices;
+
+        $total_price = $request->prices + $request->buddies_prices;
+        $customprices->total_price = $total_price;
+
         $customprices->save();
 
         return  $this->sendOK($customprices, 'Custom Prices Added Successfully', 200);
@@ -4444,7 +4447,6 @@ class ServiceProviderController extends ApiBaseController
         $validator = Validator::make($request->all(), [
             'sessions' => 'required|integer',
             'prices' => 'required|integer',
-            'buddies' => 'required|integer',
         ]);
 
         if($validator->fails()) {
@@ -4461,6 +4463,10 @@ class ServiceProviderController extends ApiBaseController
         $customprices->prices = $request->prices;
         $customprices->buddies     = $request->buddies;
         $customprices->buddies_prices     = $request->buddies_prices;
+
+        $total_price = $request->prices + $request->buddies_prices;
+        $customprices->total_price = $total_price;
+
         $customprices->save();
 
         return  $this->sendOK($customprices, 'Custom Prices Data Updated Successfully', 200);
