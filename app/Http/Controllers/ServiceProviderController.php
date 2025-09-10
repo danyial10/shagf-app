@@ -44,6 +44,7 @@ use App\ClickEvent;
 use App\Device_token;
 use App\Ticket;
 use App\ReportKpi;
+use App\CustomPrices;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -4414,5 +4415,76 @@ class ServiceProviderController extends ApiBaseController
         return  $this->sendOK($kpidata, 'Kpi Data fetched Successfully', 200);
 
    }
+
+    public function addcustomprices(Request $request)
+    {
+
+        $validator = Validator::make($request->all(), [
+            'sessions' => 'required|integer',
+            'prices' => 'required|integer',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $customprices = new CustomPrices();
+        $customprices->sessions       = $request->sessions;
+        $customprices->prices = $request->prices;
+        $customprices->buddies     = $request->buddies;
+        $customprices->buddies_prices     = $request->buddies_prices;
+
+        $total_price = $request->prices + $request->buddies_prices;
+        $customprices->total_price = $total_price;
+
+        $customprices->save();
+
+        return  $this->sendOK($customprices, 'Custom Prices Added Successfully', 200);
+    }
+
+    public function updatecustomprices(Request $request,$id)
+    {
+        $validator = Validator::make($request->all(), [
+            'sessions' => 'required|integer',
+            'prices' => 'required|integer',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $customprices = CustomPrices::where('id',$id)->first();
+
+        if (!$customprices) {
+            return  $this->sendNotOK('Custom Prices Data not found', 404);
+        }
+
+        $customprices->sessions       = $request->sessions;
+        $customprices->prices = $request->prices;
+        $customprices->buddies     = $request->buddies;
+        $customprices->buddies_prices     = $request->buddies_prices;
+
+        $total_price = $request->prices + $request->buddies_prices;
+        $customprices->total_price = $total_price;
+
+        $customprices->save();
+
+        return  $this->sendOK($customprices, 'Custom Prices Data Updated Successfully', 200);
+    }
+    public function getcustomprices()
+    {
+        $customprices = CustomPrices::get();
+
+        return  $this->sendOK($customprices, 'Custom Prices Data fetched Successfully', 200);
+
+    }
+
+    public function getcustomerprices()
+    {
+        $customprices = CustomPrices::get();
+
+        return  $this->sendOK($customprices, 'Custom Prices Data fetched Successfully', 200);
+    }
+
 }
 
