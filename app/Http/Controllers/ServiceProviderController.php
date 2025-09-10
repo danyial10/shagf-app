@@ -4479,5 +4479,12 @@ class ServiceProviderController extends ApiBaseController
 
     }
 
+    public function getcustomerprices()
+    {
+        $customprices = CustomPrices::get();
+
+        return  $this->sendOK($customprices, 'Custom Prices Data fetched Successfully', 200);
+    }
+
 }
 
