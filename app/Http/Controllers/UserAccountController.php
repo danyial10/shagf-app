@@ -30,6 +30,7 @@ use App\Device_token;
 use App\ServiceProviderSlot;
 use App\Usermanagment;
 use App\Trainerzone;
+use App\Wallet;
 use DB;
 use Auth;
 use Illuminate\Http\Request;
@@ -4646,7 +4647,8 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendResponse('User details updated successfully', 200);
     }
 
+    
+}
 
     
 
-}

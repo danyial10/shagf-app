@@ -201,6 +201,11 @@ Route::prefix('customer')->group(function() {
 
         Route::post('saveanalytics','CustomerController@saveanalytics');
 
+        Route::get('wallet', 'WalletController@showwallet');
+        Route::post('credit', 'WalletController@credit');
+        Route::post('debit', 'WalletController@debit');
+        Route::get('transactions', 'WalletController@transactions');
+
         
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
