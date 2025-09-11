@@ -4420,7 +4420,7 @@ if($country_codes_details->sms_provider_id ===8){
         $user->type = $request->type;
         $user->role = "role";
         $user->status = $request->status ?? 1; // Optional: default status if not provided
-        $user->password = md5($request->password); // Consider using bcrypt for better security
+        $user->password = bcrypt($request->password); // Consider using bcrypt for better security
         $user->save();
 
         $userProfile = new User_profile();
