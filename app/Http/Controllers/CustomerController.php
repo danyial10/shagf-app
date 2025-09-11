@@ -761,7 +761,7 @@ class CustomerController extends ApiBaseController
                 switch ($user->type) {
                     case 7:
                         $sendData['trainer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
-                        $sendData['sms'] = "";
+                        $sendData['sms'] = 'active';
                         $sendData['email'] = "";
                         $sendData['push'] = "active";
                         $sendData['mobile']=$user->mobileno;
@@ -772,7 +772,7 @@ class CustomerController extends ApiBaseController
                         break;
                     case 6:
                         $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
-                        $sendData['sms'] = "";
+                        $sendData['sms'] = 'active';
                         $sendData['email'] = "";
                         $sendData['push'] =  'active';
                         $sendData['customer'] = $user;
