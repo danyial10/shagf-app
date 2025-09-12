@@ -21,6 +21,7 @@ class WalletController extends ApiBaseController
     {
         $wallet = $request->user()->wallet;
         return response()->json([
+            'message' => 'Wallet fetched successfully',
             'balance' => $wallet ? $wallet->balance : 0,
         ]);
     }
