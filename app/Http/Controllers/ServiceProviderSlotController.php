@@ -379,7 +379,8 @@ class ServiceProviderSlotController extends ApiBaseController
                     ->where('user_id', $user->id)
                     ->first();
                 if ($alreadyQueued) {
-                    return $this->sendNotOk('You are already in the queue for this slot', '302');
+                    $alreadyQueueMessage = $this->getTranslations($page_id = 'page43', $label = 'alreadyQueue', $lang);
+                    return $this->sendNotOk($alreadyQueueMessage, '302');
                 }
                 $waiting = new QueueBookedCustomer();
                 $waiting->service_provider_slot_id = $request->slot_id;
@@ -389,8 +390,6 @@ class ServiceProviderSlotController extends ApiBaseController
                 $saved = $waiting->save();
 
                 if ($saved) {
-//                    log::info("notification start");
-                    // NEW: Send notification to customer about being added to waiting list
                     $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
                     log::info("notification start",[$sendData['customer_tokens']]);
                     if (empty($sendData['customer_tokens'])) {
