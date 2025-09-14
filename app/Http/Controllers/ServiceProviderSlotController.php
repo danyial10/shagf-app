@@ -375,6 +375,12 @@ class ServiceProviderSlotController extends ApiBaseController
 
          if ($data->status !== 'free') {
             if ($data->status === 'scheduled') {
+                $alreadyQueued = QueueBookedCustomer::where('service_provider_slot_id', $request->slot_id)
+                    ->where('user_id', $user->id)
+                    ->first();
+                if ($alreadyQueued) {
+                    return $this->sendNotOk('You are already in the queue for this slot', '302');
+                }
                 $waiting = new QueueBookedCustomer();
                 $waiting->service_provider_slot_id = $request->slot_id;
                 $waiting->user_id = $user->id;
@@ -397,6 +403,72 @@ class ServiceProviderSlotController extends ApiBaseController
                     $time = $data->time;
                     $customer_care_email = "customercare@shagfapp.com";
                     $customer_care_phone = "+966 55 130 9323";
+
+                    $message_ar = getTranslation(
+                        'reserved_for_booking',  // Translation key
+                        'ar',  // Arabic language
+                        [
+                            'customer_name' => $customer_name,
+                            'trainer_name' => $trainer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                            'customer_care_phone' => $customer_care_phone
+                        ]
+                    );
+
+                    $message_ar = str_replace(
+                        [
+                            "{customer_name}",
+                            "{trainer_name}",
+                            "{date}",
+                            "{time}",
+                            "{customer_care_email}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name,
+                            $trainer_name,
+                            $date,
+                            $time,
+                            $customer_care_email,
+                            $customer_care_phone,
+                        ],
+                        $message_ar
+                    );
+
+                    $message_en = getTranslation(
+                        'reserved_for_booking',  // Translation key
+                        'en',  // English language
+                        [
+                            'customer_name' => $customer_name,
+                            'trainer_name' => $trainer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                            'customer_care_phone' => $customer_care_phone
+                        ]
+                    );
+
+                    $message_en = str_replace(
+                        [
+                            "{customer_name}",
+                            "{trainer_name}",
+                            "{date}",
+                            "{time}",
+                            "{customer_care_email}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name,
+                            $trainer_name,
+                            $date,
+                            $time,
+                            $customer_care_email,
+                            $customer_care_phone,
+                        ],
+                        $message_en
+                    );
 
                     if ($customer['userprofile']['language'] == 'ar') {
                         $message = getTranslation(
@@ -434,13 +506,18 @@ class ServiceProviderSlotController extends ApiBaseController
                     $sendData['message'] = $message;
                     $sendData['subject'] = "Shagf - Added to Waiting List";
                     $sendData['subject_ar'] = "شغف - تمت الإضافة إلى قائمة الانتظار";
-                    log::info("message",[$sendData['message']]);
+                    $sendData['message_en'] = $message_en;
+                    $sendData['message_ar'] = $message_ar;
+                    $sendData['message'] = ($customer['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
+                    log::info("subject",[$sendData['message']]);
+                    log::info("subject1",[ $sendData['message_en']]);
+                    log::info("subject11",[$sendData['message_ar']]);
 
-                    if ($sendData['sms'] || $sendData['email'] || $sendData['push'] === "active") {
+                    if ($sendData['push'] === "active") {
                         (new CommonController())->SendNotification($sendData);
                     }
 
-                    return $this->sendOk([], 'Added to waiting list successfully', '302');
+                    return $this->sendOk([], 'Added to waiting list successfully', '200');
                 } else {
                     return $this->sendNotOk('Failed to add to waiting list', '302');
                 }
