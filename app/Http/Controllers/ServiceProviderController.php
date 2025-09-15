@@ -1753,12 +1753,12 @@ class ServiceProviderController extends ApiBaseController
 
         $kpidata = ReportKpi::first();
        
+        $used_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
+            ->where('status','completed')
+            ->whereBetween('date', [$startDate, $endDate])
+            ->count();
         
-        // $free_sessions_rate_r = 50; $free_sessions_weight = 35;
-        // $free_renewl_rate_r = 70;  $free_renewl_weight = 30;
-        // $free_usage_rate_r = 75;   $free_usage_weight = 20;
-        // $sats_req = 95;            $sat_w = 10;
-
+        
 
         $free_sessions_rate_r = $kpidata->con_required; $free_sessions_weight = $kpidata->con_weight;
         $free_renewl_rate_r = $kpidata->renew_required;  $free_renewl_weight = $kpidata->renew_weight;
@@ -1807,6 +1807,7 @@ class ServiceProviderController extends ApiBaseController
             'Weight R' => $free_renewl_weight . '%',
             'Achieved R' => $renew_rate . '%',
             'Expiry Session' => $total_expired_users,
+            'Usage Session' => $used_sessions,
             'Usage U' => $sales,
             'Ratio U' => $usage_session_ratio . '%',
             'Required U' => $free_usage_rate_r . '%',
