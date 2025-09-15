@@ -1352,6 +1352,7 @@ class CakeController extends ApiBaseController
             'description' => 'required',
             'is_popular' => 'required|in:yes,no',
             'status' => 'required|in:active,inactive',
+            'coupon_code_status' => 'required|in:active,inactive',
             //  'price'        => 'required',
 
             //  'code'        => 'required',
@@ -1448,6 +1449,7 @@ class CakeController extends ApiBaseController
             $package->status = $request->status;
             $package->code = $request->code;
             $package->type = $request->type;
+            $package->coupon_code_status = $request->coupon_code_status;
             $package->available_from = $request->available_from;
             $package->available_to = $request->available_to;
             $package->from_time = $request->opening_time;
