@@ -1429,7 +1429,8 @@ class CustomerController extends ApiBaseController
             'user_id' => 'required|exists:users,id',
             'order_id' => 'required|integer|exists:orders,id',
             'action' => 'required|in:freeze,unfreeze',
-            'freeze_session_end_date' => 'required_if:action,freeze|date',
+            'freeze_session_from_date' => 'required_if:action,freeze|date',
+            'freeze_session_to_date'   => 'required_if:action,freeze|date|after:freeze_session_from_date'
         ], [
             'freeze_session_end_date.required_if' => 'The freeze end date is required.',
         ]);
@@ -1438,14 +1439,19 @@ class CustomerController extends ApiBaseController
         $today = Carbon::today();
         $lang = $user->userprofile->language;
 
-
-// Manual validation for date after today
         if ($request->action === 'freeze') {
-            $freezeDate = \Carbon\Carbon::parse($request->freeze_session_end_date);
-            if (!$freezeDate->gt($today)) {
-                $message = "The freeze end date must be after today";
-                return $this->sendNotOk($message, 302);
+            $freezeFrom = Carbon::parse($request->freeze_session_from_date);
+            $freezeTo   = Carbon::parse($request->freeze_session_to_date);
+
+            if ($freezeFrom->lte($today)) {
+                return $this->sendNotOk("The freeze start date must be after today", 302);
             }
+
+            if ($freezeTo->lessThanOrEqualTo($freezeFrom)) {
+                return $this->sendNotOk("The freeze end date must be after the freeze start date", 302);
+            }
+
+            $requestedFreezeDays = $freezeFrom->diffInDays($freezeTo) + 1;
         }
 
         // Fetch the specific order with order items and product
@@ -1512,7 +1518,7 @@ class CustomerController extends ApiBaseController
         }
 
         if ($request->action === 'freeze') {
-            $requestedFreezeDays = Carbon::parse($request->freeze_session_end_date)->diffInDays($today);
+            $requestedFreezeDays = $freezeFrom->diffInDays($freezeTo) + 1;
             if (!empty($order->starting_date) && strtotime($order->starting_date) !== false) {
                 $startingDate = Carbon::parse($order->starting_date);
                 if ($startingDate->gt($today)) {
@@ -1578,24 +1584,22 @@ class CustomerController extends ApiBaseController
             // Update expiry date and freeze end date
             $extendDays = $requestedFreezeDays;
             $newExpiryDate = Carbon::parse($order->expiry_date)->addDays($extendDays);
-//        $freezeEndDate = $today->copy()->addDays($requestedFreezeDays);
-            $freezeEndDate = Carbon::parse($request->freeze_session_end_date);
-            $order->expiry_date = $newExpiryDate;
-            $order->freeze_end_date = $freezeEndDate;
-            $order->freeze_used_days = $usedFreezeDays + $requestedFreezeDays;
-            // $order->freeze_used_count = $freezeUsedCount + $requestedFreezeDays;
+            $order->expiry_date = Carbon::parse($order->expiry_date)->addDays($requestedFreezeDays);
+            $order->freeze_start_date = $freezeFrom;
+            $order->freeze_end_date   = $freezeTo;
+            $order->freeze_used_days  = $usedFreezeDays + $requestedFreezeDays;
             $order->freeze_session_status = 'freeze';
             $order->last_freeze_unfreeze_action = $today;
             $order->freeze_days_count = $requestedFreezeDays;
             $order->save();
 
-            // Prepare response data
             $data = [
                 'order_id' => $order->id,
                 'newExpiryDate' => $order->expiry_date->toDateString(),
-                'freezeEndDate' => $order->freeze_end_date->toDateString(),
+                'freezeFromDate' => $order->freeze_start_date->toDateString(),
+                'freezeToDate'   => $order->freeze_end_date->toDateString(),
                 'freezeDuration' => $requestedFreezeDays,
-                'remainingFreezeDays' => 0,
+                'remainingFreezeDays' => $remainingFreezeDays - $requestedFreezeDays,
                 'freezeDaysCount' => $order->freeze_days_count
             ];
 
