@@ -181,4 +181,8 @@ class User extends Authenticatable
     {
         return $this->hasMany(TrainerTeam::class, 'leader_id');
     }
+    public function healthProfiles()
+    {
+        return $this->hasMany(CustomerHealthProfile::class, 'user_id', 'id');
+    }
 }

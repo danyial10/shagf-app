@@ -2144,7 +2144,8 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             'userprofile.nationality',
             'userGoals.goal',
             'userfilemedical',
-            'userfilebody'
+            'userfilebody',
+            'healthProfiles'
         )->find($id);
 
         if (!$user) {
