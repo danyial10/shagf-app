@@ -1430,29 +1430,24 @@ class CustomerController extends ApiBaseController
             'order_id' => 'required|integer|exists:orders,id',
             'action' => 'required|in:freeze,unfreeze',
             'freeze_session_from_date' => 'required_if:action,freeze|date',
-            'freeze_session_to_date'   => 'required_if:action,freeze|date|after:freeze_session_from_date'
+            'freeze_session_to_date'   => 'required_if:action,freeze|date'
         ], [
-            'freeze_session_end_date.required_if' => 'The freeze end date is required.',
+            'freeze_session_to_date.required_if' => 'The freeze end date is required.',
         ]);
 
-        $user = User::find($request->user_id);
-        $today = Carbon::today();
-        $lang = $user->userprofile->language;
-
+        // Add manual validation for the date comparison
         if ($request->action === 'freeze') {
             $freezeFrom = Carbon::parse($request->freeze_session_from_date);
             $freezeTo   = Carbon::parse($request->freeze_session_to_date);
 
-            if ($freezeFrom->lte($today)) {
-                return $this->sendNotOk("The freeze start date must be after today", 302);
-            }
-
             if ($freezeTo->lessThanOrEqualTo($freezeFrom)) {
                 return $this->sendNotOk("The freeze end date must be after the freeze start date", 302);
             }
-
-            $requestedFreezeDays = $freezeFrom->diffInDays($freezeTo) + 1;
         }
+
+        $user = User::find($request->user_id);
+        $today = Carbon::today();
+
 
         // Fetch the specific order with order items and product
         $order = Order::with(['orderitems.product'])
