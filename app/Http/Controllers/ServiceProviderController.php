@@ -1708,11 +1708,13 @@ class ServiceProviderController extends ApiBaseController
                 )
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
                 ->where('service_provider_id', $service_provider->id)
-                ->whereBetween('expiry_date', [$startDate, $endDate])
+                ->whereBetween('date_of_purchase', [$startDate, $endDate])
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
                 })
                 ->get();
+
+
 
                 $newCount = 0;
                 $renewalCount = 0;
@@ -1728,11 +1730,13 @@ class ServiceProviderController extends ApiBaseController
                                 ->orderBy('id', 'desc')
                                 ->first();
 
+                              
                     if ($previousOrder) {
                         $previousEndDate = Carbon::parse($previousOrder->expiry_date);
                         $newStartDate    = Carbon::parse($sale->date_of_purchase);
 
                         $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
+
 
                         if (abs($daysDiff) <= 30) {
                             $renewalCount++;
@@ -1745,7 +1749,7 @@ class ServiceProviderController extends ApiBaseController
                     }
                 }
 
-
+               
 
         $kpidata = ReportKpi::first();
        
