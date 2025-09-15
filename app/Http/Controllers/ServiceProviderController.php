@@ -1707,7 +1707,7 @@ class ServiceProviderController extends ApiBaseController
                             ->count();
             $used_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
             ->whereBetween('date', [$startDate, $endDate])
-            ->whereIn('status',['completed','confirmed'])
+            ->where('status','completed')
             ->whereNotNull('user_id')  // or ->where('is_booked', 1) depending on your schema
             ->count();
 
