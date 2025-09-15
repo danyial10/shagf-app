@@ -145,5 +145,10 @@ class Order extends Model
     {
         return $this->belongsTo(Cake::class, 'package_id', 'id');
     }
+    public function usedSessions()
+{
+    return $this->hasMany(ServiceProviderSlot::class, 'order_id');
+               
+}
 
 }
