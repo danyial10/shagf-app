@@ -1603,6 +1603,7 @@ class CakeController extends ApiBaseController
             'description_ar' => 'required',
             'is_popular' => 'required|in:yes,no',
             'status' => 'required|in:active,inactive',
+            'coupon_code_status' => 'required|in:active,inactive',
             'product_addons.*.price' => 'required',
             'product_items.*.qty' => 'required',
             'available_days' => 'required',
@@ -1647,6 +1648,7 @@ class CakeController extends ApiBaseController
         $package->description = $request->description;
         $package->description_ar = htmlspecialchars($request->description_ar, ENT_QUOTES, 'UTF-8');
         $package->status = $request->status;
+        $package->coupon_code_status = $request->coupon_code_status;
         $package->slug = $request->slug;
         $package->brand_id = $request->brand_id;
         $package->available_from = $request->available_from;
