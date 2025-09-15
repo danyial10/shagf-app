@@ -156,6 +156,7 @@ Route::prefix('customer')->group(function() {
         Route::post('cancel-session', 'ServiceProviderSlotController@cancelSession');
 
         Route::get('getcustomerprices', 'ServiceProviderController@getcustomerprices');
+        Route::post('getpricessessions', 'ServiceProviderController@getpricessessions');
 
          //Transfer session
 
@@ -570,6 +571,8 @@ Route::prefix('admin')->group( function () {
     Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
     Route::post('freelance-update-status/{id}', 'UserAccountController@freelanceUpdateStatus');
     Route::post('change-pkg-starting-date','OrderController@changePackageStartingDate');
+    Route::get('get-queue-customer', 'ServiceProviderSlotController@getQueueCustomer');
+
 
     //cake
     Route::post('cakeStore', 'CakeController@cakeStore');
