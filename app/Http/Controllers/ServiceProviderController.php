@@ -4486,5 +4486,23 @@ class ServiceProviderController extends ApiBaseController
         return  $this->sendOK($customprices, 'Custom Prices Data fetched Successfully', 200);
     }
 
+    public function getpricessessions(Request $request)
+    {
+
+        $cutomprices = CustomPrices::where('sessions',$request->sessions)->first();
+        $custombuddies = CustomPrices::Where('buddies',$request->buddies)->first();
+        $total_prices = $cutomprices->prices + $custombuddies->buddies_prices;
+
+        return response()->json([
+            'sessions' => $request->sessions,
+            'buddies' => $request->buddies,
+            'session_price' => $cutomprices->prices,
+            'buddies_price' => $custombuddies->buddies_prices,
+            'total_price' => $total_prices,
+        ], 200);
+
+
+    }
+
 }
 

@@ -156,6 +156,7 @@ Route::prefix('customer')->group(function() {
         Route::post('cancel-session', 'ServiceProviderSlotController@cancelSession');
 
         Route::get('getcustomerprices', 'ServiceProviderController@getcustomerprices');
+        Route::post('getpricessessions', 'ServiceProviderController@getpricessessions');
 
          //Transfer session
 
