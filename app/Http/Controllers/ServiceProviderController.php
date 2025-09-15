@@ -1693,6 +1693,26 @@ class ServiceProviderController extends ApiBaseController
             })
             ->count();
 
+
+            $expiry_sessions = Order::with('sessions')
+                            ->whereIn('order_status_id', [1,2,3,4,5,6])
+                            ->where('service_provider_id', $service_provider->id)
+                            ->where(function ($q) use ($startDate, $endDate) {
+                                $q->whereBetween('expiry_date', [$startDate, $endDate])
+                                  ->orWhere(function ($q2) use ($startDate, $endDate) {
+                                      $q2->where('expiry_date', '<', $endDate)
+                                         ->where('expiry_date', '>=', $startDate);
+                                  });
+                            })
+                            ->count();
+            $used_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->whereIn('status',['completed','confirmed'])
+            ->whereNotNull('user_id')  // or ->where('is_booked', 1) depending on your schema
+            ->count();
+
+
+
             $sales1 = Order::with(
                     'orderitems',
                     'orderstatus',
@@ -1753,12 +1773,6 @@ class ServiceProviderController extends ApiBaseController
 
         $kpidata = ReportKpi::first();
        
-        $used_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
-            ->where('status','completed')
-            ->whereBetween('date', [$startDate, $endDate])
-            ->count();
-        
-        
 
         $free_sessions_rate_r = $kpidata->con_required; $free_sessions_weight = $kpidata->con_weight;
         $free_renewl_rate_r = $kpidata->renew_required;  $free_renewl_weight = $kpidata->renew_weight;
@@ -1777,7 +1791,7 @@ class ServiceProviderController extends ApiBaseController
         $renew_rate = round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2);
 
         $usage_session_ratio_raw = $expiry_user > 0
-            ? round(($sales / $expiry_user) * 100, 2)
+            ? round(($used_sessions / $expiry_sessions) * 100, 2)
             : 0;
 
         $usage_session_ratio = $usage_session_ratio_raw > 100 ? 100 : $usage_session_ratio_raw;
@@ -1806,7 +1820,7 @@ class ServiceProviderController extends ApiBaseController
             'Required R' => $free_renewl_rate_r . '%',
             'Weight R' => $free_renewl_weight . '%',
             'Achieved R' => $renew_rate . '%',
-            'Expiry Session' => $total_expired_users,
+            'Expiry Session' => $expiry_sessions,
             'Usage Session' => $used_sessions,
             'Usage U' => $sales,
             'Ratio U' => $usage_session_ratio . '%',
