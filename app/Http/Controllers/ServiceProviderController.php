@@ -1708,11 +1708,13 @@ class ServiceProviderController extends ApiBaseController
                 )
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
                 ->where('service_provider_id', $service_provider->id)
-                ->whereBetween('expiry_date', [$startDate, $endDate])
+                ->whereBetween('date_of_purchase', [$startDate, $endDate])
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
                 })
                 ->get();
+
+
 
                 $newCount = 0;
                 $renewalCount = 0;
@@ -1728,11 +1730,13 @@ class ServiceProviderController extends ApiBaseController
                                 ->orderBy('id', 'desc')
                                 ->first();
 
+                              
                     if ($previousOrder) {
                         $previousEndDate = Carbon::parse($previousOrder->expiry_date);
                         $newStartDate    = Carbon::parse($sale->date_of_purchase);
 
                         $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
+
 
                         if (abs($daysDiff) <= 30) {
                             $renewalCount++;
@@ -1745,7 +1749,7 @@ class ServiceProviderController extends ApiBaseController
                     }
                 }
 
-
+               
 
         $kpidata = ReportKpi::first();
        
@@ -4484,6 +4488,24 @@ class ServiceProviderController extends ApiBaseController
         $customprices = CustomPrices::get();
 
         return  $this->sendOK($customprices, 'Custom Prices Data fetched Successfully', 200);
+    }
+
+    public function getpricessessions(Request $request)
+    {
+
+        $cutomprices = CustomPrices::where('sessions',$request->sessions)->first();
+        $custombuddies = CustomPrices::Where('buddies',$request->buddies)->first();
+        $total_prices = $cutomprices->prices + $custombuddies->buddies_prices;
+
+        return response()->json([
+            'sessions' => $request->sessions,
+            'buddies' => $request->buddies,
+            'session_price' => $cutomprices->prices,
+            'buddies_price' => $custombuddies->buddies_prices,
+            'total_price' => $total_prices,
+        ], 200);
+
+
     }
 
 }
