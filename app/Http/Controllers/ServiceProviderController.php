@@ -962,7 +962,7 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    public function adminServiceProvidersActivezone1(Request $request, $id)
+    public function adminServiceProvidersActivezone(Request $request, $id)
     {
         // Get user with profile and address
         $leader = auth()->user();
@@ -1047,28 +1047,33 @@ class ServiceProviderController extends ApiBaseController
             'assign_zone' => $trainer,
         ], 'User fetched successfully', '309');
     }
-    public function adminServiceProvidersActivezone(Request $request, $id)
+    
+
+    public function getaddresstrainermatch(Request $request)
     {
-        // Get leader
         $leader = auth()->user();
 
-        // Get user with profile and address (area details included)
-        $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
 
-        if (!$user) {
-            return $this->sendNotOk('User not found', '404');
+
+        // Get user
+        $user = User::with('userprofile')->find($request->user_id);
+
+        // Get specific user address
+        $user_address = User_address::where('user_id', $request->user_id)
+            ->where('id', $request->id)
+            ->with('areaDetails')
+            ->first();
+        
+
+        if (!$user_address) {
+            return $this->sendNotOk('Address not found for this user', '404');
         }
 
-        // Default lat/lng to null
-        $userLat = null;
-        $userLng = null;
-        $user_address = null;
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
 
-        // Take first user address (or you can pick latest/primary)
-        if ($user->user_address && $user->user_address->count() > 0) {
-            $user_address = $user->user_address->first(); 
-            $userLat = $user_address->latitude;
-            $userLng = $user_address->longitude;
+        if (!$userLat || !$userLng) {
+            return $this->sendNotOk('Selected address does not have valid coordinates', '400');
         }
 
         // Get all trainer zones
@@ -1077,40 +1082,36 @@ class ServiceProviderController extends ApiBaseController
         $nearestZone = null;
         $minDistance = PHP_FLOAT_MAX;
 
-        if ($userLat && $userLng) {
-            // If we have coordinates, calculate nearest zone
-            foreach ($zones as $zone) {
-                $distance = $this->getGoogleMapsDistance(
-                    $userLat,
-                    $userLng,
-                    $zone->latitude,
-                    $zone->longitude
-                );
+        // Find nearest trainer zone using Google Maps distance
+        foreach ($zones as $zone) {
+            $distance = $this->getGoogleMapsDistance(
+                $userLat,
+                $userLng,
+                $zone->latitude,
+                $zone->longitude
+            );
 
-                if ($distance !== null && $distance < $minDistance) {
-                    $minDistance = $distance;
-                    $nearestZone = $zone;
-                    $nearestZone->distance = $distance;
-                }
+            if ($distance !== null && $distance < $minDistance) {
+                $minDistance = $distance;
+                $nearestZone = $zone;
+                $nearestZone->distance = $distance; // attach distance in km
             }
         }
 
-        // If no location found, just pick first active zone (fallback)
-        if (!$nearestZone && !$zones->isEmpty()) {
-            $nearestZone = $zones->first();
-            $nearestZone->distance = null;
+        if (!$nearestZone) {
+            return $this->sendNotOk('No trainer zone found for this address', '404');
         }
 
-        // Get assign zones with service provider profile
+        // If leader has followers, restrict trainers
         $followerIds = [];
-
         if ($leader->type == 24) {
             $followerIds = TrainerTeam::where('leader_id', $leader->id)
                 ->pluck('follower_id')
                 ->toArray();
         }
 
-        $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
+        // Get trainers assigned to the matched zone
+        $trainers = Assignzone::where('zone_id', $nearestZone->id)
             ->whereHas('serviceprovider', function ($q) use ($followerIds) {
                 if (!empty($followerIds)) {
                     $q->whereIn('service_provider_id', $followerIds);
@@ -1121,11 +1122,13 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk([
             'user' => $user,
-            'customer_address' => $user_address, 
+            'customer_address' => $user_address,
             'matching_zone' => $nearestZone,
-            'assign_zone' => $trainer,
-        ], 'User fetched successfully', '309');
+            'trainers' => $trainers,
+        ], 'Matching trainers fetched successfully', '309');
     }
+
+
 
     private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
     {
