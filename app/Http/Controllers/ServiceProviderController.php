@@ -4488,25 +4488,24 @@ class ServiceProviderController extends ApiBaseController
 
     public function getpricessessions(Request $request)
     {
-        $cutomprices = CustomPrices::where('sessions', $request->sessions)->first();
-        $custombuddies = CustomPrices::where('buddies', $request->buddies)->first();
+        $cutomprices = CustomPrices::where('sessions', $request->sessions)->where('buddies',$request->buddies)->first();
 
         // If either record not found, return error message
-        if (!$cutomprices || !$custombuddies) {
+        if (!$cutomprices) {
             return response()->json([
                 'success' => true,
                 'message' => 'Data not found for given sessions or buddies',
             ], 404);
         }
 
-        $total_prices = $cutomprices->prices + $custombuddies->buddies_prices;
+        $total_prices = $cutomprices->prices + $cutomprices->buddies_prices;
 
         return response()->json([
             'success' => true,
             'sessions' => $request->sessions,
             'buddies' => $request->buddies,
             'session_price' => $cutomprices->prices,
-            'buddies_price' => $custombuddies->buddies_prices,
+            'buddies_price' => $cutomprices->buddies_prices,
             'total_price' => $total_prices,
         ], 200);
     }
