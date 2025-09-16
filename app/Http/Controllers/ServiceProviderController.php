@@ -962,7 +962,7 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    public function adminServiceProvidersActivezone1(Request $request, $id)
+    public function adminServiceProvidersActivezone(Request $request, $id)
     {
         // Get user with profile and address
         $leader = auth()->user();
@@ -1047,7 +1047,7 @@ class ServiceProviderController extends ApiBaseController
             'assign_zone' => $trainer,
         ], 'User fetched successfully', '309');
     }
-    public function adminServiceProvidersActivezone(Request $request, $id)
+    public function adminServiceProvidersActivezone1(Request $request, $id)
     {
         // Get leader
         $leader = auth()->user();
