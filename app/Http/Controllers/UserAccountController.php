@@ -1454,6 +1454,17 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
                 $user->totalAmountSpent = $user->orders()
                 ->where('order_status_id', 1)
                 ->sum('total_price');
+
+                $user->age = null;
+                if (!empty($user->userprofile->dob)) {
+                    $dob = \Carbon\Carbon::parse($user->userprofile->dob);
+                    $now = \Carbon\Carbon::now();
+
+                    $years  = $dob->diffInYears($now);
+                    $months = $dob->diffInMonths($now) % 12;
+
+                    $user->age = "{$years}y, {$months}m";
+                }
                 
                 $expiredSessions = $user->sessions()
                     ->where('date', '<', $today)
@@ -2156,24 +2167,12 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         $order = Order::where('user_id', $id)
                       ->latest('created_at')
                       ->first();
-        $age = null;
-        if (!empty($user->userprofile->dob)) {
-            $dob = Carbon::parse($user->userprofile->dob);
-            $now = Carbon::now();
-
-            $years  = $dob->diffInYears($now);
-            $months = $dob->diffInMonths($now) % 12;
-
-            $age = "{$years}y, {$months}m";
-        }
-
 
         // Merge user object into root of response
         return $this->sendOk(array_merge(
             $user->toArray(),
             [
-                'latest_order' => $order,
-                'age' => $age
+                'latest_order' => $order
             ]
         ), 'User fetched successfully', '309');
     }
