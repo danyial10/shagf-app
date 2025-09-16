@@ -962,7 +962,7 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    public function adminServiceProvidersActivezone(Request $request, $id)
+    public function adminServiceProvidersActivezone1(Request $request, $id)
     {
         // Get user with profile and address
         $leader = auth()->user();
@@ -1047,7 +1047,85 @@ class ServiceProviderController extends ApiBaseController
             'assign_zone' => $trainer,
         ], 'User fetched successfully', '309');
     }
+    public function adminServiceProvidersActivezone(Request $request, $id)
+    {
+        // Get leader
+        $leader = auth()->user();
 
+        // Get user with profile and address (area details included)
+        $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
+
+        if (!$user) {
+            return $this->sendNotOk('User not found', '404');
+        }
+
+        // Default lat/lng to null
+        $userLat = null;
+        $userLng = null;
+        $user_address = null;
+
+        // Take first user address (or you can pick latest/primary)
+        if ($user->user_address && $user->user_address->count() > 0) {
+            $user_address = $user->user_address->first(); // 👈 pick the first saved address
+            $userLat = $user_address->latitude;
+            $userLng = $user_address->longitude;
+        }
+
+        // Get all trainer zones
+        $zones = Trainerzone::all();
+
+        $nearestZone = null;
+        $minDistance = PHP_FLOAT_MAX;
+
+        if ($userLat && $userLng) {
+            // If we have coordinates, calculate nearest zone
+            foreach ($zones as $zone) {
+                $distance = $this->getGoogleMapsDistance(
+                    $userLat,
+                    $userLng,
+                    $zone->latitude,
+                    $zone->longitude
+                );
+
+                if ($distance !== null && $distance < $minDistance) {
+                    $minDistance = $distance;
+                    $nearestZone = $zone;
+                    $nearestZone->distance = $distance;
+                }
+            }
+        }
+
+        // If no location found, just pick first active zone (fallback)
+        if (!$nearestZone && !$zones->isEmpty()) {
+            $nearestZone = $zones->first();
+            $nearestZone->distance = null;
+        }
+
+        // Get assign zones with service provider profile
+        $followerIds = [];
+
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with('serviceprovider')
+            ->get();
+
+        return $this->sendOk([
+            'user' => $user,
+            'customer_address' => $user_address, // ✅ send from user’s saved address
+            'matching_zone' => $nearestZone,
+            'assign_zone' => $trainer,
+        ], 'User fetched successfully', '309');
+    }
 
     private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
     {
@@ -4507,21 +4585,28 @@ class ServiceProviderController extends ApiBaseController
 
     public function getpricessessions(Request $request)
     {
+        $cutomprices = CustomPrices::where('sessions', $request->sessions)->where('buddies',$request->buddies)->first();
 
-        $cutomprices = CustomPrices::where('sessions',$request->sessions)->first();
-        $custombuddies = CustomPrices::Where('buddies',$request->buddies)->first();
-        $total_prices = $cutomprices->prices + $custombuddies->buddies_prices;
+        // If either record not found, return error message
+        if (!$cutomprices) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Data not found for given sessions or buddies',
+            ], 404);
+        }
+
+        $total_prices = $cutomprices->prices + $cutomprices->buddies_prices;
 
         return response()->json([
+            'success' => true,
             'sessions' => $request->sessions,
             'buddies' => $request->buddies,
             'session_price' => $cutomprices->prices,
-            'buddies_price' => $custombuddies->buddies_prices,
+            'buddies_price' => $cutomprices->buddies_prices,
             'total_price' => $total_prices,
         ], 200);
-
-
     }
+
 
 }
 
