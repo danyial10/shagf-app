@@ -2156,12 +2156,24 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         $order = Order::where('user_id', $id)
                       ->latest('created_at')
                       ->first();
+        $age = null;
+        if (!empty($user->userprofile->dob)) {
+            $dob = Carbon::parse($user->userprofile->dob);
+            $now = Carbon::now();
+
+            $years  = $dob->diffInYears($now);
+            $months = $dob->diffInMonths($now) % 12;
+
+            $age = "{$years}y, {$months}m";
+        }
+
 
         // Merge user object into root of response
         return $this->sendOk(array_merge(
             $user->toArray(),
             [
-                'latest_order' => $order
+                'latest_order' => $order,
+                'age' => $age
             ]
         ), 'User fetched successfully', '309');
     }
