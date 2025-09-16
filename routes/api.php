@@ -504,6 +504,7 @@ Route::prefix('admin')->group( function () {
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
     Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive')->middleware('jwt.auth');
     Route::get('active-trainers-zone/{id}', 'ServiceProviderController@adminServiceProvidersActivezone')->middleware('jwt.auth');
+    Route::post('getaddresstrainermatch', 'ServiceProviderController@getaddresstrainermatch')->middleware('jwt.auth');
     Route::post('update-trainer', 'OrderController@adminUpdateTrainer');
     Route::post('update-expiry', 'OrderController@adminUpdateExpiry');
     Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
