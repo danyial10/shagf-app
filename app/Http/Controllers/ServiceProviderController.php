@@ -1049,32 +1049,26 @@ class ServiceProviderController extends ApiBaseController
     }
     public function adminServiceProvidersActivezone(Request $request, $id)
     {
-        // Get user with profile and address
+        // Get leader
         $leader = auth()->user();
 
+        // Get user with profile and address (area details included)
         $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
 
-        // Get latest order (if exists)
-        $order = Order::where('user_id', $id)
-                      ->latest('created_at')
-                      ->first();
+        if (!$user) {
+            return $this->sendNotOk('User not found', '404');
+        }
 
         // Default lat/lng to null
         $userLat = null;
         $userLng = null;
-        $user_address = null; // Keep reference to send in response
+        $user_address = null;
 
-        // If order found, try to get user address from that order
-        if ($order) {
-            $user_address = User_address::where('user_id', $id)
-                                        ->where('id', $order->address_id)
-                                        ->with('areaDetails')
-                                        ->first();
-
-            if ($user_address) {
-                $userLat = $user_address->latitude;
-                $userLng = $user_address->longitude;
-            }
+        // Take first user address (or you can pick latest/primary)
+        if ($user->user_address && $user->user_address->count() > 0) {
+            $user_address = $user->user_address->first(); // 👈 pick the first saved address
+            $userLat = $user_address->latitude;
+            $userLng = $user_address->longitude;
         }
 
         // Get all trainer zones
@@ -1127,13 +1121,11 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk([
             'user' => $user,
-            'customer_address' => $user_address, // ✅ Send matching address
+            'customer_address' => $user_address, // ✅ send from user’s saved address
             'matching_zone' => $nearestZone,
             'assign_zone' => $trainer,
         ], 'User fetched successfully', '309');
     }
-
-
 
     private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
     {
