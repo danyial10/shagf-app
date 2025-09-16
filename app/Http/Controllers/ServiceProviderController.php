@@ -962,7 +962,7 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    public function adminServiceProvidersActivezone(Request $request, $id)
+    public function adminServiceProvidersActivezone1(Request $request, $id)
     {
         // Get user with profile and address
         $leader = auth()->user();
@@ -1047,7 +1047,7 @@ class ServiceProviderController extends ApiBaseController
             'assign_zone' => $trainer,
         ], 'User fetched successfully', '309');
     }
-    public function adminServiceProvidersActivezone1(Request $request, $id)
+    public function adminServiceProvidersActivezone(Request $request, $id)
     {
         // Get leader
         $leader = auth()->user();
@@ -1066,7 +1066,7 @@ class ServiceProviderController extends ApiBaseController
 
         // Take first user address (or you can pick latest/primary)
         if ($user->user_address && $user->user_address->count() > 0) {
-            $user_address = $user->user_address->first(); // 👈 pick the first saved address
+            $user_address = $user->user_address->first(); 
             $userLat = $user_address->latitude;
             $userLng = $user_address->longitude;
         }
@@ -1121,7 +1121,7 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk([
             'user' => $user,
-            'customer_address' => $user_address, // ✅ send from user’s saved address
+            'customer_address' => $user_address, 
             'matching_zone' => $nearestZone,
             'assign_zone' => $trainer,
         ], 'User fetched successfully', '309');
