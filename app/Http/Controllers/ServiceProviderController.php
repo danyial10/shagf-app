@@ -1060,7 +1060,7 @@ class ServiceProviderController extends ApiBaseController
 
         // Get specific user address
         $user_address = User_address::where('user_id', $request->user_id)
-            ->where('id', $request->id)
+            ->where('id', $request->address_id)
             ->with('areaDetails')
             ->first();
         
