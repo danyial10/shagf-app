@@ -6,80 +6,56 @@
     <style>
         body {
             font-family: DejaVu Sans, sans-serif;
-            font-size: 14px;
-            color: #333;
-            line-height: 1.4;
+            margin: 0;
+            padding: 0;
         }
-        .container {
-            max-width: 800px;
-            margin: auto;
-            padding: 20px;
-            border: 1px solid #eee;
+        .body-container {
+            position: relative;
+            margin: 0 auto;
+            width: 794px;   /* scaled A4 width */
+            height: 1123px; /* scaled A4 height */
         }
-        h1, h2 {
-            margin: 0 0 10px 0;
-            color: #000;
+        .body-image img {
+            width: 794px;   /* scaled image width */
+            height: 1123px; /* scaled image height */
+            display: block;
         }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 15px;
-        }
-        table, th, td {
-            border: 1px solid #ccc;
-        }
-        th, td {
-            padding: 8px;
-            text-align: left;
-        }
-        .label {
+        .number-label {
+            position: absolute;
+            font-size: 14px;  /* adjust for smaller scale */
             font-weight: bold;
-            background: #f5f5f5;
+            color: #000;
+            transform: translate(-50%, -50%);
         }
+
+        /* Recalculate positions relative to scaled image */
+        .label-a { top: 190px; left: 650px; }  /* Right Arm */
+        .label-b { top: 190px; left: 150px; }  /* Left Arm */
+        .label-c { top: 310px; left: 150px; }  /* Chest */
+        .label-d { top: 410px; left: 150px; }  /* Waistline */
+        .label-e { top: 510px; left: 150px; }  /* Abdomen */
+        .label-f { top: 510px; left: 650px; }  /* Hip */
+        .label-g { top: 730px; left: 150px; }  /* Left Thigh */
+        .label-h { top: 730px; left: 650px; }  /* Right Thigh */
     </style>
 </head>
 <body>
-<div class="container">
-    <h1>Customer Health Profile</h1>
-    <p><strong>Customer ID:</strong> {{ $profile->user_id }}</p>
-    <p><strong>Trainer ID:</strong> {{ $profile->service_provider_id }}</p>
-    <p><strong>Date:</strong> {{ \Carbon\Carbon::now()->format('Y-m-d') }}</p>
 
-    <h2>Measurements</h2>
-    <table>
-        <tr>
-            <th class="label">Right Arm Circumference</th>
-            <td>{{ $profile->right_arm_circumference }} cm</td>
-        </tr>
-        <tr>
-            <th class="label">Left Arm Circumference</th>
-            <td>{{ $profile->left_arm_circumference }} cm</td>
-        </tr>
-        <tr>
-            <th class="label">Chest Circumference</th>
-            <td>{{ $profile->chest_circumference }} cm</td>
-        </tr>
-        <tr>
-            <th class="label">Waistline</th>
-            <td>{{ $profile->waistline }} cm</td>
-        </tr>
-        <tr>
-            <th class="label">Abdominal Circumference</th>
-            <td>{{ $profile->abdominal_circumference }} cm</td>
-        </tr>
-        <tr>
-            <th class="label">Hip/Pelvis Circumference</th>
-            <td>{{ $profile->hip_or_pelvis_circumference }} cm</td>
-        </tr>
-        <tr>
-            <th class="label">Left Thigh Circumference</th>
-            <td>{{ $profile->left_thigh_circumference }} cm</td>
-        </tr>
-        <tr>
-            <th class="label">Right Thigh Circumference</th>
-            <td>{{ $profile->right_thigh_circumference }} cm</td>
-        </tr>
-    </table>
+<div class="body-container">
+    <div class="body-image">
+        <img src="{{ public_path('images/shagf Personal data form.png') }}" alt="Body Measurements">
+    </div>
+
+    <!-- Overlay numbers -->
+    <div class="number-label label-a">{{ $profile->right_arm_circumference }}</div>
+    <div class="number-label label-b">{{ $profile->left_arm_circumference }}</div>
+    <div class="number-label label-c">{{ $profile->chest_circumference }}</div>
+    <div class="number-label label-d">{{ $profile->waistline }}</div>
+    <div class="number-label label-e">{{ $profile->abdominal_circumference }}</div>
+    <div class="number-label label-f">{{ $profile->hip_or_pelvis_circumference }}</div>
+    <div class="number-label label-g">{{ $profile->left_thigh_circumference }}</div>
+    <div class="number-label label-h">{{ $profile->right_thigh_circumference }}</div>
 </div>
+
 </body>
 </html>
