@@ -676,6 +676,7 @@ Route::prefix('admin')->group( function () {
     Route::post('addcustomprices', 'ServiceProviderController@addcustomprices');
     Route::post('updatecustomprices/{id}', 'ServiceProviderController@updatecustomprices');
     Route::get('getcustomprices', 'ServiceProviderController@getcustomprices');
+    Route::get('deletecustomprices/{id}', 'ServiceProviderController@deletecustomprices');
     Route::post('updatekpireport/{id}', 'ServiceProviderController@updatekpireport');
     Route::get('getkpireport', 'ServiceProviderController@getkpireport');
     Route::post('savekpireport', 'ServiceProviderController@savekpireport');
