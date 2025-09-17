@@ -4422,10 +4422,19 @@ class ServiceProviderController extends ApiBaseController
         $validator = Validator::make($request->all(), [
             'sessions' => 'required|integer',
             'prices' => 'required|integer',
+            'buddies' => 'required|integer',
         ]);
 
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $exists = CustomPrices::where('sessions', $request->sessions)
+                    ->where('buddies', $request->buddies)
+                    ->exists();
+
+        if ($exists) {
+            return $this->sendError('Sessions and Buddies already exist', [], 409);
         }
 
         $customprices = new CustomPrices();
@@ -4484,6 +4493,15 @@ class ServiceProviderController extends ApiBaseController
         $customprices = CustomPrices::get();
 
         return  $this->sendOK($customprices, 'Custom Prices Data fetched Successfully', 200);
+    }
+
+    public function deletecustomprices($id)
+    {
+        $customprices = CustomPrices::where('id',$id)->first();
+
+        $data = $customprices->delete();
+
+        return  $this->sendOK($data, 'Custom Prices Deleted Successfully', 200);
     }
 
     public function getpricessessions(Request $request)
