@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Wallet;
 use App\Transaction;
 use Illuminate\Support\Facades\DB;
+use App\Exceptions\InsufficientBalanceException;
 
 class WalletService
 {
@@ -28,7 +29,7 @@ class WalletService
     {
         return DB::transaction(function () use ($wallet, $amount, $description) {
             if ($wallet->balance < $amount) {
-                throw new Exception('Insufficient balance');
+                throw new InsufficientBalanceException('Insufficient balance');
             }
 
             // Update balance
@@ -43,4 +44,5 @@ class WalletService
             ]);
         });
     }
+
 }

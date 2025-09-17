@@ -6,6 +6,7 @@ use App\Http\Controllers\ApiBaseController as ApiBaseController;
 use App\Http\Controllers;
 use App\Services\WalletService;
 use Illuminate\Http\Request;
+use App\Exceptions\InsufficientBalanceException;
 
 class WalletController extends ApiBaseController
 {
