@@ -4518,20 +4518,19 @@ class ServiceProviderController extends ApiBaseController
 
     public function addcustomprices(Request $request)
     {
-
         $validator = Validator::make($request->all(), [
             'sessions' => 'required|integer',
-            'prices' => 'required|integer',
-            'buddies' => 'required|integer',
+            'prices'   => 'required|integer',
+            'buddies'  => 'required|integer',
         ]);
 
-        if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
         }
 
         $exists = CustomPrices::where('sessions', $request->sessions)
-                    ->where('buddies', $request->buddies)
-                    ->exists();
+            ->where('buddies', $request->buddies)
+            ->exists();
 
         if ($exists) {
             return $this->sendError('Sessions and Buddies already exist', [], 409);
@@ -4539,47 +4538,63 @@ class ServiceProviderController extends ApiBaseController
 
         $customprices = new CustomPrices();
         $customprices->sessions       = $request->sessions;
-        $customprices->prices = $request->prices;
-        $customprices->buddies     = $request->buddies;
-        $customprices->buddies_prices     = $request->buddies_prices;
+        $customprices->prices         = $request->prices;
+        $customprices->buddies        = $request->buddies;
+        $customprices->buddies_prices = $request->buddies_prices;
+
+        // 🔹 Save both weeks and days
+        if ($request->has('validity_weeks')) {
+            $customprices->validity_weeks = $request->validity_weeks;
+            $customprices->validity_days  = $request->validity_weeks * 7;
+        }
 
         $total_price = $request->prices + $request->buddies_prices;
         $customprices->total_price = $total_price;
 
         $customprices->save();
 
-        return  $this->sendOK($customprices, 'Custom Prices Added Successfully', 200);
+        return $this->sendOK($customprices, 'Custom Prices Added Successfully', 200);
     }
 
-    public function updatecustomprices(Request $request,$id)
+
+
+    public function updatecustomprices(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
             'sessions' => 'required|integer',
-            'prices' => 'required|integer',
+            'prices'   => 'required|integer',
         ]);
 
-        if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
         }
 
-        $customprices = CustomPrices::where('id',$id)->first();
+        $customprices = CustomPrices::where('id', $id)->first();
 
         if (!$customprices) {
-            return  $this->sendNotOK('Custom Prices Data not found', 404);
+            return $this->sendNotOK('Custom Prices Data not found', 404);
         }
 
         $customprices->sessions       = $request->sessions;
-        $customprices->prices = $request->prices;
-        $customprices->buddies     = $request->buddies;
-        $customprices->buddies_prices     = $request->buddies_prices;
+        $customprices->prices         = $request->prices;
+        $customprices->buddies        = $request->buddies;
+        $customprices->buddies_prices = $request->buddies_prices;
+
+        // 🔹 Save both weeks and days
+        if ($request->has('validity_weeks')) {
+            $customprices->validity_weeks = $request->validity_weeks;   // weeks
+            $customprices->validity_days  = $request->validity_weeks * 7; // days
+        }
 
         $total_price = $request->prices + $request->buddies_prices;
         $customprices->total_price = $total_price;
 
         $customprices->save();
 
-        return  $this->sendOK($customprices, 'Custom Prices Data Updated Successfully', 200);
+        return $this->sendOK($customprices, 'Custom Prices Data Updated Successfully', 200);
     }
+
+
     public function getcustomprices()
     {
        $customprices = CustomPrices::orderBy('buddies', 'asc')
@@ -4630,6 +4645,8 @@ class ServiceProviderController extends ApiBaseController
             'session_price' => $cutomprices->prices,
             'buddies_price' => $cutomprices->buddies_prices,
             'total_price' => $total_prices,
+            'validity_days'=>$cutomprices->validity_days,
+            'validity_weeks'=>$cutomprices->validity_weeks,
         ], 200);
     }
 
