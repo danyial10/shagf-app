@@ -30,6 +30,7 @@ use App\Device_token;
 use App\ServiceProviderSlot;
 use App\Usermanagment;
 use App\Trainerzone;
+use App\CustomerBadge;
 use DB;
 use Auth;
 use Illuminate\Http\Request;
@@ -1140,7 +1141,7 @@ class UserAccountController extends ApiBaseController
 
     public function usersLists(Request $request)
     {
-        $query = User::with('userprofile', 'countrycode', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
+        $query = User::with('userprofile', 'countrycode','userprofile.badge', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
               ->where('type', '6');
 
         
@@ -2149,6 +2150,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
     {
         $user = User::with(
             'userprofile',
+            'userprofile.badge',
             'user_address.areaDetails',
             'countrycode',
             'userprofile.city',
@@ -4659,6 +4661,82 @@ if($country_codes_details->sms_provider_id ===8){
     }
 
 
+    public function savebadge(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'badge_name' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $exists = CustomerBadge::where('badge_name', $request->badge_name)
+                    ->exists();
+
+        if ($exists) {
+            return $this->sendError('Badge already exist', [], 409);
+        }
+
+        $customerbadge = new CustomerBadge();
+        $customerbadge->badge_name = $request->badge_name;
+        $customerbadge->save();
+
+        return  $this->sendOK($customerbadge, 'Badge Added Successfully', 200);
+    }
+
+    public function updatebadge(Request $request,$id)
+    {
+        $validator = Validator::make($request->all(), [
+            'badge_name' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $customerbadge = CustomerBadge::where('id',$id)->first();
+
+        if (!$customerbadge) {
+            return  $this->sendNotOK('Badge not found', 404);
+        }
+
+        $customerbadge->badge_name = $request->badge_name;
+        $customerbadge->save();
+
+        return  $this->sendOK($customerbadge, 'Badge Data Updated Successfully', 200);
+    }
+
+    public function getbadge()
+    {
+        $customerbadge = CustomerBadge::get();
+
+        return  $this->sendOK($customerbadge, 'Badge fetched Successfully', 200);
+    }
+
+    public function assignbadge(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'badge_id' => 'required|integer',
+            'user_id' => 'required|integer',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $userProfile = User_profile::where('user_id',$request->user_id)->first();
+       
+        if (!$userProfile) {
+            return  $this->sendNotOK('User not found', 404);
+        }
+
+        $userProfile->badge_id = $request->badge_id;
+        $userProfile->save();
+
+        return  $this->sendOK($userProfile, 'Badge assign Successfully', 200);
+
+    }
     
 
 }

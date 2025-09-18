@@ -681,6 +681,10 @@ Route::prefix('admin')->group( function () {
     Route::get('getkpireport', 'ServiceProviderController@getkpireport');
     Route::post('savekpireport', 'ServiceProviderController@savekpireport');
 
+    Route::post('savebadge','UserAccountController@savebadge');
+    Route::post('updatebadge/{id}','UserAccountController@updatebadge');
+    Route::get('getbadge','UserAccountController@getbadge');
+    Route::post('assignbadge','UserAccountController@assignbadge');
     Route::post('update-employee-request/{id}', 'ServiceProviderController@adminupdateemployeerequest');
 
     Route::post('update-service-providerfreelancer/{id}', 'ServiceProviderController@adminUpdateServiceProviderfreelancer');
