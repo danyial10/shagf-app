@@ -4482,7 +4482,7 @@ class ServiceProviderController extends ApiBaseController
     }
     public function getcustomprices()
     {
-        $customprices = CustomPrices::get();
+        $customprices = CustomPrices::orderBy('buddies', 'asc')->get();
 
         return  $this->sendOK($customprices, 'Custom Prices Data fetched Successfully', 200);
 
