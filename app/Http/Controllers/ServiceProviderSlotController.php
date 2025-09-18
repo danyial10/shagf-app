@@ -355,23 +355,23 @@ class ServiceProviderSlotController extends ApiBaseController
         $currentTime = now()->format('H:i:s');
 
         // 1. Check if user has any scheduled session for TODAY
-        // $todaysSessions = ServiceProviderSlot::where('user_id', $user->id)
-        //     ->where('status', 'scheduled')
-        //     ->where('date', $currentDate)
-        //     ->orderBy('time', 'asc')
-        //     ->get();
+        $todaysSessions = ServiceProviderSlot::where('user_id', $user->id)
+            ->where('status', 'scheduled')
+            ->where('date', $currentDate)
+            ->orderBy('time', 'asc')
+            ->get();
 
-        // if ($todaysSessions->isNotEmpty()) {
-        //     foreach ($todaysSessions as $session) {
-        //         $sessionTime = Carbon::parse($session->time)->format('H:i:s'); // Convert to 24-hour format
+        if ($todaysSessions->isNotEmpty()) {
+            foreach ($todaysSessions as $session) {
+                $sessionTime = Carbon::parse($session->time)->format('H:i:s'); // Convert to 24-hour format
 
-        //         // If current time is AFTER the session's scheduled time → Block new scheduling
-        //         if ($currentTime < $sessionTime) {
-        //             $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
-        //             return $this->sendNotOk($book_today_only_message, '302');
-        //         }
-        //     }
-        // }
+                // If current time is AFTER the session's scheduled time → Block new scheduling
+                if ($currentTime < $sessionTime) {
+                    $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
+                    return $this->sendNotOk($book_today_only_message, '302');
+                }
+            }
+        }
 
          if ($data->status !== 'free') {
             if ($data->status === 'scheduled') {
