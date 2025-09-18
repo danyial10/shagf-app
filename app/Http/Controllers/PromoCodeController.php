@@ -1346,8 +1346,8 @@ class PromoCodeController extends ApiBaseController
             $customPromoAllowed = false;
 
             if (
-                $promocode->product_id == 481 ||
-                Cakepromocodeproduct::where('promo_code_id', $promocode->id)->where('cake_id', 481)->exists()
+                $promocode->product_id == 497 ||
+                Cakepromocodeproduct::where('promo_code_id', $promocode->id)->where('cake_id', 497)->exists()
             ) {
                 $customPromoAllowed = true;
             }
@@ -1358,9 +1358,9 @@ class PromoCodeController extends ApiBaseController
         }
 
 
-        $searchCakeId = 481;
+        $searchCakeId = 497;
        
-        if ((int)$searchCakeId === 481) {
+        if ((int)$searchCakeId === 497) {
             Log::info('Checking custom cakes for 492 promo');
 
             $hasCustom = Cake::whereIn('id', $cartProductIds)
