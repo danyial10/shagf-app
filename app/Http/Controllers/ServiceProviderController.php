@@ -4519,7 +4519,7 @@ class ServiceProviderController extends ApiBaseController
     public function addcustomprices(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'sessions' => 'required|integer',
+            'sessions' => 'required|integer|in:1,2,4,6,8,12,16,20,24,36,48,72,96', // extended list
             'prices'   => 'required|integer',
             'buddies'  => 'required|integer',
         ]);
@@ -4542,11 +4542,25 @@ class ServiceProviderController extends ApiBaseController
         $customprices->buddies        = $request->buddies;
         $customprices->buddies_prices = $request->buddies_prices;
 
-        // 🔹 Save both weeks and days
-        if ($request->has('validity_weeks')) {
-            $customprices->validity_weeks = $request->validity_weeks;
-            $customprices->validity_days  = $request->validity_weeks * 7;
-        }
+        // 🔹 Sessions → validity mapping
+        $sessionValidity = [
+            1   => 0,    // same day
+            2   => 7,    // 1 week
+            4   => 14,   // 2 weeks
+            6   => 21,   // 3 weeks
+            8   => 28,   // 4 weeks
+            12  => 42,   // 6 weeks
+            16  => 56,   // 8 weeks
+            20  => 70,   // 10 weeks
+            24  => 84,   // 12 weeks
+            36  => 126,  // 18 weeks
+            48  => 168,  // 24 weeks
+            72  => 252,  // 36 weeks
+            96  => 336,  // 48 weeks
+        ];
+
+        $customprices->validity_days  = $sessionValidity[$request->sessions];
+        $customprices->validity_weeks = $sessionValidity[$request->sessions] / 7;
 
         $total_price = $request->prices + $request->buddies_prices;
         $customprices->total_price = $total_price;
@@ -4558,7 +4572,8 @@ class ServiceProviderController extends ApiBaseController
 
 
 
-    public function updatecustomprices(Request $request, $id)
+
+    public function updatecustomprices1(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
             'sessions' => 'required|integer',
@@ -4593,6 +4608,64 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOK($customprices, 'Custom Prices Data Updated Successfully', 200);
     }
+
+    public function updatecustomprices(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'sessions' => 'required|integer|in:1,2,4,6,8,12,16,20,24,36,48,72,96', // restrict sessions
+            'prices'   => 'required|integer',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $customprices = CustomPrices::where('id', $id)->first();
+
+        if (!$customprices) {
+            return $this->sendNotOK('Custom Prices Data not found', 404);
+        }
+
+        $customprices->sessions       = $request->sessions;
+        $customprices->prices         = $request->prices;
+        $customprices->buddies        = $request->buddies;
+        $customprices->buddies_prices = $request->buddies_prices;
+
+        // 🔹 Sessions → validity mapping
+        $sessionValidity = [
+            1   => 0,    // same day
+            2   => 7,    // 1 week
+            4   => 14,   // 2 weeks
+            6   => 21,   // 3 weeks
+            8   => 28,   // 4 weeks
+            12  => 42,   // 6 weeks
+            16  => 56,   // 8 weeks
+            20  => 70,   // 10 weeks
+            24  => 84,   // 12 weeks
+            36  => 126,  // 18 weeks
+            48  => 168,  // 24 weeks
+            72  => 252,  // 36 weeks
+            96  => 336,  // 48 weeks
+        ];
+
+        if ($request->has('validity_weeks')) {
+            // If provided explicitly → override mapping
+            $customprices->validity_weeks = $request->validity_weeks;
+            $customprices->validity_days  = $request->validity_weeks * 7;
+        } else {
+            // Auto-assign based on sessions
+            $customprices->validity_days  = $sessionValidity[$request->sessions];
+            $customprices->validity_weeks = $sessionValidity[$request->sessions] / 7;
+        }
+
+        $total_price = $request->prices + $request->buddies_prices;
+        $customprices->total_price = $total_price;
+
+        $customprices->save();
+
+        return $this->sendOK($customprices, 'Custom Prices Data Updated Successfully', 200);
+    }
+
 
 
     public function getcustomprices()
