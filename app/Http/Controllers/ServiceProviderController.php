@@ -4614,11 +4614,11 @@ class ServiceProviderController extends ApiBaseController
         // If either record not found, return error message
         if (!$cutomprices) {
 
-            return  $this->sendNotOK('Custom Prices Data not found', 422);
-            // return response()->json([
-            //     'success' => true,
-            //     'message' => 'Data not found for given sessions or buddies',
-            // ], 404);
+            // return  $this->sendNotOK('Custom Prices Data not found', 422);
+            return response()->json([
+                'success' => true,
+                'message' => 'Data not found for given sessions or buddies',
+            ], 404);
         }
 
         $total_prices = $cutomprices->prices + $cutomprices->buddies_prices;
