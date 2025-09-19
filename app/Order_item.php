@@ -50,4 +50,9 @@ class Order_item extends Model
     {
         return $this->belongsTo(Cake::class, 'product_id');
     }
+
+    public function addons()
+    {
+        return $this->hasMany(OrderItemListAddon::class, 'order_item_id');
+    }
 }
