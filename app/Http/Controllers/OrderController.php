@@ -200,6 +200,7 @@ class OrderController extends ApiBaseController
             $order->outlet_code = $store->outlet_code;
             $order->expiry_date = Carbon::now()->addDays($product_item->validity_days);
             $order->created_at = $created_at;
+            $order->package_id = $product_item->id;
 
 
             $order->save();
@@ -223,10 +224,20 @@ class OrderController extends ApiBaseController
             $ordered_item->price = $product_item->price;
             $ordered_item->image = $product_item->image;
             $order_item_save = $order->orderItems()->save($ordered_item);
+
+            $lastInsertedOrderItemId = $order_item_save->id;
     
             if (!$order_item_save) {
                 return $this->sendNotOk('Something went wrong', '30');
             }
+            $ordered_addon = new OrderItemListAddon();
+            $ordered_addon->order_item_id = $product_item->id;
+            $ordered_addon->price = $product_addon->price;
+            $ordered_addon->save();
+
+           $order_item_save->addons()->create([
+                'price' => $product_addon->price,
+            ]);
     
             DB::commit();
             if ($payment_option == "cod") {
