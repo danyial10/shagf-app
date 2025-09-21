@@ -574,6 +574,12 @@ Route::prefix('admin')->group( function () {
     Route::post('change-pkg-starting-date','OrderController@changePackageStartingDate');
     Route::get('get-queue-customer', 'ServiceProviderSlotController@getQueueCustomer');
 
+    //health measurement
+
+    Route::post('customer-health-profile', 'ServiceProviderController@addCustomerHealthProfile');
+    Route::post('edit-customer-health-profile', 'ServiceProviderController@editCustomerHealthProfile');
+
+
 
     //cake
     Route::post('cakeStore', 'CakeController@cakeStore');
