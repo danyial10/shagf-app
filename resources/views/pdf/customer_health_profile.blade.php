@@ -85,7 +85,7 @@
         table.data-table td {
             padding: 6px 10px;
             font-size: 14px;
-            border-bottom: 1px solid #cce3f1;
+            border-bottom: 1px solid #eeeeee;
         }
         .data-box .label {
             font-weight: bold;
