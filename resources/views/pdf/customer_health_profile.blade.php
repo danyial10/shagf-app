@@ -2,60 +2,326 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Customer Health Profile</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Data with Social Footer</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         body {
-            font-family: DejaVu Sans, sans-serif;
+            font-family: "DejaVu Sans", sans-serif;
             margin: 0;
-            padding: 0;
-        }
-        .body-container {
-            position: relative;
-            margin: 0 auto;
-            width: 794px;   /* scaled A4 width */
-            height: 1123px; /* scaled A4 height */
-        }
-        .body-image img {
-            width: 794px;   /* scaled image width */
-            height: 1123px; /* scaled image height */
-            display: block;
-        }
-        .number-label {
-            position: absolute;
-            font-size: 14px;  /* adjust for smaller scale */
-            font-weight: bold;
+            padding: 20px;
             color: #000;
-            transform: translate(-50%, -50%);
+            background: linear-gradient(to bottom, #f5f9ff, #e6f2ff);
+            min-height: 100vh;
+            position: relative;
+            padding-bottom: 70px;
         }
 
-        /* Recalculate positions relative to scaled image */
-        .label-a { top: 190px; left: 650px; }  /* Right Arm */
-        .label-b { top: 190px; left: 150px; }  /* Left Arm */
-        .label-c { top: 310px; left: 150px; }  /* Chest */
-        .label-d { top: 410px; left: 150px; }  /* Waistline */
-        .label-e { top: 510px; left: 150px; }  /* Abdomen */
-        .label-f { top: 510px; left: 650px; }  /* Hip */
-        .label-g { top: 730px; left: 150px; }  /* Left Thigh */
-        .label-h { top: 730px; left: 650px; }  /* Right Thigh */
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .header .title {
+            text-align: center;
+            flex: 1;
+        }
+
+        .header .title h2 {
+            margin: 0;
+            font-size: 24px;
+            color: #0b2d6b;
+        }
+
+        .header .title p {
+            margin: 2px 0 0;
+            font-size: 16px;
+            color: #0b2d6b;
+        }
+
+        .line {
+            border-top: 1px solid #0b2d6b;
+            margin: 15px 0 25px;
+        }
+
+        .main-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .data-box {
+            background: #d4ebf8;
+            border-radius: 10px;
+            padding: 15px 20px;
+            width: 100%;
+            max-width: 600px;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        table.data-table td {
+            padding: 6px 10px;
+            font-size: 14px;
+            border-bottom: 1px solid #cce3f1;
+        }
+
+        .label {
+            font-weight: bold;
+            text-align: left;
+            width: 60%;
+        }
+
+        .value {
+            text-align: right;
+            font-weight: 600;
+            color: #0b2d6b;
+            width: 40%;
+        }
+
+        /* Measurements Section */
+        .measurements {
+            margin-top: 10px;
+            text-align: right;
+        }
+
+        .measurements h3 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: bold;
+            color: #0b2d6b;
+        }
+
+        .measurements p {
+            margin: 5px 0 15px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #0b2d6b;
+        }
+
+        .check-list {
+            margin-top: 10px;
+        }
+
+        .check-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            justify-content: flex-end;
+        }
+
+        .check-box {
+            width: 20px;
+            height: 20px;
+            background: #d4ebf8;
+            margin-left: 10px;
+            border: 1px solid #999;
+            border-radius: 4px;
+        }
+
+        .check-label {
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+        /* Footer */
+        .footer {
+            position: fixed;
+            bottom: 0;
+            right: 0;
+            width: 100%;
+            padding: 15px 20px;
+            text-align: right;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 30px;
+            background: transparent;
+        }
+
+        .footer-contact {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            color: #0b2d6b;
+            font-weight: 600;
+        }
+
+        .footer-contact a {
+            color: #0b2d6b;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #d4ebf8;
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .footer-contact a:hover {
+            color: #ff6b6b;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .footer-icon {
+            font-size: 18px;
+            width: 20px;
+            text-align: center;
+        }
+
+        .watermark {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            font-size: 12px;
+            color: #aaa;
+        }
     </style>
 </head>
 <body>
-
-<div class="body-container">
-    <div class="body-image">
-        <img src="{{ public_path('images/shagf Personal data form.png') }}" alt="Body Measurements">
+<div class="container">
+    <div class="header">
+        <div style="float: right">
+            <img src="https://dev74.codegreen.technology/nawat/admin/img/logo.png" alt="Shagf" style="width: 100%; max-width: 200px" />
+        </div>
+        <div class="title">
+            <h2>بيانات شخصية</h2>
+            <p>Personal data</p>
+        </div>
     </div>
 
-    <!-- Overlay numbers -->
-    <div class="number-label label-a">{{ $profile->right_arm_circumference }}</div>
-    <div class="number-label label-b">{{ $profile->left_arm_circumference }}</div>
-    <div class="number-label label-c">{{ $profile->chest_circumference }}</div>
-    <div class="number-label label-d">{{ $profile->waistline }}</div>
-    <div class="number-label label-e">{{ $profile->abdominal_circumference }}</div>
-    <div class="number-label label-f">{{ $profile->hip_or_pelvis_circumference }}</div>
-    <div class="number-label label-g">{{ $profile->left_thigh_circumference }}</div>
-    <div class="number-label label-h">{{ $profile->right_thigh_circumference }}</div>
+    <div class="line"></div>
+
+    <div class="main-section">
+        <!-- Personal Info -->
+        <div class="data-box">
+            <table class="data-table">
+                <tr>
+                    <td class="label">Name / الاسم</td>
+                    <td class="value">{{ $user->userprofile->name ?? '---' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Age / العمر</td>
+                    <td class="value">{{ $age ?? '---' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Date / التاريخ</td>
+                    <td class="value">{{ now()->format('d-m-Y') }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Mobile / رقم الجوال</td>
+                    <td class="value">{{ $user->mobileno ?? '---' }}</td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Measurements -->
+        <div class="measurements">
+            <h3>المقاسات</h3>
+            <p>MEASUREMENTS</p>
+            <div class="check-list">
+                <div class="check-item">
+                    <div class="check-box"></div>
+                    <span class="check-label">CM</span>
+                </div>
+                <div class="check-item">
+                    <div class="check-box"></div>
+                    <span class="check-label">INCHES</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Body Measurements -->
+        <div class="data-box">
+            <table class="data-table">
+                <tr>
+                    <td class="label">Right arm circumference / محيط الذراع اليمين</td>
+                    <td class="value">{{ $healthProfile->right_arm_circumference ?? '---' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Left arm circumference / محيط الذراع اليسار</td>
+                    <td class="value">{{ $healthProfile->left_arm_circumference ?? '---' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Chest circumference / محيط الصدر</td>
+                    <td class="value">{{ $healthProfile->chest_circumference ?? '---' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Waistline / محيط الخصر</td>
+                    <td class="value">{{ $healthProfile->waistline ?? '---' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Abdominal circumference / محيط البطن</td>
+                    <td class="value">{{ $healthProfile->abdominal_circumference ?? '---' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Left thigh circumference / محيط الفخذ اليسار</td>
+                    <td class="value">{{ $healthProfile->left_thigh_circumference ?? '---' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Hip or pelvis circumference / محيط الورك او الحوض</td>
+                    <td class="value">{{ $healthProfile->hip_or_pelvis_circumference ?? '---' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Right thigh circumference / محيط الفخذ اليمين</td>
+                    <td class="value">{{ $healthProfile->right_thigh_circumference ?? '---' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Height /  ارتفاع </td>
+                    <td class="value">{{ $healthProfile->height ?? '---' }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Weight /  وزن </td>
+                    <td class="value">{{ $healthProfile->weight ?? '---' }}</td>
+                </tr>
+            </table>
+        </div>
+    </div>
 </div>
 
+<!-- Footer -->
+<div class="footer">
+    <div class="footer-contact">
+        <a href="#" target="_blank">
+            <span class="footer-icon"><i class="fab fa-whatsapp"></i></span>
+            <span>0551309323</span>
+        </a>
+    </div>
+    <div class="footer-contact">
+        <a href="#" target="_blank">
+            <span class="footer-icon"><i class="fab fa-instagram"></i></span>
+            <span>shagf.app</span>
+        </a>
+    </div>
+    <div class="footer-contact">
+        <a href="#">
+            <span class="footer-icon"><i class="far fa-envelope"></i></span>
+            <span>shagfapp@gmail.com</span>
+        </a>
+    </div>
+</div>
+
+<div class="watermark">© 2025 Shagf Fitness | Measurement Form</div>
 </body>
 </html>
