@@ -87,11 +87,11 @@
             font-size: 14px;
             border-bottom: 1px solid #cce3f1;
         }
-
-        .label {
+        .data-box .label {
             font-weight: bold;
-            text-align: left;
-            width: 60%;
+        }
+        .measurements-box .label {
+            font-weight: normal;
         }
 
         .value {
