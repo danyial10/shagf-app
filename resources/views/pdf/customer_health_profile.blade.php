@@ -70,6 +70,12 @@
             max-width: 600px;
             box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
         }
+        .measurements-box {
+            border-radius: 10px;
+            padding: 15px 20px;
+            width: 100%;
+            max-width: 600px;
+        }
 
         table.data-table {
             width: 100%;
@@ -79,13 +85,13 @@
         table.data-table td {
             padding: 6px 10px;
             font-size: 14px;
-            border-bottom: 1px solid #cce3f1;
+            border-bottom: 1px solid #eeeeee;
         }
-
-        .label {
+        .data-box .label {
             font-weight: bold;
-            text-align: left;
-            width: 60%;
+        }
+        .measurements-box .label {
+            font-weight: normal;
         }
 
         .value {
@@ -213,18 +219,17 @@
             <p>MEASUREMENTS</p>
             <div class="check-list">
                 <div class="check-item">
-                    <div class="check-box"></div>
                     <span class="check-label">CM</span>
                 </div>
                 <div class="check-item">
-                    <div class="check-box"></div>
+
                     <span class="check-label">INCHES</span>
                 </div>
             </div>
         </div>
 
         <!-- Body Measurements -->
-        <div class="data-box">
+        <div class="measurements-box">
             <table class="data-table">
                 <tr>
                     <td class="label">Right arm circumference / محيط الذراع اليمين</td>
