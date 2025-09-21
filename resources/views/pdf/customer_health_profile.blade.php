@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Personal Data with Social Footer</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         body {
             font-family: "DejaVu Sans", sans-serif;
@@ -141,47 +140,26 @@
             font-weight: bold;
         }
 
-        /* Footer */
         .footer {
             position: fixed;
             bottom: 0;
             right: 0;
             width: 100%;
             padding: 15px 20px;
-            text-align: right;
             display: flex;
-            justify-content: flex-end;
+            justify-content: flex-end; /* align to right */
             align-items: center;
-            gap: 30px;
+            gap: 30px; /* spacing between items */
             background: transparent;
+            font-size: 15px;
+            color: #0b2d6b;
+            font-weight: 600;
         }
 
         .footer-contact {
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 15px;
-            color: #0b2d6b;
-            font-weight: 600;
-        }
-
-        .footer-contact a {
-            color: #0b2d6b;
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            transition: all 0.3s ease;
-            padding: 8px 12px;
-            border-radius: 6px;
-            border: 1px solid #d4ebf8;
-            background: rgba(255, 255, 255, 0.9);
-        }
-
-        .footer-contact a:hover {
-            color: #ff6b6b;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
         }
 
         .footer-icon {
@@ -190,13 +168,6 @@
             text-align: center;
         }
 
-        .watermark {
-            position: absolute;
-            bottom: 20px;
-            left: 20px;
-            font-size: 12px;
-            color: #aaa;
-        }
     </style>
 </head>
 <body>
@@ -298,30 +269,53 @@
             </table>
         </div>
     </div>
-</div>
+    <table style="width:100%; border-collapse:collapse;">
+        <tr>
+            <td style="height:90px;">&nbsp;</td>
+        </tr>
+    </table>
+{{--    footer--}}
 
-<!-- Footer -->
-<div class="footer">
-    <div class="footer-contact">
-        <a href="#" target="_blank">
-            <span class="footer-icon"><i class="fab fa-whatsapp"></i></span>
-            <span>0551309323</span>
-        </a>
-    </div>
-    <div class="footer-contact">
-        <a href="#" target="_blank">
-            <span class="footer-icon"><i class="fab fa-instagram"></i></span>
-            <span>shagf.app</span>
-        </a>
-    </div>
-    <div class="footer-contact">
-        <a href="#">
-            <span class="footer-icon"><i class="far fa-envelope"></i></span>
-            <span>shagfapp@gmail.com</span>
-        </a>
-    </div>
-</div>
+    <table style="width:100%; border-collapse:collapse; font-family: DejaVu Sans, sans-serif; font-size:14px;">
+        <tr>
+            <td style="width:65%;"></td>
+            <td style="width:35%; text-align:right; vertical-align:middle;">
+                <table style="border-collapse:collapse; display:inline-table; white-space:nowrap;">
+                    <tr>
+                        <!-- WhatsApp -->
+                        <td style="padding:0 8px; white-space:nowrap; vertical-align:middle;">
+                            <img src="{{ public_path('images/whatsapp.jpg') }}"
+                                 alt="WA"
+                                 style="height:16px; display:inline-block; vertical-align:middle;">
+                            <span style="margin-left:6px; display:inline-block; vertical-align:middle;">
+              0551309323
+            </span>
+                        </td>
 
-<div class="watermark">© 2025 Shagf Fitness | Measurement Form</div>
+                        <!-- Instagram -->
+                        <td style="padding:0 8px; white-space:nowrap; vertical-align:middle;">
+                            <img src="{{ public_path('images/insta.jpg') }}"
+                                 alt="IG"
+                                 style="height:16px; display:inline-block; vertical-align:middle;">
+                            <span style="margin-left:6px; display:inline-block; vertical-align:middle;">
+              shagf.app
+            </span>
+                        </td>
+
+                        <!-- Gmail -->
+                        <td style="padding:0 8px; white-space:nowrap; vertical-align:middle;">
+                            <img src="{{ public_path('images/gmail.png') }}"
+                                 alt="Mail"
+                                 style="height:16px; display:inline-block; vertical-align:middle;">
+                            <span style="margin-left:6px; display:inline-block; vertical-align:middle;">
+              shagfapp@gmail.com
+            </span>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</div>
 </body>
 </html>
