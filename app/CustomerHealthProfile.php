@@ -18,4 +18,8 @@ class CustomerHealthProfile extends Model
         'left_thigh_circumference',
         'right_thigh_circumference',
     ];
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id', 'id');
+    }
 }
