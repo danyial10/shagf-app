@@ -224,12 +224,13 @@ class ServiceProviderSlotController extends ApiBaseController
     public function getSlots($order_id, Request $request) {
     Log::info('sessions request', [$request->all(), $order_id]);
 
+
     $order = Order::find($order_id);
     if (!$order) {
         return $this->sendNotOk('Order not found', '404');
     }
 
-    $query = ServiceProviderSlot::where('service_provider_id', $order->service_provider_id)
+    $query = ServiceProviderSlot::with('customerslot')->where('service_provider_id', $order->service_provider_id)
         ->where('date', '>', Carbon::today())
         ->whereIn('status', ['free', 'scheduled']);
 
@@ -387,9 +388,10 @@ class ServiceProviderSlotController extends ApiBaseController
                 $waiting->user_id = $user->id;
                 $waiting->order_id = $request->order_id;
                 $waiting->address_id = $request->address_id;
-                $saved = $waiting->save();
+                $waiting->status = "Wishlist";
+                $savedwaiting = $waiting->save();
 
-                if ($saved) {
+                if ($savedwaiting) {
                     $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
                     log::info("notification start",[$sendData['customer_tokens']]);
                     if (empty($sendData['customer_tokens'])) {
@@ -516,7 +518,7 @@ class ServiceProviderSlotController extends ApiBaseController
                         (new CommonController())->SendNotification($sendData);
                     }
 
-                    return $this->sendOk([], 'Added to waiting list successfully', '200');
+                    return $this->sendOk([], 'Slot added in queue', '200');
                 } else {
                     return $this->sendNotOk('Failed to add to waiting list', '302');
                 }
@@ -6223,7 +6225,7 @@ class ServiceProviderSlotController extends ApiBaseController
     public function spSessions(Request $request) {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
-        
+       
         $query = ServiceProviderSlot::with('order.user.userprofile','userAddress',  'order.orderitems', 'order.orderitems.product','serviceProvider.countryCode', 'order.parq', 'order.user.userGoals.goal')
             ->where('service_provider_id', $user->id)
             ->where('status', '<>', 'free')

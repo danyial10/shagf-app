@@ -54,6 +54,10 @@ class ServiceProviderSlot extends Model
     {
         return $this->belongsTo(Order::class, 'order_id', 'id');
     }
+    public function customerslot()
+    {
+        return $this->hasMany(QueueBookedCustomer::class, 'service_provider_slot_id', 'id');
+    }
 
 
 
