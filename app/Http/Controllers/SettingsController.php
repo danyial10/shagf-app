@@ -150,9 +150,16 @@ class SettingsController extends ApiBaseController
      */
     public function showTerms(Request $request)
     {
-        
+        if($request->language == 'ar')
+        {
+            $details    =  LanguagesTranslation::where('label','Terms')->value('translation_ar');
+        }
+        else
+        {
+            $details    =  LanguagesTranslation::where('label','Terms')->value('translation');
+        }
 
-        $details    =  LanguagesTranslation::where('label','Terms')->first();
+        
            
         
         
@@ -166,7 +173,14 @@ class SettingsController extends ApiBaseController
 
     public function privacypolicy(Request $request)
     {
-        $details    =  LanguagesTranslation::where('label','Privacy')->first();
+         if($request->language == 'ar')
+        {
+            $details    =  LanguagesTranslation::where('label','Privacy')->value('translation_ar');
+        }
+        else
+        {
+            $details    =  LanguagesTranslation::where('label','Privacy')->value('translation');
+        }
         if(!$details){
             return $this->sendNotOk('No Details added', '302');
         }
@@ -175,7 +189,15 @@ class SettingsController extends ApiBaseController
 
     public function nowyourrights(Request $request)
     {
-        $details    =  LanguagesTranslation::where('label','amright')->first();
+        if($request->language == 'ar')
+        {
+            $details    =  LanguagesTranslation::where('label','amright')->value('translation_ar');
+        }
+        else
+        {
+            $details    =  LanguagesTranslation::where('label','amright')->value('translation');
+        }
+       
         if(!$details){
             return $this->sendNotOk('No Details added', '302');
         }
