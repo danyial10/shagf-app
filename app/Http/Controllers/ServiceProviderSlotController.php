@@ -224,6 +224,7 @@ class ServiceProviderSlotController extends ApiBaseController
     public function getSlots($order_id, Request $request) {
     Log::info('sessions request', [$request->all(), $order_id]);
 
+
     $order = Order::find($order_id);
     if (!$order) {
         return $this->sendNotOk('Order not found', '404');
@@ -387,9 +388,10 @@ class ServiceProviderSlotController extends ApiBaseController
                 $waiting->user_id = $user->id;
                 $waiting->order_id = $request->order_id;
                 $waiting->address_id = $request->address_id;
-                $saved = $waiting->save();
+                $waiting->status = "Wishlist";
+                $savedwaiting = $waiting->save();
 
-                if ($saved) {
+                if ($savedwaiting) {
                     $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
                     log::info("notification start",[$sendData['customer_tokens']]);
                     if (empty($sendData['customer_tokens'])) {
@@ -516,7 +518,7 @@ class ServiceProviderSlotController extends ApiBaseController
                         (new CommonController())->SendNotification($sendData);
                     }
 
-                    return $this->sendOk([], 'Added to waiting list successfully', '200');
+                    return $this->sendOk([], 'Slot added in queue', '200');
                 } else {
                     return $this->sendNotOk('Failed to add to waiting list', '302');
                 }
@@ -1964,11 +1966,15 @@ class ServiceProviderSlotController extends ApiBaseController
             $new->save();
         }
         
+
+
         
 
         if($data) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+
+
             
             $customer_name = $data['customer']['userprofile']['name'];
             $dob = $data['customer']['userprofile']['dob'];
@@ -2095,6 +2101,8 @@ class ServiceProviderSlotController extends ApiBaseController
                         ],
                         $message_en
                     );
+
+
 
             if ($data['customer']['userprofile']['language'] == 'ar') {
                 $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
@@ -2343,7 +2351,101 @@ class ServiceProviderSlotController extends ApiBaseController
             $sendDataTrainer['subject'] = "Shagf - Session cancelled";
             (new CommonController())->SendTrainerNotification($sendDataTrainer);
             // send notification end
-            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+            
+
+            $wishlistUsers = QueueBookedCustomer::with('user.userprofile')
+                            ->where('service_provider_slot_id', $request->slot_id)
+                            ->get();
+
+            foreach ($wishlistUsers as $wishlist) {
+                $wishlistUser = $wishlist->user;
+                if (!$wishlistUser) {
+                    continue;
+                }
+
+                $wishlistUserName = $wishlistUser->userprofile->name ?? '';
+                $wishlistLang     = $wishlistUser->userprofile->language ?? 'en';
+                $wishlistDob      = $wishlistUser->userprofile->dob ?? '';
+
+                $package_name = ($wishlistLang == 'ar')
+                    ? $data['order']['orderitems'][0]['product']['title_ar']
+                    : $data['order']['orderitems'][0]['product']['title'];
+
+                $expiry_date   = $data['order']['expiry_date'];
+                $purchase_date = $data['order']['date_of_purchase'];
+
+                // Dynamic translation for wishlist user
+                $wishlistMessage = getTranslation(
+                    'wishlist_session_cancelled',   // create a new translation key for wishlist users
+                    $wishlistLang,
+                    [
+                        'customer_name' => $customer_name,
+                        'wishlist_user' => $wishlistUserName,
+                        'trainer_name'  => $trainer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'package_name'  => $package_name,
+                        'customer_care_email' => $customer_care_email,
+                        'dob'           => $wishlistDob,
+                        'expiry_date'   => $expiry_date,
+                        'date_of_purchase' => $purchase_date,
+                        'customer_care_phone' => $customer_care_phone,
+                    ]
+                );
+
+                $wishlistMessage = str_replace(
+                    [
+                        "{wishlist_user}",
+                        "{customer_name}",
+                        "{customer_dob}",
+                        "{package_name}",
+                        "{trainer_name}",
+                        "{session_schedule_date}",
+                        "{session_schedule_time}",
+                        "{session_delivery_date}",
+                        "{session_delivery_time}",
+                        "{customer_care_email}",
+                        "{package_expiry_date}",
+                        "{package_start_date}",
+                        "{customer_care_phone}",
+                    ],
+                    [
+                        $wishlistUserName,
+                        $customer_name,
+                        $wishlistDob,
+                        $package_name,
+                        $trainer_name,
+                        $date,
+                        $time,
+                        $date,
+                        $time,
+                        $customer_care_email,
+                        $expiry_date,
+                        $purchase_date,
+                        $customer_care_phone,
+                    ],
+                    $wishlistMessage
+                );
+
+
+
+                $sendDataWishlist['sms'] = true;
+                $sendDataWishlist['email'] = true;
+                $sendDataWishlist['push'] = true;
+                $sendDataWishlist['customer'] = $wishlistUser;
+                $sendDataWishlist['customer_tokens'] = Device_token::where('user_id', $wishlistUser->id)->pluck('token')->toArray();
+                $sendDataWishlist['message'] = $wishlistMessage;
+                $sendDataWishlist['subject'] = ($wishlistLang == 'ar')
+                    ? "شغف - تم إلغاء الجلسة"
+                    : "Shagf - Session cancelled notify for wishlist user";
+                    
+                (new CommonController())->SendNotification($sendDataWishlist);
+
+                return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+            }
+
+
+
         } else {
             return $this->sendNotOk('No Session available', '302');
         }
@@ -6223,7 +6325,7 @@ class ServiceProviderSlotController extends ApiBaseController
     public function spSessions(Request $request) {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
-        
+       
         $query = ServiceProviderSlot::with('order.user.userprofile','userAddress',  'order.orderitems', 'order.orderitems.product','serviceProvider.countryCode', 'order.parq', 'order.user.userGoals.goal')
             ->where('service_provider_id', $user->id)
             ->where('status', '<>', 'free')

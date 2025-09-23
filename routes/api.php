@@ -50,6 +50,8 @@ Route::prefix('customer')->group(function() {
     
     Route::post('login', 'UserAccountController@userLogin');
     Route::post('terms', 'SettingsController@showTerms');
+    Route::post('privacypolicy', 'SettingsController@privacypolicy');
+    Route::post('nowyourrights', 'SettingsController@nowyourrights');
     Route::post('register-user', 'UserAccountController@userRegister');
     Route::post('register-step-1', 'UserAccountController@registerStep1');
     Route::post('resend-otp', 'UserAccountController@registerResendOtp');
@@ -378,7 +380,7 @@ Route::get('showCallus', 'SettingsController@showCallus');
 
 
 Route::get('showAboutus', 'SettingsController@showAboutus');
-Route::get('showPrivacyPolicy', 'SettingsController@showPrivacyPolicy');
+Route::post('showPrivacyPolicy', 'SettingsController@showPrivacyPolicy');
 Route::get('showRefundPolicy', 'SettingsController@showRefundPolicy');
 Route::get('showCancelPolicy', 'SettingsController@showCancelPolicy');
 Route::get('showDeliveryAndShipPolicy', 'SettingsController@showDeliveryAndShipPolicy');
@@ -574,6 +576,12 @@ Route::prefix('admin')->group( function () {
     Route::post('change-pkg-starting-date','OrderController@changePackageStartingDate');
     Route::get('get-queue-customer', 'ServiceProviderSlotController@getQueueCustomer');
 
+    //health measurement
+
+    Route::post('customer-health-profile', 'ServiceProviderController@addCustomerHealthProfile');
+    Route::post('edit-customer-health-profile', 'ServiceProviderController@editCustomerHealthProfile');
+
+
 
     //cake
     Route::post('cakeStore', 'CakeController@cakeStore');
@@ -681,6 +689,10 @@ Route::prefix('admin')->group( function () {
     Route::get('getkpireport', 'ServiceProviderController@getkpireport');
     Route::post('savekpireport', 'ServiceProviderController@savekpireport');
 
+    Route::post('savebadge','UserAccountController@savebadge');
+    Route::post('updatebadge/{id}','UserAccountController@updatebadge');
+    Route::get('getbadge','UserAccountController@getbadge');
+    Route::post('assignbadge','UserAccountController@assignbadge');
     Route::post('update-employee-request/{id}', 'ServiceProviderController@adminupdateemployeerequest');
 
     Route::post('update-service-providerfreelancer/{id}', 'ServiceProviderController@adminUpdateServiceProviderfreelancer');
