@@ -1197,8 +1197,6 @@ class ServiceProviderController extends ApiBaseController
             ->get();
 
         return $this->sendOk([
-            'user' => $user,
-            'customer_address' => $user_address,
             'matching_zones' => [$nearestZone], // wrap in array
             'trainers' => $trainers,
         ], 'Matching trainers fetched successfully', '309');
