@@ -1716,7 +1716,7 @@ class OrderController extends ApiBaseController
         // ->orderBy('id','DESC')
         // ->get();
         
-        $lang = $user->userprofile->language;
+       $lang = optional($user->userprofile)->language ?? 'en';
 
         $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
             ->with('orderitems.product', 'orderitems.product.categories')
