@@ -5502,7 +5502,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $data_new->order_id = $data_old->order_id;
         $data_new->address_id = $data_old->address_id;
         $data_new->user_id = $data_old->user_id;
-        
+        $data_new->reschedule_count = $data_old->reschedule_count + 1;
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
@@ -5529,8 +5529,6 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->order_id = null;
             $data_old->address_id = null;
             $data_old->user_id = $data_old->user_id ;
-            $data_new->reschedule_count = $data_old->reschedule_count + 1;
-            $data_new->save();
             $data_old->save();
 
 
