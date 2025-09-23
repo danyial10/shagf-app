@@ -230,7 +230,7 @@ class ServiceProviderSlotController extends ApiBaseController
         return $this->sendNotOk('Order not found', '404');
     }
 
-    $query = ServiceProviderSlot::with('customerslot')->where('service_provider_id', $order->service_provider_id)
+    $query = ServiceProviderSlot::where('service_provider_id', $order->service_provider_id)
         ->where('date', '>', Carbon::today())
         ->whereIn('status', ['free', 'scheduled']);
 
