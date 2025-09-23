@@ -50,6 +50,8 @@ Route::prefix('customer')->group(function() {
     
     Route::post('login', 'UserAccountController@userLogin');
     Route::post('terms', 'SettingsController@showTerms');
+    Route::post('privacypolicy', 'SettingsController@privacypolicy');
+    Route::post('nowyourrights', 'SettingsController@nowyourrights');
     Route::post('register-user', 'UserAccountController@userRegister');
     Route::post('register-step-1', 'UserAccountController@registerStep1');
     Route::post('resend-otp', 'UserAccountController@registerResendOtp');
@@ -378,7 +380,7 @@ Route::get('showCallus', 'SettingsController@showCallus');
 
 
 Route::get('showAboutus', 'SettingsController@showAboutus');
-Route::get('showPrivacyPolicy', 'SettingsController@showPrivacyPolicy');
+Route::post('showPrivacyPolicy', 'SettingsController@showPrivacyPolicy');
 Route::get('showRefundPolicy', 'SettingsController@showRefundPolicy');
 Route::get('showCancelPolicy', 'SettingsController@showCancelPolicy');
 Route::get('showDeliveryAndShipPolicy', 'SettingsController@showDeliveryAndShipPolicy');

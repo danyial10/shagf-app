@@ -11,6 +11,7 @@ use App\LoyaltyPointsLog;
 use App\User_profile;
 use App\UserType;
 use App\Userpermission;
+use App\LanguagesTranslation;
 use JWTAuth;
 use Validator;
 use Illuminate\Http\Request;
@@ -149,14 +150,11 @@ class SettingsController extends ApiBaseController
      */
     public function showTerms(Request $request)
     {
-        if($request->language == 'ar') {
+        
 
-            $details    =  Settings::where('attribute_name','Terms_ar')->first();
+        $details    =  LanguagesTranslation::where('label','Terms')->first();
            
-        } else {
-            $details    =  Settings::where('attribute_name','Terms')->first();
-           
-        }
+        
         
         if(!$details){
             return $this->sendNotOk('No Details added', '302');
@@ -166,10 +164,18 @@ class SettingsController extends ApiBaseController
 
 
 
-    public function showPrivacyPolicy()
+    public function privacypolicy(Request $request)
     {
-        $details    =  Settings::where('attribute_name','Privacy Policy')
-       ->first();
+        $details    =  LanguagesTranslation::where('label','Privacy')->first();
+        if(!$details){
+            return $this->sendNotOk('No Details added', '302');
+        }
+        return $this->sendOk($details, 'details retrieved successfully.','301');
+    }
+
+    public function nowyourrights(Request $request)
+    {
+        $details    =  LanguagesTranslation::where('label','amright')->first();
         if(!$details){
             return $this->sendNotOk('No Details added', '302');
         }
