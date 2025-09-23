@@ -2146,7 +2146,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         ], 'User fetched successfully', '309');
     }
 
-    public function userView($id)
+    public function userView($id,Request $request)
     {
         $user = User::with(
             'userprofile',
@@ -2170,6 +2170,17 @@ if (isset($shouldSortByExpiredPackageAmount)) {
                       ->latest('created_at')
                       ->first();
 
+        if ($request->has('export') && $request->export == 'yes') {
+            $healthProfiles = $user->healthProfiles;
+
+            if ($healthProfiles->isEmpty()) {
+                return $this->sendNotOk('No health profile found to export', '305');
+            }
+
+            // Send export
+            return $this->downloadUserHealthProfiles($healthProfiles);
+        }
+
         // Merge user object into root of response
         return $this->sendOk(array_merge(
             $user->toArray(),
@@ -2178,6 +2189,49 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             ]
         ), 'User fetched successfully', '309');
     }
+
+    public function downloadUserHealthProfiles($healthProfiles)
+    {
+        return Excel::create('user_health_profiles', function ($excel) use ($healthProfiles) {
+            $excel->sheet('HealthProfiles', function ($sheet) use ($healthProfiles) {
+                // Define headers
+                $headers = [
+                    'A1' => 'User ID',
+                    'B1' => 'Service Provider ID',
+                    'C1' => 'Right Arm',
+                    'D1' => 'Left Arm',
+                    'E1' => 'Chest',
+                    'F1' => 'Waistline',
+                    'G1' => 'Abdominal',
+                    'H1' => 'Hip/Pelvis',
+                    'I1' => 'Left Thigh',
+                    'J1' => 'Right Thigh',
+                    'K1' => 'Created At'
+                ];
+
+                foreach ($headers as $cell => $header) {
+                    $sheet->cell($cell, $header);
+                }
+
+                $row = 2;
+                foreach ($healthProfiles as $profile) {
+                    $sheet->cell('A' . $row, (string)$profile->user_id);
+                    $sheet->cell('B' . $row, (string)$profile->service_provider_id);
+                    $sheet->cell('C' . $row, (string)$profile->right_arm_circumference);
+                    $sheet->cell('D' . $row, (string)$profile->left_arm_circumference);
+                    $sheet->cell('E' . $row, (string)$profile->chest_circumference);
+                    $sheet->cell('F' . $row, (string)$profile->waistline);
+                    $sheet->cell('G' . $row, (string)$profile->abdominal_circumference);
+                    $sheet->cell('H' . $row, (string)$profile->hip_or_pelvis_circumference);
+                    $sheet->cell('I' . $row, (string)$profile->left_thigh_circumference);
+                    $sheet->cell('J' . $row, (string)$profile->right_thigh_circumference);
+                    $sheet->cell('K' . $row, (string)$profile->created_at);
+                    $row++;
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
+
 
     public function matchingZone($id)
     {
