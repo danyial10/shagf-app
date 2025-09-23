@@ -1049,7 +1049,7 @@ class ServiceProviderController extends ApiBaseController
     }
     
 
-    public function getaddresstrainermatch(Request $request)
+    public function getaddresstrainermatch1(Request $request)
     {
         $leader = auth()->user();
 
@@ -1124,6 +1124,82 @@ class ServiceProviderController extends ApiBaseController
             'user' => $user,
             'customer_address' => $user_address,
             'matching_zone' => $nearestZone,
+            'trainers' => $trainers,
+        ], 'Matching trainers fetched successfully', '309');
+    }
+
+    public function getaddresstrainermatch(Request $request)
+    {
+        $leader = auth()->user();
+
+        // Get user
+        $user = User::with('userprofile')->find($request->user_id);
+
+        // Get specific user address
+        $user_address = User_address::where('user_id', $request->user_id)
+            ->where('id', $request->address_id)
+            ->with('areaDetails')
+            ->first();
+
+        if (!$user_address) {
+            return $this->sendNotOk('Address not found for this user', '404');
+        }
+
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
+
+        if (!$userLat || !$userLng) {
+            return $this->sendNotOk('Selected address does not have valid coordinates', '400');
+        }
+
+        // Get all trainer zones
+        $zones = Trainerzone::all();
+
+        $nearestZone = null;
+        $minDistance = PHP_FLOAT_MAX;
+
+        // Find nearest trainer zone using Google Maps distance
+        foreach ($zones as $zone) {
+            $distance = $this->getGoogleMapsDistance(
+                $userLat,
+                $userLng,
+                $zone->latitude,
+                $zone->longitude
+            );
+
+            if ($distance !== null && $distance < $minDistance) {
+                $minDistance = $distance;
+                $nearestZone = $zone;
+                $nearestZone->distance = $distance; // attach distance in km
+            }
+        }
+
+        if (!$nearestZone) {
+            return $this->sendNotOk('No trainer zone found for this address', '404');
+        }
+
+        // If leader has followers, restrict trainers
+        $followerIds = [];
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        // Get trainers assigned to the matched zone
+        $trainers = Assignzone::where('zone_id', $nearestZone->id)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with('serviceprovider')
+            ->get();
+
+        return $this->sendOk([
+            'user' => $user,
+            'customer_address' => $user_address,
+            'matching_zones' => [$nearestZone], // wrap in array
             'trainers' => $trainers,
         ], 'Matching trainers fetched successfully', '309');
     }
