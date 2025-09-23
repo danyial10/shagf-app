@@ -51,7 +51,7 @@ Route::prefix('customer')->group(function() {
     Route::post('login', 'UserAccountController@userLogin');
     Route::post('terms', 'SettingsController@showTerms');
     Route::post('privacypolicy', 'SettingsController@privacypolicy');
-    Route::post('rightpolicy', 'SettingsController@rightpolicy');
+    Route::post('nowyourrights', 'SettingsController@nowyourrights');
     Route::post('register-user', 'UserAccountController@userRegister');
     Route::post('register-step-1', 'UserAccountController@registerStep1');
     Route::post('resend-otp', 'UserAccountController@registerResendOtp');

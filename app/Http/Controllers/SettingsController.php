@@ -173,7 +173,7 @@ class SettingsController extends ApiBaseController
         return $this->sendOk($details, 'details retrieved successfully.','301');
     }
 
-    public function rightpolicy(Request $request)
+    public function nowyourrights(Request $request)
     {
         $details    =  LanguagesTranslation::where('label','amright')->first();
         if(!$details){
