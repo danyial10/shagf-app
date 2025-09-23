@@ -1193,14 +1193,28 @@ class ServiceProviderController extends ApiBaseController
                     $q->whereIn('service_provider_id', $followerIds);
                 }
             })
-            ->with('serviceprovider')
-            ->get();
+            ->with(['serviceprovider:id,service_provider_id,name']) // only required fields
+            ->get(['id', 'service_provider_id', 'zone_id']); // only required columns from assignzone
+
+        // Transform trainers to only required fields
+        $trainers = $trainers->map(function ($trainer) {
+            return [
+                'id' => $trainer->id,
+                'service_provider_id' => $trainer->service_provider_id,
+                'serviceprovider' => [
+                    'id' => optional($trainer->serviceprovider)->id,
+                    'service_provider_id' => optional($trainer->serviceprovider)->service_provider_id,
+                    'name' => optional($trainer->serviceprovider)->name,
+                ]
+            ];
+        });
 
         return $this->sendOk([
             'matching_zones' => [$nearestZone], // wrap in array
             'trainers' => $trainers,
         ], 'Matching trainers fetched successfully', '309');
     }
+
 
 
 
