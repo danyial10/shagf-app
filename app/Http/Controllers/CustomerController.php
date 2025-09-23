@@ -761,9 +761,9 @@ class CustomerController extends ApiBaseController
                 switch ($user->type) {
                     case 7:
                         $sendData['trainer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
-                        $sendData['sms'] = "active";
+                        $sendData['sms'] = $customerProfile->phone_notify;
                         $sendData['email'] = "";
-                        $sendData['push'] = "active";
+                        $sendData['push'] = $customerProfile->push_notify;
                         $sendData['mobile']=$user->mobileno;
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
@@ -772,12 +772,13 @@ class CustomerController extends ApiBaseController
                         break;
                     case 6:
                         $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
-                        $sendData['sms'] = "active";
+                        $sendData['sms'] = $customerProfile->phone_notify;
                         $sendData['email'] = "";
-                        $sendData['push'] =  "active";
+                        $sendData['push'] =  $customerProfile->push_notify;
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
                         $sendData['subject'] = $customizeTitleMessage;
+
                         (new CommonController())->SendPromotionalNotification($sendData);
                        
                         break;
