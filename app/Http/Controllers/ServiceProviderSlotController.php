@@ -5492,23 +5492,16 @@ class ServiceProviderSlotController extends ApiBaseController
         if (!$data_new) {
             return $this->sendError('Time Field is required.', 404);
         }
-        Log::info('reschedule data old', [$data_old]);
-        Log::info('reschedule data new', [$data_new]);
-        $current_trainer_id = $data_old->service_provider_id;
-        $old_date = $data_old->date;
-        $old_time = $data_old->time;
-        // $data->service_provider_id = $request->trainer_id;
-        $data_new->status = $data_old->status;
-        $data_new->order_id = $data_old->order_id;
-        $data_new->address_id = $data_old->address_id;
-        $data_new->user_id = $data_old->user_id;
-        $data_new->reschedule_count = $data_old->reschedule_count + 1;
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
         $usertype = UserType::where('id',$loginuser->type)->first();
         
         $name = $usertype->name;
+
+        $username = User_profile::where('user_id',$loginuser->id)->first();
+
+        $reschedule_name = $username->name;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
         $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
@@ -5522,6 +5515,22 @@ class ServiceProviderSlotController extends ApiBaseController
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
             return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
+
+
+        Log::info('reschedule data old', [$data_old]);
+        Log::info('reschedule data new', [$data_new]);
+        $current_trainer_id = $data_old->service_provider_id;
+        $old_date = $data_old->date;
+        $old_time = $data_old->time;
+        // $data->service_provider_id = $request->trainer_id;
+        $data_new->status = $data_old->status;
+        $data_new->order_id = $data_old->order_id;
+        $data_new->address_id = $data_old->address_id;
+        $data_new->user_id = $data_old->user_id;
+        $data_new->reschedule_name = $reschedule_name;
+        $data_new->reschedule_count = $data_old->reschedule_count + 1;
+
+        
          
         if($data_new->save()) {
             //Log::info('reschedule data saved', [$data]);
