@@ -351,7 +351,7 @@ class ServiceProviderController extends ApiBaseController
         return response()->json($grouped);
     }
 
-    public function allTeams()
+    public function allTeams2()
     {
         $teams = TrainerTeam::with([
             'leader.serviceProviderProfile',
@@ -382,6 +382,36 @@ class ServiceProviderController extends ApiBaseController
 
         return response()->json($grouped);
     }
+
+    public function allTeams()
+    {
+        // Fetch all leaders with profile
+        $leaders = User::where('type', '24')
+            ->with('serviceProviderProfile')
+            ->get();
+
+        // Fetch all teams with followers
+        $teams = TrainerTeam::with('follower.serviceProviderProfile')->get();
+
+        // Group followers by leader_id
+        $followersGrouped = $teams->groupBy('leader_id');
+
+        // Map leaders and attach followers (or empty array if none)
+        $result = $leaders->map(function ($leader) use ($followersGrouped) {
+            $leaderData = $leader->toArray();
+
+            $leaderData['followers'] = $followersGrouped->get($leader->id, collect())
+                ->pluck('follower')
+                ->filter()
+                ->values()
+                ->toArray();
+
+            return $leaderData;
+        });
+
+        return response()->json($result);
+    }
+
 
     public function removeTeam($id)
     {
