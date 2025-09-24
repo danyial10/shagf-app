@@ -1053,6 +1053,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $data_new->address_id = $data_old->address_id;
         $data_new->user_id = $data_old->user_id;
         $data_new->reschedule_count = $data_old->reschedule_count + 1;
+        $data_new->reschedule_app = "App";
         
         if($data_new->save()) {
             //Log::info('reschedule data saved', [$data]);
