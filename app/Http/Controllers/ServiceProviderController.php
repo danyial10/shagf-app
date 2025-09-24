@@ -398,6 +398,23 @@ class ServiceProviderController extends ApiBaseController
 
     }
 
+    public function removeteamleaders($id)
+    {
+        $team = User::with('serviceProviderProfile')->where('id', $id)->first();
+
+
+        if (!$team) {
+            return $this->sendOk($team, "Trainer not found in any team", 404);
+        }
+
+        $team->type = 7;
+        // Delete the team membership
+        $team->update();
+
+        return $this->sendOk($team, "Team Leader remove successfully", 200);
+
+    }
+
 
 
     //     public function reassignTeamToNewLeader(Request $request)
