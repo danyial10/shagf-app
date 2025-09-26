@@ -351,7 +351,7 @@ class ServiceProviderController extends ApiBaseController
         return response()->json($grouped);
     }
 
-    public function allTeams()
+    public function allTeams2()
     {
         $teams = TrainerTeam::with([
             'leader.serviceProviderProfile',
@@ -383,6 +383,36 @@ class ServiceProviderController extends ApiBaseController
         return response()->json($grouped);
     }
 
+    public function allTeams()
+    {
+        // Fetch all leaders with profile
+        $leaders = User::where('type', '24')
+            ->with('serviceProviderProfile')
+            ->get();
+
+        // Fetch all teams with followers
+        $teams = TrainerTeam::with('follower.serviceProviderProfile')->get();
+
+        // Group followers by leader_id
+        $followersGrouped = $teams->groupBy('leader_id');
+
+        // Map leaders and attach followers (or empty array if none)
+        $result = $leaders->map(function ($leader) use ($followersGrouped) {
+            $leaderData = $leader->toArray();
+
+            $leaderData['followers'] = $followersGrouped->get($leader->id, collect())
+                ->pluck('follower')
+                ->filter()
+                ->values()
+                ->toArray();
+
+            return $leaderData;
+        });
+
+        return response()->json($result);
+    }
+
+
     public function removeTeam($id)
     {
         $team = TrainerTeam::where('follower_id', $id)->first();
@@ -395,6 +425,23 @@ class ServiceProviderController extends ApiBaseController
         $team->delete();
 
         return $this->sendOk($team, "Trainer removed from team successfully", 200);
+
+    }
+
+    public function removeteamleaders($id)
+    {
+        $team = User::with('serviceProviderProfile')->where('id', $id)->first();
+
+
+        if (!$team) {
+            return $this->sendOk($team, "Trainer not found in any team", 404);
+        }
+
+        $team->type = 7;
+        // Delete the team membership
+        $team->update();
+
+        return $this->sendOk($team, "Team Leader remove successfully", 200);
 
     }
 
@@ -1677,10 +1724,12 @@ class ServiceProviderController extends ApiBaseController
             if ($selectedMonth === $currentMonth && $selectedYear === $currentYear) {
                 
                 $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
-                $endDate = Carbon::today();
+                $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
             } else {
-        
+            
+
                 $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
+
                 $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
             }
         }
@@ -1780,14 +1829,7 @@ class ServiceProviderController extends ApiBaseController
             $total_orders += $user_orders->count();
             if ($user_free_sessions > 0) $users_with_free_sessions++;
 
-            $rated_sessions = ServiceProviderSlot::where('user_id', $user->id)
-                ->where('service_provider_id', $service_provider->id)
-                ->whereBetween('date', [$startDate, $endDate])
-                ->whereNotNull('rating')
-                ->get(['id', 'date', 'rating'])
-                ->map(fn($slot) => ['slot_id' => $slot->id, 'date' => $slot->date, 'rating' => $slot->rating]);
-
-            $all_rated_sessions = $all_rated_sessions->merge($rated_sessions);
+            
 
             return [
                 'user_id' => $user->id,
@@ -1806,7 +1848,6 @@ class ServiceProviderController extends ApiBaseController
                 'delivered_paid_sessions' => $delivered_paid_sessions,
                 'cancelled_paid_sessions' => $cancelled_paid_sessions,
                 'rejected_paid_sessions' => $rejected_paid_sessions,
-                'rated_sessions' => $rated_sessions->count(),
             ];
         })->filter()->values();
 
@@ -1862,8 +1903,11 @@ class ServiceProviderController extends ApiBaseController
             })
             ->count();
 
+                if($service_provider->id==750)
+                {
 
-           $expiry_sessions = Order::withCount([
+
+                   $expiry_sessions = Order::withCount([
                                 'sessions',
                                 'usedSessions as used_sessions_count',
                             ])
@@ -1876,9 +1920,92 @@ class ServiceProviderController extends ApiBaseController
                             ->get();
 
                         $total_sessions = $expiry_sessions->sum('used_sessions_count');
-                        $used_sessions  = $expiry_sessions->sum('sessions_count');
 
-                      
+                        $used_sessions  = $expiry_sessions->sum('sessions_count');
+                }
+                else
+                {
+
+
+                $expiry_sessions = Order::withCount([
+                        'sessions as used_sessions_count' => function ($q) {
+                            $q->where('status', 'completed'); // or 'used' depending on your DB
+                        },
+                    ])
+                    ->whereIn('order_status_id', [1,2,3,4,5,6])
+                    ->where('service_provider_id', $service_provider->id)
+                    ->whereBetween('expiry_date', [$startDate, $endDate])
+                    ->whereHas('orderitems.product', function ($q) {
+                        $q->where('title', '!=', 'Free trial (one session)');
+                    })
+                    ->get();
+
+                
+                $total_sessions = Order::withCount([
+                        'sessionstotal as total_sessions_count' // alias it for clarity
+                    ])
+                    ->whereIn('order_status_id', [1,2,3,4,5,6])
+                    ->where('service_provider_id', $service_provider->id)
+                    ->whereBetween('expiry_date', [$startDate, $endDate])
+                    ->whereHas('orderitems.product', function ($q) {
+                        $q->where('title', '!=', 'Free trial (one session)');
+                    })
+                    ->get()
+                    ->sum('total_sessions_count');  
+
+              
+
+
+
+                $used_sessions = $expiry_sessions->sum('used_sessions_count');
+
+                // 4) Remaining
+                $remaining_sessions = $total_sessions - $used_sessions;
+
+            }
+
+             $ratingSummary = DB::table('service_provider_slots')
+                            ->select(
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 1 THEN 1 ELSE 0 END), 0) AS rating_1_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 2 THEN 1 ELSE 0 END), 0) AS rating_2_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 3 THEN 1 ELSE 0 END), 0) AS rating_3_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 4 THEN 1 ELSE 0 END), 0) AS rating_4_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 5 THEN 1 ELSE 0 END), 0) AS rating_5_count"),
+                                DB::raw("COALESCE(COUNT(rating), 0) AS total_rated_sessions")
+                            )
+                            ->where('service_provider_id', $service_provider->id)
+                            ->whereBetween('date', [$startDate, $endDate])
+                            ->whereIn('rating', [1,2,3,4,5])
+                            ->first();
+
+
+                        $userRatingCounts = DB::table('service_provider_slots')
+                            ->select(
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 1 THEN user_id END), 0) AS users_rating_1"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 2 THEN user_id END), 0) AS users_rating_2"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 3 THEN user_id END), 0) AS users_rating_3"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 4 THEN user_id END), 0) AS users_rating_4"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 5 THEN user_id END), 0) AS users_rating_5"),
+                                DB::raw("COALESCE(COUNT(DISTINCT user_id), 0) AS total_users_with_rating")
+                            )
+                            ->where('service_provider_id', $service_provider->id)
+                            ->whereBetween('date', [$startDate, $endDate])
+                            ->whereIn('rating', [1,2,3,4,5])
+                            ->first();
+                             
+
+                $weightedSum = 
+                    (1 * $ratingSummary->rating_1_count) +
+                    (2 * $ratingSummary->rating_2_count) +
+                    (3 * $ratingSummary->rating_3_count) +
+                    (4 * $ratingSummary->rating_4_count) +
+                    (5 * $ratingSummary->rating_5_count);
+
+
+                $totalUsers = $userRatingCounts->total_users_with_rating;
+                $satisfication = $totalUsers > 0 
+                                ? min(100, round(($weightedSum / ($totalUsers * 5)) * 100, 2))
+                                : 0;
 
             
 
@@ -1948,16 +2075,20 @@ class ServiceProviderController extends ApiBaseController
         $free_usage_rate_r = $kpidata->usage_required;   $free_usage_weight = $kpidata->usage_weight;
         $sats_req = $kpidata->sat_required;            $sat_w = $kpidata->sat_weight;
 
-        $satisfication = $all_rated_sessions->count();
+        
 
         $free_sessionratio = $total_free_sessions > 0 ? round(($sales / $total_free_sessions) * 100, 2) : 0;
 
         $free_session_ratio = $free_sessionratio > 100 ? 100 : $free_sessionratio;
 
-        $free_rate = round((($free_session_ratio / $free_sessions_rate_r) * $free_sessions_weight), 2);
+        $free_rate_data = round((($free_session_ratio / $free_sessions_rate_r) * $free_sessions_weight), 2);
+
+        $free_rate = min($free_rate_data, $free_sessions_rate_r);
 
         $renew_session_ratio = $expiry_user > 0 ? round(($renewalCount / $expiry_user) * 100, 2) : 0;
-        $renew_rate = round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2);
+        $renew_rate_data = round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2);
+
+        $renew_rate = min($renew_rate_data, $free_renewl_rate_r);
 
         $usage_session_ratio_raw = $expiry_user > 0
             ? round(($used_sessions / $total_sessions) * 100, 2)
@@ -1967,9 +2098,13 @@ class ServiceProviderController extends ApiBaseController
 
 
         $usage_ratio_raw = round((($usage_session_ratio / $free_usage_rate_r) * $free_usage_weight), 2);
-        $usage_ratio = $usage_ratio_raw > 100 ? 100 : $usage_ratio_raw;
+        $usage_ratio_data = $usage_ratio_raw > 100 ? 100 : $usage_ratio_raw;
 
-        $staisfication_ratio = round((($satisfication / $sats_req) * $sat_w), 2);
+        $usage_ratio = min($usage_ratio_data, $free_usage_rate_r);
+
+        $staisfication_ratio_data = round((($satisfication / $sats_req) * $sat_w), 2);
+
+        $staisfication_ratio = min($staisfication_ratio_data, $sats_req);
 
         $total = min($free_rate + $renew_rate + $usage_ratio + $staisfication_ratio, 100);
 

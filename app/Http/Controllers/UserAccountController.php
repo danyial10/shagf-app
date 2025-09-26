@@ -2179,7 +2179,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         ), 'User fetched successfully', '309');
     }
 
-    public function matchingZone($id)
+    public function matchingZone1($id)
     {
         // Find latest order for the user
         $order = Order::where('user_id', $id)
@@ -2236,6 +2236,85 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         );
     }
 
+
+    public function matchingZone($id)
+    {
+        $order = Order::where('user_id', $id)->latest('created_at')->first();
+
+        if (!$order) {
+            return $this->sendNotOk('No order found for this user', 304);
+        }
+
+        $user_address = User_address::where('user_id', $id)
+            ->where('id', $order->address_id)
+            ->first();
+
+        if (!$user_address || empty($user_address->latitude) || empty($user_address->longitude)) {
+            return $this->sendNotOk('No valid address found for this user', 304);
+        }
+
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
+
+        $userProfile = User_profile::where('user_id', $id)->first();
+
+        $zones = Trainerzone::all();
+        $minDistance = PHP_FLOAT_MAX;
+        $nearestZone = null;
+
+        foreach ($zones as $zone) {
+            $distance = $this->getGoogleMapsDistance(
+                $userLat,
+                $userLng,
+                $zone->latitude,
+                $zone->longitude
+            );
+
+            if ($distance !== null && $distance < $minDistance) {
+                $minDistance  = $distance;
+                $nearestZone  = $zone;
+                $nearestZone->distance = $distance;
+            }
+        }
+
+        if (!$nearestZone) {
+            return $this->sendNotOk('No matching zone found', 304);
+        }
+
+        // If already same zone, return it
+        if ($userProfile && $userProfile->zone_id == $nearestZone->id) {
+            return $this->sendOk(
+                [
+                    'matching_zone' => $nearestZone,
+                    'address'       => $user_address,
+                    'from_profile'  => true,
+                ],
+                'Matching zone fetched successfully (from profile, still valid)',
+                200
+            );
+        }
+
+        // Update or create
+        if ($userProfile) {
+            $userProfile->zone_id = $nearestZone->id;
+            $userProfile->save();
+        } else {
+            User_profile::create([
+                'user_id' => $id,
+                'zone_id' => $nearestZone->id,
+            ]);
+        }
+
+        return $this->sendOk(
+            [
+                'matching_zone' => $nearestZone,
+                'address'       => $user_address,
+                'from_profile'  => false,
+            ],
+            'Matching zone fetched successfully (updated)',
+            200
+        );
+    }
 
 
     private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
@@ -4453,7 +4532,7 @@ if($country_codes_details->sms_provider_id ===8){
 
    public function viewuser(Request $request)
     {
-        $query = User::where('role','role')->where('type', '!=', 1)
+        $query = User::where('role','role')->whereNotIn('type', [1, 7])
             ->select('id', 'email', 'mobileno', 'type', 'status', 'role','created_at')
             ->with(['roletype','userProfile' => function ($query) {
                 $query->select('user_id', 'name', 'dob', 'gender', 'description', 'nationality');
