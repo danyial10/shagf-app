@@ -37,10 +37,21 @@ class MessageSent implements ShouldBroadcastNow
      *
      * @return \Illuminate\Broadcasting\Channel|array
      */
+    public function broadcastOn1()
+    {
+        return new Channel('shagf-chat-app');
+//        return new PrivateChannel('shagf-chat-app'. $this->message->receiver_id);
+    }
+
     public function broadcastOn()
     {
-//        return new Channel('shagf-chat-app');
-        return new PrivateChannel('shagf-chat-app'. $this->message->receiver_id);
+        $conversationId = $this->getConversationId(
+            $this->message->sender_id,
+            $this->message->receiver_id
+        );
+        log::info("ccc",[$conversationId]);
+
+        return new PrivateChannel("shagf-chat-app.{$conversationId}");
     }
 
     public function broadcastWith()
@@ -63,5 +74,11 @@ class MessageSent implements ShouldBroadcastNow
         log::info("Broadcast Payload:", $payload);
 
         return $payload;
+    }
+
+    private function getConversationId($user1, $user2)
+    {
+        // Always generate same ID regardless of order
+        return $user1 < $user2 ? "{$user1}.{$user2}" : "{$user2}.{$user1}";
     }
 }
