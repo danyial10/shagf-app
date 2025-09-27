@@ -42,4 +42,26 @@ class MessageSent implements ShouldBroadcastNow
 //        return new Channel('shagf-chat-app');
         return new PrivateChannel('shagf-chat-app'. $this->message->receiver_id);
     }
+
+    public function broadcastWith()
+    {
+        $payload = [
+            'message' => [
+                'id'         => $this->message->id,
+                'message'    => $this->message->message,
+                'sender_id'  => $this->message->sender_id,
+                'receiver_id'=> $this->message->receiver_id,
+                'created_at' => $this->message->created_at->toDateTimeString(),
+                'sender' => [
+                    'id'   => $this->user->id,
+                    'name' => $this->user->name,
+                    'type' => $this->user->user_type
+                ]
+            ]
+        ];
+
+        log::info("Broadcast Payload:", $payload);
+
+        return $payload;
+    }
 }
