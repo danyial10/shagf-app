@@ -4374,12 +4374,11 @@ class ServiceProviderController extends ApiBaseController
             'healthProfile' => $profile
         ]);
 
-        $directoryPath = 'app/public/customers/';
+        $directoryPath = 'customers/';
         $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
 
         \Storage::disk('public')->put($directoryPath . $pdfFileName, $pdf->output());
-
-        $profile->pdf_path = $directoryPath . $pdfFileName;
+        $profile->pdf_path = asset('storage/' . $directoryPath . $pdfFileName);
         $profile->save();
 
         return $this->sendResponse('Health profile saved successfully', '200');
