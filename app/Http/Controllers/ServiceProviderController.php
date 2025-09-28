@@ -4262,7 +4262,7 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
     }
-    public function createHealthProfile(Request $request)
+    public function createHealthProfile1(Request $request)
     {
         $validatedData = $request->validate([
             // 'user_id' => 'required|integer|exists:users,id',
@@ -4309,6 +4309,102 @@ class ServiceProviderController extends ApiBaseController
         $profile->pdf_path = asset('storage/customers/' . $pdfFileName);
         $profile->save();
         return $this->sendResponse('Health profile saved successfully', '200');
+    }
+
+    public function getHealthProfilePdf1(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $profile = CustomerHealthProfile::where('service_provider_id', auth()->id())
+            ->where('user_id', $request->user_id)
+            ->latest()
+            ->first();
+
+        if (!$profile || !$profile->pdf_path) {
+            return $this->sendNotOk('PDF not found for this user', '404');
+        }
+        return  $this->sendOk($profile->pdf_path,'succcessful pdf generate','200');
+    }
+
+    public function createHealthProfile(Request $request)
+    {
+        $validatedData = $request->validate([
+            'right_arm_circumference' => 'required|numeric',
+            'left_arm_circumference' => 'required|numeric',
+            'chest_circumference' => 'required|numeric',
+            'waistline' => 'required|numeric',
+            'abdominal_circumference' => 'required|numeric',
+            'hip_or_pelvis_circumference' => 'required|numeric',
+            'left_thigh_circumference' => 'required|numeric',
+            'right_thigh_circumference' => 'required|numeric',
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $user = User::with('userprofile')
+            ->where('id', $request->user_id)
+            ->where('type', 6)
+            ->first();
+
+        if (!$user) {
+            return $this->sendNotOk('User not found', '302');
+        }
+
+        $validatedData['service_provider_id'] = auth()->id();
+        $validatedData['user_id'] = $request->user_id;
+        $profile = CustomerHealthProfile::create($validatedData);
+
+        // Calculate age
+        $age = null;
+        if ($user->userprofile && $user->userprofile->dob) {
+            $dob = \Carbon\Carbon::parse($user->userprofile->dob);
+            $now = \Carbon\Carbon::now();
+
+            $years = $dob->diffInYears($now);
+            $months = $dob->copy()->addYears($years)->diffInMonths($now);
+
+            $age = "{$years} y, {$months} m";
+        }
+
+        // Pass same variables as get API
+        $pdf = \PDF::loadView('pdf.customer_health_profile', [
+            'user' => $user,
+            'age' => $age,
+            'healthProfile' => $profile
+        ]);
+
+        $directoryPath = 'app/public/customers/';
+        $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
+
+        \Storage::disk('public')->put($directoryPath . $pdfFileName, $pdf->output());
+
+        $profile->pdf_path = $directoryPath . $pdfFileName;
+        $profile->save();
+
+        return $this->sendResponse('Health profile saved successfully', '200');
+    }
+
+    public function getHealthProfilePdf(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $profile = CustomerHealthProfile::where('service_provider_id', auth()->id())
+            ->where('user_id', $request->user_id)
+            ->latest()
+            ->first();
+
+        if (!$profile || !$profile->pdf_path) {
+            return $this->sendNotOk('PDF not found for this user', '404');
+        }
+
+        return $this->sendOk(
+            asset('storage/' . $profile->pdf_path),
+            'Successful PDF fetched',
+            200
+        );
     }
 
     public function addCustomerHealthProfile(Request $request)
@@ -4433,69 +4529,6 @@ class ServiceProviderController extends ApiBaseController
         }
         return  $this->sendOk($profile,'succcessful profile','200');
     }
-
-
-    public function getHealthProfilePdf1(Request $request)
-    {
-        $request->validate([
-            'user_id' => 'required|integer|exists:users,id',
-        ]);
-
-        $profile = CustomerHealthProfile::where('service_provider_id', auth()->id())
-            ->where('user_id', $request->user_id)
-            ->latest()
-            ->first();
-
-        if (!$profile || !$profile->pdf_path) {
-            return $this->sendNotOk('PDF not found for this user', '404');
-        }
-        return  $this->sendOk($profile->pdf_path,'succcessful pdf generate','200');
-    }
-    public function getHealthProfilePdf(Request $request)
-    {
-        $request->validate([
-            'user_id' => 'required|integer|exists:users,id',
-        ]);
-
-        $user = User::with(['userprofile', 'healthProfiles' => function ($q) {
-            $q->latest()->first();
-        }])->find($request->user_id);
-
-        if (!$user || !$user->healthProfiles->first()) {
-            return $this->sendNotOk('Health profile not found for this user', 404);
-        }
-
-        $healthProfile = $user->healthProfiles->first();
-
-        // Calculate age
-        $age = null;
-        if ($user->userprofile && $user->userprofile->dob) {
-            $dob = \Carbon\Carbon::parse($user->userprofile->dob);
-            $now = \Carbon\Carbon::now();
-
-            $years = $dob->diffInYears($now);
-            $months = $dob->copy()->addYears($years)->diffInMonths($now);
-
-            $age = "{$years} y, {$months} m";
-        }
-
-        // Pass to blade
-        $pdf = \PDF::loadView('pdf.customer_health_profile', [
-            'user' => $user,
-            'age' => $age,
-            'healthProfile' => $healthProfile
-        ]);
-
-        $filePath = 'pdfs/health_profiles/' . $user->id . '-' . time() . '.pdf';
-        \Storage::disk('public')->put($filePath, $pdf->output());
-
-        // Save path
-        $healthProfile->update(['pdf_path' => $filePath]);
-
-        return $this->sendOk(asset('storage/' . $filePath), 'Successful PDF generated', 200);
-    }
-
-
 
     public function employeerequest(Request $request)
     {
