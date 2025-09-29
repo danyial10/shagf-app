@@ -201,6 +201,7 @@ class OrderController extends ApiBaseController
             $order->expiry_date = Carbon::now()->addDays($product_item->validity_days);
             $order->created_at = $created_at;
             $order->package_id = $product_item->id;
+            $order->address_id = $request->user_address_id;
 
 
             $order->save();

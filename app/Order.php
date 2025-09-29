@@ -82,6 +82,11 @@ class Order extends Model
     {
         return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
+
+    public function sessionstotal()
+    {
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
+    }
     
     public function parq()
     {
@@ -146,9 +151,9 @@ class Order extends Model
         return $this->belongsTo(Cake::class, 'package_id', 'id');
     }
     public function usedSessions()
-{
-    return $this->hasMany(ServiceProviderSlot::class, 'order_id');
-               
-}
+    {
+        return $this->hasMany(ServiceProviderSlot::class, 'order_id');
+                   
+    }
 
 }

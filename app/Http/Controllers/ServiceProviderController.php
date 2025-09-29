@@ -351,7 +351,7 @@ class ServiceProviderController extends ApiBaseController
         return response()->json($grouped);
     }
 
-    public function allTeams()
+    public function allTeams2()
     {
         $teams = TrainerTeam::with([
             'leader.serviceProviderProfile',
@@ -383,6 +383,36 @@ class ServiceProviderController extends ApiBaseController
         return response()->json($grouped);
     }
 
+    public function allTeams()
+    {
+        // Fetch all leaders with profile
+        $leaders = User::where('type', '24')
+            ->with('serviceProviderProfile')
+            ->get();
+
+        // Fetch all teams with followers
+        $teams = TrainerTeam::with('follower.serviceProviderProfile')->get();
+
+        // Group followers by leader_id
+        $followersGrouped = $teams->groupBy('leader_id');
+
+        // Map leaders and attach followers (or empty array if none)
+        $result = $leaders->map(function ($leader) use ($followersGrouped) {
+            $leaderData = $leader->toArray();
+
+            $leaderData['followers'] = $followersGrouped->get($leader->id, collect())
+                ->pluck('follower')
+                ->filter()
+                ->values()
+                ->toArray();
+
+            return $leaderData;
+        });
+
+        return response()->json($result);
+    }
+
+
     public function removeTeam($id)
     {
         $team = TrainerTeam::where('follower_id', $id)->first();
@@ -395,6 +425,23 @@ class ServiceProviderController extends ApiBaseController
         $team->delete();
 
         return $this->sendOk($team, "Trainer removed from team successfully", 200);
+
+    }
+
+    public function removeteamleaders($id)
+    {
+        $team = User::with('serviceProviderProfile')->where('id', $id)->first();
+
+
+        if (!$team) {
+            return $this->sendOk($team, "Trainer not found in any team", 404);
+        }
+
+        $team->type = 7;
+        // Delete the team membership
+        $team->update();
+
+        return $this->sendOk($team, "Team Leader remove successfully", 200);
 
     }
 
@@ -1677,10 +1724,12 @@ class ServiceProviderController extends ApiBaseController
             if ($selectedMonth === $currentMonth && $selectedYear === $currentYear) {
                 
                 $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
-                $endDate = Carbon::today();
+                $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
             } else {
-        
+            
+
                 $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
+
                 $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
             }
         }
@@ -1780,14 +1829,7 @@ class ServiceProviderController extends ApiBaseController
             $total_orders += $user_orders->count();
             if ($user_free_sessions > 0) $users_with_free_sessions++;
 
-            $rated_sessions = ServiceProviderSlot::where('user_id', $user->id)
-                ->where('service_provider_id', $service_provider->id)
-                ->whereBetween('date', [$startDate, $endDate])
-                ->whereNotNull('rating')
-                ->get(['id', 'date', 'rating'])
-                ->map(fn($slot) => ['slot_id' => $slot->id, 'date' => $slot->date, 'rating' => $slot->rating]);
-
-            $all_rated_sessions = $all_rated_sessions->merge($rated_sessions);
+            
 
             return [
                 'user_id' => $user->id,
@@ -1806,7 +1848,6 @@ class ServiceProviderController extends ApiBaseController
                 'delivered_paid_sessions' => $delivered_paid_sessions,
                 'cancelled_paid_sessions' => $cancelled_paid_sessions,
                 'rejected_paid_sessions' => $rejected_paid_sessions,
-                'rated_sessions' => $rated_sessions->count(),
             ];
         })->filter()->values();
 
@@ -1862,8 +1903,11 @@ class ServiceProviderController extends ApiBaseController
             })
             ->count();
 
+                if($service_provider->id==750)
+                {
 
-           $expiry_sessions = Order::withCount([
+
+                   $expiry_sessions = Order::withCount([
                                 'sessions',
                                 'usedSessions as used_sessions_count',
                             ])
@@ -1876,9 +1920,92 @@ class ServiceProviderController extends ApiBaseController
                             ->get();
 
                         $total_sessions = $expiry_sessions->sum('used_sessions_count');
-                        $used_sessions  = $expiry_sessions->sum('sessions_count');
 
-                      
+                        $used_sessions  = $expiry_sessions->sum('sessions_count');
+                }
+                else
+                {
+
+
+                $expiry_sessions = Order::withCount([
+                        'sessions as used_sessions_count' => function ($q) {
+                            $q->where('status', 'completed'); // or 'used' depending on your DB
+                        },
+                    ])
+                    ->whereIn('order_status_id', [1,2,3,4,5,6])
+                    ->where('service_provider_id', $service_provider->id)
+                    ->whereBetween('expiry_date', [$startDate, $endDate])
+                    ->whereHas('orderitems.product', function ($q) {
+                        $q->where('title', '!=', 'Free trial (one session)');
+                    })
+                    ->get();
+
+                
+                $total_sessions = Order::withCount([
+                        'sessionstotal as total_sessions_count' // alias it for clarity
+                    ])
+                    ->whereIn('order_status_id', [1,2,3,4,5,6])
+                    ->where('service_provider_id', $service_provider->id)
+                    ->whereBetween('expiry_date', [$startDate, $endDate])
+                    ->whereHas('orderitems.product', function ($q) {
+                        $q->where('title', '!=', 'Free trial (one session)');
+                    })
+                    ->get()
+                    ->sum('total_sessions_count');  
+
+              
+
+
+
+                $used_sessions = $expiry_sessions->sum('used_sessions_count');
+
+                // 4) Remaining
+                $remaining_sessions = $total_sessions - $used_sessions;
+
+            }
+
+             $ratingSummary = DB::table('service_provider_slots')
+                            ->select(
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 1 THEN 1 ELSE 0 END), 0) AS rating_1_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 2 THEN 1 ELSE 0 END), 0) AS rating_2_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 3 THEN 1 ELSE 0 END), 0) AS rating_3_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 4 THEN 1 ELSE 0 END), 0) AS rating_4_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 5 THEN 1 ELSE 0 END), 0) AS rating_5_count"),
+                                DB::raw("COALESCE(COUNT(rating), 0) AS total_rated_sessions")
+                            )
+                            ->where('service_provider_id', $service_provider->id)
+                            ->whereBetween('date', [$startDate, $endDate])
+                            ->whereIn('rating', [1,2,3,4,5])
+                            ->first();
+
+
+                        $userRatingCounts = DB::table('service_provider_slots')
+                            ->select(
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 1 THEN user_id END), 0) AS users_rating_1"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 2 THEN user_id END), 0) AS users_rating_2"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 3 THEN user_id END), 0) AS users_rating_3"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 4 THEN user_id END), 0) AS users_rating_4"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 5 THEN user_id END), 0) AS users_rating_5"),
+                                DB::raw("COALESCE(COUNT(DISTINCT user_id), 0) AS total_users_with_rating")
+                            )
+                            ->where('service_provider_id', $service_provider->id)
+                            ->whereBetween('date', [$startDate, $endDate])
+                            ->whereIn('rating', [1,2,3,4,5])
+                            ->first();
+                             
+
+                $weightedSum = 
+                    (1 * $ratingSummary->rating_1_count) +
+                    (2 * $ratingSummary->rating_2_count) +
+                    (3 * $ratingSummary->rating_3_count) +
+                    (4 * $ratingSummary->rating_4_count) +
+                    (5 * $ratingSummary->rating_5_count);
+
+
+                $totalUsers = $userRatingCounts->total_users_with_rating;
+                $satisfication = $totalUsers > 0 
+                                ? min(100, round(($weightedSum / ($totalUsers * 5)) * 100, 2))
+                                : 0;
 
             
 
@@ -1948,16 +2075,20 @@ class ServiceProviderController extends ApiBaseController
         $free_usage_rate_r = $kpidata->usage_required;   $free_usage_weight = $kpidata->usage_weight;
         $sats_req = $kpidata->sat_required;            $sat_w = $kpidata->sat_weight;
 
-        $satisfication = $all_rated_sessions->count();
+        
 
         $free_sessionratio = $total_free_sessions > 0 ? round(($sales / $total_free_sessions) * 100, 2) : 0;
 
         $free_session_ratio = $free_sessionratio > 100 ? 100 : $free_sessionratio;
 
-        $free_rate = round((($free_session_ratio / $free_sessions_rate_r) * $free_sessions_weight), 2);
+        $free_rate_data = round((($free_session_ratio / $free_sessions_rate_r) * $free_sessions_weight), 2);
+
+        $free_rate = min($free_rate_data, $free_sessions_rate_r);
 
         $renew_session_ratio = $expiry_user > 0 ? round(($renewalCount / $expiry_user) * 100, 2) : 0;
-        $renew_rate = round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2);
+        $renew_rate_data = round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2);
+
+        $renew_rate = min($renew_rate_data, $free_renewl_rate_r);
 
         $usage_session_ratio_raw = $expiry_user > 0
             ? round(($used_sessions / $total_sessions) * 100, 2)
@@ -1967,9 +2098,13 @@ class ServiceProviderController extends ApiBaseController
 
 
         $usage_ratio_raw = round((($usage_session_ratio / $free_usage_rate_r) * $free_usage_weight), 2);
-        $usage_ratio = $usage_ratio_raw > 100 ? 100 : $usage_ratio_raw;
+        $usage_ratio_data = $usage_ratio_raw > 100 ? 100 : $usage_ratio_raw;
 
-        $staisfication_ratio = round((($satisfication / $sats_req) * $sat_w), 2);
+        $usage_ratio = min($usage_ratio_data, $free_usage_rate_r);
+
+        $staisfication_ratio_data = round((($satisfication / $sats_req) * $sat_w), 2);
+
+        $staisfication_ratio = min($staisfication_ratio_data, $sats_req);
 
         $total = min($free_rate + $renew_rate + $usage_ratio + $staisfication_ratio, 100);
 
@@ -4127,10 +4262,10 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
     }
+
     public function createHealthProfile(Request $request)
     {
         $validatedData = $request->validate([
-            // 'user_id' => 'required|integer|exists:users,id',
             'right_arm_circumference' => 'required|numeric',
             'left_arm_circumference' => 'required|numeric',
             'chest_circumference' => 'required|numeric',
@@ -4139,11 +4274,13 @@ class ServiceProviderController extends ApiBaseController
             'hip_or_pelvis_circumference' => 'required|numeric',
             'left_thigh_circumference' => 'required|numeric',
             'right_thigh_circumference' => 'required|numeric',
+            'user_id' => 'required|integer|exists:users,id',
         ]);
-     
-        $user = User::where('id', $request->user_id)
-                  ->where('type', 6)
-                 ->first();
+
+        $user = User::with('userprofile')
+            ->where('id', $request->user_id)
+            ->where('type', 6)
+            ->first();
 
         if (!$user) {
             return $this->sendNotOk('User not found', '302');
@@ -4153,27 +4290,55 @@ class ServiceProviderController extends ApiBaseController
         $validatedData['user_id'] = $request->user_id;
         $profile = CustomerHealthProfile::create($validatedData);
 
-        $pdfData = [
-            'profile' => $profile
-        ];
-        $pdf = PDF::loadView('pdf.customer_health_profile', $pdfData);
+        // Calculate age
+        $age = null;
+        if ($user->userprofile && $user->userprofile->dob) {
+            $dob = \Carbon\Carbon::parse($user->userprofile->dob);
+            $now = \Carbon\Carbon::now();
 
-        // File name and directory
-//        $directoryPath = 'app/public/health_profiles/';
-          $directoryPath = 'app/public/customers/';
-          $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
+            $years = $dob->diffInYears($now);
+            $months = $dob->copy()->addYears($years)->diffInMonths($now);
 
-        // Ensure directory exists
-        if (!file_exists(storage_path($directoryPath))) {
-            mkdir(storage_path($directoryPath), 0777, true);
+            $age = "{$years} y, {$months} m";
         }
 
-        // Save PDF in storage
-        $pdf->save(storage_path($directoryPath . $pdfFileName));
+        // Pass same variables as get API
+        $pdf = \PDF::loadView('pdf.customer_health_profile', [
+            'user' => $user,
+            'age' => $age,
+            'healthProfile' => $profile
+        ]);
 
-        $profile->pdf_path = asset('storage/customers/' . $pdfFileName);
+        $directoryPath = 'customers/';
+        $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
+
+        \Storage::disk('public')->put($directoryPath . $pdfFileName, $pdf->output());
+        $profile->pdf_path = asset('storage/' . $directoryPath . $pdfFileName);
         $profile->save();
+
         return $this->sendResponse('Health profile saved successfully', '200');
+    }
+
+    public function getHealthProfilePdf(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $profile = CustomerHealthProfile::where('service_provider_id', auth()->id())
+            ->where('user_id', $request->user_id)
+            ->latest()
+            ->first();
+
+        if (!$profile || !$profile->pdf_path) {
+            return $this->sendNotOk('PDF not found for this user', '404');
+        }
+
+        return $this->sendOk(
+            asset('storage/' . $profile->pdf_path),
+            'Successful PDF fetched',
+            200
+        );
     }
 
     public function addCustomerHealthProfile(Request $request)
@@ -4298,69 +4463,6 @@ class ServiceProviderController extends ApiBaseController
         }
         return  $this->sendOk($profile,'succcessful profile','200');
     }
-
-
-    public function getHealthProfilePdf1(Request $request)
-    {
-        $request->validate([
-            'user_id' => 'required|integer|exists:users,id',
-        ]);
-
-        $profile = CustomerHealthProfile::where('service_provider_id', auth()->id())
-            ->where('user_id', $request->user_id)
-            ->latest()
-            ->first();
-
-        if (!$profile || !$profile->pdf_path) {
-            return $this->sendNotOk('PDF not found for this user', '404');
-        }
-        return  $this->sendOk($profile->pdf_path,'succcessful pdf generate','200');
-    }
-    public function getHealthProfilePdf(Request $request)
-    {
-        $request->validate([
-            'user_id' => 'required|integer|exists:users,id',
-        ]);
-
-        $user = User::with(['userprofile', 'healthProfiles' => function ($q) {
-            $q->latest()->first();
-        }])->find($request->user_id);
-
-        if (!$user || !$user->healthProfiles->first()) {
-            return $this->sendNotOk('Health profile not found for this user', 404);
-        }
-
-        $healthProfile = $user->healthProfiles->first();
-
-        // Calculate age
-        $age = null;
-        if ($user->userprofile && $user->userprofile->dob) {
-            $dob = \Carbon\Carbon::parse($user->userprofile->dob);
-            $now = \Carbon\Carbon::now();
-
-            $years = $dob->diffInYears($now);
-            $months = $dob->copy()->addYears($years)->diffInMonths($now);
-
-            $age = "{$years} y, {$months} m";
-        }
-
-        // Pass to blade
-        $pdf = \PDF::loadView('pdf.customer_health_profile', [
-            'user' => $user,
-            'age' => $age,
-            'healthProfile' => $healthProfile
-        ]);
-
-        $filePath = 'pdfs/health_profiles/' . $user->id . '-' . time() . '.pdf';
-        \Storage::disk('public')->put($filePath, $pdf->output());
-
-        // Save path
-        $healthProfile->update(['pdf_path' => $filePath]);
-
-        return $this->sendOk(asset('storage/' . $filePath), 'Successful PDF generated', 200);
-    }
-
-
 
     public function employeerequest(Request $request)
     {
