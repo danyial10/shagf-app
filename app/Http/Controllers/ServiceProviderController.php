@@ -4772,7 +4772,7 @@ class ServiceProviderController extends ApiBaseController
 
 
 
-    public function showticket()
+    public function showticket1()
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
         if($loginuser->id==1)
@@ -4782,6 +4782,24 @@ class ServiceProviderController extends ApiBaseController
         else
         {
             $ticket = Ticket::with(['user.UserType', 'assigntask.assignedUser','assigntask.assigntype'])->where('user_id',$loginuser->id) 
+            ->get();
+        }
+       
+
+        return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
+    }
+
+    public function showticket()
+    {
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        if($loginuser->id==1)
+        {
+            $ticket = Ticket::with(['user.UserType']) 
+                ->get();
+        }
+        else
+        {
+             $ticket = Ticket::with(['user.UserType'])->where('user_id',$loginuser->id) 
             ->get();
         }
        
