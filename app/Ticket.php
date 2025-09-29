@@ -15,6 +15,12 @@ class Ticket extends Model
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
     }
+
+    public function assigntask()
+    {
+        return $this->hasMany(AssignTask::class, 'ticket_id', 'id')
+                    ->with('assignedUser.usertype');
+    }
 }
 
 ?>

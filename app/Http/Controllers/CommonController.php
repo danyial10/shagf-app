@@ -2887,7 +2887,10 @@ class CommonController extends ApiBaseController
     {
         Log::info('SendPromotionalNotification', [$data]);
 
+         
         $smsProvider = $data['customer']['countrycode']['sms_provider'];
+
+       
         $params['country_code'] = $data['customer']['countrycode']['country_code'];
         $params['mobile'] = isset($data['customer']['mobileno']) ? $data['customer']['mobileno'] : '';
         $params['email'] = isset($data['customer']['email']) ? $data['customer']['email'] : '';

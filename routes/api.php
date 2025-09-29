@@ -522,6 +522,8 @@ Route::prefix('admin')->group( function () {
     Route::post('updateticketstatus/{id}','ServiceProviderController@updateticketstatus');
     Route::post('updateticket/{id}','ServiceProviderController@updateticket');
 
+    Route::post('assigntask','ServiceProviderController@assigntask');
+
     // help
     Route::get('help-requests', 'HelpRequestController@adminHelpRequests');
     
