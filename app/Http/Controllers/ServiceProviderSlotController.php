@@ -5502,7 +5502,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $username = User_profile::where('user_id',$loginuser->id)->first();
 
-        $reschedule_name = $username->name;
+         $reschedule_name = $username ? $username->name : null;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
         $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
