@@ -2113,7 +2113,7 @@ class ServiceProviderController extends ApiBaseController
         $service_provider->session_summary = [
            
             'Free Sessions' => $total_free_sessions,
-            'Sales' => $sales,
+            'Sales' => $newCount,
             'Ratio F' => $free_session_ratio . '%',
             'Required F' => $free_sessions_rate_r . '%',
             'Weight F' => $free_sessions_weight . '%',
