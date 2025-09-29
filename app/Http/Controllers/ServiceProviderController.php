@@ -44,6 +44,7 @@ use App\ClickEvent;
 use App\Device_token;
 use App\Ticket;
 use App\ReportKpi;
+use App\Assigntask;
 use App\CustomPrices;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -4679,18 +4680,108 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($ticket, 'Ticket Updated Successfully', 200);
     }
 
+    public function assigntask(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'assign_id' => 'required|integer',
+            'ticket_id' => 'required|integer',
+            'user_id'   => 'required|integer',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        // Save assignment
+        $assigntask = new Assigntask();
+        $assigntask->assign_id = $request->assign_id;
+        $assigntask->ticket_id = $request->ticket_id;
+        $assigntask->user_id   = $request->user_id;
+        $assigntask->save();
+
+        $assigndata = $assigntask;
+
+        // Get profiles
+        $ticketOwner = User::with('serviceProviderProfile')->find($assigndata->user_id);
+
+        
+
+        $assignedUser = User::with('userprofile')->find($assigndata->assign_id);
+
+
+        $assigntype = UserType::where('id',$assigndata->assign_id)->first();
+        
+        
+        $user_data = User::with('userprofile')->where('type',$assigntype->id)->first();
+
+      
+        
+        $sendData = [
+            'trainer_tokens' => Device_token::where('user_id', $ticketOwner->id)->pluck('token')->toArray(),
+            'sms' => '',
+            'email' => '',
+            'push' => 'active',
+            'customer' => $ticketOwner,
+            'message' => "Your ticket has been assigned to a {$ticketOwner->serviceProviderProfile->name}",
+            'subject' => "Ticket Assigned",
+        ];
+
+        
+        (new CommonController())->SendticketNotification($sendData);
+
+
+        $sendData = [
+            'trainer_tokens' => Device_token::where('user_id', $ticketOwner->id)->pluck('token')->toArray(),
+            'sms' => '',
+            'email' => '',
+            'push' => 'active',
+            'customer' => $ticketOwner,
+            'message' => "Your ticket has been assigned to a {$ticketOwner->serviceProviderProfile->name}",
+            'subject' => "Ticket Assigned",
+        ];
+
+       
+
+        if ($user_data && $user_data->type !== 7) {
+        
+        (new CommonController())->SendticketNotification($sendData);
+
+        
+        $sendData = [
+            'customer_tokens' => Device_token::where('user_id', $user_data->id)->pluck('token')->toArray(),
+            'sms' => '',
+            'email' => '',
+            'push' => 'active',
+            'customer' => $user_data,
+            'message' => "Your ticket has been assigned to {$ticketOwner->serviceProviderProfile->name}",
+            'subject' => "New Ticket Assigned",
+        ];
+
+
+            
+        (new CommonController())->SendticketNotification($sendData);
+        
+        }
+
+        return $this->sendOk($assigntask, 'Task Assigned Successfully', 200);
+    }
+
+
+
+
 
     public function showticket()
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
         if($loginuser->id==1)
         {
-            $ticket = Ticket::with(['user.UserType']) 
-                ->get();
+            $ticket = Ticket::with(['user.UserType', 'assigntask.assignedUser','assigntask.assigntype'])->get();
         }
         else
         {
-             $ticket = Ticket::with(['user.UserType'])->where('user_id',$loginuser->id) 
+            $ticket = Ticket::with(['user.UserType', 'assigntask.assignedUser','assigntask.assigntype'])->where('user_id',$loginuser->id) 
             ->get();
         }
        
@@ -4698,37 +4789,6 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
     }
 
-    public function updateticketstatus1(Request $request, $id)
-    {
-
-        $ticket = Ticket::find($id);
-        if (!$ticket) {
-            return  $this->sendNotOK('Ticket not found', 404);
-            
-        }
-
-        $ticket->status = $request->status;
-
-
-        $ticket->save();
-
-        $user = $ticket;
-
-        $userProfile = User::with('userProfile')->where('id',$user->user_id)->first();
-
-        
-       
-        $sendData['customer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
-        $sendData['sms'] = 'active';
-        $sendData['email'] = "";
-        $sendData['push'] =  'active';
-        $sendData['customer'] = $userProfile;
-        $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
-        $sendData['subject'] = "Ticket Status Updated";
-        (new CommonController())->SendticketNotification($sendData);
-
-        return  $this->sendOK($ticket, 'Ticket Status updated successfully', 200);
-    }
 
     public function updateticketstatus(Request $request, $id)
     {
