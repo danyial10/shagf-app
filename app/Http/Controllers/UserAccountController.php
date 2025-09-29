@@ -2206,7 +2206,9 @@ if (isset($shouldSortByExpiredPackageAmount)) {
                     'H1' => 'Hip/Pelvis',
                     'I1' => 'Left Thigh',
                     'J1' => 'Right Thigh',
-                    'K1' => 'Created At'
+                    'K1' => 'height',
+                    'L1' => 'weight',
+                    'M1' => 'Created At'
                 ];
 
                 foreach ($headers as $cell => $header) {
@@ -2225,7 +2227,9 @@ if (isset($shouldSortByExpiredPackageAmount)) {
                     $sheet->cell('H' . $row, (string)$profile->hip_or_pelvis_circumference);
                     $sheet->cell('I' . $row, (string)$profile->left_thigh_circumference);
                     $sheet->cell('J' . $row, (string)$profile->right_thigh_circumference);
-                    $sheet->cell('K' . $row, (string)$profile->created_at);
+                    $sheet->cell('K' . $row, (string)$profile->height);
+                    $sheet->cell('L' . $row, (string)$profile->weight);
+                    $sheet->cell('M' . $row, (string)$profile->created_at);
                     $row++;
                 }
             });
@@ -2233,7 +2237,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
     }
 
 
-    public function matchingZone($id)
+    public function matchingZone1($id)
     {
         // Find latest order for the user
         $order = Order::where('user_id', $id)
