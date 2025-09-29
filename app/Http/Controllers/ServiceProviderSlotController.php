@@ -4595,7 +4595,9 @@ class ServiceProviderSlotController extends ApiBaseController
   public function adminUpdateSessionStatus(Request $request) {
     $validator = Validator::make($request->all(), [
         'session_id' => 'required|integer',
-        'status' => 'required|in:scheduled,enroute,completed,confirmed,cancelled,rejected'
+        'status' => 'required|in:scheduled,enroute,completed,confirmed,cancelled,rejected',
+        'status_description' => 'nullable|string|max:500',
+
     ]);
 
     if($validator->fails()) {
@@ -4607,6 +4609,9 @@ class ServiceProviderSlotController extends ApiBaseController
     if($request->status == 'completed')
         $data->completed_on = Carbon::now();
     $data->status = $request->status;
+      if ($request->has('status_description')) {
+          $data->status_description = $request->status_description;
+      }
 
     $loginuser = JWTAuth::parseToken()->authenticate();
 
@@ -5502,7 +5507,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $username = User_profile::where('user_id',$loginuser->id)->first();
 
-        $reschedule_name = $username->name;
+         $reschedule_name = $username ? $username->name : null;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
         $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
