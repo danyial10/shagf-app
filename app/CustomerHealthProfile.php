@@ -17,6 +17,8 @@ class CustomerHealthProfile extends Model
         'hip_or_pelvis_circumference',
         'left_thigh_circumference',
         'right_thigh_circumference',
+        'height',
+        'weight',
     ];
     public function user()
     {
