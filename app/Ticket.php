@@ -18,7 +18,7 @@ class Ticket extends Model
 
     public function assigntask()
     {
-        return $this->hasMany(AssignTask::class, 'ticket_id', 'id')
+        return $this->hasMany('App\AssignTask'::class, 'ticket_id', 'id')
                     ->with('assignedUser.usertype');
     }
 }
