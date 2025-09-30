@@ -4848,7 +4848,7 @@ class ServiceProviderController extends ApiBaseController
             $sendData['subject'] = "Ticket Status Updated";
             $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
             $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
-            dd($sendData);
+            
             (new CommonController())->SendTrainerNotification($sendData);
         } 
 
