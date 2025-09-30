@@ -4698,12 +4698,23 @@ class ServiceProviderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        // Save assignment
-        $assigntask = new AssignTask();
-        $assigntask->assign_id = $request->assign_id;
-        $assigntask->ticket_id = $request->ticket_id;
-        $assigntask->user_id   = $request->user_id;
-        $assigntask->save();
+        $assigntask = AssignTask::where('user_id',$request->user_id)->first();
+
+        if (!$assigntask) {
+            $assigntask = new AssignTask();
+            $assigntask->assign_id = $request->assign_id;
+            $assigntask->ticket_id = $request->ticket_id;
+            $assigntask->user_id   = $request->user_id;
+            $assigntask->save();
+        }
+        else
+        {
+            $assigntask->assign_id = $request->assign_id;
+            $assigntask->ticket_id = $request->ticket_id;
+            $assigntask->user_id   = $request->user_id;
+            $assigntask->save();
+        }
+        
 
         $assigndata = $assigntask;
 
