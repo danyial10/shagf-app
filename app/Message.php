@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Message extends Model
 {
 
-    protected $fillable = ['message', 'user_id', 'trainer_id'];
+    protected $fillable = ['message', 'user_id', 'trainer_id','sender_name','receiver_name'];
     use SoftDeletes;
         protected $dates = ['deleted_at'];
 //    public function user()

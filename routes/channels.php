@@ -21,7 +21,7 @@ Broadcast::channel('shagf-chat-app.{id}', function ($user, $id) {
     return (int) $user->id === (int) $id;
 });
 
-Broadcast::channel('chat.{conversationId}', function ($user, $conversationId) {
+Broadcast::channel('shagf-chat-app.{conversationId}', function ($user, $conversationId) {
     [$id1, $id2] = explode('.', $conversationId);
 
     return (int) $user->id === (int) $id1 || (int) $user->id === (int) $id2;
