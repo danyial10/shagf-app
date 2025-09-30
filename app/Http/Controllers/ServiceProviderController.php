@@ -4832,7 +4832,7 @@ class ServiceProviderController extends ApiBaseController
         // Check user type
         if ($userProfile->type == 6) {
             $sendData['customer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
-            $sendData['sms'] = 'active';
+            $sendData['sms'] = '';
             $sendData['email'] = "";
             $sendData['push'] =  'active';
             $sendData['customer'] = $userProfile;
@@ -4844,7 +4844,7 @@ class ServiceProviderController extends ApiBaseController
         } else {
 
             $sendData['trainer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
-            $sendData['sms'] = 'active';
+            $sendData['sms'] = '';
             $sendData['email'] = "";
             $sendData['push'] =  'active';
             $sendData['mobile']= $userProfile->mobileno;
