@@ -2038,32 +2038,36 @@ class ServiceProviderController extends ApiBaseController
 
                 foreach ($sales1 as $sale) {
                     // Check previous order for this user
-                    $previousOrder = Order::where('user_id', $sale->user_id)
-                                ->where('id', '<', $sale->id)
-                                ->where('order_status_id', 1)
-                                ->whereHas('orderitem', function ($q) {
-                                    $q->where('product_id', '!=', 384);
-                                })
-                                ->orderBy('id', 'desc')
-                                ->first();
+                   $previousOrder = Order::where('user_id', $sale->user_id)
+                        ->where('id', '<', $sale->id)
+                        ->where('order_status_id', 1)
+                        ->whereHas('orderitem', function ($q) {
+                            $q->where('product_id', '!=', 384);
+                        })
+                        ->orderBy('id', 'desc')
+                        ->first();
 
-                              
                     if ($previousOrder) {
                         $previousEndDate = Carbon::parse($previousOrder->expiry_date);
                         $newStartDate    = Carbon::parse($sale->date_of_purchase);
 
-                        $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
-
-
-                        if (abs($daysDiff) <= 30) {
+                        if ($newStartDate->lte($previousEndDate)) {
+                            // Direct renewal (overlap or same date)
                             $renewalCount++;
                         } else {
-                            $newCount++;
+                            $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
+
+                            if ($daysDiff <= 30) {
+                                $renewalCount++;
+                            } else {
+                                $newCount++;
+                            }
                         }
                     } else {
                         // No previous order = always new
                         $newCount++;
                     }
+
                 }
 
                
