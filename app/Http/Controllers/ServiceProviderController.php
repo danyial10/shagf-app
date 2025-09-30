@@ -4708,11 +4708,12 @@ class ServiceProviderController extends ApiBaseController
         $assigndata = $assigntask;
 
         // Get profiles
-        $ticketOwner = User::with('serviceProviderProfile')->find($assigndata->user_id);
+        $ticketOwner = User::withTrashed()->where('id',$assigndata->user_id)->first();
+        // $ticketOwner = User::with('serviceProviderProfile')->find($assigndata->user_id);
 
-        
+       
 
-        $assignedUser = User::with('userprofile')->find($assigndata->assign_id);
+        $assignedUser = User::withTrashed()->where('id',$assigndata->user_id)->first();;
 
 
         $assigntype = UserType::where('id',$assigndata->assign_id)->first();
@@ -4824,7 +4825,7 @@ class ServiceProviderController extends ApiBaseController
 
         $user = $ticket;
 
-        $userProfile = User::withTrashed()->where('id',1504)->first();
+        $userProfile = User::withTrashed()->where('id',$user->user_id)->first();
         
         // Base notification data
        
