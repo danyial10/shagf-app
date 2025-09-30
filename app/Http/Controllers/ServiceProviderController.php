@@ -4697,7 +4697,7 @@ class ServiceProviderController extends ApiBaseController
         $assigntask = AssignTask::where('user_id',$request->user_id)->first();
 
         if (!$assigntask) {
-            $assigntask = new AssignTask();
+            
             $assigntask->assign_id = $request->assign_id;
             $assigntask->ticket_id = $request->ticket_id;
             $assigntask->user_id   = $request->user_id;
@@ -4705,6 +4705,7 @@ class ServiceProviderController extends ApiBaseController
         }
         else
         {
+            $assigntask = new AssignTask();
             $assigntask->assign_id = $request->assign_id;
             $assigntask->ticket_id = $request->ticket_id;
             $assigntask->user_id   = $request->user_id;
