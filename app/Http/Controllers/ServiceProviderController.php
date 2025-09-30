@@ -4715,43 +4715,33 @@ class ServiceProviderController extends ApiBaseController
 
         // $assignedUser = User::withTrashed()->where('id',$assigndata->user_id)->first();;
 
-        $assignedUser = User::with('serviceProviderProfile')->find($assigndata->assign_id);
+        $assignedUser = User::withTrashed()->where('id',$assigndata->user_id)->first();
+        $assignedname = ServiceProviderProfile::where('service_provider_id',$assignedUser->id)->first();
 
-
+        $Username = $assignedname->name ?? 'other';
+        
         $assigntype = UserType::where('id',$assigndata->assign_id)->first();
         
         
         $user_data = User::with('userprofile')->where('type',$assigntype->id)->first();
 
-      
-        
+
         $sendData = [
             'trainer_tokens' => Device_token::where('user_id', $ticketOwner->id)->pluck('token')->toArray(),
             'sms' => '',
             'email' => '',
             'push' => 'active',
             'customer' => $ticketOwner,
-            'message' => "Your ticket has been assigned to a {$ticketOwner->serviceProviderProfile->name}",
-            'subject' => "Ticket Assigned",
+            'message' => "Your ticket has been assigned to a {$Username}",
+            'subject' => "Ticket Assigneds",
         ];
 
-        
         (new CommonController())->SendticketNotification($sendData);
-
-
-        $sendData = [
-            'trainer_tokens' => Device_token::where('user_id', $ticketOwner->id)->pluck('token')->toArray(),
-            'sms' => '',
-            'email' => '',
-            'push' => 'active',
-            'customer' => $ticketOwner,
-            'message' => "Your ticket has been assigned to a {$ticketOwner->serviceProviderProfile->name}",
-            'subject' => "Ticket Assigned",
-        ];
 
        
 
         if ($user_data && $user_data->type !== 7) {
+            
         
         (new CommonController())->SendticketNotification($sendData);
 
@@ -4762,7 +4752,7 @@ class ServiceProviderController extends ApiBaseController
             'email' => '',
             'push' => 'active',
             'customer' => $user_data,
-            'message' => "Your ticket has been assigned to {$ticketOwner->serviceProviderProfile->name}",
+            'message' => "Your ticket has been assigned to {$Username}",
             'subject' => "New Ticket Assigned",
         ];
 
@@ -4784,12 +4774,26 @@ class ServiceProviderController extends ApiBaseController
         $loginuser = JWTAuth::parseToken()->authenticate();
         if($loginuser->id==1)
         {
-            $ticket = Ticket::with(['user.UserType', 'assigntask.assignedUser','assigntask.assigntype'])->get();
+            $ticket = Ticket::with([
+                        'user.UserType:id,name', 
+                        'assigntask' => function($q) {
+                            $q->select('id','assign_id','ticket_id'); 
+                        },
+                        'assigntask.assigntype:id,name' 
+                    ])->get();
         }
         else
         {
-            $ticket = Ticket::with(['user.UserType', 'assigntask.assignedUser','assigntask.assigntype'])->where('user_id',$loginuser->id) 
-            ->get();
+
+            $ticket = Ticket::with([
+                        'user.UserType:id,name', 
+                        'assigntask' => function($q) {
+                            $q->select('id','assign_id','ticket_id'); // only these
+                        },
+                        'assigntask.assigntype:id,name' // only id and name for type
+                    ])->where('user_id',$loginuser->id)->get();
+            // $ticket = Ticket::with(['user.UserType', 'assigntask.assignedUser','assigntask.assigntype'])->where('user_id',$loginuser->id) 
+            // ->get();
         }
        
 
