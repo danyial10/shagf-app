@@ -4709,7 +4709,9 @@ class ServiceProviderController extends ApiBaseController
 
        
 
-        $assignedUser = User::withTrashed()->where('id',$assigndata->user_id)->first();;
+        // $assignedUser = User::withTrashed()->where('id',$assigndata->user_id)->first();;
+
+        $assignedUser = User::with('serviceProviderProfile')->find($assigndata->assign_id);
 
 
         $assigntype = UserType::where('id',$assigndata->assign_id)->first();
