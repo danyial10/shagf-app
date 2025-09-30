@@ -44,7 +44,7 @@ use App\ClickEvent;
 use App\Device_token;
 use App\Ticket;
 use App\ReportKpi;
-use App\Assigntask;
+use App\AssignTask;
 use App\CustomPrices;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
@@ -4695,7 +4695,7 @@ class ServiceProviderController extends ApiBaseController
         $loginuser = JWTAuth::parseToken()->authenticate();
 
         // Save assignment
-        $assigntask = new Assigntask();
+        $assigntask = new AssignTask();
         $assigntask->assign_id = $request->assign_id;
         $assigntask->ticket_id = $request->ticket_id;
         $assigntask->user_id   = $request->user_id;
