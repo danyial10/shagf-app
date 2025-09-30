@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 
-class Assigntask extends Model
+class AssignTask extends Model
 {
     protected $table = "assign_task";
 
