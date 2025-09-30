@@ -4772,7 +4772,7 @@ class ServiceProviderController extends ApiBaseController
 
 
 
-    public function showticket1()
+    public function showticket()
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
         if($loginuser->id==1)
@@ -4789,7 +4789,7 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
     }
 
-    public function showticket()
+    public function showticket1()
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
         if($loginuser->id==1)
@@ -4820,8 +4820,8 @@ class ServiceProviderController extends ApiBaseController
 
         $user = $ticket;
 
-        $userProfile = User::with('userProfile')->where('id', $user->user_id)->first();
-
+        $userProfile = User::withTrashed()->where('id',1504)->first();
+        
         // Base notification data
        
 
@@ -4834,9 +4834,10 @@ class ServiceProviderController extends ApiBaseController
             $sendData['customer'] = $userProfile;
             $sendData['subject'] = "Ticket Status Updated";
             $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
+            
             (new CommonController())->SendticketNotification($sendData);
             
-        } elseif ($userProfile->type == 7) {
+        } else {
 
             $sendData['trainer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
             $sendData['sms'] = 'active';
@@ -4847,6 +4848,7 @@ class ServiceProviderController extends ApiBaseController
             $sendData['subject'] = "Ticket Status Updated";
             $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
             $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
+            dd($sendData);
             (new CommonController())->SendTrainerNotification($sendData);
         } 
 
