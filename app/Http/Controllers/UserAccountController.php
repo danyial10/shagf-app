@@ -44,6 +44,7 @@ use Validator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Cache;
 
 class UserAccountController extends ApiBaseController
 {
@@ -4954,6 +4955,123 @@ if($country_codes_details->sms_provider_id ===8){
         return  $this->sendOK($userProfile, 'Badge assign Successfully', 200);
 
     }
+
+    public function registerBiometric(Request $request)
+    {
+        $this->validate($request, [
+            'mobileno' => 'required|integer',
+            'credential_id' => 'required|string',
+            'public_key' => 'required|string', // base64 of X.509/SPKI public key
+        ]);
+
+        $user = User::where('mobileno', $request->mobileno)->first();
+        if (!$user) return response()->json(['error' => 'User not found'], 404);
+
+
+        // store as PEM to avoid re-wrapping later
+
+        DB::table('user_credentials')->updateOrInsert(
+            ['credential_id' => $request->credential_id],
+            [
+                'user_id' => $user->id,
+                'public_key' => $request->public_key,
+    
+            ]
+        );
+
+        return response()->json(['message' => 'Biometric key registered']);
+    }
+
+
+    public function startBiometricLogin(Request $request)
+    {
+        $this->validate($request, ['mobileno' => 'required|integer']);
+
+        $challenge = bin2hex(random_bytes(32));
+        Cache::put('challenge_' . $request->mobileno, $challenge, 300); // 5 minutes
+
+        return response()->json(['challenge' => $challenge]);
+    }
+
+    public function verifyBiometricLogin(Request $request)
+{
+    $this->validate($request, [
+        'mobileno'      => 'required|integer',
+        'credential_id' => 'required|string',
+        'signature'     => 'required|string',
+    ]);
+
+    // 🔹 1. Find user
+    $user = User::where('mobileno', $request->mobileno)->first();
+    if (!$user) {
+        return response()->json(['error' => 'User not found'], 404);
+    }
+
+    // 🔹 2. Find stored credential
+    $credential = DB::table('user_credentials')
+        ->where('user_id', $user->id)
+        ->where('credential_id', $request->credential_id)
+        ->first();
+
+    if (!$credential) {
+        return response()->json(['error' => 'Invalid credential'], 401);
+    }
+
+    // 🔹 3. Get stored challenge
+    $challenge = Cache::pull("challenge_" . $request->mobileno);
+    if (!$challenge) {
+        return response()->json(['error' => 'Challenge expired or missing'], 401);
+    }
+
+    // 🔹 4. Normalize public key (handle Base64 vs PEM)
+    $publicKey = trim($credential->public_key);
+
+    if (strpos($publicKey, 'BEGIN PUBLIC KEY') === false) {
+        $publicKey = "-----BEGIN PUBLIC KEY-----\n" .
+            chunk_split($publicKey, 64, "\n") .
+            "-----END PUBLIC KEY-----\n";
+    }
+
+    $key = openssl_pkey_get_public($publicKey);
+    if (!$key) {
+        \Log::error("❌ Invalid public key format", ['public_key' => $publicKey]);
+        return response()->json(['error' => 'Invalid public key format'], 400);
+    }
+
+    // 🔹 5. Decode and verify signature
+    $signature = base64_decode($request->signature, true);
+
+    if ($signature === false) {
+        return response()->json(['error' => 'Invalid signature encoding'], 400);
+    }
+
+    $isValid = openssl_verify($challenge, $signature, $key, OPENSSL_ALGO_SHA256);
+
+    if ($isValid !== 1) {
+        \Log::warning("❌ Signature verification failed", [
+            'user_id'   => $user->id,
+            'challenge' => $challenge,
+            'signature' => $request->signature
+        ]);
+        return response()->json(['error' => 'Invalid signature'], 401);
+    }
+
+    // 🔹 6. Auth success → login + token
+    Auth::login($user);
+
+    $token = Str::random(60); // replace with JWT/Passport token in production
+
+    return response()->json([
+        'message' => '✅ Biometric login success',
+        'user'    => $user,
+        'token'   => $token,
+    ], 200);
+}
+
+
+
+
+
     
 
 }
