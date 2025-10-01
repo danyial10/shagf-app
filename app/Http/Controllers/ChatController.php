@@ -9,11 +9,14 @@ use Illuminate\Support\Facades\Log;
 use App\User;
 use App\Events\MessageSent;
 use Illuminate\Support\Facades\Validator;
+use App\Http\Controllers\ApiBaseController as ApiBaseController;
 
-class ChatController extends Controller
+
+class ChatController extends ApiBaseController
 {
     public function sendMessage(Request $request)
     {
+        log::info("start chat");
         $validator = Validator::make($request->all(), [
             'message'     => 'required|string',
             'receiver_id' => 'required|integer|exists:users,id',
@@ -54,5 +57,12 @@ class ChatController extends Controller
             return optional($user->serviceProviderProfile)->name;
         }
         return null;
+    }
+    public function getChatHistoryByReceiver($receiver_id)
+    {
+        $messages = Message::where('receiver_id', $receiver_id)
+            ->orderBy('created_at', 'desc')
+            ->get(['id', 'message', 'sender_id', 'receiver_id', 'sender_name', 'receiver_name', 'created_at']);
+        return $this->sendOK($messages, "successfully get data", 200);
     }
 }

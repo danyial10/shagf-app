@@ -17,12 +17,16 @@ Broadcast::channel('App.User.{id}', function ($user, $id) {
     return (int) $user->id === (int) $id;
 });
 
-Broadcast::channel('shagf-chat-app.{id}', function ($user, $id) {
-    return (int) $user->id === (int) $id;
-});
+//Broadcast::channel('test .{id}', function ($user, $id) {
+//    return (int) $user->id === (int) $id;
+//});
 
-Broadcast::channel('shagf-chat-app.{conversationId}', function ($user, $conversationId) {
-    [$id1, $id2] = explode('.', $conversationId);
+//Broadcast::channel('shagf-chat-app.{conversationId}', function ($user, $conversationId) {
+//    [$id1, $id2] = explode('.', $conversationId);
+//
+//    return (int) $user->id === (int) $id1 || (int) $user->id === (int) $id2;
+//});
 
-    return (int) $user->id === (int) $id1 || (int) $user->id === (int) $id2;
+Broadcast::channel('shagf-chat-app.{from_user_id}.{to_user_id}', function ($user, $from_user_id, $to_user_id) {
+    return (int) $user->id === (int) $from_user_id || (int) $user->id === (int) $to_user_id;
 });

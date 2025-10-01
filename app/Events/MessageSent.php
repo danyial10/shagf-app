@@ -37,21 +37,22 @@ class MessageSent implements ShouldBroadcastNow
      *
      * @return \Illuminate\Broadcasting\Channel|array
      */
-    public function broadcastOn1()
-    {
-        return new Channel('shagf-chat-app');
-//        return new PrivateChannel('shagf-chat-app'. $this->message->receiver_id);
-    }
-
     public function broadcastOn()
     {
-        $conversationId = $this->getConversationId(
-            $this->message->sender_id,
-            $this->message->receiver_id
-        );
-        log::info("ccc",[$conversationId]);
+        $user1 = $this->message->sender_id;
+        $user2 = $this->message->receiver_id;
 
-        return new PrivateChannel("shagf-chat-app.{$conversationId}");
+        // Always order smallest → largest
+        $from_user_id = min($user1, $user2);
+        $to_user_id   = max($user1, $user2);
+        log::info("new format",[$from_user_id,$to_user_id]);
+//        return new Channel('shagf-chat-app');
+
+        return new PrivateChannel("shagf-chat-app.{$from_user_id}.{$to_user_id}");
+    }
+    public function broadcastAs()
+    {
+        return 'message.sent';
     }
 
     public function broadcastWith()
@@ -70,15 +71,8 @@ class MessageSent implements ShouldBroadcastNow
                 ]
             ]
         ];
-
         log::info("Broadcast Payload:", $payload);
 
         return $payload;
-    }
-
-    private function getConversationId($user1, $user2)
-    {
-        // Always generate same ID regardless of order
-        return $user1 < $user2 ? "{$user1}.{$user2}" : "{$user2}.{$user1}";
     }
 }
