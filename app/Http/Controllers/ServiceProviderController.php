@@ -1010,7 +1010,7 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    public function adminServiceProvidersActivezone(Request $request, $id)
+    public function adminServiceProvidersActivezone1(Request $request, $id)
     {
         // Get user with profile and address
         $leader = auth()->user();
@@ -1095,7 +1095,131 @@ class ServiceProviderController extends ApiBaseController
             'assign_zone' => $trainer,
         ], 'User fetched successfully', '309');
     }
-    
+
+
+    public function adminServiceProvidersActivezone(Request $request, $id)
+    {
+        // Get user with profile and address
+        $leader = auth()->user();
+
+        $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
+
+        // Get latest order (if exists)
+        $order = Order::where('user_id', $id)
+                      ->latest('created_at')
+                      ->first();
+
+        $userLat = null;
+        $userLng = null;
+
+        if ($order) {
+            $user_address = User_address::where('user_id', $id)
+                                        ->where('id', $order->address_id)
+                                        ->first();
+
+            if ($user_address) {
+                $userLat = $user_address->latitude;
+                $userLng = $user_address->longitude;
+            }
+        }
+
+        // Get all trainer zones
+        $zones = Trainerzone::all();
+
+        $nearestZone = null;
+        $minDistance = PHP_FLOAT_MAX;
+
+        if ($userLat && $userLng && !$zones->isEmpty()) {
+            // ✅ Batch Google API request instead of looping
+            $distances = $this->getGoogleMapsBatchDistance($userLat, $userLng, $zones);
+
+            foreach ($zones as $index => $zone) {
+                if (isset($distances[$index]) && $distances[$index] !== null) {
+                    $distance = $distances[$index];
+                    if ($distance < $minDistance) {
+                        $minDistance = $distance;
+                        $nearestZone = $zone;
+                        $nearestZone->distance = $distance;
+                    }
+                }
+            }
+        }
+
+        // Fallback: pick first active zone
+        if (!$nearestZone && !$zones->isEmpty()) {
+            $nearestZone = $zones->first();
+            $nearestZone->distance = null;
+        }
+
+        // Get assign zones with service provider profile
+        $followerIds = [];
+
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with('serviceprovider')
+            ->get();
+
+        return $this->sendOk([
+            'user' => $user,
+            'matching_zone' => $nearestZone,
+            'assign_zone' => $trainer,
+        ], 'User fetched successfully', '309');
+    }
+
+
+    private function getGoogleMapsBatchDistance($originLat, $originLng, $zones)
+    {
+        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Secure your key
+        $client = new \GuzzleHttp\Client();
+        $url = 'https://maps.googleapis.com/maps/api/distancematrix/json';
+
+        // Build destinations string for all zones
+        $destinations = $zones->map(function ($zone) {
+            return "{$zone->latitude},{$zone->longitude}";
+        })->implode('|');
+
+        try {
+            $response = $client->request('GET', $url, [
+                'query' => [
+                    'origins' => "$originLat,$originLng",
+                    'destinations' => $destinations,
+                    'key' => $apiKey,
+                ],
+                'timeout' => 10,
+                'connect_timeout' => 3,
+            ]);
+
+            $body = json_decode($response->getBody(), true);
+
+            $distances = [];
+            if (isset($body['rows'][0]['elements'])) {
+                foreach ($body['rows'][0]['elements'] as $element) {
+                    if (isset($element['status']) && $element['status'] === 'OK') {
+                        $distances[] = $element['distance']['value'] / 1000; // km
+                    } else {
+                        $distances[] = null;
+                    }
+                }
+            }
+
+            return $distances;
+
+        } catch (\Exception $e) {
+            \Log::error('Google Distance API batch error: ' . $e->getMessage());
+        }
+
+        return [];
+    }
 
     public function getaddresstrainermatch1(Request $request)
     {
@@ -1176,7 +1300,7 @@ class ServiceProviderController extends ApiBaseController
         ], 'Matching trainers fetched successfully', '309');
     }
 
-    public function getaddresstrainermatch(Request $request)
+    public function getaddresstrainermatch2(Request $request)
     {
         $leader = auth()->user();
 
@@ -1263,10 +1387,7 @@ class ServiceProviderController extends ApiBaseController
         ], 'Matching trainers fetched successfully', '309');
     }
 
-
-
-
-    private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
+    private function getGoogleMapsDistance2($originLat, $originLng, $destLat, $destLng)
     {
         $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Keep your key secure
 
@@ -1309,6 +1430,156 @@ class ServiceProviderController extends ApiBaseController
 
         return null;
     }
+
+    public function getaddresstrainermatch(Request $request)
+    {
+        $leader = auth()->user();
+
+        // Get user
+        $user = User::with('userprofile')->find($request->user_id);
+
+        // Get specific user address
+        $user_address = User_address::where('user_id', $request->user_id)
+            ->where('id', $request->address_id)
+            ->with('areaDetails')
+            ->first();
+
+        if (!$user_address) {
+            return $this->sendNotOk('Address not found for this user', '404');
+        }
+
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
+
+        if (!$userLat || !$userLng) {
+            return $this->sendNotOk('Selected address does not have valid coordinates', '400');
+        }
+
+        // ✅ Step 1: Use Haversine to narrow down nearest 10 zones
+        $zones = Trainerzone::selectRaw("
+                id, name, latitude, longitude, radius, status,
+                (6371 * acos(cos(radians(?)) * cos(radians(latitude)) 
+                * cos(radians(longitude) - radians(?)) 
+                + sin(radians(?)) * sin(radians(latitude)))) AS haversine_distance
+            ", [$userLat, $userLng, $userLat])
+            ->orderBy("haversine_distance", "asc")
+            ->limit(10)
+            ->get();
+
+        if ($zones->isEmpty()) {
+            return $this->sendNotOk('No trainer zones available', '404');
+        }
+
+        // ✅ Step 2: Call Google API once for those 10 zones
+        $zoneDistances = $this->getGoogleMapsDistances($userLat, $userLng, $zones);
+
+        if (empty($zoneDistances)) {
+            return $this->sendNotOk('Could not calculate distances from Google API', '500');
+        }
+
+        // ✅ Step 3: Find nearest zone
+        $nearestZoneId = array_key_first(
+            collect($zoneDistances)->sort()->toArray()
+        );
+
+        $nearestZone = $zones->firstWhere('id', $nearestZoneId);
+        $nearestZone->distance = $zoneDistances[$nearestZoneId] ?? null;
+
+        // Transform nearest zone into clean structure
+        $nearestZoneData = [
+            'id'        => $nearestZone->id,
+            'name'      => $nearestZone->name,
+            'latitude'  => $nearestZone->latitude,
+            'longitude' => $nearestZone->longitude,
+            'radius'    => $nearestZone->radius,
+            'status'    => $nearestZone->status,
+            'distance'  => $nearestZone->distance,
+        ];
+
+        // ✅ Step 4: Fetch trainers
+        $followerIds = [];
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainers = Assignzone::where('zone_id', $nearestZone->id)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with(['serviceprovider:id,service_provider_id,name'])
+            ->get(['id', 'service_provider_id', 'zone_id']);
+
+        $trainers = $trainers->map(function ($trainer) {
+            return [
+                'id' => $trainer->id,
+                'service_provider_id' => $trainer->service_provider_id,
+                'serviceprovider' => [
+                    'id' => optional($trainer->serviceprovider)->id,
+                    'service_provider_id' => optional($trainer->serviceprovider)->service_provider_id,
+                    'name' => optional($trainer->serviceprovider)->name,
+                ]
+            ];
+        });
+
+        // ✅ Return clean response
+        return $this->sendOk([
+            'matching_zones' => [$nearestZoneData],
+            'trainers'       => $trainers,
+        ], 'Matching trainers fetched successfully', '309');
+    }
+
+
+
+    private function getGoogleMapsDistances($originLat, $originLng, $zones)
+    {
+        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s";
+        $client = new \GuzzleHttp\Client();
+        $url = 'https://maps.googleapis.com/maps/api/distancematrix/json';
+
+        $destinations = $zones->map(fn($z) => $z->latitude . ',' . $z->longitude)->implode('|');
+
+        $cacheKey = 'distances_' . md5("$originLat,$originLng|$destinations");
+
+        if (cache()->has($cacheKey)) {
+            return cache()->get($cacheKey);
+        }
+
+        try {
+            $response = $client->request('GET', $url, [
+                'query' => [
+                    'origins' => "$originLat,$originLng",
+                    'destinations' => $destinations,
+                    'key' => $apiKey,
+                ],
+                'timeout' => 5,
+                'connect_timeout' => 2,
+            ]);
+
+            $body = json_decode($response->getBody(), true);
+
+            $distances = [];
+            if (isset($body['rows'][0]['elements'])) {
+                foreach ($body['rows'][0]['elements'] as $index => $element) {
+                    if ($element['status'] === 'OK') {
+                        $distances[$zones[$index]->id] = $element['distance']['value'] / 1000; // km
+                    }
+                }
+            }
+
+            cache()->put($cacheKey, $distances, now()->addHour());
+
+            return $distances;
+        } catch (\Exception $e) {
+            \Log::error('Google Distance API error: ' . $e->getMessage());
+        }
+
+        return [];
+    }
+
 
     public function adminAddServiceProvider1(Request $request)
     {
@@ -4698,57 +4969,61 @@ class ServiceProviderController extends ApiBaseController
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        // Save assignment
-        $assigntask = new AssignTask();
-        $assigntask->assign_id = $request->assign_id;
-        $assigntask->ticket_id = $request->ticket_id;
-        $assigntask->user_id   = $request->user_id;
-        $assigntask->save();
+        $assigntask = AssignTask::where('user_id',$request->user_id)->where('ticket_id',$request->ticket_id)->first();
+
+
+        if ($assigntask) {
+            // Update existing
+            $assigntask->assign_id = $request->assign_id;
+            $assigntask->ticket_id = $request->ticket_id;
+            $assigntask->user_id   = $request->user_id;
+            $assigntask->save();
+        } else {
+
+            $assigntask = new AssignTask();
+            $assigntask->assign_id = $request->assign_id;
+            $assigntask->ticket_id = $request->ticket_id;
+            $assigntask->user_id   = $request->user_id;
+            $assigntask->save();
+        }
 
         $assigndata = $assigntask;
 
         // Get profiles
-        $ticketOwner = User::with('serviceProviderProfile')->find($assigndata->user_id);
+        $ticketOwner = User::withTrashed()->where('id',$assigndata->user_id)->first();
+        // $ticketOwner = User::with('serviceProviderProfile')->find($assigndata->user_id);
 
+       
+
+        // $assignedUser = User::withTrashed()->where('id',$assigndata->user_id)->first();;
+
+        $assignedUser = User::withTrashed()->where('id',$assigndata->user_id)->first();
+        $assignedname = ServiceProviderProfile::where('service_provider_id',$assignedUser->id)->first();
+
+        $Username = $assignedname->name ?? 'other';
         
-
-        $assignedUser = User::with('userprofile')->find($assigndata->assign_id);
-
-
         $assigntype = UserType::where('id',$assigndata->assign_id)->first();
         
         
         $user_data = User::with('userprofile')->where('type',$assigntype->id)->first();
 
-      
-        
+
         $sendData = [
             'trainer_tokens' => Device_token::where('user_id', $ticketOwner->id)->pluck('token')->toArray(),
             'sms' => '',
             'email' => '',
             'push' => 'active',
             'customer' => $ticketOwner,
-            'message' => "Your ticket has been assigned to a {$ticketOwner->serviceProviderProfile->name}",
-            'subject' => "Ticket Assigned",
+            'message' => "Your ticket has been assigned to a {$Username}",
+            'subject' => "Ticket Assigneds",
         ];
 
-        
         (new CommonController())->SendticketNotification($sendData);
-
-
-        $sendData = [
-            'trainer_tokens' => Device_token::where('user_id', $ticketOwner->id)->pluck('token')->toArray(),
-            'sms' => '',
-            'email' => '',
-            'push' => 'active',
-            'customer' => $ticketOwner,
-            'message' => "Your ticket has been assigned to a {$ticketOwner->serviceProviderProfile->name}",
-            'subject' => "Ticket Assigned",
-        ];
 
        
 
         if ($user_data && $user_data->type !== 7) {
+            
         
         (new CommonController())->SendticketNotification($sendData);
 
@@ -4759,7 +5034,7 @@ class ServiceProviderController extends ApiBaseController
             'email' => '',
             'push' => 'active',
             'customer' => $user_data,
-            'message' => "Your ticket has been assigned to {$ticketOwner->serviceProviderProfile->name}",
+            'message' => "Your ticket has been assigned to {$Username}",
             'subject' => "New Ticket Assigned",
         ];
 
@@ -4781,12 +5056,26 @@ class ServiceProviderController extends ApiBaseController
         $loginuser = JWTAuth::parseToken()->authenticate();
         if($loginuser->id==1)
         {
-            $ticket = Ticket::with(['user.UserType', 'assigntask.assignedUser','assigntask.assigntype'])->get();
+            $ticket = Ticket::with([
+                        'user.UserType:id,name', 
+                        'assigntask' => function($q) {
+                            $q->select('id','assign_id','ticket_id'); 
+                        },
+                        'assigntask.assigntype:id,name' 
+                    ])->get();
         }
         else
         {
-            $ticket = Ticket::with(['user.UserType', 'assigntask.assignedUser','assigntask.assigntype'])->where('user_id',$loginuser->id) 
-            ->get();
+
+            $ticket = Ticket::with([
+                        'user.UserType:id,name', 
+                        'assigntask' => function($q) {
+                            $q->select('id','assign_id','ticket_id'); // only these
+                        },
+                        'assigntask.assigntype:id,name' // only id and name for type
+                    ])->where('user_id',$loginuser->id)->get();
+            // $ticket = Ticket::with(['user.UserType', 'assigntask.assignedUser','assigntask.assigntype'])->where('user_id',$loginuser->id) 
+            // ->get();
         }
        
 
@@ -4824,7 +5113,7 @@ class ServiceProviderController extends ApiBaseController
 
         $user = $ticket;
 
-        $userProfile = User::withTrashed()->where('id',1504)->first();
+        $userProfile = User::withTrashed()->where('id',$user->user_id)->first();
         
         // Base notification data
        
