@@ -2239,64 +2239,6 @@ if (isset($shouldSortByExpiredPackageAmount)) {
 
     public function matchingZone1($id)
     {
-        // Find latest order for the user
-        $order = Order::where('user_id', $id)
-            ->latest('created_at')
-            ->first();
-
-        if (!$order) {
-            return $this->sendNotOk('No order found for this user', '304');
-        }
-
-        // Get address from latest order
-        $user_address = User_address::where('user_id', $id)
-            ->where('id', $order->address_id)
-            ->first();
-
-        if (!$user_address || empty($user_address->latitude) || empty($user_address->longitude)) {
-            return $this->sendNotOk('No valid address found for this user', '304');
-        }
-
-        $userLat = $user_address->latitude;
-        $userLng = $user_address->longitude;
-
-        // Find nearest zone
-        $zones = Trainerzone::all();
-        $minDistance = PHP_FLOAT_MAX;
-        $nearestZone = null;
-
-        foreach ($zones as $zone) {
-            $distance = $this->getGoogleMapsDistance(
-                $userLat,
-                $userLng,
-                $zone->latitude,
-                $zone->longitude
-            );
-
-            if ($distance !== null && $distance < $minDistance) {
-                $minDistance = $distance;
-                $nearestZone = $zone;
-                $nearestZone->distance = $distance; // in km
-            }
-        }
-
-        if (!$nearestZone) {
-            return $this->sendNotOk('No matching zone found', '304');
-        }
-
-        return $this->sendOk(
-            [
-                'matching_zone' => $nearestZone,
-                'address' => $user_address
-            ],
-            'Matching zone fetched successfully',
-            '200'
-        );
-    }
-
-
-    public function matchingZone($id)
-    {
         $order = Order::where('user_id', $id)->latest('created_at')->first();
 
         if (!$order) {
@@ -2375,7 +2317,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
     }
 
 
-    private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
+    private function getGoogleMapsDistance1($originLat, $originLng, $destLat, $destLng)
     {
         $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Keep your key secure
 
@@ -2418,6 +2360,144 @@ if (isset($shouldSortByExpiredPackageAmount)) {
 
         return null;
     }
+
+
+    public function matchingZone($id)
+    {
+        $order = Order::where('user_id', $id)->latest('created_at')->first();
+
+        if (!$order) {
+            return $this->sendNotOk('No order found for this user', 304);
+        }
+
+        $user_address = User_address::where('user_id', $id)
+            ->where('id', $order->address_id)
+            ->first();
+
+        if (!$user_address || empty($user_address->latitude) || empty($user_address->longitude)) {
+            return $this->sendNotOk('No valid address found for this user', 304);
+        }
+
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
+
+        $userProfile = User_profile::where('user_id', $id)->first();
+
+        // ✅ Step 1: Pre-filter nearest 10 zones using Haversine
+        $zones = Trainerzone::selectRaw("
+                id, name, latitude, longitude, radius, status,
+                (6371 * acos(cos(radians(?)) * cos(radians(latitude)) 
+                * cos(radians(longitude) - radians(?)) 
+                + sin(radians(?)) * sin(radians(latitude)))) AS haversine_distance
+            ", [$userLat, $userLng, $userLat])
+            ->orderBy("haversine_distance", "asc")
+            ->limit(10)
+            ->get();
+
+        if ($zones->isEmpty()) {
+            return $this->sendNotOk('No trainer zones available', 404);
+        }
+
+        // ✅ Step 2: Call Google API once for those 10 zones
+        $zoneDistances = $this->getGoogleMapsDistances($userLat, $userLng, $zones);
+
+        if (empty($zoneDistances)) {
+            return $this->sendNotOk('Could not calculate distances from Google API', 500);
+        }
+
+        // ✅ Step 3: Find nearest zone
+        $nearestZoneId = array_key_first(
+            collect($zoneDistances)->sort()->toArray()
+        );
+
+        $nearestZone = $zones->firstWhere('id', $nearestZoneId);
+        $nearestZone->distance = $zoneDistances[$nearestZoneId] ?? null;
+
+        // ✅ Step 4: Update or create profile
+        $fromProfile = false;
+        if ($userProfile && $userProfile->zone_id == $nearestZone->id) {
+            $fromProfile = true;
+        } elseif ($userProfile) {
+            $userProfile->zone_id = $nearestZone->id;
+            $userProfile->save();
+        } else {
+            User_profile::create([
+                'user_id' => $id,
+                'zone_id' => $nearestZone->id,
+            ]);
+        }
+
+        // ✅ Return clean response
+        return $this->sendOk(
+            [
+                'matching_zone' => [
+                    'id'        => $nearestZone->id,
+                    'name'      => $nearestZone->name,
+                    'latitude'  => $nearestZone->latitude,
+                    'longitude' => $nearestZone->longitude,
+                    'radius'    => $nearestZone->radius,
+                    'status'    => $nearestZone->status,
+                    'distance'  => $nearestZone->distance,
+                ],
+                'address'      => $user_address,
+                'from_profile' => $fromProfile,
+            ],
+            'Matching zone fetched successfully',
+            200
+        );
+    }
+
+    private function getGoogleMapsDistances($originLat, $originLng, $zones)
+    {
+        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s";
+
+        $destinations = $zones->map(function ($zone) {
+            return $zone->latitude . ',' . $zone->longitude;
+        })->implode('|');
+
+        $cacheKey = 'distance_matrix_' . md5("$originLat,$originLng|$destinations");
+
+        if (cache()->has($cacheKey)) {
+            return cache()->get($cacheKey);
+        }
+
+        $client = new \GuzzleHttp\Client();
+        $url = 'https://maps.googleapis.com/maps/api/distancematrix/json';
+
+        try {
+            $response = $client->request('GET', $url, [
+                'query' => [
+                    'origins'      => "$originLat,$originLng",
+                    'destinations' => $destinations,
+                    'key'          => $apiKey,
+                ],
+                'timeout' => 5,
+                'connect_timeout' => 2,
+            ]);
+
+            $body = json_decode($response->getBody(), true);
+            $distances = [];
+
+            if (!empty($body['rows'][0]['elements'])) {
+                foreach ($zones as $index => $zone) {
+                    if ($body['rows'][0]['elements'][$index]['status'] === 'OK') {
+                        $distances[$zone->id] =
+                            $body['rows'][0]['elements'][$index]['distance']['value'] / 1000; // KM
+                    }
+                }
+
+                // Cache for 1 hour
+                cache()->put($cacheKey, $distances, now()->addMinutes(60));
+            }
+
+            return $distances;
+        } catch (\Exception $e) {
+            \Log::error('Google Distance API error: ' . $e->getMessage());
+        }
+
+        return [];
+    }
+
 
        /*
         *delete user
