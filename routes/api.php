@@ -546,10 +546,13 @@ Route::prefix('admin')->group( function () {
     Route::post('update-translations-page', 'LanguagesTranslationController@adminUpdateTranslationsPage');
     Route::post('add-translations-page', 'LanguagesTranslationController@adminAddTranslationsPage');
     Route::get('viewPermission', 'UserAccountController@viewPermission');
+    Route::get('viewPermission', 'UserAccountController@viewPermission');
     Route::get('FullProductList', 'CakeController@FullProductList');
     Route::get('BannersList', 'BannerController@BannersList');
     Route::get('usersLists', 'UserAccountController@usersLists')->middleware('jwt.auth');
     Route::get('ongoingorderLists', 'OrderController@ongoingorderLists')->middleware('jwt.auth');
+    Route::post('saveColumnPreferences','OrderController@saveColumnPreferences')->middleware('jwt.auth');
+    Route::post('getSelectedColumns','OrderController@getSelectedColumns')->middleware('jwt.auth');
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
@@ -728,6 +731,8 @@ Route::prefix('admin')->group( function () {
     Route::post('products/store', 'ProductStoreController@saveProductsToStore')->name('products.store');
     
     Route::post('products/store/bulk', 'ProductStoreController@bulkSaveProductsToStore');
+
+
 
 
 });
