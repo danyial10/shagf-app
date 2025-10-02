@@ -50,6 +50,7 @@ use App\RedeemLog;
 use App\Card;
 use App\OrderBuddie;
 use App\OrderParq;
+use App\ColumnPref;
 use App\ServiceProviderSlot;
 use App\Http\Controllers\MyFatoorahController;
 use App\Cakepromocodeproduct;
@@ -2439,6 +2440,47 @@ class OrderController extends ApiBaseController
 
     }
 
+    public function saveColumnPreferences(Request $request)
+    {
+        $user = auth()->user();
+
+        $request->validate([
+            'type' => 'required|string',
+            'selected_columns' => 'required|array'
+        ]);
+
+        $pref = ColumnPref::updateOrCreate(
+            ['user_id' => $user->id, 'type' => $request->type],
+            ['selected_columns' => $request->selected_columns]
+        );
+
+        return $this->sendOk($pref, 'Cloumn Pref saved successfully', '304');
+    }
+
+    public function getSelectedColumns(Request $request)
+    {
+        $user = auth()->user();
+
+        // Get saved preferences for this user & type
+        $pref = ColumnPref::where('user_id', $user->id)
+            ->where('type', $request->type)
+            ->first();
+
+        if (!$pref) {
+            return response()->json([
+                'status' => 'Data not found',
+                'selected_columns' => []
+            ]);
+        }
+
+
+        return response()->json([
+            'status' => 'Data Fetched Successfuly',
+            'selected_columns' => $pref
+        ]);
+    }
+
+
     public function activesubscrption(Request $request)
     {
         $leader = auth()->user();
@@ -2463,7 +2505,7 @@ class OrderController extends ApiBaseController
                 'sessions',
                 'serviceProviderSlots'
             ]);
-if ($leader->type == 24) {
+        if ($leader->type == 24) {
             $followerIds = TrainerTeam::where('leader_id', $leader->id)
                 ->pluck('follower_id')
                 ->toArray();
