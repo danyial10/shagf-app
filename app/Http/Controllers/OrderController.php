@@ -476,7 +476,8 @@ class OrderController extends ApiBaseController
                 $distance = $body['rows'][0]['elements'][0]['distance']['value'] / 1000; // in KM
 
                 // Cache the result
-                cache()->put($cacheKey, $distance, now()->addMinutes(60));
+                // cache()->put($cacheKey, $distance, now()->addMinutes(60));
+                cache()->put($cacheKey, $distances, now()->addHours(24));
 
                 return $distance;
             }
