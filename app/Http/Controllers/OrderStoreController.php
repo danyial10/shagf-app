@@ -1339,9 +1339,9 @@ protected function getAssignmentCount($trainerId, $zoneId)
 
                 // Cache the result
 
-                // cache()->put($cacheKey, $distance, now()->addMinutes(60));
+                cache()->put($cacheKey, $distance, now()->addMinutes(60));
 
-                 cache()->put($cacheKey, $distances, now()->addHours(24));
+                 // cache()->put($cacheKey, $distances, now()->addHours(24));
 
                 return $distance;
             }
