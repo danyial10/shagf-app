@@ -1097,7 +1097,7 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    public function adminServiceProvidersActivezone(Request $request, $id)
+    public function adminServiceProvidersActivezone2(Request $request, $id)
     {
         // Get user with profile and address
         $leader = auth()->user();
@@ -1154,6 +1154,104 @@ class ServiceProviderController extends ApiBaseController
         // Get assign zones with service provider profile
         $followerIds = [];
 
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with('serviceprovider')
+            ->get();
+
+        return $this->sendOk([
+            'user' => $user,
+            'matching_zone' => $nearestZone,
+            'assign_zone' => $trainer,
+        ], 'User fetched successfully', '309');
+    }
+
+    public function adminServiceProvidersActivezone(Request $request, $id)
+    {
+        $leader = auth()->user();
+
+        // Get user with profile and address
+        $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
+
+        if (!$user) {
+            return $this->sendNotOk('User not found', '404');
+        }
+
+        $nearestZone = null;
+
+        if ($user->userprofile && $user->userprofile->zone_id) {
+            $nearestZone = Trainerzone::find($user->userprofile->zone_id);
+            if ($nearestZone) {
+                $nearestZone->distance = null; // no recalculation
+            }
+        }
+
+        if (!$nearestZone) {
+            $order = Order::where('user_id', $id)->latest('created_at')->first();
+
+            $userLat = null;
+            $userLng = null;
+
+            if ($order) {
+                $user_address = User_address::where('user_id', $id)
+                                            ->where('id', $order->address_id)
+                                            ->first();
+
+                if ($user_address) {
+                    $userLat = $user_address->latitude;
+                    $userLng = $user_address->longitude;
+                }
+            }
+
+            $zones = Trainerzone::all();
+            $minDistance = PHP_FLOAT_MAX;
+
+            if ($userLat && $userLng && !$zones->isEmpty()) {
+                $distances = $this->getGoogleMapsBatchDistance($userLat, $userLng, $zones);
+
+                foreach ($zones as $index => $zone) {
+                    if (isset($distances[$index]) && $distances[$index] !== null) {
+                        if ($distances[$index] < $minDistance) {
+                            $minDistance = $distances[$index];
+                            $nearestZone = $zone;
+                            $nearestZone->distance = $distances[$index];
+                        }
+                    }
+                }
+
+                // ✅ Save this calculated zone in user profile for next time
+                if ($nearestZone) {
+                    if ($user->userprofile) {
+                        $user->userprofile->zone_id = $nearestZone->id;
+                        $user->userprofile->save();
+                    } else {
+                        User_profile::create([
+                            'user_id' => $user->id,
+                            'zone_id' => $nearestZone->id,
+                        ]);
+                    }
+                }
+            }
+
+            // Fallback: pick first zone
+            if (!$nearestZone && !$zones->isEmpty()) {
+                $nearestZone = $zones->first();
+                $nearestZone->distance = null;
+            }
+        }
+
+        // ✅ Step 3: Fetch trainers for the zone
+        $followerIds = [];
         if ($leader->type == 24) {
             $followerIds = TrainerTeam::where('leader_id', $leader->id)
                 ->pluck('follower_id')
