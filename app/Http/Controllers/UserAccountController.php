@@ -2487,7 +2487,8 @@ if (isset($shouldSortByExpiredPackageAmount)) {
                 }
 
                 // Cache for 1 hour
-                cache()->put($cacheKey, $distances, now()->addMinutes(60));
+                // cache()->put($cacheKey, $distances, now()->addMinutes(60));
+                 cache()->put($cacheKey, $distances, now()->addHours(24));
             }
 
             return $distances;
