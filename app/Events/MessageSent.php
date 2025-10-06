@@ -39,20 +39,25 @@ class MessageSent implements ShouldBroadcastNow
      */
     public function broadcastOn()
     {
-        $user1 = $this->message->sender_id;
-        $user2 = $this->message->receiver_id;
+        $senderId = $this->message->sender_id;
+        log::info("new sender",[$senderId]);
+//        $user2 = $this->message->receiver_id;
 
         // Always order smallest → largest
-        $from_user_id = min($user1, $user2);
-        $to_user_id   = max($user1, $user2);
-        log::info("new format",[$from_user_id,$to_user_id]);
+//        $from_user_id = min($user1, $user2);
+//        $to_user_id   = max($user1, $user2);
+//        log::info("new format",[$from_user_id,$to_user_id]);
 //        return new Channel('shagf-chat-app');
+//        return new Channel("shagf-chat-app.{$from_user_id}.{$to_user_id}");
+//        return new PrivateChannel("shagf-chat-app.{$from_user_id}.{$to_user_id}");
+        return new PrivateChannel("shagf-chat-app.$senderId");
 
-        return new PrivateChannel("shagf-chat-app.{$from_user_id}.{$to_user_id}");
+//        return new Channel('my-channel');
     }
     public function broadcastAs()
     {
-        return 'message.sent';
+//        return 'message.sent';
+        return 'my-event';
     }
 
     public function broadcastWith()

@@ -30,7 +30,9 @@ class ChatController extends ApiBaseController
         }
 
         $user = JWTAuth::parseToken()->toUser();
+        log::info("sender",[$user]);
         $receiver = User::findOrFail($request->input('receiver_id'));
+        log::info("rec",[$receiver]);
         $senderName = $this->getUserName($user);
         $receiverName = $this->getUserName($receiver);
         $message= new Message();
