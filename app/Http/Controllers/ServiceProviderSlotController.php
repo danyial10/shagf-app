@@ -21,6 +21,7 @@ use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
 use App\Gymdetail;
 use App\TrainerTeam;
+use App\SessionStatus;
 use Illuminate\Http\Request;
 use Validator;
 use JWTAuth;
@@ -6107,6 +6108,14 @@ class ServiceProviderSlotController extends ApiBaseController
         
     }
     
+
+    public function session_status()
+    {
+        $data = SessionStatus::get();
+
+        return $this->sendOk($data, 'Sessions Status fetched Successfully', '302');
+    }
+
     public function adminServiceProviderUpdateSlot(Request $request) {
         $validator = Validator::make($request->all(), [
             'slot_id' => 'required|integer',
