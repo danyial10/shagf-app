@@ -1519,6 +1519,8 @@ class CustomerController extends ApiBaseController
 
         if ($request->action === 'freeze') {
             $requestedFreezeDays = $freezeFrom->diffInDays($freezeTo) + 1;
+            $order->last_requested_freeze_days = $requestedFreezeDays;
+
             if (!empty($order->starting_date) && strtotime($order->starting_date) !== false) {
                 $startingDate = Carbon::parse($order->starting_date);
                 if ($startingDate->gt($today)) {
@@ -1545,19 +1547,17 @@ class CustomerController extends ApiBaseController
 //        }
 
             if ($requestedFreezeDays > $remainingFreezeDays) {
-                $maxAllowedDate = $today->copy()->addDays($remainingFreezeDays)->toDateString();
-                $dynamicMessage = "You can  freeze your package until: $maxAllowedDate";
-                return $this->sendNotOk($dynamicMessage, '302');
+                $maxAllowedDate = Carbon::parse($request->freeze_session_from_date)
+                    ->copy()
+                    ->addDays($remainingFreezeDays - 1)
+                    ->toDateString();
+
+                $dynamicMessage = "You can freeze your package until: $maxAllowedDate";
+                return $this->sendNotOk($dynamicMessage, 302);
             }
 
-//         if ($requestedFreezeDays > $remainingFreezeDays) {
-//
-//            $exceedsRemainingFreezeDaysMessage = $this->getTranslations('page63', 'exceedsRemainingFreezeDays', $lang);
-//                return $this->sendNotOk($exceedsRemainingFreezeDaysMessage, '302');
-//        }
 
             $daysUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
-//        $requestedFreezeDays = $request->days;
             if ($daysUntilExpiry < $requestedFreezeDays) {
                 $insufficientDaysMessage = "You don't have enough days remaining to freeze the session";
                 return $this->sendNotOk($insufficientDaysMessage, '302');
@@ -1623,23 +1623,24 @@ class CustomerController extends ApiBaseController
 
             $freezeEndDate   = Carbon::parse($order->freeze_end_date);
             $freezeStartDate = Carbon::parse($order->freeze_start_date);
+            $requestedFreezeDays = $order->last_requested_freeze_days; // Get stored freeze days
 
-            if ($freezeStartDate->isSameDay($today)) {
+            if ($freezeStartDate->isSameDay($today) || $freezeStartDate->gt($today)) {
                 $daysUsed = 1;
-                $unusedFreezeDays = $freezeEndDate->diffInDays($today); // 2 in your example
-                $order->freeze_used_days = $usedFreezeDays - $unusedFreezeDays; // 3 - 2 = 1
+                $unusedFreezeDays = $requestedFreezeDays - $daysUsed;
+                $order->freeze_used_days = $usedFreezeDays - $unusedFreezeDays;
                 $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays);
             } else {
-                $unusedFreezeDays = $freezeEndDate->diffInDays($today);
-                $daysUsed = $freezeStartDate->diffInDays($today);
+                $daysUsed = $freezeStartDate->diffInDays($today) + 1; // +1 to include both dates
+                $unusedFreezeDays = $requestedFreezeDays - $daysUsed;
                 $order->freeze_used_days = $usedFreezeDays - $unusedFreezeDays;
                 $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays);
             }
-
             $order->expiry_date = $newExpiryDate;
             $order->freeze_end_date = "NULL";
             $order->freeze_session_status = 'unfreeze';
             $order->last_freeze_unfreeze_action = $today;
+            $order->last_requested_freeze_days = null;
             $order->freeze_days_count = 0;
             $order->save();
 
