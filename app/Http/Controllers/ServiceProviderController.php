@@ -4839,7 +4839,7 @@ class ServiceProviderController extends ApiBaseController
 
     public function adminviewemployeerequest()
     {
-        $employee = LeaveRequest::get();
+        $employee = LeaveRequest::with(['user', 'user.serviceProviderProfile'])->get();
         
         return $this->sendOk($employee,'Employee Request View Successfully','200');   
     }
