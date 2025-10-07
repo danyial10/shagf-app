@@ -55,4 +55,10 @@ class ServiceProviderProfile extends Model
         return $this->hasOne(ServiceProviderProfile::class);
     }
 
+    public function leaveRequests()
+    {
+        return $this->hasMany(LeaveRequest::class, 'service_provider_id', 'id');
+    }
+
+
 }
