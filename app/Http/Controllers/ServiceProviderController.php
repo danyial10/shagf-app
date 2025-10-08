@@ -45,7 +45,7 @@ use App\Device_token;
 use App\Ticket;
 use App\ReportKpi;
 use App\AssignTask;
-use App\CustomPrices;
+use App\LeaveType;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -4796,7 +4796,7 @@ class ServiceProviderController extends ApiBaseController
     public function employeerequest(Request $request)
     {
          $validator = Validator::make($request->all(), [
-            'type' => 'required|in:annual,sick,other',
+            'type' => 'required|string',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'reason' => 'nullable|string'
@@ -4839,7 +4839,7 @@ class ServiceProviderController extends ApiBaseController
 
     public function adminviewemployeerequest()
     {
-        $employee = LeaveRequest::get();
+        $employee = LeaveRequest::with(['user', 'user.serviceProviderProfile'])->get();
         
         return $this->sendOk($employee,'Employee Request View Successfully','200');   
     }
@@ -4874,6 +4874,61 @@ class ServiceProviderController extends ApiBaseController
 
     }
 
+    public function adminleavetype(Request $request)
+    {
+         $validator = Validator::make($request->all(), [
+            'name' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        
+        $employee = new LeaveType();
+        $employee->name = $request->name;
+        $employee->save();
+        
+        return $this->sendOk($employee,'Leave Type Saved Successfully','200');
+    }
+
+    public function adminupdateleavetype(Request $request,$id)
+    {
+         $validator = Validator::make($request->all(), [
+            'name' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        
+        $employee = LeaveType::where('id',$id)->first();
+        $employee->name = $request->name;
+        $employee->save();
+        
+        return $this->sendOk($employee,'Leave Type Updated Successfully','200');
+    }
+
+    public function adminviewleavetype()
+    {
+        $employee = LeaveType::get();
+        
+        return $this->sendOk($employee,'Leave Request View Successfully','200');   
+    }
+
+    public function viewleavetype()
+    {
+        $employee = LeaveType::get();
+        
+        return $this->sendOk($employee,'Leave Request View Successfully','200');   
+    }
 
 
     public function showanalytics()

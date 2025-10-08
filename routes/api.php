@@ -238,6 +238,7 @@ Route::prefix('service-provider')->group(function() {
     Route::post('update-password', 'ServiceProviderController@updatePassword');
     Route::post('employee-request', 'ServiceProviderController@employeerequest');
     Route::get('employee-viewrequest', 'ServiceProviderController@employeeviewrequest');
+    Route::get('viewleavetype', 'ServiceProviderController@viewleavetype');
 
     Route::group(['middleware' => ['jwt.auth']], function() {
         Route::post('update-expo-token', 'ServiceProviderController@updateExpoToken');
@@ -688,6 +689,9 @@ Route::prefix('admin')->group( function () {
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
 
     Route::get('view-employee-request', 'ServiceProviderController@adminviewemployeerequest');
+    Route::post('leave-type', 'ServiceProviderController@adminleavetype');
+    Route::post('update-leave-type/{id}', 'ServiceProviderController@adminupdateleavetype');
+    Route::get('view-leave-type', 'ServiceProviderController@adminviewleavetype');
     Route::post('addcustomprices', 'ServiceProviderController@addcustomprices');
     Route::post('updatecustomprices/{id}', 'ServiceProviderController@updatecustomprices');
     Route::get('getcustomprices', 'ServiceProviderController@getcustomprices');
