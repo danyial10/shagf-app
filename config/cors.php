@@ -19,5 +19,6 @@ return [
     'allowed_methods' => ['*'],
     'exposedHeaders' => [],
     'maxAge' => 0,
+    'paths' => ['api/*', 'broadcasting/auth'],
 
 ];

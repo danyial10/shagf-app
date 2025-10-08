@@ -56,8 +56,7 @@ class MessageSent implements ShouldBroadcastNow
     }
     public function broadcastAs()
     {
-//        return 'message.sent';
-        return 'my-event';
+        return 'message.sent';
     }
 
     public function broadcastWith()
@@ -76,7 +75,6 @@ class MessageSent implements ShouldBroadcastNow
                 ]
             ]
         ];
-        log::info("Broadcast Payload:", $payload);
 
         return $payload;
     }
