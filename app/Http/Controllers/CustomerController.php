@@ -761,9 +761,9 @@ class CustomerController extends ApiBaseController
                 switch ($user->type) {
                     case 7:
                         $sendData['trainer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
-                        $sendData['sms'] = $customerProfile->phone_notify;
+                        $sendData['sms'] = "";
                         $sendData['email'] = "";
-                        $sendData['push'] = $customerProfile->push_notify;
+                        $sendData['push'] = "active";
                         $sendData['mobile']=$user->mobileno;
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
