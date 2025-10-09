@@ -7025,7 +7025,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 $q->with('userprofile');
             },
             'serviceProviderProfile',
-            'order'
+            'order.cakes'
         ])
             ->where('service_provider_id', $user->id)
             ->where('status', $request->status)
