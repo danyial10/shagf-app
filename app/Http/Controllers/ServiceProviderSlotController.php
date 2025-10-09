@@ -363,17 +363,17 @@ class ServiceProviderSlotController extends ApiBaseController
             ->orderBy('time', 'asc')
             ->get();
 
-        if ($todaysSessions->isNotEmpty()) {
-            foreach ($todaysSessions as $session) {
-                $sessionTime = Carbon::parse($session->time)->format('H:i:s'); // Convert to 24-hour format
+        // if ($todaysSessions->isNotEmpty()) {
+        //     foreach ($todaysSessions as $session) {
+        //         $sessionTime = Carbon::parse($session->time)->format('H:i:s'); // Convert to 24-hour format
 
-                // If current time is AFTER the session's scheduled time → Block new scheduling
-                if ($currentTime < $sessionTime) {
-                    $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
-                    return $this->sendNotOk($book_today_only_message, '302');
-                }
-            }
-        }
+        //         // If current time is AFTER the session's scheduled time → Block new scheduling
+        //         if ($currentTime < $sessionTime) {
+        //             $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
+        //             return $this->sendNotOk($book_today_only_message, '302');
+        //         }
+        //     }
+        // }
 
          if ($data->status !== 'free') {
             if ($data->status === 'scheduled') {
@@ -6942,7 +6942,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
 
     
-    public function spSummary(Request $request) {
+    public function spSummary1(Request $request) {
         Log::info('summary trainer', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
         
@@ -6978,8 +6978,189 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No sessions', '302');
         }
     }
+    public function spSummary(Request $request) {
+        Log::info('summary trainer', [$request->all()]);
+        $user = JWTAuth::parseToken()->toUser();
+
+        $query = ServiceProviderSlot::select('status', DB::raw('count(*) as total'))
+            ->where('service_provider_id', $user->id);
+
+        //Only apply date filter if values are provided and not "null"
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $inputDate1 = Carbon::parse($request->date);
+            $inputDate2 = Carbon::parse($request->end_date);
+
+            if ($inputDate1->isToday() && $inputDate2->isToday()) {
+                Log::info('summary today ' . $inputDate1->isToday());
+                $query->whereBetween('date', [
+                    Carbon::now()->startOfMonth()->toDateString(),
+                    Carbon::now()->toDateString()
+                ]);
+            } else {
+                Log::info('summary not today ' . $inputDate1->isToday());
+                $query->whereBetween('date', [$request->date, $request->end_date]);
+            }
+        }
+
+        $data1 = $query->groupBy('status')->get();
+
+        $total = 0;
+        $data = [];
+        foreach ($data1 as $item) {
+            $data[$item->status] = $item->total;
+            if ($item->status !== 'free') {
+                $total += $item->total;
+            }
+        }
+
+        $data['total'] = $total;
+
+        if ($data) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No sessions', '302');
+        }
+    }
+
+    public function getSpSlotsByStatus1(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Validate status param
+        $request->validate([
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute'
+        ]);
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->where('status', $request->status)
+            ->orderBy('date', 'desc');
+
+        // Optional date filtering if frontend sends date range
+        if ($request->has(['date', 'end_date'])) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No {$request->status} sessions found", 204);
+        }
+
+        return $this->sendOk($slots, ucfirst($request->status) . ' sessions fetched successfully', 200);
+    }
+
+    public function getSpSlotsByStatus(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Validate status param
+        $request->validate([
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute'
+        ]);
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->where('status', $request->status)
+            ->orderBy('date', 'desc');
+
+        //Date filter only if valid values are provided
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $inputDate1 = Carbon::parse($request->date);
+            $inputDate2 = Carbon::parse($request->end_date);
+
+            if ($inputDate1->isToday() && $inputDate2->isToday()) {
+                // if both are today, show from start of month till now
+                $query->whereBetween('date', [
+                    Carbon::now()->startOfMonth()->toDateString(),
+                    Carbon::now()->toDateString()
+                ]);
+            } else {
+                $query->whereBetween('date', [$request->date, $request->end_date]);
+            }
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No {$request->status} sessions found", 204);
+        }
+
+        return $this->sendOk($slots, ucfirst($request->status) . ' sessions fetched successfully', 200);
+    }
 
 
+
+    public function getSpSlotsByStatusDetail(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Validate status param
+        $request->validate([
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute,rejected'
+        ]);
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->where('status', $request->status)
+            ->orderBy('date', 'desc');
+
+        //Only apply date filter if both are provided and not "null"
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No {$request->status} sessions found", 204);
+        }
+
+        $totalCustomers = $slots->pluck('user_id')->unique()->count();
+        $totalOrders = $slots->pluck('order_id')->unique()->count();
+
+        $response = [
+            'status' => 'ok',
+            'statuscode' => 200,
+            'message' => ucfirst($request->status) . ' sessions fetched successfully',
+            'total_customers' => $totalCustomers,
+            'total_orders' => $totalOrders,
+            'data' => $slots
+        ];
+
+        return response()->json($response, 200);
+    }
 
     public function saveUserLocation1(Request $request)
     {

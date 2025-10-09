@@ -854,7 +854,6 @@ class ServiceProviderController extends ApiBaseController
     {
         $type = $request->user_type;
         $leader = auth()->user();
-// dd($leader->type);
         if (!empty($type)) {
             if ($leader->type == 24) {
                 $followerIds = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->toArray();
@@ -1873,14 +1872,20 @@ class ServiceProviderController extends ApiBaseController
 
     public function adminViewServiceProvider(Request $request, $id)
     {
-        $service_provider = User::with(
+        $service_provider = User::with([
             'serviceProviderProfile',
             'serviceProviderProfile.nationality',
             'serviceProviderProfile.trainergoal.goal',
             'serviceProviderProfile.trainerzone.zone',
             'serviceProviderProfile.trainercity.cities',
+            'serviceProviderfollowers.teamleader.serviceProviderProfile' => function ($q) {
+                $q->select('id', 'service_provider_id', 'name'); 
+            },
             'countrycode'
-        )->findOrFail($id);
+            ])->find($id);
+
+    
+
 
         $startDate = $request->input('date_from', now()->subDays(15)->toDateString());
         $endDate = $request->input('date_to', now()->addDays(15)->toDateString());
@@ -4808,6 +4813,14 @@ class ServiceProviderController extends ApiBaseController
 
         
         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $pendingCount = LeaveRequest::where('service_provider_id', $loginuser->id)
+                                ->where('status', 'Pending')
+                                ->count();
+
+        if ($pendingCount >= 5) {
+            return $this->sendError('You already have 5 pending leave requests. Cannot apply for more.');
+        }
 
         $start = Carbon::parse($request->start_date);
         $end = Carbon::parse($request->end_date);
