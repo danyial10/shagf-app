@@ -6978,9 +6978,84 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No sessions', '302');
         }
     }
+    public function getSpSlotsByStatus(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
 
+        // Validate status param
+        $request->validate([
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute'
+        ]);
 
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->where('status', $request->status)
+            ->orderBy('date', 'desc');
 
+        // Optional date filtering if frontend sends date range
+        if ($request->has(['date', 'end_date'])) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No {$request->status} sessions found", 204);
+        }
+
+        return $this->sendOk($slots, ucfirst($request->status) . ' sessions fetched successfully', 200);
+    }
+
+    public function getSpSlotsByStatusDetail(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Validate status param
+        $request->validate([
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute'
+        ]);
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile',
+            'order'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->where('status', $request->status)
+            ->orderBy('date', 'desc');
+
+        if ($request->has(['date', 'end_date'])) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No {$request->status} sessions found", 204);
+        }
+
+        $totalCustomers = $slots->pluck('user_id')->unique()->count();
+
+        $totalOrders = $slots->pluck('order_id')->unique()->count();
+
+        $response = [
+            'status' => 'ok',
+            'statuscode' => 200,
+            'message' => ucfirst($request->status) . ' sessions fetched successfully',
+            'total_customers' => $totalCustomers,
+            'total_orders' => $totalOrders,
+            'data' => $slots
+        ];
+
+        return response()->json($response, 200);
+    }
     public function saveUserLocation1(Request $request)
     {
         $request->validate([
