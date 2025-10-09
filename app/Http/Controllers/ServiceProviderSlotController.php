@@ -7011,6 +7011,7 @@ class ServiceProviderSlotController extends ApiBaseController
         return $this->sendOk($slots, ucfirst($request->status) . ' sessions fetched successfully', 200);
     }
 
+
     public function getSpSlotsByStatusDetail(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
@@ -7025,13 +7026,19 @@ class ServiceProviderSlotController extends ApiBaseController
                 $q->with('userprofile');
             },
             'serviceProviderProfile',
-            'order.cakes'
+            'order.cakepackage:id,title'
         ])
             ->where('service_provider_id', $user->id)
             ->where('status', $request->status)
             ->orderBy('date', 'desc');
 
-        if ($request->has(['date', 'end_date'])) {
+        //Only apply date filter if both are provided and not "null"
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
             $query->whereBetween('date', [$request->date, $request->end_date]);
         }
 
@@ -7042,7 +7049,6 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         $totalCustomers = $slots->pluck('user_id')->unique()->count();
-
         $totalOrders = $slots->pluck('order_id')->unique()->count();
 
         $response = [
@@ -7056,6 +7062,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         return response()->json($response, 200);
     }
+
     public function saveUserLocation1(Request $request)
     {
         $request->validate([
