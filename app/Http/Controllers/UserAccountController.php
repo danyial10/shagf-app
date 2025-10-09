@@ -5035,10 +5035,9 @@ if($country_codes_details->sms_provider_id ===8){
 
 
         if (str_starts_with($publicKeyRaw, "-----BEGIN PUBLIC KEY-----")) {
-            // Already PEM
+            
             $pemKey = $publicKeyRaw;
         } else {
-            // Stored as base64 SPKI → wrap into PEM
             $pemKey = "-----BEGIN PUBLIC KEY-----\n" .
                       chunk_split($publicKeyRaw, 64, "\n") .
                       "-----END PUBLIC KEY-----\n";
@@ -5046,19 +5045,18 @@ if($country_codes_details->sms_provider_id ===8){
 
 
         $key = openssl_pkey_get_public($pemKey);
-        dd($key);
+       
         if (!$key) {
-            \Log::error("❌ Invalid public key format", ['pem' => $pemKey]);
             return response()->json(['error' => 'Invalid public key format'], 400);
         }
 
-        // 📝 Decode signature
+       
         $signature = base64_decode($request->signature, true);
         if ($signature === false) {
             return response()->json(['error' => 'Invalid signature encoding'], 400);
         }
 
-        // ✅ Verify signature against challenge
+        
         $isValid = openssl_verify($challenge, $signature, $key, OPENSSL_ALGO_SHA256);
 
         if ($isValid !== 1) {
@@ -5070,10 +5068,10 @@ if($country_codes_details->sms_provider_id ===8){
             return response()->json(['error' => 'Invalid signature'], 401);
         }
 
-        // 🔓 Login success
+        
         Auth::login($user);
 
-        // 🎟️ Issue token (replace with Sanctum/Passport for production)
+       
         $token = Str::random(60);
 
         return response()->json([
