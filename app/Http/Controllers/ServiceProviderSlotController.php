@@ -7027,7 +7027,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function getSpSlotsByStatus(Request $request)
+    public function getSpSlotsByStatus1(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -7059,6 +7059,56 @@ class ServiceProviderSlotController extends ApiBaseController
 
         return $this->sendOk($slots, ucfirst($request->status) . ' sessions fetched successfully', 200);
     }
+
+    public function getSpSlotsByStatus(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Validate status param
+        $request->validate([
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute'
+        ]);
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->where('status', $request->status)
+            ->orderBy('date', 'desc');
+
+        //Date filter only if valid values are provided
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $inputDate1 = Carbon::parse($request->date);
+            $inputDate2 = Carbon::parse($request->end_date);
+
+            if ($inputDate1->isToday() && $inputDate2->isToday()) {
+                // if both are today, show from start of month till now
+                $query->whereBetween('date', [
+                    Carbon::now()->startOfMonth()->toDateString(),
+                    Carbon::now()->toDateString()
+                ]);
+            } else {
+                $query->whereBetween('date', [$request->date, $request->end_date]);
+            }
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No {$request->status} sessions found", 204);
+        }
+
+        return $this->sendOk($slots, ucfirst($request->status) . ' sessions fetched successfully', 200);
+    }
+
 
 
     public function getSpSlotsByStatusDetail(Request $request)
