@@ -5007,13 +5007,13 @@ if($country_codes_details->sms_provider_id ===8){
             'signature'     => 'required|string',
         ]);
 
-        // 🔍 Find user
+        
         $user = User::where('mobileno', $request->mobileno)->first();
         if (!$user) {
             return response()->json(['error' => 'User not found'], 404);
         }
 
-        // 🔍 Find credential
+        
         $credential = DB::table('user_credentials')
             ->where('user_id', $user->id)
             ->where('credential_id', $request->credential_id)
@@ -5023,14 +5023,16 @@ if($country_codes_details->sms_provider_id ===8){
             return response()->json(['error' => 'Invalid credential'], 401);
         }
 
-        // 🔑 Retrieve challenge
+        
         $challenge = Cache::pull("challenge_" . $request->mobileno);
         if (!$challenge) {
             return response()->json(['error' => 'Challenge expired or missing'], 401);
         }
 
-        // 🗝️ Prepare public key
+        
         $publicKeyRaw = trim($credential->public_key);
+
+
 
         if (str_starts_with($publicKeyRaw, "-----BEGIN PUBLIC KEY-----")) {
             // Already PEM
@@ -5042,7 +5044,9 @@ if($country_codes_details->sms_provider_id ===8){
                       "-----END PUBLIC KEY-----\n";
         }
 
+
         $key = openssl_pkey_get_public($pemKey);
+        dd($key);
         if (!$key) {
             \Log::error("❌ Invalid public key format", ['pem' => $pemKey]);
             return response()->json(['error' => 'Invalid public key format'], 400);
