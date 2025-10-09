@@ -7162,6 +7162,148 @@ class ServiceProviderSlotController extends ApiBaseController
         return response()->json($response, 200);
     }
 
+    public function getSpSlotsBymembershipDetail(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->orderBy('date', 'desc');
+
+        // Apply date filter only if both are provided and not "null"
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No membership sessions found", 204);
+        }
+
+        // Unique customers
+        $uniqueCustomerIds = $slots->pluck('user_id')->unique();
+
+        // Get all related orders for those customers
+        $orders = \App\Order::with('cakepackage:id,title')
+            ->whereIn('user_id', $uniqueCustomerIds)
+            ->get();
+
+        $activeCustomers = $orders->where('expiry_date', '>=', now())->pluck('user_id')->unique();
+        $inactiveCustomers = $orders->where('expiry_date', '<', now())->pluck('user_id')->unique();
+
+        // Also include customers who bought package but have NO scheduled sessions (still inactive)
+        $customersWithNoSessions = \App\Order::whereNotIn('user_id', $uniqueCustomerIds)
+            ->whereNotNull('package_id')
+            ->pluck('user_id')
+            ->unique();
+
+        $inactiveCustomers = $inactiveCustomers->merge($customersWithNoSessions)->unique();
+
+        $totalCustomers = $uniqueCustomerIds->count();
+        $totalOrders = $slots->pluck('order_id')->unique()->count();
+
+        $response = [
+            'status'            => 'ok',
+            'statuscode'        => 200,
+            'message'           => 'Membership sessions fetched successfully',
+            'total_customers'   => $totalCustomers,
+            'total_orders'      => $totalOrders,
+            'active_customers'  => $activeCustomers->count(),
+            'inactive_customers'=> $inactiveCustomers->count(),
+            'data'              => $slots
+        ];
+
+        return response()->json($response, 200);
+    }
+
+    public function getSpSlotsBymembershipDetail1(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->orderBy('date', 'desc');
+
+        // Apply date filter only if both are provided and not "null"
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No membership sessions found", 204);
+        }
+
+        // Unique customers from sessions
+        $uniqueCustomerIds = $slots->pluck('user_id')->unique();
+
+        // All related orders
+        $orders = \App\Order::with('cakepackage:id,title')
+            ->whereIn('user_id', $uniqueCustomerIds)
+            ->get();
+
+        // Active & inactive customers
+        $activeCustomers = $orders->where('expiry_date', '>=', now())->pluck('user_id')->unique();
+        $inactiveCustomers = $orders->where('expiry_date', '<', now())->pluck('user_id')->unique();
+
+        // Customers who bought package but no scheduled sessions
+        $customersWithNoSessions = \App\Order::whereNotIn('user_id', $uniqueCustomerIds)
+            ->whereNotNull('package_id')
+            ->pluck('user_id')
+            ->unique();
+
+        $inactiveCustomers = $inactiveCustomers->merge($customersWithNoSessions)->unique();
+
+        $totalCustomers = $uniqueCustomerIds->count();
+        $totalOrders = $slots->pluck('order_id')->unique()->count();
+
+        $response = [
+            'status'             => 'ok',
+            'statuscode'         => 200,
+            'message'            => 'Membership sessions fetched successfully',
+            'total_customers'    => $totalCustomers,
+            'total_orders'       => $totalOrders,
+            'active_customers'   => [
+                'count' => $activeCustomers->count(),
+                'ids'   => $activeCustomers->values()  // return as array
+            ],
+            'inactive_customers' => [
+                'count' => $inactiveCustomers->count(),
+                'ids'   => $inactiveCustomers->values() // return as array
+            ],
+            'data'               => $slots
+        ];
+
+        return response()->json($response, 200);
+    }
+
+
+
+
     public function saveUserLocation1(Request $request)
     {
         $request->validate([
