@@ -6942,7 +6942,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
 
     
-    public function spSummary(Request $request) {
+    public function spSummary1(Request $request) {
         Log::info('summary trainer', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
         
@@ -6978,6 +6978,55 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No sessions', '302');
         }
     }
+    public function spSummary(Request $request) {
+        Log::info('summary trainer', [$request->all()]);
+        $user = JWTAuth::parseToken()->toUser();
+
+        $query = ServiceProviderSlot::select('status', DB::raw('count(*) as total'))
+            ->where('service_provider_id', $user->id);
+
+        //Only apply date filter if values are provided and not "null"
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $inputDate1 = Carbon::parse($request->date);
+            $inputDate2 = Carbon::parse($request->end_date);
+
+            if ($inputDate1->isToday() && $inputDate2->isToday()) {
+                Log::info('summary today ' . $inputDate1->isToday());
+                $query->whereBetween('date', [
+                    Carbon::now()->startOfMonth()->toDateString(),
+                    Carbon::now()->toDateString()
+                ]);
+            } else {
+                Log::info('summary not today ' . $inputDate1->isToday());
+                $query->whereBetween('date', [$request->date, $request->end_date]);
+            }
+        }
+
+        $data1 = $query->groupBy('status')->get();
+
+        $total = 0;
+        $data = [];
+        foreach ($data1 as $item) {
+            $data[$item->status] = $item->total;
+            if ($item->status !== 'free') {
+                $total += $item->total;
+            }
+        }
+
+        $data['total'] = $total;
+
+        if ($data) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No sessions', '302');
+        }
+    }
+
     public function getSpSlotsByStatus(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
