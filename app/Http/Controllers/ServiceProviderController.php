@@ -4809,6 +4809,14 @@ class ServiceProviderController extends ApiBaseController
         
         $loginuser = JWTAuth::parseToken()->authenticate();
 
+        $pendingCount = LeaveRequest::where('service_provider_id', $loginuser->id)
+                                ->where('status', 'Pending')
+                                ->count();
+
+        if ($pendingCount >= 5) {
+            return $this->sendError('You already have 5 pending leave requests. Cannot apply for more.');
+        }
+
         $start = Carbon::parse($request->start_date);
         $end = Carbon::parse($request->end_date);
         $days = $start->diffInDays($end) + 1; 
