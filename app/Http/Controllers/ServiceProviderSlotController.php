@@ -7018,7 +7018,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         // Validate status param
         $request->validate([
-            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute','rejected'
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute,rejected'
         ]);
 
         $query = ServiceProviderSlot::with([
