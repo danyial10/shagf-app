@@ -2270,16 +2270,16 @@ class ServiceProviderController extends ApiBaseController
                     })
                     ->get();
 
-                $used_session = Order::withCount([
-                        'sessions as used_sessions_count'
-                    ])
-                    ->whereIn('order_status_id', [1,2,3,4,5,6])
-                    ->where('service_provider_id', $service_provider->id)
-                    ->whereBetween('expiry_date', [$startDate, $endDate])
-                    ->whereHas('orderitems.product', function ($q) {
-                        $q->where('title', '!=', 'Free trial (one session)');
-                    })
-                    ->get();
+                // $used_session = Order::withCount([
+                //         'sessions as used_sessions_count'
+                //     ])
+                //     ->whereIn('order_status_id', [1,2,3,4,5,6])
+                //     ->where('service_provider_id', $service_provider->id)
+                //     ->whereBetween('expiry_date', [$startDate, $endDate])
+                //     ->whereHas('orderitems.product', function ($q) {
+                //         $q->where('title', '!=', 'Free trial (one session)');
+                //     })
+                //     ->get();
 
                 
                 $total_sessions = Order::withCount([
@@ -2296,7 +2296,7 @@ class ServiceProviderController extends ApiBaseController
 
 
 
-                $used_sessions = $used_session->sum('used_sessions_count');
+                $used_sessions = $expiry_sessions->sum('used_sessions_count');
                
                 $remaining_sessions = $total_sessions - $used_sessions;
 
