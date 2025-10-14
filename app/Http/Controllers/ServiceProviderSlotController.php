@@ -191,49 +191,105 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function getSlots($order_id, Request $request) {
-    Log::info('sessions request', [$request->all(), $order_id]);
+    public function getSlots2($order_id, Request $request) {
+        Log::info('sessions request', [$request->all(), $order_id]);
 
 
-    $order = Order::find($order_id);
-    if (!$order) {
-        return $this->sendNotOk('Order not found', '404');
-    }
+        $order = Order::find($order_id);
+        if (!$order) {
+            return $this->sendNotOk('Order not found', '404');
+        }
 
-    $query = ServiceProviderSlot::with('customerslot')->where('service_provider_id', $order->service_provider_id)
-        ->where('date', '>', Carbon::today())
-        ->whereIn('status', ['free', 'scheduled']);
+        $query = ServiceProviderSlot::with('customerslot')->where('service_provider_id', $order->service_provider_id)
+            ->where('date', '>', Carbon::today())
+            ->whereIn('status', ['free', 'scheduled']);
 
-    if ($request->date) {
-        $query->where('date', $request->date);
-        $slots = $query->orderBy('time')->take(15)->get();
+        if ($request->date) {
+            $query->where('date', $request->date);
+            $slots = $query->orderBy('time')->take(15)->get();
 
-        $filteredSlots = [];
-        $futureTimeLimit = Carbon::now()->addHours(12);
+            $filteredSlots = [];
+            $futureTimeLimit = Carbon::now()->addHours(12);
 
-        foreach ($slots as $slot) {
-            $slotDateTime = Carbon::parse($request->date . ' ' . $slot->time);
-            if ($slotDateTime->greaterThan($futureTimeLimit)) {
-                $filteredSlots[] = $slot;
+            foreach ($slots as $slot) {
+                $slotDateTime = Carbon::parse($request->date . ' ' . $slot->time);
+                if ($slotDateTime->greaterThan($futureTimeLimit)) {
+                    $filteredSlots[] = $slot;
+                }
+            }
+
+            if (!empty($filteredSlots)) {
+                return $this->sendOk($filteredSlots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendNotOk('No Slots available', '302');
+            }
+        } else {
+            // NO date provided, get upcoming slots without groupBy
+            $slots = $query->orderBy('date')->get();
+
+            if ($slots->isNotEmpty()) {
+                return $this->sendOk($slots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendOk([], 'No Session available', '200');
             }
         }
+    }
 
-        if (!empty($filteredSlots)) {
-            return $this->sendOk($filteredSlots, 'Sessions fetched Successfully', '302');
-        } else {
-            return $this->sendNotOk('No Slots available', '302');
+
+    public function getSlots($order_id, Request $request) {
+        Log::info('sessions request', [$request->all(), $order_id]);
+
+        $user = JWTAuth::parseToken()->authenticate(); 
+
+        $order = Order::find($order_id);
+        if (!$order) {
+            return $this->sendNotOk('Order not found', '404');
         }
-    } else {
-        // NO date provided, get upcoming slots without groupBy
-        $slots = $query->orderBy('date')->get();
 
-        if ($slots->isNotEmpty()) {
-            return $this->sendOk($slots, 'Sessions fetched Successfully', '302');
+       
+        $query = ServiceProviderSlot::with(['customerslot' => function($q) use ($user) {
+                $q->where('user_id', $user->id);
+            }])
+            ->where('service_provider_id', $order->service_provider_id)
+            ->where('date', '>', Carbon::today())
+            ->whereIn('status', ['free', 'scheduled']);
+
+        if ($request->date) {
+            $query->where('date', $request->date);
+            $slots = $query->orderBy('time')->take(15)->get();
+
+            $filteredSlots = [];
+            $futureTimeLimit = Carbon::now()->addHours(12);
+
+            foreach ($slots as $slot) {
+                $slotDateTime = Carbon::parse($request->date . ' ' . $slot->time);
+                if ($slotDateTime->greaterThan($futureTimeLimit)) {
+                    if ($slot->customerslot) {
+                        $filteredSlots[] = $slot;
+                    }
+                }
+            }
+
+            if (!empty($filteredSlots)) {
+                return $this->sendOk($filteredSlots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendNotOk('No Slots available', '302');
+            }
         } else {
-            return $this->sendOk([], 'No Session available', '200');
+            
+            $slots = $query->orderBy('date')->get();
+
+            $slots = $slots->filter(function ($slot) {
+                return $slot->customerslot !== null;
+            });
+
+            if ($slots->isNotEmpty()) {
+                return $this->sendOk($slots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendOk([], 'No Session available', '200');
+            }
         }
     }
-}
 
    
 
