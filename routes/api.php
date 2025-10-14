@@ -185,7 +185,6 @@ Route::prefix('customer')->group(function() {
         Route::post('update-city', 'CustomerController@updateCity');
         Route::post('update-nationality', 'CustomerController@updateNationality');
         Route::post('update-govtid', 'CustomerController@updateGovtID');
-        Route::post('upload-medical', 'CustomerController@uploadmedical');
         
         // my goals
         Route::get('my-goals', 'UserGoalController@index');
