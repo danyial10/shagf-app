@@ -30,6 +30,7 @@ use App\Device_token;
 use App\ServiceProviderSlot;
 use App\Usermanagment;
 use App\Trainerzone;
+use App\CustomerBadge;
 use DB;
 use Auth;
 use Illuminate\Http\Request;
@@ -1140,7 +1141,7 @@ class UserAccountController extends ApiBaseController
 
     public function usersLists(Request $request)
     {
-        $query = User::with('userprofile', 'countrycode', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
+        $query = User::with('userprofile', 'countrycode','userprofile.badge', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
               ->where('type', '6');
 
         
@@ -1454,6 +1455,17 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
                 $user->totalAmountSpent = $user->orders()
                 ->where('order_status_id', 1)
                 ->sum('total_price');
+
+                $user->age = null;
+                if (!empty($user->userprofile->dob)) {
+                    $dob = \Carbon\Carbon::parse($user->userprofile->dob);
+                    $now = \Carbon\Carbon::now();
+
+                    $years  = $dob->diffInYears($now);
+                    $months = $dob->diffInMonths($now) % 12;
+
+                    $user->age = "{$years}y, {$months}m";
+                }
                 
                 $expiredSessions = $user->sessions()
                     ->where('date', '<', $today)
@@ -2134,17 +2146,19 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         ], 'User fetched successfully', '309');
     }
 
-    public function userView($id)
+    public function userView($id,Request $request)
     {
         $user = User::with(
             'userprofile',
+            'userprofile.badge',
             'user_address.areaDetails',
             'countrycode',
             'userprofile.city',
             'userprofile.nationality',
             'userGoals.goal',
             'userfilemedical',
-            'userfilebody'
+            'userfilebody',
+            'healthProfiles'
         )->find($id);
 
         if (!$user) {
@@ -2156,6 +2170,17 @@ if (isset($shouldSortByExpiredPackageAmount)) {
                       ->latest('created_at')
                       ->first();
 
+        if ($request->has('export') && $request->export == 'yes') {
+            $healthProfiles = $user->healthProfiles;
+
+            if ($healthProfiles->isEmpty()) {
+                return $this->sendNotOk('No health profile found to export', '305');
+            }
+
+            // Send export
+            return $this->downloadUserHealthProfiles($healthProfiles);
+        }
+
         // Merge user object into root of response
         return $this->sendOk(array_merge(
             $user->toArray(),
@@ -2165,30 +2190,74 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         ), 'User fetched successfully', '309');
     }
 
-    public function matchingZone($id)
+    public function downloadUserHealthProfiles($healthProfiles)
     {
-        // Find latest order for the user
-        $order = Order::where('user_id', $id)
-            ->latest('created_at')
-            ->first();
+        return Excel::create('user_health_profiles', function ($excel) use ($healthProfiles) {
+            $excel->sheet('HealthProfiles', function ($sheet) use ($healthProfiles) {
+                // Define headers
+                $headers = [
+                    'A1' => 'User ID',
+                    'B1' => 'Service Provider ID',
+                    'C1' => 'Right Arm',
+                    'D1' => 'Left Arm',
+                    'E1' => 'Chest',
+                    'F1' => 'Waistline',
+                    'G1' => 'Abdominal',
+                    'H1' => 'Hip/Pelvis',
+                    'I1' => 'Left Thigh',
+                    'J1' => 'Right Thigh',
+                    'K1' => 'height',
+                    'L1' => 'weight',
+                    'M1' => 'Created At'
+                ];
+
+                foreach ($headers as $cell => $header) {
+                    $sheet->cell($cell, $header);
+                }
+
+                $row = 2;
+                foreach ($healthProfiles as $profile) {
+                    $sheet->cell('A' . $row, (string)$profile->user_id);
+                    $sheet->cell('B' . $row, (string)$profile->service_provider_id);
+                    $sheet->cell('C' . $row, (string)$profile->right_arm_circumference);
+                    $sheet->cell('D' . $row, (string)$profile->left_arm_circumference);
+                    $sheet->cell('E' . $row, (string)$profile->chest_circumference);
+                    $sheet->cell('F' . $row, (string)$profile->waistline);
+                    $sheet->cell('G' . $row, (string)$profile->abdominal_circumference);
+                    $sheet->cell('H' . $row, (string)$profile->hip_or_pelvis_circumference);
+                    $sheet->cell('I' . $row, (string)$profile->left_thigh_circumference);
+                    $sheet->cell('J' . $row, (string)$profile->right_thigh_circumference);
+                    $sheet->cell('K' . $row, (string)$profile->height);
+                    $sheet->cell('L' . $row, (string)$profile->weight);
+                    $sheet->cell('M' . $row, (string)$profile->created_at);
+                    $row++;
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
+
+
+    public function matchingZone1($id)
+    {
+        $order = Order::where('user_id', $id)->latest('created_at')->first();
 
         if (!$order) {
-            return $this->sendNotOk('No order found for this user', '304');
+            return $this->sendNotOk('No order found for this user', 304);
         }
 
-        // Get address from latest order
         $user_address = User_address::where('user_id', $id)
             ->where('id', $order->address_id)
             ->first();
 
         if (!$user_address || empty($user_address->latitude) || empty($user_address->longitude)) {
-            return $this->sendNotOk('No valid address found for this user', '304');
+            return $this->sendNotOk('No valid address found for this user', 304);
         }
 
         $userLat = $user_address->latitude;
         $userLng = $user_address->longitude;
 
-        // Find nearest zone
+        $userProfile = User_profile::where('user_id', $id)->first();
+
         $zones = Trainerzone::all();
         $minDistance = PHP_FLOAT_MAX;
         $nearestZone = null;
@@ -2202,29 +2271,53 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             );
 
             if ($distance !== null && $distance < $minDistance) {
-                $minDistance = $distance;
-                $nearestZone = $zone;
-                $nearestZone->distance = $distance; // in km
+                $minDistance  = $distance;
+                $nearestZone  = $zone;
+                $nearestZone->distance = $distance;
             }
         }
 
         if (!$nearestZone) {
-            return $this->sendNotOk('No matching zone found', '304');
+            return $this->sendNotOk('No matching zone found', 304);
+        }
+
+        // If already same zone, return it
+        if ($userProfile && $userProfile->zone_id == $nearestZone->id) {
+            return $this->sendOk(
+                [
+                    'matching_zone' => $nearestZone,
+                    'address'       => $user_address,
+                    'from_profile'  => true,
+                ],
+                'Matching zone fetched successfully (from profile, still valid)',
+                200
+            );
+        }
+
+        // Update or create
+        if ($userProfile) {
+            $userProfile->zone_id = $nearestZone->id;
+            $userProfile->save();
+        } else {
+            User_profile::create([
+                'user_id' => $id,
+                'zone_id' => $nearestZone->id,
+            ]);
         }
 
         return $this->sendOk(
             [
                 'matching_zone' => $nearestZone,
-                'address' => $user_address
+                'address'       => $user_address,
+                'from_profile'  => false,
             ],
-            'Matching zone fetched successfully',
-            '200'
+            'Matching zone fetched successfully (updated)',
+            200
         );
     }
 
 
-
-    private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
+    private function getGoogleMapsDistance1($originLat, $originLng, $destLat, $destLng)
     {
         $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Keep your key secure
 
@@ -2267,6 +2360,256 @@ if (isset($shouldSortByExpiredPackageAmount)) {
 
         return null;
     }
+
+
+    public function matchingZone2($id)
+    {
+        $order = Order::where('user_id', $id)->latest('created_at')->first();
+
+        if (!$order) {
+            return $this->sendNotOk('No order found for this user', 304);
+        }
+
+        $user_address = User_address::where('user_id', $id)
+            ->where('id', $order->address_id)
+            ->first();
+
+        if (!$user_address || empty($user_address->latitude) || empty($user_address->longitude)) {
+            return $this->sendNotOk('No valid address found for this user', 304);
+        }
+
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
+
+        $userProfile = User_profile::where('user_id', $id)->first();
+
+        // ✅ Step 1: Pre-filter nearest 10 zones using Haversine
+        $zones = Trainerzone::selectRaw("
+                id, name, latitude, longitude, radius, status,
+                (6371 * acos(cos(radians(?)) * cos(radians(latitude)) 
+                * cos(radians(longitude) - radians(?)) 
+                + sin(radians(?)) * sin(radians(latitude)))) AS haversine_distance
+            ", [$userLat, $userLng, $userLat])
+            ->orderBy("haversine_distance", "asc")
+            ->limit(10)
+            ->get();
+
+        if ($zones->isEmpty()) {
+            return $this->sendNotOk('No trainer zones available', 404);
+        }
+
+        // ✅ Step 2: Call Google API once for those 10 zones
+        $zoneDistances = $this->getGoogleMapsDistances($userLat, $userLng, $zones);
+
+        if (empty($zoneDistances)) {
+
+            return $this->sendNotOk('Could not calculate distances from Google API', 500);
+        }
+
+        // ✅ Step 3: Find nearest zone
+        $nearestZoneId = array_key_first(
+            collect($zoneDistances)->sort()->toArray()
+        );
+
+        $nearestZone = $zones->firstWhere('id', $nearestZoneId);
+        $nearestZone->distance = $zoneDistances[$nearestZoneId] ?? null;
+
+        // ✅ Step 4: Update or create profile
+        $fromProfile = false;
+        if ($userProfile && $userProfile->zone_id == $nearestZone->id) {
+            $fromProfile = true;
+        } elseif ($userProfile) {
+            $userProfile->zone_id = $nearestZone->id;
+            $userProfile->save();
+        } else {
+            User_profile::create([
+                'user_id' => $id,
+                'zone_id' => $nearestZone->id,
+            ]);
+        }
+
+        // ✅ Return clean response
+        return $this->sendOk(
+            [
+                'matching_zone' => [
+                    'id'        => $nearestZone->id,
+                    'name'      => $nearestZone->name,
+                    'latitude'  => $nearestZone->latitude,
+                    'longitude' => $nearestZone->longitude,
+                    'radius'    => $nearestZone->radius,
+                    'status'    => $nearestZone->status,
+                    'distance'  => $nearestZone->distance,
+                ],
+                'address'      => $user_address,
+                'from_profile' => $fromProfile,
+            ],
+            'Matching zone fetched successfully',
+            200
+        );
+    }
+
+    public function matchingZone($id)
+    {
+        $order = Order::where('user_id', $id)->latest('created_at')->first();
+
+        if (!$order) {
+            return $this->sendNotOk('No order found for this user', 304);
+        }
+
+        $user_address = User_address::where('user_id', $id)
+            ->where('id', $order->address_id)
+            ->first();
+
+        if (!$user_address || empty($user_address->latitude) || empty($user_address->longitude)) {
+            return $this->sendNotOk('No valid address found for this user', 304);
+        }
+
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
+
+        $userProfile = User_profile::where('user_id', $id)->first();
+
+        // ✅ Step 1: If user already has zone_id → return it directly
+        if ($userProfile && $userProfile->zone_id) {
+            $zone = Trainerzone::find($userProfile->zone_id);
+
+            if ($zone) {
+                return $this->sendOk(
+                    [
+                        'matching_zone' => [
+                            'id'        => $zone->id,
+                            'name'      => $zone->name,
+                            'latitude'  => $zone->latitude,
+                            'longitude' => $zone->longitude,
+                            'radius'    => $zone->radius,
+                            'status'    => $zone->status,
+                            'distance'  => null, // we skip Google API here
+                        ],
+                        'address'      => $user_address,
+                        'from_profile' => true,
+                    ],
+                    'Matching zone fetched successfully (from profile)',
+                    200
+                );
+            }
+        }
+
+        // ✅ Step 2: If no zone_id → then calculate with Haversine + Google API
+        $zones = Trainerzone::selectRaw("
+                id, name, latitude, longitude, radius, status,
+                (6371 * acos(cos(radians(?)) * cos(radians(latitude)) 
+                * cos(radians(longitude) - radians(?)) 
+                + sin(radians(?)) * sin(radians(latitude)))) AS haversine_distance
+            ", [$userLat, $userLng, $userLat])
+            ->orderBy("haversine_distance", "asc")
+            ->limit(10)
+            ->get();
+
+        if ($zones->isEmpty()) {
+            return $this->sendNotOk('No trainer zones available', 404);
+        }
+
+        // Call Google only when we really need to
+        $zoneDistances = $this->getGoogleMapsDistances($userLat, $userLng, $zones);
+
+        if (empty($zoneDistances)) {
+            return $this->sendNotOk('Could not calculate distances from Google API', 500);
+        }
+
+        // Find nearest zone by distance
+        $nearestZoneId = array_key_first(
+            collect($zoneDistances)->sort()->toArray()
+        );
+
+        $nearestZone = $zones->firstWhere('id', $nearestZoneId);
+        $nearestZone->distance = $zoneDistances[$nearestZoneId] ?? null;
+
+        // Save zone to profile
+        if ($userProfile) {
+            $userProfile->zone_id = $nearestZone->id;
+            $userProfile->save();
+        } else {
+            User_profile::create([
+                'user_id' => $id,
+                'zone_id' => $nearestZone->id,
+            ]);
+        }
+
+        return $this->sendOk(
+            [
+                'matching_zone' => [
+                    'id'        => $nearestZone->id,
+                    'name'      => $nearestZone->name,
+                    'latitude'  => $nearestZone->latitude,
+                    'longitude' => $nearestZone->longitude,
+                    'radius'    => $nearestZone->radius,
+                    'status'    => $nearestZone->status,
+                    'distance'  => $nearestZone->distance,
+                ],
+                'address'      => $user_address,
+                'from_profile' => false,
+            ],
+            'Matching zone fetched successfully',
+            200
+        );
+    }
+
+
+    private function getGoogleMapsDistances($originLat, $originLng, $zones)
+    {
+
+        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s";
+
+        $destinations = $zones->map(function ($zone) {
+            return $zone->latitude . ',' . $zone->longitude;
+        })->implode('|');
+
+        $cacheKey = 'distance_matrix_' . md5("$originLat,$originLng|$destinations");
+
+        if (cache()->has($cacheKey)) {
+            return cache()->get($cacheKey);
+        }
+
+        $client = new \GuzzleHttp\Client();
+        $url = 'https://maps.googleapis.com/maps/api/distancematrix/json';
+
+        try {
+            $response = $client->request('GET', $url, [
+                'query' => [
+                    'origins'      => "$originLat,$originLng",
+                    'destinations' => $destinations,
+                    'key'          => $apiKey,
+                ],
+                'timeout' => 5,
+                'connect_timeout' => 2,
+            ]);
+
+            $body = json_decode($response->getBody(), true);
+            $distances = [];
+
+            if (!empty($body['rows'][0]['elements'])) {
+                foreach ($zones as $index => $zone) {
+                    if ($body['rows'][0]['elements'][$index]['status'] === 'OK') {
+                        $distances[$zone->id] =
+                            $body['rows'][0]['elements'][$index]['distance']['value'] / 1000; // KM
+                    }
+                }
+
+                // Cache for 1 hour
+                cache()->put($cacheKey, $distances, now()->addMinutes(60));
+                 // cache()->put($cacheKey, $distances, now()->addHours(24));
+            }
+
+            return $distances;
+        } catch (\Exception $e) {
+            \Log::error('Google Distance API error: ' . $e->getMessage());
+        }
+
+        return [];
+    }
+
+
+
 
        /*
         *delete user
@@ -4439,7 +4782,7 @@ if($country_codes_details->sms_provider_id ===8){
 
    public function viewuser(Request $request)
     {
-        $query = User::where('role','role')->where('type', '!=', 1)
+        $query = User::where('role','role')->whereNotIn('type', [1, 7])
             ->select('id', 'email', 'mobileno', 'type', 'status', 'role','created_at')
             ->with(['roletype','userProfile' => function ($query) {
                 $query->select('user_id', 'name', 'dob', 'gender', 'description', 'nationality');
@@ -4647,6 +4990,82 @@ if($country_codes_details->sms_provider_id ===8){
     }
 
 
+    public function savebadge(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'badge_name' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $exists = CustomerBadge::where('badge_name', $request->badge_name)
+                    ->exists();
+
+        if ($exists) {
+            return $this->sendError('Badge already exist', [], 409);
+        }
+
+        $customerbadge = new CustomerBadge();
+        $customerbadge->badge_name = $request->badge_name;
+        $customerbadge->save();
+
+        return  $this->sendOK($customerbadge, 'Badge Added Successfully', 200);
+    }
+
+    public function updatebadge(Request $request,$id)
+    {
+        $validator = Validator::make($request->all(), [
+            'badge_name' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $customerbadge = CustomerBadge::where('id',$id)->first();
+
+        if (!$customerbadge) {
+            return  $this->sendNotOK('Badge not found', 404);
+        }
+
+        $customerbadge->badge_name = $request->badge_name;
+        $customerbadge->save();
+
+        return  $this->sendOK($customerbadge, 'Badge Data Updated Successfully', 200);
+    }
+
+    public function getbadge()
+    {
+        $customerbadge = CustomerBadge::get();
+
+        return  $this->sendOK($customerbadge, 'Badge fetched Successfully', 200);
+    }
+
+    public function assignbadge(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'badge_id' => 'required|integer',
+            'user_id' => 'required|integer',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $userProfile = User_profile::where('user_id',$request->user_id)->first();
+       
+        if (!$userProfile) {
+            return  $this->sendNotOK('User not found', 404);
+        }
+
+        $userProfile->badge_id = $request->badge_id;
+        $userProfile->save();
+
+        return  $this->sendOK($userProfile, 'Badge assign Successfully', 200);
+
+    }
     
 
 }

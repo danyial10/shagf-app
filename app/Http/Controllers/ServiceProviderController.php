@@ -44,6 +44,8 @@ use App\ClickEvent;
 use App\Device_token;
 use App\Ticket;
 use App\ReportKpi;
+use App\AssignTask;
+use App\LeaveType;
 use App\Mail\TrainerReportMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -350,7 +352,7 @@ class ServiceProviderController extends ApiBaseController
         return response()->json($grouped);
     }
 
-    public function allTeams()
+    public function allTeams2()
     {
         $teams = TrainerTeam::with([
             'leader.serviceProviderProfile',
@@ -382,6 +384,36 @@ class ServiceProviderController extends ApiBaseController
         return response()->json($grouped);
     }
 
+    public function allTeams()
+    {
+        // Fetch all leaders with profile
+        $leaders = User::where('type', '24')
+            ->with('serviceProviderProfile')
+            ->get();
+
+        // Fetch all teams with followers
+        $teams = TrainerTeam::with('follower.serviceProviderProfile')->get();
+
+        // Group followers by leader_id
+        $followersGrouped = $teams->groupBy('leader_id');
+
+        // Map leaders and attach followers (or empty array if none)
+        $result = $leaders->map(function ($leader) use ($followersGrouped) {
+            $leaderData = $leader->toArray();
+
+            $leaderData['followers'] = $followersGrouped->get($leader->id, collect())
+                ->pluck('follower')
+                ->filter()
+                ->values()
+                ->toArray();
+
+            return $leaderData;
+        });
+
+        return response()->json($result);
+    }
+
+
     public function removeTeam($id)
     {
         $team = TrainerTeam::where('follower_id', $id)->first();
@@ -394,6 +426,23 @@ class ServiceProviderController extends ApiBaseController
         $team->delete();
 
         return $this->sendOk($team, "Trainer removed from team successfully", 200);
+
+    }
+
+    public function removeteamleaders($id)
+    {
+        $team = User::with('serviceProviderProfile')->where('id', $id)->first();
+
+
+        if (!$team) {
+            return $this->sendOk($team, "Trainer not found in any team", 404);
+        }
+
+        $team->type = 7;
+        // Delete the team membership
+        $team->update();
+
+        return $this->sendOk($team, "Team Leader remove successfully", 200);
 
     }
 
@@ -805,7 +854,6 @@ class ServiceProviderController extends ApiBaseController
     {
         $type = $request->user_type;
         $leader = auth()->user();
-// dd($leader->type);
         if (!empty($type)) {
             if ($leader->type == 24) {
                 $followerIds = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->toArray();
@@ -961,7 +1009,7 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    public function adminServiceProvidersActivezone(Request $request, $id)
+    public function adminServiceProvidersActivezone1(Request $request, $id)
     {
         // Get user with profile and address
         $leader = auth()->user();
@@ -1048,49 +1096,542 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
+    public function adminServiceProvidersActivezone2(Request $request, $id)
     {
-        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Keep your key secure
+        // Get user with profile and address
+        $leader = auth()->user();
 
-        $cacheKey = 'distance_' . md5("$originLat,$originLng|$destLat,$destLng");
+        $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
 
-        if (cache()->has($cacheKey)) {
-            return cache()->get($cacheKey);
+        // Get latest order (if exists)
+        $order = Order::where('user_id', $id)
+                      ->latest('created_at')
+                      ->first();
+
+        $userLat = null;
+        $userLng = null;
+
+        if ($order) {
+            $user_address = User_address::where('user_id', $id)
+                                        ->where('id', $order->address_id)
+                                        ->first();
+
+            if ($user_address) {
+                $userLat = $user_address->latitude;
+                $userLng = $user_address->longitude;
+            }
         }
 
+        // Get all trainer zones
+        $zones = Trainerzone::all();
+
+        $nearestZone = null;
+        $minDistance = PHP_FLOAT_MAX;
+
+        if ($userLat && $userLng && !$zones->isEmpty()) {
+            // ✅ Batch Google API request instead of looping
+            $distances = $this->getGoogleMapsBatchDistance($userLat, $userLng, $zones);
+
+            foreach ($zones as $index => $zone) {
+                if (isset($distances[$index]) && $distances[$index] !== null) {
+                    $distance = $distances[$index];
+                    if ($distance < $minDistance) {
+                        $minDistance = $distance;
+                        $nearestZone = $zone;
+                        $nearestZone->distance = $distance;
+                    }
+                }
+            }
+        }
+
+        // Fallback: pick first active zone
+        if (!$nearestZone && !$zones->isEmpty()) {
+            $nearestZone = $zones->first();
+            $nearestZone->distance = null;
+        }
+
+        // Get assign zones with service provider profile
+        $followerIds = [];
+
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with('serviceprovider')
+            ->get();
+
+        return $this->sendOk([
+            'user' => $user,
+            'matching_zone' => $nearestZone,
+            'assign_zone' => $trainer,
+        ], 'User fetched successfully', '309');
+    }
+
+    public function adminServiceProvidersActivezone(Request $request, $id)
+    {
+        $leader = auth()->user();
+
+        // Get user with profile and address
+        $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
+
+        if (!$user) {
+            return $this->sendNotOk('User not found', '404');
+        }
+
+        $nearestZone = null;
+
+        if ($user->userprofile && $user->userprofile->zone_id) {
+            $nearestZone = Trainerzone::find($user->userprofile->zone_id);
+            if ($nearestZone) {
+                $nearestZone->distance = null; // no recalculation
+            }
+        }
+
+        if (!$nearestZone) {
+            $order = Order::where('user_id', $id)->latest('created_at')->first();
+
+            $userLat = null;
+            $userLng = null;
+
+            if ($order) {
+                $user_address = User_address::where('user_id', $id)
+                                            ->where('id', $order->address_id)
+                                            ->first();
+
+                if ($user_address) {
+                    $userLat = $user_address->latitude;
+                    $userLng = $user_address->longitude;
+                }
+            }
+
+            $zones = Trainerzone::all();
+            $minDistance = PHP_FLOAT_MAX;
+
+            if ($userLat && $userLng && !$zones->isEmpty()) {
+                $distances = $this->getGoogleMapsBatchDistance($userLat, $userLng, $zones);
+
+                foreach ($zones as $index => $zone) {
+                    if (isset($distances[$index]) && $distances[$index] !== null) {
+                        if ($distances[$index] < $minDistance) {
+                            $minDistance = $distances[$index];
+                            $nearestZone = $zone;
+                            $nearestZone->distance = $distances[$index];
+                        }
+                    }
+                }
+
+                // ✅ Save this calculated zone in user profile for next time
+                if ($nearestZone) {
+                    if ($user->userprofile) {
+                        $user->userprofile->zone_id = $nearestZone->id;
+                        $user->userprofile->save();
+                    } else {
+                        User_profile::create([
+                            'user_id' => $user->id,
+                            'zone_id' => $nearestZone->id,
+                        ]);
+                    }
+                }
+            }
+
+            // Fallback: pick first zone
+            if (!$nearestZone && !$zones->isEmpty()) {
+                $nearestZone = $zones->first();
+                $nearestZone->distance = null;
+            }
+        }
+
+        // ✅ Step 3: Fetch trainers for the zone
+        $followerIds = [];
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with('serviceprovider')
+            ->get();
+
+        return $this->sendOk([
+            'user' => $user,
+            'matching_zone' => $nearestZone,
+            'assign_zone' => $trainer,
+        ], 'User fetched successfully', '309');
+    }
+
+
+    private function getGoogleMapsBatchDistance($originLat, $originLng, $zones)
+    {
+        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Secure your key
         $client = new \GuzzleHttp\Client();
         $url = 'https://maps.googleapis.com/maps/api/distancematrix/json';
+
+        // Build destinations string for all zones
+        $destinations = $zones->map(function ($zone) {
+            return "{$zone->latitude},{$zone->longitude}";
+        })->implode('|');
 
         try {
             $response = $client->request('GET', $url, [
                 'query' => [
                     'origins' => "$originLat,$originLng",
-                    'destinations' => "$destLat,$destLng",
+                    'destinations' => $destinations,
                     'key' => $apiKey,
                 ],
-                'timeout' => 5,             // total request timeout
-                'connect_timeout' => 2,     // time to connect to server
+                'timeout' => 10,
+                'connect_timeout' => 3,
             ]);
 
             $body = json_decode($response->getBody(), true);
 
-            if (
-                isset($body['rows'][0]['elements'][0]['status']) &&
-                $body['rows'][0]['elements'][0]['status'] === 'OK'
-            ) {
-                $distance = $body['rows'][0]['elements'][0]['distance']['value'] / 1000; // in KM
-
-                // Cache the result
-                cache()->put($cacheKey, $distance, now()->addMinutes(60));
-
-                return $distance;
+            $distances = [];
+            if (isset($body['rows'][0]['elements'])) {
+                foreach ($body['rows'][0]['elements'] as $element) {
+                    if (isset($element['status']) && $element['status'] === 'OK') {
+                        $distances[] = $element['distance']['value'] / 1000; // km
+                    } else {
+                        $distances[] = null;
+                    }
+                }
             }
+
+            return $distances;
+
+        } catch (\Exception $e) {
+            \Log::error('Google Distance API batch error: ' . $e->getMessage());
+        }
+
+        return [];
+    }
+
+    
+    public function getaddresstrainermatch1(Request $request)
+    {
+        $leader = auth()->user();
+
+        // Get user
+        $user = User::with('userprofile')->find($request->user_id);
+
+        // Get specific user address
+        $user_address = User_address::where('user_id', $request->user_id)
+            ->where('id', $request->address_id)
+            ->with('areaDetails')
+            ->first();
+
+        if (!$user_address) {
+            return $this->sendNotOk('Address not found for this user', '404');
+        }
+
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
+
+        if (!$userLat || !$userLng) {
+            return $this->sendNotOk('Selected address does not have valid coordinates', '400');
+        }
+
+        // ✅ Step 1: Use Haversine to narrow down nearest 10 zones
+        $zones = Trainerzone::selectRaw("
+                id, name, latitude, longitude, radius, status,
+                (6371 * acos(cos(radians(?)) * cos(radians(latitude)) 
+                * cos(radians(longitude) - radians(?)) 
+                + sin(radians(?)) * sin(radians(latitude)))) AS haversine_distance
+            ", [$userLat, $userLng, $userLat])
+            ->orderBy("haversine_distance", "asc")
+            ->limit(10)
+            ->get();
+
+        if ($zones->isEmpty()) {
+            return $this->sendNotOk('No trainer zones available', '404');
+        }
+
+        // ✅ Step 2: Call Google API once for those 10 zones
+        $zoneDistances = $this->getGoogleMapsDistances($userLat, $userLng, $zones);
+
+        if (empty($zoneDistances)) {
+            return $this->sendNotOk('Could not calculate distances from Google API', '500');
+        }
+
+        // ✅ Step 3: Find nearest zone
+        $nearestZoneId = array_key_first(
+            collect($zoneDistances)->sort()->toArray()
+        );
+
+        $nearestZone = $zones->firstWhere('id', $nearestZoneId);
+        $nearestZone->distance = $zoneDistances[$nearestZoneId] ?? null;
+
+        // Transform nearest zone into clean structure
+        $nearestZoneData = [
+            'id'        => $nearestZone->id,
+            'name'      => $nearestZone->name,
+            'latitude'  => $nearestZone->latitude,
+            'longitude' => $nearestZone->longitude,
+            'radius'    => $nearestZone->radius,
+            'status'    => $nearestZone->status,
+            'distance'  => $nearestZone->distance,
+        ];
+
+        // ✅ Step 4: Fetch trainers
+        $followerIds = [];
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainers = Assignzone::where('zone_id', $nearestZone->id)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with(['serviceprovider:id,service_provider_id,name'])
+            ->get(['id', 'service_provider_id', 'zone_id']);
+
+        $trainers = $trainers->map(function ($trainer) {
+            return [
+                'id' => $trainer->id,
+                'service_provider_id' => $trainer->service_provider_id,
+                'serviceprovider' => [
+                    'id' => optional($trainer->serviceprovider)->id,
+                    'service_provider_id' => optional($trainer->serviceprovider)->service_provider_id,
+                    'name' => optional($trainer->serviceprovider)->name,
+                ]
+            ];
+        });
+
+        // ✅ Return clean response
+        return $this->sendOk([
+            'matching_zones' => [$nearestZoneData],
+            'trainers'       => $trainers,
+        ], 'Matching trainers fetched successfully', '309');
+    }
+
+
+    public function getaddresstrainermatch(Request $request)
+    {
+        $leader = auth()->user();
+
+        // Get user with profile
+        $user = User::with('userprofile')->find($request->user_id);
+
+        if (!$user) {
+            return $this->sendNotOk('User not found', '404');
+        }
+
+        // Get specific user address
+        $user_address = User_address::where('user_id', $request->user_id)
+            ->where('id', $request->address_id)
+            ->with('areaDetails')
+            ->first();
+
+        if (!$user_address) {
+            return $this->sendNotOk('Address not found for this user', '404');
+        }
+
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
+
+        if (!$userLat || !$userLng) {
+            return $this->sendNotOk('Selected address does not have valid coordinates', '400');
+        }
+
+        // ✅ Step 1: If user already has a zone in profile, return it directly (skip Google API)
+        if ($user->userprofile && $user->userprofile->zone_id) {
+            $zone = Trainerzone::find($user->userprofile->zone_id);
+
+            if ($zone) {
+                $nearestZoneData = [
+                    'id'        => $zone->id,
+                    'name'      => $zone->name,
+                    'latitude'  => $zone->latitude,
+                    'longitude' => $zone->longitude,
+                    'radius'    => $zone->radius,
+                    'status'    => $zone->status,
+                    'distance'  => null, // not recalculated
+                ];
+
+                // ✅ Fetch trainers for this zone
+                $followerIds = [];
+                if ($leader->type == 24) {
+                    $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                        ->pluck('follower_id')
+                        ->toArray();
+                }
+
+                $trainers = Assignzone::where('zone_id', $zone->id)
+                    ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                        if (!empty($followerIds)) {
+                            $q->whereIn('service_provider_id', $followerIds);
+                        }
+                    })
+                    ->with(['serviceprovider:id,service_provider_id,name'])
+                    ->get(['id', 'service_provider_id', 'zone_id']);
+
+                $trainers = $trainers->map(function ($trainer) {
+                    return [
+                        'id' => $trainer->id,
+                        'service_provider_id' => $trainer->service_provider_id,
+                        'serviceprovider' => [
+                            'id' => optional($trainer->serviceprovider)->id,
+                            'service_provider_id' => optional($trainer->serviceprovider)->service_provider_id,
+                            'name' => optional($trainer->serviceprovider)->name,
+                        ]
+                    ];
+                });
+
+                return $this->sendOk([
+                    'matching_zones' => [$nearestZoneData],
+                    'trainers'       => $trainers,
+                    'from_profile'   => true,
+                ], 'Matching trainers fetched successfully (from profile)', '309');
+            }
+        }
+
+        // ✅ Step 2: Otherwise → calculate nearest zone (Haversine + Google API)
+        $zones = Trainerzone::selectRaw("
+                id, name, latitude, longitude, radius, status,
+                (6371 * acos(cos(radians(?)) * cos(radians(latitude)) 
+                * cos(radians(longitude) - radians(?)) 
+                + sin(radians(?)) * sin(radians(latitude)))) AS haversine_distance
+            ", [$userLat, $userLng, $userLat])
+            ->orderBy("haversine_distance", "asc")
+            ->limit(10)
+            ->get();
+
+        if ($zones->isEmpty()) {
+            return $this->sendNotOk('No trainer zones available', '404');
+        }
+
+        $zoneDistances = $this->getGoogleMapsDistances($userLat, $userLng, $zones);
+
+        if (empty($zoneDistances)) {
+            return $this->sendNotOk('Could not calculate distances from Google API', '500');
+        }
+
+        $nearestZoneId = array_key_first(collect($zoneDistances)->sort()->toArray());
+        $nearestZone = $zones->firstWhere('id', $nearestZoneId);
+        $nearestZone->distance = $zoneDistances[$nearestZoneId] ?? null;
+
+        $nearestZoneData = [
+            'id'        => $nearestZone->id,
+            'name'      => $nearestZone->name,
+            'latitude'  => $nearestZone->latitude,
+            'longitude' => $nearestZone->longitude,
+            'radius'    => $nearestZone->radius,
+            'status'    => $nearestZone->status,
+            'distance'  => $nearestZone->distance,
+        ];
+
+        // ✅ Save zone to profile for future direct fetch
+        if ($user->userprofile) {
+            $user->userprofile->zone_id = $nearestZone->id;
+            $user->userprofile->save();
+        } else {
+            User_profile::create([
+                'user_id' => $user->id,
+                'zone_id' => $nearestZone->id,
+            ]);
+        }
+
+        // Fetch trainers for nearest zone
+        $followerIds = [];
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainers = Assignzone::where('zone_id', $nearestZone->id)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with(['serviceprovider:id,service_provider_id,name'])
+            ->get(['id', 'service_provider_id', 'zone_id']);
+
+        $trainers = $trainers->map(function ($trainer) {
+            return [
+                'id' => $trainer->id,
+                'service_provider_id' => $trainer->service_provider_id,
+                'serviceprovider' => [
+                    'id' => optional($trainer->serviceprovider)->id,
+                    'service_provider_id' => optional($trainer->serviceprovider)->service_provider_id,
+                    'name' => optional($trainer->serviceprovider)->name,
+                ]
+            ];
+        });
+
+        return $this->sendOk([
+            'matching_zones' => [$nearestZoneData],
+            'trainers'       => $trainers,
+            'from_profile'   => false,
+        ], 'Matching trainers fetched successfully', '309');
+    }
+
+
+
+    private function getGoogleMapsDistances($originLat, $originLng, $zones)
+    {
+        
+        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s";
+        $client = new \GuzzleHttp\Client();
+        $url = 'https://maps.googleapis.com/maps/api/distancematrix/json';
+
+        $destinations = $zones->map(fn($z) => $z->latitude . ',' . $z->longitude)->implode('|');
+
+        $cacheKey = 'distances_' . md5("$originLat,$originLng|$destinations");
+
+        if (cache()->has($cacheKey)) {
+            return cache()->get($cacheKey);
+        }
+
+        try {
+            $response = $client->request('GET', $url, [
+                'query' => [
+                    'origins' => "$originLat,$originLng",
+                    'destinations' => $destinations,
+                    'key' => $apiKey,
+                ],
+                'timeout' => 5,
+                'connect_timeout' => 2,
+            ]);
+
+            $body = json_decode($response->getBody(), true);
+
+            $distances = [];
+            if (isset($body['rows'][0]['elements'])) {
+                foreach ($body['rows'][0]['elements'] as $index => $element) {
+                    if ($element['status'] === 'OK') {
+                        $distances[$zones[$index]->id] = $element['distance']['value'] / 1000; // km
+                    }
+                }
+            }
+
+            cache()->put($cacheKey, $distances, now()->addHour());
+
+            return $distances;
         } catch (\Exception $e) {
             \Log::error('Google Distance API error: ' . $e->getMessage());
         }
 
-        return null;
+        return [];
     }
+
 
     public function adminAddServiceProvider1(Request $request)
     {
@@ -1331,14 +1872,20 @@ class ServiceProviderController extends ApiBaseController
 
     public function adminViewServiceProvider(Request $request, $id)
     {
-        $service_provider = User::with(
+        $service_provider = User::with([
             'serviceProviderProfile',
             'serviceProviderProfile.nationality',
             'serviceProviderProfile.trainergoal.goal',
             'serviceProviderProfile.trainerzone.zone',
             'serviceProviderProfile.trainercity.cities',
+            'serviceProviderfollowers.teamleader.serviceProviderProfile' => function ($q) {
+                $q->select('id', 'service_provider_id', 'name'); 
+            },
             'countrycode'
-        )->findOrFail($id);
+            ])->find($id);
+
+    
+
 
         $startDate = $request->input('date_from', now()->subDays(15)->toDateString());
         $endDate = $request->input('date_to', now()->addDays(15)->toDateString());
@@ -1507,10 +2054,12 @@ class ServiceProviderController extends ApiBaseController
             if ($selectedMonth === $currentMonth && $selectedYear === $currentYear) {
                 
                 $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
-                $endDate = Carbon::today();
+                $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
             } else {
-        
+            
+
                 $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
+
                 $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
             }
         }
@@ -1610,14 +2159,7 @@ class ServiceProviderController extends ApiBaseController
             $total_orders += $user_orders->count();
             if ($user_free_sessions > 0) $users_with_free_sessions++;
 
-            $rated_sessions = ServiceProviderSlot::where('user_id', $user->id)
-                ->where('service_provider_id', $service_provider->id)
-                ->whereBetween('date', [$startDate, $endDate])
-                ->whereNotNull('rating')
-                ->get(['id', 'date', 'rating'])
-                ->map(fn($slot) => ['slot_id' => $slot->id, 'date' => $slot->date, 'rating' => $slot->rating]);
-
-            $all_rated_sessions = $all_rated_sessions->merge($rated_sessions);
+            
 
             return [
                 'user_id' => $user->id,
@@ -1636,7 +2178,6 @@ class ServiceProviderController extends ApiBaseController
                 'delivered_paid_sessions' => $delivered_paid_sessions,
                 'cancelled_paid_sessions' => $cancelled_paid_sessions,
                 'rejected_paid_sessions' => $rejected_paid_sessions,
-                'rated_sessions' => $rated_sessions->count(),
             ];
         })->filter()->values();
 
@@ -1692,6 +2233,129 @@ class ServiceProviderController extends ApiBaseController
             })
             ->count();
 
+                if($service_provider->id==750)
+                {
+
+
+                   $expiry_sessions = Order::withCount([
+                                'sessions',
+                                'usedSessions as used_sessions_count',
+                            ])
+                            ->whereIn('order_status_id', [1,2,3,4,5,6])
+                            ->where('service_provider_id', $service_provider->id)
+                            ->whereBetween('expiry_date', [$startDate, $endDate])
+                            ->whereHas('orderitems.product', function ($q) {
+                                $q->where('title', '!=', 'Free trial (one session)');
+                            })
+                            ->get();
+
+                        $total_sessions = $expiry_sessions->sum('used_sessions_count');
+
+                        $used_sessions  = $expiry_sessions->sum('sessions_count');
+                }
+                else
+                {
+
+
+                $expiry_sessions = Order::withCount([
+                        'sessions as used_sessions_count' => function ($q) {
+                            $q->where('status', 'completed'); // or 'used' depending on your DB
+                        },
+                    ])
+                    ->whereIn('order_status_id', [1,2,3,4,5,6])
+                    ->where('service_provider_id', $service_provider->id)
+                    ->whereBetween('expiry_date', [$startDate, $endDate])
+                    ->whereHas('orderitems.product', function ($q) {
+                        $q->where('title', '!=', 'Free trial (one session)');
+                    })
+                    ->get();
+
+                // $used_session = Order::withCount([
+                //         'sessions as used_sessions_count'
+                //     ])
+                //     ->whereIn('order_status_id', [1,2,3,4,5,6])
+                //     ->where('service_provider_id', $service_provider->id)
+                //     ->whereBetween('expiry_date', [$startDate, $endDate])
+                //     ->whereHas('orderitems.product', function ($q) {
+                //         $q->where('title', '!=', 'Free trial (one session)');
+                //     })
+                //     ->get();
+
+                
+                $total_sessions = Order::withCount([
+                        'sessionstotal as total_sessions_count' // alias it for clarity
+                    ])
+                    ->whereIn('order_status_id', [1,2,3,4,5,6])
+                    ->where('service_provider_id', $service_provider->id)
+                    ->whereBetween('expiry_date', [$startDate, $endDate])
+                    ->whereHas('orderitems.product', function ($q) {
+                        $q->where('title', '!=', 'Free trial (one session)');
+                    })
+                    ->get()
+                    ->sum('total_sessions_count');  
+
+
+
+                $used_sessions = $expiry_sessions->sum('used_sessions_count');
+               
+                $remaining_sessions = $total_sessions - $used_sessions;
+
+            }
+
+        $orderIds = $expiry_sessions->pluck('id')->filter()->values()->all();
+
+        if (empty($orderIds)) {
+            $used_sessions = 0;
+        } else {
+            $used_sessions = ServiceProviderSlot::whereIn('order_id', $orderIds)
+                ->whereIn('status', ['confirmed', 'completed', 'rejected'])
+                ->count();
+        }
+             $ratingSummary = DB::table('service_provider_slots')
+                            ->select(
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 1 THEN 1 ELSE 0 END), 0) AS rating_1_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 2 THEN 1 ELSE 0 END), 0) AS rating_2_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 3 THEN 1 ELSE 0 END), 0) AS rating_3_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 4 THEN 1 ELSE 0 END), 0) AS rating_4_count"),
+                                DB::raw("COALESCE(SUM(CASE WHEN rating = 5 THEN 1 ELSE 0 END), 0) AS rating_5_count"),
+                                DB::raw("COALESCE(COUNT(rating), 0) AS total_rated_sessions")
+                            )
+                            ->where('service_provider_id', $service_provider->id)
+                            ->whereBetween('date', [$startDate, $endDate])
+                            ->whereIn('rating', [1,2,3,4,5])
+                            ->first();
+
+
+                        $userRatingCounts = DB::table('service_provider_slots')
+                            ->select(
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 1 THEN user_id END), 0) AS users_rating_1"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 2 THEN user_id END), 0) AS users_rating_2"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 3 THEN user_id END), 0) AS users_rating_3"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 4 THEN user_id END), 0) AS users_rating_4"),
+                                DB::raw("COALESCE(COUNT(DISTINCT CASE WHEN rating = 5 THEN user_id END), 0) AS users_rating_5"),
+                                DB::raw("COALESCE(COUNT(DISTINCT user_id), 0) AS total_users_with_rating")
+                            )
+                            ->where('service_provider_id', $service_provider->id)
+                            ->whereBetween('date', [$startDate, $endDate])
+                            ->whereIn('rating', [1,2,3,4,5])
+                            ->first();
+                             
+
+                $weightedSum = 
+                    (1 * $ratingSummary->rating_1_count) +
+                    (2 * $ratingSummary->rating_2_count) +
+                    (3 * $ratingSummary->rating_3_count) +
+                    (4 * $ratingSummary->rating_4_count) +
+                    (5 * $ratingSummary->rating_5_count);
+
+
+                $totalUsers = $userRatingCounts->total_users_with_rating;
+                $satisfication = $totalUsers > 0 
+                                ? min(100, round(($weightedSum / ($totalUsers * 5)) * 100, 2))
+                                : 0;
+
+            
+
             $sales1 = Order::with(
                     'orderitems',
                     'orderstatus',
@@ -1707,81 +2371,91 @@ class ServiceProviderController extends ApiBaseController
                 )
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
                 ->where('service_provider_id', $service_provider->id)
-                ->whereBetween('expiry_date', [$startDate, $endDate])
+                ->whereBetween('date_of_purchase', [$startDate, $endDate])
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
                 })
                 ->get();
+
+
 
                 $newCount = 0;
                 $renewalCount = 0;
 
                 foreach ($sales1 as $sale) {
                     // Check previous order for this user
-                    $previousOrder = Order::where('user_id', $sale->user_id)
-                                ->where('id', '<', $sale->id)
-                                ->where('order_status_id', 1)
-                                ->whereHas('orderitem', function ($q) {
-                                    $q->where('product_id', '!=', 384);
-                                })
-                                ->orderBy('id', 'desc')
-                                ->first();
+                   $previousOrder = Order::where('user_id', $sale->user_id)
+                        ->where('id', '<', $sale->id)
+                        ->where('order_status_id', 1)
+                        ->whereHas('orderitem', function ($q) {
+                            $q->where('product_id', '!=', 384);
+                        })
+                        ->orderBy('id', 'desc')
+                        ->first();
 
                     if ($previousOrder) {
                         $previousEndDate = Carbon::parse($previousOrder->expiry_date);
                         $newStartDate    = Carbon::parse($sale->date_of_purchase);
 
-                        $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
-
-                        if (abs($daysDiff) <= 30) {
+                        if ($newStartDate->lte($previousEndDate)) {
+                            // Direct renewal (overlap or same date)
                             $renewalCount++;
                         } else {
-                            $newCount++;
+                            $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
+
+                            if ($daysDiff <= 30) {
+                                $renewalCount++;
+                            } else {
+                                $newCount++;
+                            }
                         }
                     } else {
                         // No previous order = always new
                         $newCount++;
                     }
+
                 }
 
-
+               
 
         $kpidata = ReportKpi::first();
        
-        
-        // $free_sessions_rate_r = 50; $free_sessions_weight = 35;
-        // $free_renewl_rate_r = 70;  $free_renewl_weight = 30;
-        // $free_usage_rate_r = 75;   $free_usage_weight = 20;
-        // $sats_req = 95;            $sat_w = 10;
-
 
         $free_sessions_rate_r = $kpidata->con_required; $free_sessions_weight = $kpidata->con_weight;
         $free_renewl_rate_r = $kpidata->renew_required;  $free_renewl_weight = $kpidata->renew_weight;
         $free_usage_rate_r = $kpidata->usage_required;   $free_usage_weight = $kpidata->usage_weight;
         $sats_req = $kpidata->sat_required;            $sat_w = $kpidata->sat_weight;
 
-        $satisfication = $all_rated_sessions->count();
+        
 
         $free_sessionratio = $total_free_sessions > 0 ? round(($sales / $total_free_sessions) * 100, 2) : 0;
 
         $free_session_ratio = $free_sessionratio > 100 ? 100 : $free_sessionratio;
 
-        $free_rate = round((($free_session_ratio / $free_sessions_rate_r) * $free_sessions_weight), 2);
+        $free_rate_data = round((($free_session_ratio / $free_sessions_rate_r) * $free_sessions_weight), 2);
+
+        $free_rate = min($free_rate_data, $free_sessions_rate_r);
 
         $renew_session_ratio = $expiry_user > 0 ? round(($renewalCount / $expiry_user) * 100, 2) : 0;
-        $renew_rate = round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2);
+        $renew_rate_data = round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2);
+
+        $renew_rate = min($renew_rate_data, $free_renewl_rate_r);
 
         $usage_session_ratio_raw = $expiry_user > 0
-            ? round(($sales / $expiry_user) * 100, 2)
+            ? round(($used_sessions / $total_sessions) * 100, 2)
             : 0;
 
         $usage_session_ratio = $usage_session_ratio_raw > 100 ? 100 : $usage_session_ratio_raw;
 
 
         $usage_ratio_raw = round((($usage_session_ratio / $free_usage_rate_r) * $free_usage_weight), 2);
-        $usage_ratio = $usage_ratio_raw > 100 ? 100 : $usage_ratio_raw;
+        $usage_ratio_data = $usage_ratio_raw > 100 ? 100 : $usage_ratio_raw;
 
-        $staisfication_ratio = round((($satisfication / $sats_req) * $sat_w), 2);
+        $usage_ratio = min($usage_ratio_data, $free_usage_rate_r);
+
+        $staisfication_ratio_data = round((($satisfication / $sats_req) * $sat_w), 2);
+
+        $staisfication_ratio = min($staisfication_ratio_data, $sats_req);
 
         $total = min($free_rate + $renew_rate + $usage_ratio + $staisfication_ratio, 100);
 
@@ -1790,7 +2464,7 @@ class ServiceProviderController extends ApiBaseController
         $service_provider->session_summary = [
            
             'Free Sessions' => $total_free_sessions,
-            'Sales' => $sales,
+            'Sales' => $newCount,
             'Ratio F' => $free_session_ratio . '%',
             'Required F' => $free_sessions_rate_r . '%',
             'Weight F' => $free_sessions_weight . '%',
@@ -1801,7 +2475,8 @@ class ServiceProviderController extends ApiBaseController
             'Required R' => $free_renewl_rate_r . '%',
             'Weight R' => $free_renewl_weight . '%',
             'Achieved R' => $renew_rate . '%',
-            'Expiry Session' => $total_expired_users,
+            'Expiry Session' => $total_sessions,
+            'Usage Session' => $used_sessions,
             'Usage U' => $sales,
             'Ratio U' => $usage_session_ratio . '%',
             'Required U' => $free_usage_rate_r . '%',
@@ -3938,10 +4613,10 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
     }
+
     public function createHealthProfile(Request $request)
     {
         $validatedData = $request->validate([
-            // 'user_id' => 'required|integer|exists:users,id',
             'right_arm_circumference' => 'required|numeric',
             'left_arm_circumference' => 'required|numeric',
             'chest_circumference' => 'required|numeric',
@@ -3950,11 +4625,13 @@ class ServiceProviderController extends ApiBaseController
             'hip_or_pelvis_circumference' => 'required|numeric',
             'left_thigh_circumference' => 'required|numeric',
             'right_thigh_circumference' => 'required|numeric',
+            'user_id' => 'required|integer|exists:users,id',
         ]);
-     
-        $user = User::where('id', $request->user_id)
-                  ->where('type', 6)
-                 ->first();
+
+        $user = User::with('userprofile')
+            ->where('id', $request->user_id)
+            ->where('type', 6)
+            ->first();
 
         if (!$user) {
             return $this->sendNotOk('User not found', '302');
@@ -3964,29 +4641,157 @@ class ServiceProviderController extends ApiBaseController
         $validatedData['user_id'] = $request->user_id;
         $profile = CustomerHealthProfile::create($validatedData);
 
+        // Calculate age
+        $age = null;
+        if ($user->userprofile && $user->userprofile->dob) {
+            $dob = \Carbon\Carbon::parse($user->userprofile->dob);
+            $now = \Carbon\Carbon::now();
+
+            $years = $dob->diffInYears($now);
+            $months = $dob->copy()->addYears($years)->diffInMonths($now);
+
+            $age = "{$years} y, {$months} m";
+        }
+
+        // Pass same variables as get API
+        $pdf = \PDF::loadView('pdf.customer_health_profile', [
+            'user' => $user,
+            'age' => $age,
+            'healthProfile' => $profile
+        ]);
+
+        $directoryPath = 'customers/';
+        $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
+
+        \Storage::disk('public')->put($directoryPath . $pdfFileName, $pdf->output());
+        $profile->pdf_path = asset('storage/' . $directoryPath . $pdfFileName);
+        $profile->save();
+
+        return $this->sendResponse('Health profile saved successfully', '200');
+    }
+
+    public function getHealthProfilePdf(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $profile = CustomerHealthProfile::where('service_provider_id', auth()->id())
+            ->where('user_id', $request->user_id)
+            ->latest()
+            ->first();
+
+        if (!$profile || !$profile->pdf_path) {
+            return $this->sendNotOk('PDF not found for this user', '404');
+        }
+
+        return $this->sendOk(
+            asset('storage/' . $profile->pdf_path),
+            'Successful PDF fetched',
+            200
+        );
+    }
+
+    public function addCustomerHealthProfile(Request $request)
+    {
+        $validatedData = $request->validate([
+            // 'user_id' => 'required|integer|exists:users,id',
+            'right_arm_circumference'   => 'required|numeric',
+            'left_arm_circumference'    => 'required|numeric',
+            'chest_circumference'       => 'required|numeric',
+            'waistline'                 => 'required|numeric',
+            'abdominal_circumference'   => 'required|numeric',
+            'hip_or_pelvis_circumference' => 'required|numeric',
+            'left_thigh_circumference'  => 'required|numeric',
+            'right_thigh_circumference' => 'required|numeric',
+            'height'  => 'required|numeric',
+            'weight'  => 'required|numeric',
+            'service_provider_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $user = User::where('id', $request->user_id)
+            ->where('type', 6)
+            ->first();
+
+        if (!$user) {
+            return $this->sendNotOk('User not found', '302');
+        }
+
+        $validatedData['user_id'] = $request->user_id;
+
+        $profile = CustomerHealthProfile::create($validatedData);
+
         $pdfData = [
             'profile' => $profile
         ];
-        $pdf = PDF::loadView('pdf.customer_health_profile', $pdfData);
 
-        // File name and directory
-//        $directoryPath = 'app/public/health_profiles/';
-          $directoryPath = 'app/public/customers/';
-          $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
+        $pdf = PDF::loadView('pdf.customer_health_profile', $pdfData);
+        $directoryPath = 'app/public/customers/';
+        $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
 
         // Ensure directory exists
         if (!file_exists(storage_path($directoryPath))) {
             mkdir(storage_path($directoryPath), 0777, true);
         }
 
-        // Save PDF in storage
+        // Save PDF
         $pdf->save(storage_path($directoryPath . $pdfFileName));
 
-//        $profile->pdf_path = 'storage/health_profiles/' . $pdfFileName;
-        $profile->pdf_path = asset('storage/customers/' . $pdfFileName);
-        $profile->save();
-        return $this->sendResponse('Health profile saved successfully', '200');
+        return $this->sendOk('Health profile created successfully', [
+            'profile' => $profile,
+            'pdf_url' => asset('storage/customers/' . $pdfFileName)
+        ]);
+
     }
+
+    public function editCustomerHealthProfile(Request $request)
+    {
+        $validatedData = $request->validate([
+            'profile_id'              => 'required|integer|exists:customer_health_profiles,id',
+            'right_arm_circumference' => 'nullable|numeric',
+            'left_arm_circumference'  => 'nullable|numeric',
+            'chest_circumference'     => 'nullable|numeric',
+            'waistline'               => 'nullable|numeric',
+            'abdominal_circumference' => 'nullable|numeric',
+            'hip_or_pelvis_circumference' => 'nullable|numeric',
+            'left_thigh_circumference'=> 'nullable|numeric',
+            'right_thigh_circumference'=> 'nullable|numeric',
+            'height'  => 'nullable|numeric',
+            'weight'  => 'nullable|numeric',
+            'service_provider_id' => 'nullable|integer|exists:users,id',
+        ]);
+
+        $profile = CustomerHealthProfile::find($request->profile_id);
+
+        if (!$profile) {
+            return $this->sendNotOk('Profile not found', '404');
+        }
+
+        // Update fields only if present in request
+        $profile->update(array_filter($validatedData, function ($value) {
+            return !is_null($value);
+        }));
+
+        $pdfData = [
+            'profile' => $profile
+        ];
+
+        $pdf = PDF::loadView('pdf.customer_health_profile', $pdfData);
+        $directoryPath = 'app/public/customers/';
+        $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
+
+        if (!file_exists(storage_path($directoryPath))) {
+            mkdir(storage_path($directoryPath), 0777, true);
+        }
+
+        $pdf->save(storage_path($directoryPath . $pdfFileName));
+
+        return $this->sendOk('Health profile updated successfully', [
+            'profile' => $profile,
+            'pdf_url' => asset('storage/customers/' . $pdfFileName)
+        ]);
+    }
+
 
     public function getHealthProfile(Request $request)
     {
@@ -4010,28 +4815,10 @@ class ServiceProviderController extends ApiBaseController
         return  $this->sendOk($profile,'succcessful profile','200');
     }
 
-
-    public function getHealthProfilePdf(Request $request)
-    {
-        $request->validate([
-            'user_id' => 'required|integer|exists:users,id',
-        ]);
-
-        $profile = CustomerHealthProfile::where('service_provider_id', auth()->id())
-            ->where('user_id', $request->user_id)
-            ->latest()
-            ->first();
-
-        if (!$profile || !$profile->pdf_path) {
-            return $this->sendNotOk('PDF not found for this user', '404');
-        }
-        return  $this->sendOk($profile->pdf_path,'succcessful pdf generate','200');
-    }
-
     public function employeerequest(Request $request)
     {
          $validator = Validator::make($request->all(), [
-            'type' => 'required|in:annual,sick,other',
+            'type' => 'required|string',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'reason' => 'nullable|string'
@@ -4043,6 +4830,14 @@ class ServiceProviderController extends ApiBaseController
 
         
         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $pendingCount = LeaveRequest::where('service_provider_id', $loginuser->id)
+                                ->where('status', 'Pending')
+                                ->count();
+
+        if ($pendingCount >= 5) {
+            return $this->sendError('You already have 5 pending leave requests. Cannot apply for more.');
+        }
 
         $start = Carbon::parse($request->start_date);
         $end = Carbon::parse($request->end_date);
@@ -4074,7 +4869,7 @@ class ServiceProviderController extends ApiBaseController
 
     public function adminviewemployeerequest()
     {
-        $employee = LeaveRequest::get();
+        $employee = LeaveRequest::with(['user', 'user.serviceProviderProfile'])->get();
         
         return $this->sendOk($employee,'Employee Request View Successfully','200');   
     }
@@ -4109,6 +4904,61 @@ class ServiceProviderController extends ApiBaseController
 
     }
 
+    public function adminleavetype(Request $request)
+    {
+         $validator = Validator::make($request->all(), [
+            'name' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        
+        $employee = new LeaveType();
+        $employee->name = $request->name;
+        $employee->save();
+        
+        return $this->sendOk($employee,'Leave Type Saved Successfully','200');
+    }
+
+    public function adminupdateleavetype(Request $request,$id)
+    {
+         $validator = Validator::make($request->all(), [
+            'name' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        
+        $employee = LeaveType::where('id',$id)->first();
+        $employee->name = $request->name;
+        $employee->save();
+        
+        return $this->sendOk($employee,'Leave Type Updated Successfully','200');
+    }
+
+    public function adminviewleavetype()
+    {
+        $employee = LeaveType::get();
+        
+        return $this->sendOk($employee,'Leave Request View Successfully','200');   
+    }
+
+    public function viewleavetype()
+    {
+        $employee = LeaveType::get();
+        
+        return $this->sendOk($employee,'Leave Request View Successfully','200');   
+    }
 
 
     public function showanalytics()
@@ -4243,8 +5093,134 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($ticket, 'Ticket Updated Successfully', 200);
     }
 
+    public function assigntask(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'assign_id' => 'required|integer',
+            'ticket_id' => 'required|integer',
+            'user_id'   => 'required|integer',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $assigntask = AssignTask::where('user_id',$request->user_id)->where('ticket_id',$request->ticket_id)->first();
+
+
+        if ($assigntask) {
+            // Update existing
+            $assigntask->assign_id = $request->assign_id;
+            $assigntask->ticket_id = $request->ticket_id;
+            $assigntask->user_id   = $request->user_id;
+            $assigntask->save();
+        } else {
+
+            $assigntask = new AssignTask();
+            $assigntask->assign_id = $request->assign_id;
+            $assigntask->ticket_id = $request->ticket_id;
+            $assigntask->user_id   = $request->user_id;
+            $assigntask->save();
+        }
+
+        $assigndata = $assigntask;
+
+        // Get profiles
+        $ticketOwner = User::withTrashed()->where('id',$assigndata->user_id)->first();
+        // $ticketOwner = User::with('serviceProviderProfile')->find($assigndata->user_id);
+
+       
+
+        // $assignedUser = User::withTrashed()->where('id',$assigndata->user_id)->first();;
+
+        $assignedUser = User::withTrashed()->where('id',$assigndata->user_id)->first();
+        $assignedname = ServiceProviderProfile::where('service_provider_id',$assignedUser->id)->first();
+
+        $Username = $assignedname->name ?? 'other';
+        
+        $assigntype = UserType::where('id',$assigndata->assign_id)->first();
+        
+        
+        $user_data = User::with('userprofile')->where('type',$assigntype->id)->first();
+
+
+        $sendData = [
+            'trainer_tokens' => Device_token::where('user_id', $ticketOwner->id)->pluck('token')->toArray(),
+            'sms' => '',
+            'email' => '',
+            'push' => 'active',
+            'customer' => $ticketOwner,
+            'message' => "Your ticket has been assigned to a {$Username}",
+            'subject' => "Ticket Assigneds",
+        ];
+
+        (new CommonController())->SendticketNotification($sendData);
+
+       
+
+        if ($user_data && $user_data->type !== 7) {
+            
+        
+        (new CommonController())->SendticketNotification($sendData);
+
+        
+        $sendData = [
+            'customer_tokens' => Device_token::where('user_id', $user_data->id)->pluck('token')->toArray(),
+            'sms' => '',
+            'email' => '',
+            'push' => 'active',
+            'customer' => $user_data,
+            'message' => "Your ticket has been assigned to {$Username}",
+            'subject' => "New Ticket Assigned",
+        ];
+
+
+            
+        (new CommonController())->SendticketNotification($sendData);
+        
+        }
+
+        return $this->sendOk($assigntask, 'Task Assigned Successfully', 200);
+    }
+
+
+
+
 
     public function showticket()
+    {
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        if($loginuser->id==1)
+        {
+            $ticket = Ticket::with([
+                        'user.UserType:id,name', 
+                        'assigntask' => function($q) {
+                            $q->select('id','assign_id','ticket_id'); 
+                        },
+                        'assigntask.assigntype:id,name' 
+                    ])->get();
+        }
+        else
+        {
+
+            $ticket = Ticket::with([
+                        'user.UserType:id,name', 
+                        'assigntask' => function($q) {
+                            $q->select('id','assign_id','ticket_id'); // only these
+                        },
+                        'assigntask.assigntype:id,name' // only id and name for type
+                    ])->where('user_id',$loginuser->id)->get();
+            // $ticket = Ticket::with(['user.UserType', 'assigntask.assignedUser','assigntask.assigntype'])->where('user_id',$loginuser->id) 
+            // ->get();
+        }
+       
+
+        return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
+    }
+
+    public function showticket1()
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
         if($loginuser->id==1)
@@ -4262,37 +5238,6 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($ticket, 'Ticket Data Fetched Successfully', 200);
     }
 
-    public function updateticketstatus1(Request $request, $id)
-    {
-
-        $ticket = Ticket::find($id);
-        if (!$ticket) {
-            return  $this->sendNotOK('Ticket not found', 404);
-            
-        }
-
-        $ticket->status = $request->status;
-
-
-        $ticket->save();
-
-        $user = $ticket;
-
-        $userProfile = User::with('userProfile')->where('id',$user->user_id)->first();
-
-        
-       
-        $sendData['customer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
-        $sendData['sms'] = 'active';
-        $sendData['email'] = "";
-        $sendData['push'] =  'active';
-        $sendData['customer'] = $userProfile;
-        $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
-        $sendData['subject'] = "Ticket Status Updated";
-        (new CommonController())->SendticketNotification($sendData);
-
-        return  $this->sendOK($ticket, 'Ticket Status updated successfully', 200);
-    }
 
     public function updateticketstatus(Request $request, $id)
     {
@@ -4306,26 +5251,27 @@ class ServiceProviderController extends ApiBaseController
 
         $user = $ticket;
 
-        $userProfile = User::with('userProfile')->where('id', $user->user_id)->first();
-
+        $userProfile = User::withTrashed()->where('id',$user->user_id)->first();
+        
         // Base notification data
        
 
         // Check user type
         if ($userProfile->type == 6) {
             $sendData['customer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
-            $sendData['sms'] = 'active';
+            $sendData['sms'] = '';
             $sendData['email'] = "";
             $sendData['push'] =  'active';
             $sendData['customer'] = $userProfile;
             $sendData['subject'] = "Ticket Status Updated";
             $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
+            
             (new CommonController())->SendticketNotification($sendData);
             
-        } elseif ($userProfile->type == 7) {
+        } else {
 
             $sendData['trainer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
-            $sendData['sms'] = 'active';
+            $sendData['sms'] = '';
             $sendData['email'] = "";
             $sendData['push'] =  'active';
             $sendData['mobile']= $userProfile->mobileno;
@@ -4333,6 +5279,7 @@ class ServiceProviderController extends ApiBaseController
             $sendData['subject'] = "Ticket Status Updated";
             $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
             $sendData['message'] = "Your ticket status is updated to {$ticket->status}";
+            
             (new CommonController())->SendTrainerNotification($sendData);
         } 
 
@@ -4414,5 +5361,214 @@ class ServiceProviderController extends ApiBaseController
         return  $this->sendOK($kpidata, 'Kpi Data fetched Successfully', 200);
 
    }
+
+    public function addcustomprices(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'sessions' => 'required|integer|in:1,2,4,6,8,12,16,20,24,36,48,72,96', // extended list
+            'prices'   => 'required|integer',
+            'buddies'  => 'required|integer',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $exists = CustomPrices::where('sessions', $request->sessions)
+            ->where('buddies', $request->buddies)
+            ->exists();
+
+        if ($exists) {
+            return $this->sendError('Sessions and Buddies already exist', [], 409);
+        }
+
+        $customprices = new CustomPrices();
+        $customprices->sessions       = $request->sessions;
+        $customprices->prices         = $request->prices;
+        $customprices->buddies        = $request->buddies;
+        $customprices->buddies_prices = $request->buddies_prices;
+
+        // 🔹 Sessions → validity mapping
+        $sessionValidity = [
+            1   => 0,    // same day
+            2   => 7,    // 1 week
+            4   => 14,   // 2 weeks
+            6   => 21,   // 3 weeks
+            8   => 28,   // 4 weeks
+            12  => 42,   // 6 weeks
+            16  => 56,   // 8 weeks
+            20  => 70,   // 10 weeks
+            24  => 84,   // 12 weeks
+            36  => 126,  // 18 weeks
+            48  => 168,  // 24 weeks
+            72  => 252,  // 36 weeks
+            96  => 336,  // 48 weeks
+        ];
+
+        $customprices->validity_days  = $sessionValidity[$request->sessions];
+        $customprices->validity_weeks = $sessionValidity[$request->sessions] / 7;
+
+        $total_price = $request->prices + $request->buddies_prices;
+        $customprices->total_price = $total_price;
+
+        $customprices->save();
+
+        return $this->sendOK($customprices, 'Custom Prices Added Successfully', 200);
+    }
+
+
+
+
+    public function updatecustomprices1(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'sessions' => 'required|integer',
+            'prices'   => 'required|integer',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $customprices = CustomPrices::where('id', $id)->first();
+
+        if (!$customprices) {
+            return $this->sendNotOK('Custom Prices Data not found', 404);
+        }
+
+        $customprices->sessions       = $request->sessions;
+        $customprices->prices         = $request->prices;
+        $customprices->buddies        = $request->buddies;
+        $customprices->buddies_prices = $request->buddies_prices;
+
+        // 🔹 Save both weeks and days
+        if ($request->has('validity_weeks')) {
+            $customprices->validity_weeks = $request->validity_weeks;   // weeks
+            $customprices->validity_days  = $request->validity_weeks * 7; // days
+        }
+
+        $total_price = $request->prices + $request->buddies_prices;
+        $customprices->total_price = $total_price;
+
+        $customprices->save();
+
+        return $this->sendOK($customprices, 'Custom Prices Data Updated Successfully', 200);
+    }
+
+    public function updatecustomprices(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'sessions' => 'required|integer|in:1,2,4,6,8,12,16,20,24,36,48,72,96', // restrict sessions
+            'prices'   => 'required|integer',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $customprices = CustomPrices::where('id', $id)->first();
+
+        if (!$customprices) {
+            return $this->sendNotOK('Custom Prices Data not found', 404);
+        }
+
+        $customprices->sessions       = $request->sessions;
+        $customprices->prices         = $request->prices;
+        $customprices->buddies        = $request->buddies;
+        $customprices->buddies_prices = $request->buddies_prices;
+
+        // 🔹 Sessions → validity mapping
+        $sessionValidity = [
+            1   => 0,    // same day
+            2   => 7,    // 1 week
+            4   => 14,   // 2 weeks
+            6   => 21,   // 3 weeks
+            8   => 28,   // 4 weeks
+            12  => 42,   // 6 weeks
+            16  => 56,   // 8 weeks
+            20  => 70,   // 10 weeks
+            24  => 84,   // 12 weeks
+            36  => 126,  // 18 weeks
+            48  => 168,  // 24 weeks
+            72  => 252,  // 36 weeks
+            96  => 336,  // 48 weeks
+        ];
+
+        if ($request->has('validity_weeks')) {
+            // If provided explicitly → override mapping
+            $customprices->validity_weeks = $request->validity_weeks;
+            $customprices->validity_days  = $request->validity_weeks * 7;
+        } else {
+            // Auto-assign based on sessions
+            $customprices->validity_days  = $sessionValidity[$request->sessions];
+            $customprices->validity_weeks = $sessionValidity[$request->sessions] / 7;
+        }
+
+        $total_price = $request->prices + $request->buddies_prices;
+        $customprices->total_price = $total_price;
+
+        $customprices->save();
+
+        return $this->sendOK($customprices, 'Custom Prices Data Updated Successfully', 200);
+    }
+
+
+
+    public function getcustomprices()
+    {
+       $customprices = CustomPrices::orderBy('buddies', 'asc')
+                                ->orderBy('sessions', 'asc')
+                                ->get();
+
+        return  $this->sendOK($customprices, 'Custom Prices Data fetched Successfully', 200);
+
+    }
+
+    public function getcustomerprices()
+    {
+        $customprices = CustomPrices::get();
+
+        return  $this->sendOK($customprices, 'Custom Prices Data fetched Successfully', 200);
+    }
+
+    public function deletecustomprices($id)
+    {
+        $customprices = CustomPrices::where('id',$id)->first();
+
+        $data = $customprices->delete();
+
+        return  $this->sendOK($data, 'Custom Prices Deleted Successfully', 200);
+    }
+
+    public function getpricessessions(Request $request)
+    {
+        
+        $cutomprices = CustomPrices::where('sessions', $request->sessions)->where('buddies',$request->buddies)->first();
+
+        // If either record not found, return error message
+        if (!$cutomprices) {
+
+            // return  $this->sendNotOK('Custom Prices Data not found', 422);
+            return response()->json([
+                'success' => true,
+                'message' => 'Data not found for given sessions or buddies',
+            ], 404);
+        }
+
+        $total_prices = $cutomprices->prices + $cutomprices->buddies_prices;
+
+        return response()->json([
+            'success' => true,
+            'sessions' => $request->sessions,
+            'buddies' => $request->buddies,
+            'session_price' => $cutomprices->prices,
+            'buddies_price' => $cutomprices->buddies_prices,
+            'total_price' => $total_prices,
+            'validity_days'=>$cutomprices->validity_days,
+            'validity_weeks'=>$cutomprices->validity_weeks,
+        ], 200);
+    }
+
+
 }
 

@@ -82,6 +82,11 @@ class Order extends Model
     {
         return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
+
+    public function sessionstotal()
+    {
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
+    }
     
     public function parq()
     {
@@ -107,6 +112,12 @@ class Order extends Model
     {
         return $this->belongsTo(Cake::class, 'product_id', 'id'); // Ensure 'product_id' links to 'id' in the cake table
     }
+
+    public function cakepackage()
+    {
+        return $this->belongsTo(Cake::class, 'package_id', 'id'); // Ensure 'product_id' links to 'id' in the cake table
+    }
+
     public function users()
     {
         return $this->belongsTo(User::class);
@@ -144,6 +155,11 @@ class Order extends Model
     public function filtercake()
     {
         return $this->belongsTo(Cake::class, 'package_id', 'id');
+    }
+    public function usedSessions()
+    {
+        return $this->hasMany(ServiceProviderSlot::class, 'order_id');
+                   
     }
 
 }

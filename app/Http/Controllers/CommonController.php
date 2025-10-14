@@ -2417,7 +2417,9 @@ class CommonController extends ApiBaseController
     $params['country_code'] = $data['customer']['countrycode']['country_code'];
     $params['mobile'] = isset($data['customer']['mobileno']) ? $data['customer']['mobileno'] : '';
     $params['email'] = isset($data['customer']['email']) ? $data['customer']['email'] : '';
-    $params['message'] = $data['message'];
+    $params['message'] = $data['message'] ?? '';
+    $params['message_en'] = $data['message_en'] ?? '';
+    $params['message_ar'] = $data['message_ar'] ?? '';
     $params['customer_name'] = isset($data['customer']['userprofile']['name']) ? $data['customer']['userprofile']['name'] : "Customer";
     $params['customer_care_email'] = 'customercare@shagfapp.com';
     $params['subject'] = isset($data['subject']) ? $data['subject'] : '';
@@ -2507,6 +2509,17 @@ class CommonController extends ApiBaseController
             $sendNotification($androidTokens, 'Android');
             $sendNotification($iosTokens, 'iOS');
 
+            DB::table('notification_message')->insert([
+            'user_id' => $data['customer']['id'],
+            'title' => $params['subject'],
+            'title_ar' => $params['subject_ar'],
+            'message' => $params['message'],
+            'message_en' => $data['message_en'] ?? '',
+            'message_ar' => $data['message_ar'] ?? '',
+            'mark_read' => false,
+            'type'=>"booking",
+        ]);
+
             // Log if no tokens were found for a platform
             if (empty($iosTokens)) {
                 Log::warning('No iOS tokens found for the user.');
@@ -2522,16 +2535,7 @@ class CommonController extends ApiBaseController
         }
     }
    
-    DB::table('notification_message')->insert([
-            'user_id' => $data['customer']['id'],
-            'title' => $params['subject'],
-            'title_ar' => $params['subject_ar'],
-            'message' => $params['message'],
-            'message_en' => $data['message_en'] ?? '',
-            'message_ar' => $data['message_ar'] ?? '',
-            'mark_read' => false,
-            'type'=>"booking",
-        ]);
+    
 
 
     
@@ -2883,7 +2887,10 @@ class CommonController extends ApiBaseController
     {
         Log::info('SendPromotionalNotification', [$data]);
 
+         
         $smsProvider = $data['customer']['countrycode']['sms_provider'];
+
+       
         $params['country_code'] = $data['customer']['countrycode']['country_code'];
         $params['mobile'] = isset($data['customer']['mobileno']) ? $data['customer']['mobileno'] : '';
         $params['email'] = isset($data['customer']['email']) ? $data['customer']['email'] : '';

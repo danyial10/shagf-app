@@ -15,6 +15,7 @@ use App\Userpermission;
 use App\User;
 use App\Order;
 use App\User_files;
+use App\User_profile;
 use App\Notificationmessages;
 use App\ClickEvent;
 use Carbon\Carbon;
@@ -773,12 +774,13 @@ class CustomerController extends ApiBaseController
                         break;
                     case 6:
                         $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
-                        $sendData['sms'] = "";
+                        $sendData['sms'] = $customerProfile->phone_notify;
                         $sendData['email'] = "";
-                        $sendData['push'] =  'active';
+                        $sendData['push'] =  $customerProfile->push_notify;
                         $sendData['customer'] = $user;
                         $sendData['message'] = $customerCustomizeMessage;
                         $sendData['subject'] = $customizeTitleMessage;
+
                         (new CommonController())->SendPromotionalNotification($sendData);
                        
                         break;
@@ -1136,6 +1138,8 @@ class CustomerController extends ApiBaseController
         );
     }
 
+
+
     public function freezeAccountSessionWise(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
@@ -1430,24 +1434,29 @@ class CustomerController extends ApiBaseController
             'user_id' => 'required|exists:users,id',
             'order_id' => 'required|integer|exists:orders,id',
             'action' => 'required|in:freeze,unfreeze',
-            'freeze_session_end_date' => 'required_if:action,freeze|date',
+            'freeze_session_from_date' => 'required_if:action,freeze|date',
+            'freeze_session_to_date' => 'required_if:action,freeze|date'
         ], [
-            'freeze_session_end_date.required_if' => 'The freeze end date is required.',
+            'freeze_session_to_date.required_if' => 'The freeze end date is required.',
         ]);
+
+        // Add manual validation for the date comparison
+        if ($request->action === 'freeze') {
+            $freezeFrom = Carbon::parse($request->freeze_session_from_date);
+            $freezeTo = Carbon::parse($request->freeze_session_to_date);
+
+            if ($freezeFrom->lessThan(Carbon::today())) {
+                return $this->sendNotOk("The freeze start date must be today or a future date", 302);
+            }
+
+            if ($freezeTo->lessThanOrEqualTo($freezeFrom)) {
+                return $this->sendNotOk("The freeze end date must be after the freeze start date", 302);
+            }
+        }
 
         $user = User::find($request->user_id);
         $today = Carbon::today();
-        $lang = $user->userprofile->language;
 
-
-// Manual validation for date after today
-        if ($request->action === 'freeze') {
-            $freezeDate = \Carbon\Carbon::parse($request->freeze_session_end_date);
-            if (!$freezeDate->gt($today)) {
-                $message = "The freeze end date must be after today";
-                return $this->sendNotOk($message, 302);
-            }
-        }
 
         // Fetch the specific order with order items and product
         $order = Order::with(['orderitems.product'])
@@ -1507,13 +1516,15 @@ class CustomerController extends ApiBaseController
         $completeSessions = ServiceProviderSlot::where('order_id', $request->order_id)
             ->whereIn('status', ['completed'])
             ->exists();
-        if($completeSessions) {
+        if ($completeSessions) {
             $needToConfirmOrRejectSessionMessage = "Please confirm or reject the completed session before proceeding";
             return $this->sendNotOk($needToConfirmOrRejectSessionMessage, '302');
         }
 
         if ($request->action === 'freeze') {
-            $requestedFreezeDays = Carbon::parse($request->freeze_session_end_date)->diffInDays($today);
+            $requestedFreezeDays = $freezeFrom->diffInDays($freezeTo) + 1;
+            $order->last_requested_freeze_days = $requestedFreezeDays;
+
             if (!empty($order->starting_date) && strtotime($order->starting_date) !== false) {
                 $startingDate = Carbon::parse($order->starting_date);
                 if ($startingDate->gt($today)) {
@@ -1540,19 +1551,17 @@ class CustomerController extends ApiBaseController
 //        }
 
             if ($requestedFreezeDays > $remainingFreezeDays) {
-                $maxAllowedDate = $today->copy()->addDays($remainingFreezeDays)->toDateString();
-                $dynamicMessage = "You can  freeze your package until: $maxAllowedDate";
-                return $this->sendNotOk($dynamicMessage, '302');
+                $maxAllowedDate = Carbon::parse($request->freeze_session_from_date)
+                    ->copy()
+                    ->addDays($remainingFreezeDays - 1)
+                    ->toDateString();
+
+                $dynamicMessage = "You can freeze your package until: $maxAllowedDate";
+                return $this->sendNotOk($dynamicMessage, 302);
             }
 
-//         if ($requestedFreezeDays > $remainingFreezeDays) {
-//
-//            $exceedsRemainingFreezeDaysMessage = $this->getTranslations('page63', 'exceedsRemainingFreezeDays', $lang);
-//                return $this->sendNotOk($exceedsRemainingFreezeDaysMessage, '302');
-//        }
 
             $daysUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
-//        $requestedFreezeDays = $request->days;
             if ($daysUntilExpiry < $requestedFreezeDays) {
                 $insufficientDaysMessage = "You don't have enough days remaining to freeze the session";
                 return $this->sendNotOk($insufficientDaysMessage, '302');
@@ -1579,24 +1588,22 @@ class CustomerController extends ApiBaseController
             // Update expiry date and freeze end date
             $extendDays = $requestedFreezeDays;
             $newExpiryDate = Carbon::parse($order->expiry_date)->addDays($extendDays);
-//        $freezeEndDate = $today->copy()->addDays($requestedFreezeDays);
-            $freezeEndDate = Carbon::parse($request->freeze_session_end_date);
-            $order->expiry_date = $newExpiryDate;
-            $order->freeze_end_date = $freezeEndDate;
+            $order->expiry_date = Carbon::parse($order->expiry_date)->addDays($requestedFreezeDays);
+            $order->freeze_start_date = $freezeFrom;
+            $order->freeze_end_date = $freezeTo;
             $order->freeze_used_days = $usedFreezeDays + $requestedFreezeDays;
-            // $order->freeze_used_count = $freezeUsedCount + $requestedFreezeDays;
             $order->freeze_session_status = 'freeze';
             $order->last_freeze_unfreeze_action = $today;
             $order->freeze_days_count = $requestedFreezeDays;
             $order->save();
 
-            // Prepare response data
             $data = [
                 'order_id' => $order->id,
                 'newExpiryDate' => $order->expiry_date->toDateString(),
-                'freezeEndDate' => $order->freeze_end_date->toDateString(),
+                'freezeFromDate' => $order->freeze_start_date->toDateString(),
+                'freezeToDate' => $order->freeze_end_date->toDateString(),
                 'freezeDuration' => $requestedFreezeDays,
-                'remainingFreezeDays' => 0,
+                'remainingFreezeDays' => $remainingFreezeDays - $requestedFreezeDays,
                 'freezeDaysCount' => $order->freeze_days_count
             ];
 
@@ -1608,71 +1615,52 @@ class CustomerController extends ApiBaseController
             //     $frozeSuccMessage
             // );
 
-            return $this->sendOk($frozeSuccMessage,"frozeSuccMessage", 200);
+            return $this->sendOk($frozeSuccMessage, "frozeSuccMessage", 200);
         } elseif ($request->action === 'unfreeze') {
-            // Check if order is already in unfreeze status
             if ($order->freeze_session_status === 'unfreeze' || is_null($order->freeze_session_status)) {
-                $alreadyInUnfreezeMessage = "You cannot unfreeze, you are already in an unfreeze session";
-                return $this->sendNotOk([$alreadyInUnfreezeMessage,
-                ], 302);
+                return $this->sendNotOk(["You cannot unfreeze, you are already in an unfreeze session"], 302);
             }
-            // Check if order is currently frozen
+
             if (!$order->freeze_end_date || Carbon::parse($order->freeze_end_date)->lt($today)) {
-                $notFrozenMessage = "The order is not currently frozen or the freeze period has already ended";
-                return $this->sendNotOk($notFrozenMessage, '302');
+                return $this->sendNotOk("The order is not currently frozen or the freeze period has already ended", '302');
             }
 
-            // Check if trying to unfreeze within 24 hours of last freeze
-//        if ($order->last_freeze_unfreeze_action && $order->freeze_session_status === 'freeze' && Carbon::parse($order->last_freeze_unfreeze_action)->diffInHours($today) < 24) {
-//            log::info("witin 24 ");
-//            $cannotUnfreezeWithin24HoursMessage = $this->getTranslations('page63', 'cannotUnfreezeWithin24Hours', $lang);
-//            return $this->sendNotOk($cannotUnfreezeWithin24HoursMessage, '302');
-//        }
+            $freezeEndDate   = Carbon::parse($order->freeze_end_date);
+            $freezeStartDate = Carbon::parse($order->freeze_start_date);
+            $requestedFreezeDays = $order->last_requested_freeze_days; // Get stored freeze days
 
-            $sameDayUnfreeze = $order->last_freeze_unfreeze_action && $order->freeze_session_status === 'freeze' && Carbon::parse($order->last_freeze_unfreeze_action)->isSameDay($today);
-            $additionalDays = $sameDayUnfreeze ? 1 : 0;
-            $additionalUsedDays = $sameDayUnfreeze ? 1 : 0;
-
-            $freezeEndDate = Carbon::parse($order->freeze_end_date);
-            $unusedFreezeDays = $freezeEndDate->diffInDays($today);
-
-            $freezeStartDate = Carbon::parse($order->last_freeze_unfreeze_action);
-            $daysUsed = $freezeStartDate->diffInDays($today);
-
-            $order->freeze_used_days = $usedFreezeDays - $unusedFreezeDays + $additionalUsedDays;
-
-//        $order->freeze_used_days = $usedFreezeDays - $unusedFreezeDays;
-            // $order->freeze_used_count = $usedFreezeDays - $unusedFreezeDays;
-
-//        $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays);
-            $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays)->addDays($additionalDays);
+            if ($freezeStartDate->isSameDay($today) || $freezeStartDate->gt($today)) {
+                $daysUsed = 1;
+                $unusedFreezeDays = $requestedFreezeDays - $daysUsed;
+                $order->freeze_used_days = $usedFreezeDays - $unusedFreezeDays;
+                $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays);
+            } else {
+                $daysUsed = $freezeStartDate->diffInDays($today) + 1; // +1 to include both dates
+                $unusedFreezeDays = $requestedFreezeDays - $daysUsed;
+                $order->freeze_used_days = $usedFreezeDays - $unusedFreezeDays;
+                $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays);
+            }
             $order->expiry_date = $newExpiryDate;
             $order->freeze_end_date = "NULL";
             $order->freeze_session_status = 'unfreeze';
             $order->last_freeze_unfreeze_action = $today;
+            $order->last_requested_freeze_days = null;
             $order->freeze_days_count = 0;
             $order->save();
 
-            // Prepare response data
             $data = [
                 'order_id' => $order->id,
                 'newExpiryDate' => $order->expiry_date->toDateString(),
                 'freezeEndDate' => null,
-                'daysUsed' => $daysUsed + $additionalUsedDays,
+                'daysUsed' => $daysUsed,
                 'remainingFreezeDays' => $totalFreezeDays - $order->freeze_used_days,
                 'freezeCyclesUsed' => $order->freeze_cycles ?? 0,
                 'freezeDaysCount' => $order->freeze_days_count
             ];
 
-            // Get dynamic success message for unfreeze
-            $unfreezeSuccMessage = "Order unfrozen successfully";
-//            $unfreezeSuccMessage = str_replace(
-//                ['{order_id}', '{expiry_date}', '{days_used}', '{remaining_freeze_days}', '{freeze_cycles}'],
-//                [$order->id, $data['newExpiryDate'], $daysUsed, $data['remainingFreezeDays'], $data['freezeCyclesUsed']],
-//                $unfreezeSuccMessage
-//            );
-            return $this->sendOk($unfreezeSuccMessage, "unfreezeSuccMessage", 200);
+            return $this->sendOk("Order unfrozen successfully", "unfreezeSuccMessage", 200);
         }
+
     }
 
     public function requestTrainerChange(Request $request)
