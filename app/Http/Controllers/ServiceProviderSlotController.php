@@ -85,11 +85,12 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk($trainerNotAssignedMsg, '204');
         }
 
-        $data = ServiceProviderSlot::where('order_id', $order_id)
-            ->whereNotIn('status', ['free', 'cancelled'])
-            ->orderByRaw("CASE WHEN status = 'scheduled' THEN 1 ELSE 2 END") 
-            ->orderBy('id', 'asc') 
-            ->get();
+       $data = ServiceProviderSlot::where('order_id', $order_id)
+                ->whereNotIn('status', ['free', 'cancelled'])
+                ->orderByRaw("CASE WHEN status = 'scheduled' THEN 1 ELSE 2 END") // scheduled first
+                ->orderByRaw("CASE WHEN status = 'scheduled' THEN date END DESC") // latest scheduled first
+                ->orderBy('id', 'asc') // fallback ordering
+                ->get();
 
         
         if ($alert === "inactive") {
