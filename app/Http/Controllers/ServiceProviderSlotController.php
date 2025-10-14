@@ -32,6 +32,7 @@ use Spatie\IcalendarGenerator\Components\Event;
 use Excel;
 use Illuminate\Support\Facades\DB;
 use App\User_address;
+use App\Ticket;
 
 use Illuminate\Support\Facades\Storage;
 
@@ -2621,8 +2622,57 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Session available', '302');
         }
     }
-    
-    public function rateSession(Request $request) {
+
+    public function rateSession(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'slot_id' => 'required|integer',
+            'rating' => 'required|integer',
+            'comment' => 'nullable|string',
+            'change_trainer' => 'nullable|in:yes,no',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $user = JWTAuth::parseToken()->toUser();
+        $slot = ServiceProviderSlot::find($request->slot_id);
+
+        if (!$slot) {
+            return $this->sendNotOk('No Session available', '302');
+        }
+
+        // Update rating and comments
+        $slot->rating = $request->rating;
+        $slot->comments = $request->comment;
+        $slot->change_trainer = $request->change_trainer ?? 'No';
+        $slot->save();
+
+        if ($request->change_trainer === 'yes') {
+            $order = Order::find($slot->order_id);
+            if ($order) {
+                DB::beginTransaction();
+                try {
+                    Ticket::create([
+                        'user_id' => $user->id,
+                        'order_id' => $order->id,
+                        'user_name' => $order->service_provider_id,
+                        'title' => 'Request to Change Trainer for Invoice ID #' . $order->order_id,
+                        'description' => $request->comment ?? 'Requested trainer change after rating session',
+                        'status' => 'Pending'
+                    ]);
+                    DB::commit();
+                } catch (\Exception $e) {
+                    Log::error('Error creating trainer change ticket', [$e->getMessage()]);
+                    DB::rollBack();
+                }
+            }
+        }
+        return $this->sendOk($slot, 'Session rated successfully', '200');
+    }
+
+    public function rateSession1(Request $request) {
         $validator = Validator::make($request->all(), [
             'slot_id' => 'required|integer',
             'rating' => 'required|integer'
