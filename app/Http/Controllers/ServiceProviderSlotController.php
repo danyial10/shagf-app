@@ -65,41 +65,13 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function getSessions2($order_id) {
-        $user = JWTAuth::parseToken()->authenticate();
-        $lang = $user->userprofile->language;
-
-        // Check if the order exists
-        $order = Order::where('id', $order_id)->first();
-
-
-        // Check if a service provider is assigned in the Order table
-        if (empty($order->service_provider_id)) {
-            $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
-            return $this->sendNotOk($trainerNotAssignedMsg, '204');
-        }
-
-        // Fetch sessions excluding 'free' and 'cancelled' statuses
-        $data = ServiceProviderSlot::where('order_id', $order_id)
-            ->whereNotIn('status', ['free', 'cancelled'])
-            ->get();
-
-        if ($data->isNotEmpty()) {
-            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
-        } else {
-            $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
-            return $this->sendNotOk($sessionmesg, '204');
-        }
-    }
-
     public function getSessions(Request $request, $order_id) {
         $user = JWTAuth::parseToken()->authenticate();
         $lang = $user->userprofile->language;
 
-        // Get the 'alert' variable from the frontend request (default to 'inactive' if not provided)
+       
         $alert = $request->input('alert', 'inactive'); 
 
-        // Check if the order exists
         $order = Order::where('id', $order_id)->first();
 
         if (!$order) {
@@ -107,18 +79,19 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk($sessionmesg, '204');
         }
 
-        // Show "Trainer Not Assigned" only if alert is "active" and service provider is missing
+        
         if ($alert === "active" && empty($order->service_provider_id)) {
             $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
             return $this->sendNotOk($trainerNotAssignedMsg, '204');
         }
 
-        // Fetch sessions excluding 'free' and 'cancelled' statuses
         $data = ServiceProviderSlot::where('order_id', $order_id)
             ->whereNotIn('status', ['free', 'cancelled'])
+            ->orderByRaw("CASE WHEN status = 'scheduled' THEN 1 ELSE 2 END") 
+            ->orderBy('id', 'asc') 
             ->get();
 
-        // If alert is "inactive", do NOT show the session message
+        
         if ($alert === "inactive") {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         }
@@ -134,11 +107,6 @@ class ServiceProviderSlotController extends ApiBaseController
 
 
 
-
-
-
-
-    
     public function getSessionDetails($session_id) {
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'userAddress',  'order.orderitems.product','serviceProvider.countryCode' )
             ->where('id', $session_id)
