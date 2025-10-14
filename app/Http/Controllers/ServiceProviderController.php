@@ -2302,6 +2302,15 @@ class ServiceProviderController extends ApiBaseController
 
             }
 
+        $orderIds = $expiry_sessions->pluck('id')->filter()->values()->all();
+
+        if (empty($orderIds)) {
+            $used_sessions = 0;
+        } else {
+            $used_sessions = ServiceProviderSlot::whereIn('order_id', $orderIds)
+                ->whereIn('status', ['confirmed', 'completed', 'rejected'])
+                ->count();
+        }
              $ratingSummary = DB::table('service_provider_slots')
                             ->select(
                                 DB::raw("COALESCE(SUM(CASE WHEN rating = 1 THEN 1 ELSE 0 END), 0) AS rating_1_count"),
