@@ -15,6 +15,7 @@ use App\Userpermission;
 use App\User;
 use App\Order;
 use App\User_files;
+use App\User_profile;
 use App\Notificationmessages;
 use App\ClickEvent;
 use Carbon\Carbon;
@@ -1134,6 +1135,45 @@ class CustomerController extends ApiBaseController
             'Notification fetched successfully',
             '200'
         );
+    }
+
+    public function uploadmedical(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'medical_copy' => 'required|mimetypes:image/jpeg,image/png,image/heif,image/heic,image/heif-sequence,image/heic-sequence',
+
+
+        ]);
+
+        $lang = $request->language ?? 'en';
+
+        $lang = $request->language ?? 'en';
+        if($validator->fails())
+        {
+             $error1 = $this->getTranslations($page_id = 'page3', $label = 'error1', $lang);
+             return  $this->sendError($error1, $validator->messages());
+
+        }
+
+        $user = JWTAuth::parseToken()->toUser(); 
+        $profile= User_profile::where('user_id', $user->id)->first();
+        if ($request->hasFile('medical_copy')) {
+            $file = $request->file('medical_copy');
+            $fileName = time() . 'medical_copy' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $destinationPath = public_path('images/user-medical');
+            if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
+            $file->move($destinationPath, $fileName);
+            $profile->medical_copy = "images/user-medical/$fileName";
+        }
+
+        $profile->save();
+
+        return response()->json([
+                    'status' => 'ok',
+                    'statuscode'    => '200',
+                    'message' => 'Medical Upload successfully',
+                    'data'    => $profile,
+        ]);
     }
 
     public function freezeAccountSessionWise(Request $request)
