@@ -4960,127 +4960,84 @@ if($country_codes_details->sms_provider_id ===8){
     {
         $this->validate($request, [
             'mobileno' => 'required|integer',
-            'credential_id' => 'required|string',
             'public_key' => 'required|string',
         ]);
 
-        $user = User::where('mobileno', $request->mobileno)->first();
+        $user = User::where('mobileno', $request->mobileno)->where('type',6)->first();
         if (!$user) return response()->json(['error' => 'User not found'], 404);
 
-        $publicKeyRaw = trim($request->public_key);
-
-        // Always store as PEM
-        if (!str_starts_with($publicKeyRaw, "-----BEGIN PUBLIC KEY-----")) {
-            $publicKeyRaw = "-----BEGIN PUBLIC KEY-----\n" .
-                            chunk_split($publicKeyRaw, 64, "\n") .
-                            "-----END PUBLIC KEY-----\n";
-        }
 
         DB::table('user_credentials')->updateOrInsert(
-            ['credential_id' => $request->credential_id],
             [
                 'user_id' => $user->id,
-                'public_key' => $publicKeyRaw,
+                'public_key' => $request->public_key,
             ]
         );
 
         return response()->json(['message' => 'Biometric key registered']);
     }
 
-    
-
-    public function startBiometricLogin(Request $request)
-    {
-        $this->validate($request, ['mobileno' => 'required|integer']);
-
-        $challenge = bin2hex(random_bytes(32));
-        Cache::put('challenge_' . $request->mobileno, $challenge, 300); // 5 minutes
-
-        return response()->json(['challenge' => $challenge]);
-    }
-
     public function verifyBiometricLogin(Request $request)
     {
         $request->validate([
-            'mobileno'      => 'required|integer',
-            'credential_id' => 'required|string',
-            'signature'     => 'required|string',
+            'public_key'    => 'required|string',
         ]);
 
+      
+        $credentials = DB::table('user_credentials')
+            ->where('public_key', $request->public_key)
+            ->first();
         
-        $user = User::where('mobileno', $request->mobileno)->first();
+        $user = User::where('id', $credentials->user_id)->where('type',6)
+                    ->first();
+
         if (!$user) {
-            return response()->json(['error' => 'User not found'], 404);
+            return response()->json([
+                'status'     => 'error',
+                'statuscode' => 404,
+                'message'    => 'User not found',
+                'token'      => null,
+                'data'       => null
+            ], 404);
         }
 
-        
+        // Validate credential
         $credential = DB::table('user_credentials')
-            ->where('user_id', $user->id)
-            ->where('credential_id', $request->credential_id)
+            ->where('public_key', $request->public_key)
             ->first();
 
         if (!$credential) {
-            return response()->json(['error' => 'Invalid credential'], 401);
+            return response()->json([
+                'status'     => 'error',
+                'statuscode' => 401,
+                'message'    => 'Invalid credential',
+                'token'      => null,
+                'data'       => null
+            ], 401);
         }
 
-        
-        $challenge = Cache::pull("challenge_" . $request->mobileno);
-        if (!$challenge) {
-            return response()->json(['error' => 'Challenge expired or missing'], 401);
+        try {
+            // Generate JWT token
+            $token = JWTAuth::fromUser($user);
+        } catch (JWTException $e) {
+            return response()->json([
+                'status'     => 'error',
+                'statuscode' => 500,
+                'message'    => 'Could not create token',
+                'token'      => null,
+                'data'       => null
+            ], 500);
         }
 
-        
-        $publicKeyRaw = trim($credential->public_key);
-
-
-
-        if (str_starts_with($publicKeyRaw, "-----BEGIN PUBLIC KEY-----")) {
-            
-            $pemKey = $publicKeyRaw;
-        } else {
-            $pemKey = "-----BEGIN PUBLIC KEY-----\n" .
-                      chunk_split($publicKeyRaw, 64, "\n") .
-                      "-----END PUBLIC KEY-----\n";
-        }
-
-
-        $key = openssl_pkey_get_public($pemKey);
-       
-        if (!$key) {
-            return response()->json(['error' => 'Invalid public key format'], 400);
-        }
-
-       
-        $signature = base64_decode($request->signature, true);
-        if ($signature === false) {
-            return response()->json(['error' => 'Invalid signature encoding'], 400);
-        }
-
-        
-        $isValid = openssl_verify($challenge, $signature, $key, OPENSSL_ALGO_SHA256);
-
-        if ($isValid !== 1) {
-            \Log::warning("❌ Signature verification failed", [
-                'user_id'   => $user->id,
-                'challenge' => $challenge,
-                'signature' => $request->signature,
-            ]);
-            return response()->json(['error' => 'Invalid signature'], 401);
-        }
-
-        
-        Auth::login($user);
-
-       
-        $token = Str::random(60);
-
+        // ✅ Custom response format
         return response()->json([
-            'message' => '✅ Biometric login success',
-            'user'    => $user,
-            'token'   => $token,
+            'status'     => 'ok',
+            'statuscode' => 200, // you can change to 200 if you want standard
+            'message'    => 'User Biometric logged in successfully',
+            'token'      => $token,
+            'data'       => $user
         ], 200);
     }
-
 
 
 

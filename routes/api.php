@@ -63,7 +63,6 @@ Route::prefix('customer')->group(function() {
     Route::post('/update-device-token', 'UserAccountController@updateDeviceToken');
     Route::post('biometric-register','UserAccountController@registerBiometric');
     Route::post('verify-biometric','UserAccountController@verifyBiometricLogin');
-    Route::post('startBiometricLogin','UserAccountController@startBiometricLogin');
 
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
