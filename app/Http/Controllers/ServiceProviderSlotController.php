@@ -3015,10 +3015,12 @@ class ServiceProviderSlotController extends ApiBaseController
                     Ticket::create([
                         'user_id' => $user->id,
                         'order_id' => $order->id,
+                        'session_id' =>  $request->slot_id,
+                        'priority' =>  "normal",
                         'user_name' => $order->service_provider_id,
                         'title' => 'Request to Change Trainer for Invoice ID #' . $order->order_id,
                         'description' => $request->comment ?? 'Requested trainer change after rating session',
-                        'status' => 'Pending'
+                        'status' => 'pending'
                     ]);
                     DB::commit();
                 } catch (\Exception $e) {
