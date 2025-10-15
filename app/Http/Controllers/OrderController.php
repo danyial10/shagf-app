@@ -75,6 +75,7 @@ use App\Mail\PaymentLinkEmail;
 use Illuminate\Support\Facades\Mail;
 use App\Helpers\TinyUrlHelper;
 use App\TrainerTeam;
+use App\Ticket;
 
 class OrderController extends ApiBaseController
 {
@@ -5074,6 +5075,16 @@ class OrderController extends ApiBaseController
         
             $order->service_provider_id = $request->trainer_id;
             $order->save();
+
+        $ticket = Ticket::where('order_id', $order->id)
+            ->where('status', 'Pending')
+            ->latest()
+            ->first();
+
+        if ($ticket) {
+            $ticket->status = 'Resolved';
+            $ticket->save();
+        }
             
             // Fetch user data
             $user = $order->user;

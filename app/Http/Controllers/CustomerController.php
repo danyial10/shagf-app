@@ -29,6 +29,7 @@ use App\Helpers\PlaceholderHelper;
 use DB;
 use App\ServiceProviderSlot;
 use App\Order_item;
+use App\Ticket;
 use Illuminate\Support\Facades\Hash;
 
 class CustomerController extends ApiBaseController
@@ -1660,6 +1661,78 @@ class CustomerController extends ApiBaseController
             return $this->sendOk("Order unfrozen successfully", "unfreezeSuccMessage", 200);
         }
 
+    }
+
+    public function requestTrainerChange(Request $request)
+    {
+        log::info("change trainer start");
+        $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language;
+
+        // Validate the request
+        $request->validate([
+            'order_id' => 'required|exists:orders,id',
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $orderId = $request->order_id;
+        $reason = $request->reason ?? 'No reason provided';
+
+        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+        if (!$order) {
+            $orderNotFoundMessage = $this->getTranslations($page_id = 'page61', $label = 'orderNotFound', $lang);
+            return $this->sendNotOk($orderNotFoundMessage, '302');
+        }
+
+        // Check if order item is Free trial (one session)
+        $orderItem = Order_Item::where('order_id', $orderId)->first();
+        if ($orderItem && $orderItem->item_name === 'Free trial (one session)') {
+            $freePackageNotAlowChangeTrainerMessage = $this->getTranslations($page_id = 'page64', $label = 'freePackageNotAlowChangeTrainer', $lang);
+            return $this->sendNotOk($freePackageNotAlowChangeTrainerMessage, '302');
+        }
+
+        // Check for pending sessions (scheduled, arrived, enroute)
+        $pendingSessions = ServiceProviderSlot::where('order_id', $orderId)
+            ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+            ->exists();
+        if ($pendingSessions) {
+            $needToCompletePendingSessionMessage = $this->getTranslations($page_id = 'page61', $label = 'needToCompletePendingSession', $lang);
+            return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
+        }
+
+        // Check for complete sessions
+        $completeSessions = ServiceProviderSlot::where('order_id', $orderId)
+            ->whereIn('status', ['completed'])
+            ->exists();
+        if($completeSessions) {
+            $needToConfirmOrRejectSessionBfChangeTMessage = $this->getTranslations($page_id = 'page64', $label = 'needToConfirmOrRejectSessionBfChangeT', $lang);
+            return $this->sendNotOk($needToConfirmOrRejectSessionBfChangeTMessage, '302');
+        }
+
+        // Create the ticket
+        DB::beginTransaction();
+        try {
+            $ticket = Ticket::create([
+                'user_id' => $user->id,
+                'order_id' => $order->id,
+                'user_name' => $order->service_provider_id,
+                'title' => 'Request to Change Trainer for Invoice ID #' . $order->order_id,
+                'description' => $reason,
+                'status' => 'Pending'
+            ]);
+            DB::commit();
+
+            $responseData = [
+                'ticket_id' => $ticket->id
+            ];
+            $successRequetChangeTrainerMessage = $this->getTranslations($page_id = 'page64', $label = 'succReqChangeTrainer', $lang);
+            return $this->sendOk($responseData, $successRequetChangeTrainerMessage, 200);
+
+        } catch (\Exception $e) {
+            log::info("err",[$e]);
+            DB::rollback();
+            return response()->json(['error' => 'Failed to submit request. Please try again.'], 500);
+        }
     }
 
 }
