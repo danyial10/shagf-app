@@ -268,6 +268,7 @@ Route::prefix('service-provider')->group(function() {
         Route::post('customer/health-profile', 'ServiceProviderController@createHealthProfile');
         Route::get('get-health-profile', 'ServiceProviderController@getHealthProfile');
         Route::get('health-profile/pdf', 'ServiceProviderController@getHealthProfilePdf');
+        Route::post('sendreport', 'ServiceProviderController@sendreport');
 
 
     });
@@ -704,6 +705,7 @@ Route::prefix('admin')->group( function () {
     Route::post('updatekpireport/{id}', 'ServiceProviderController@updatekpireport');
     Route::get('getkpireport', 'ServiceProviderController@getkpireport');
     Route::post('savekpireport', 'ServiceProviderController@savekpireport');
+    Route::get('teamleadreport/{id}', 'ServiceProviderController@teamleadreport');
 
     Route::post('savebadge','UserAccountController@savebadge');
     Route::post('updatebadge/{id}','UserAccountController@updatebadge');
