@@ -4983,7 +4983,7 @@ if($country_codes_details->sms_provider_id ===8){
             ->first();
 
         if (!$user) {
-            return response()->json(['error' => 'User not found'], 404);
+            return $this->sendNotOk('User not found', 404);
         }
 
         // ✅ Correct: match by user_id, update public_key
