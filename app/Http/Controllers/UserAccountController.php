@@ -4974,23 +4974,27 @@ if($country_codes_details->sms_provider_id ===8){
     public function registerBiometric(Request $request)
     {
         $this->validate($request, [
-            'mobileno' => 'required|integer',
+            'mobileno'   => 'required|integer',
             'public_key' => 'required|string',
         ]);
 
-        $user = User::where('mobileno', $request->mobileno)->where('type',6)->first();
-        if (!$user) return response()->json(['error' => 'User not found'], 404);
+        $user = User::where('mobileno', $request->mobileno)
+            ->where('type', 6)
+            ->first();
 
+        if (!$user) {
+            return response()->json(['error' => 'User not found'], 404);
+        }
 
+        // ✅ Correct: match by user_id, update public_key
         DB::table('user_credentials')->updateOrInsert(
-            [
-                'user_id' => $user->id,
-                'public_key' => $request->public_key,
-            ]
+            ['user_id' => $user->id],              // condition
+            ['public_key' => $request->public_key] // values to update
         );
 
-        return response()->json(['message' => 'Biometric key registered']);
+        return response()->json(['message' => 'Biometric key registered successfully']);
     }
+
 
     public function verifyBiometricLogin1(Request $request)
     {
