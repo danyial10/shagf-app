@@ -33,6 +33,8 @@ Route::prefix('customer')->group(function() {
 
     //starting date freezing and transfer api
      Route::post('account-freeze-session-wise','CustomerController@freezeAccountSessionWise');
+
+     Route::post('/request-trainer-change', 'CustomerController@requestTrainerChange');
     
     // Init
     Route::get('settings', 'SettingsController@commonSettings');
@@ -61,6 +63,8 @@ Route::prefix('customer')->group(function() {
     Route::post('update-password', 'UserAccountController@PasswordChange');
 
     Route::post('/update-device-token', 'UserAccountController@updateDeviceToken');
+    Route::post('biometric-register','UserAccountController@registerBiometric');
+    Route::post('verify-biometric','UserAccountController@verifyBiometricLogin');
 
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
@@ -266,6 +270,7 @@ Route::prefix('service-provider')->group(function() {
         Route::post('customer/health-profile', 'ServiceProviderController@createHealthProfile');
         Route::get('get-health-profile', 'ServiceProviderController@getHealthProfile');
         Route::get('health-profile/pdf', 'ServiceProviderController@getHealthProfilePdf');
+        Route::post('sendreport', 'ServiceProviderController@sendreport');
 
 
     });
@@ -702,6 +707,7 @@ Route::prefix('admin')->group( function () {
     Route::post('updatekpireport/{id}', 'ServiceProviderController@updatekpireport');
     Route::get('getkpireport', 'ServiceProviderController@getkpireport');
     Route::post('savekpireport', 'ServiceProviderController@savekpireport');
+    Route::get('teamleadreport/{id}', 'ServiceProviderController@teamleadreport');
 
     Route::post('savebadge','UserAccountController@savebadge');
     Route::post('updatebadge/{id}','UserAccountController@updatebadge');

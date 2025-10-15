@@ -33,6 +33,7 @@ use Spatie\IcalendarGenerator\Components\Event;
 use Excel;
 use Illuminate\Support\Facades\DB;
 use App\User_address;
+use App\Ticket;
 use App\QueueBookedCustomer;
 
 use Illuminate\Support\Facades\Storage;
@@ -65,41 +66,13 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function getSessions2($order_id) {
-        $user = JWTAuth::parseToken()->authenticate();
-        $lang = $user->userprofile->language;
-
-        // Check if the order exists
-        $order = Order::where('id', $order_id)->first();
-
-
-        // Check if a service provider is assigned in the Order table
-        if (empty($order->service_provider_id)) {
-            $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
-            return $this->sendNotOk($trainerNotAssignedMsg, '204');
-        }
-
-        // Fetch sessions excluding 'free' and 'cancelled' statuses
-        $data = ServiceProviderSlot::where('order_id', $order_id)
-            ->whereNotIn('status', ['free', 'cancelled'])
-            ->get();
-
-        if ($data->isNotEmpty()) {
-            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
-        } else {
-            $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
-            return $this->sendNotOk($sessionmesg, '204');
-        }
-    }
-
     public function getSessions(Request $request, $order_id) {
         $user = JWTAuth::parseToken()->authenticate();
         $lang = $user->userprofile->language;
 
-        // Get the 'alert' variable from the frontend request (default to 'inactive' if not provided)
+       
         $alert = $request->input('alert', 'inactive'); 
 
-        // Check if the order exists
         $order = Order::where('id', $order_id)->first();
 
         if (!$order) {
@@ -107,18 +80,20 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk($sessionmesg, '204');
         }
 
-        // Show "Trainer Not Assigned" only if alert is "active" and service provider is missing
+        
         if ($alert === "active" && empty($order->service_provider_id)) {
             $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
             return $this->sendNotOk($trainerNotAssignedMsg, '204');
         }
 
-        // Fetch sessions excluding 'free' and 'cancelled' statuses
-        $data = ServiceProviderSlot::where('order_id', $order_id)
-            ->whereNotIn('status', ['free', 'cancelled'])
-            ->get();
+       $data = ServiceProviderSlot::where('order_id', $order_id)
+                ->whereNotIn('status', ['free', 'cancelled'])
+                ->orderByRaw("CASE WHEN status = 'scheduled' THEN 1 ELSE 2 END") // scheduled first
+                ->orderByRaw("CASE WHEN status = 'scheduled' THEN date END DESC") // latest scheduled first
+                ->orderBy('id', 'asc') // fallback ordering
+                ->get();
 
-        // If alert is "inactive", do NOT show the session message
+        
         if ($alert === "inactive") {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         }
@@ -134,11 +109,6 @@ class ServiceProviderSlotController extends ApiBaseController
 
 
 
-
-
-
-
-    
     public function getSessionDetails($session_id) {
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'userAddress',  'order.orderitems.product','serviceProvider.countryCode' )
             ->where('id', $session_id)
@@ -222,49 +192,105 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function getSlots($order_id, Request $request) {
-    Log::info('sessions request', [$request->all(), $order_id]);
+    public function getSlots2($order_id, Request $request) {
+        Log::info('sessions request', [$request->all(), $order_id]);
 
 
-    $order = Order::find($order_id);
-    if (!$order) {
-        return $this->sendNotOk('Order not found', '404');
-    }
+        $order = Order::find($order_id);
+        if (!$order) {
+            return $this->sendNotOk('Order not found', '404');
+        }
 
-    $query = ServiceProviderSlot::with('customerslot')->where('service_provider_id', $order->service_provider_id)
-        ->where('date', '>', Carbon::today())
-        ->whereIn('status', ['free', 'scheduled']);
+        $query = ServiceProviderSlot::with('customerslot')->where('service_provider_id', $order->service_provider_id)
+            ->where('date', '>', Carbon::today())
+            ->whereIn('status', ['free', 'scheduled']);
 
-    if ($request->date) {
-        $query->where('date', $request->date);
-        $slots = $query->orderBy('time')->take(15)->get();
+        if ($request->date) {
+            $query->where('date', $request->date);
+            $slots = $query->orderBy('time')->take(15)->get();
 
-        $filteredSlots = [];
-        $futureTimeLimit = Carbon::now()->addHours(12);
+            $filteredSlots = [];
+            $futureTimeLimit = Carbon::now()->addHours(12);
 
-        foreach ($slots as $slot) {
-            $slotDateTime = Carbon::parse($request->date . ' ' . $slot->time);
-            if ($slotDateTime->greaterThan($futureTimeLimit)) {
-                $filteredSlots[] = $slot;
+            foreach ($slots as $slot) {
+                $slotDateTime = Carbon::parse($request->date . ' ' . $slot->time);
+                if ($slotDateTime->greaterThan($futureTimeLimit)) {
+                    $filteredSlots[] = $slot;
+                }
+            }
+
+            if (!empty($filteredSlots)) {
+                return $this->sendOk($filteredSlots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendNotOk('No Slots available', '302');
+            }
+        } else {
+            // NO date provided, get upcoming slots without groupBy
+            $slots = $query->orderBy('date')->get();
+
+            if ($slots->isNotEmpty()) {
+                return $this->sendOk($slots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendOk([], 'No Session available', '200');
             }
         }
+    }
 
-        if (!empty($filteredSlots)) {
-            return $this->sendOk($filteredSlots, 'Sessions fetched Successfully', '302');
-        } else {
-            return $this->sendNotOk('No Slots available', '302');
+
+    public function getSlots($order_id, Request $request) {
+        Log::info('sessions request', [$request->all(), $order_id]);
+
+        $user = JWTAuth::parseToken()->authenticate(); 
+
+        $order = Order::find($order_id);
+        if (!$order) {
+            return $this->sendNotOk('Order not found', '404');
         }
-    } else {
-        // NO date provided, get upcoming slots without groupBy
-        $slots = $query->orderBy('date')->get();
 
-        if ($slots->isNotEmpty()) {
-            return $this->sendOk($slots, 'Sessions fetched Successfully', '302');
+       
+        $query = ServiceProviderSlot::with(['customerslot' => function($q) use ($user) {
+                $q->where('user_id', $user->id);
+            }])
+            ->where('service_provider_id', $order->service_provider_id)
+            ->where('date', '>', Carbon::today())
+            ->whereIn('status', ['free', 'scheduled']);
+
+        if ($request->date) {
+            $query->where('date', $request->date);
+            $slots = $query->orderBy('time')->take(15)->get();
+
+            $filteredSlots = [];
+            $futureTimeLimit = Carbon::now()->addHours(12);
+
+            foreach ($slots as $slot) {
+                $slotDateTime = Carbon::parse($request->date . ' ' . $slot->time);
+                if ($slotDateTime->greaterThan($futureTimeLimit)) {
+                    if ($slot->customerslot) {
+                        $filteredSlots[] = $slot;
+                    }
+                }
+            }
+
+            if (!empty($filteredSlots)) {
+                return $this->sendOk($filteredSlots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendNotOk('No Slots available', '302');
+            }
         } else {
-            return $this->sendOk([], 'No Session available', '200');
+            
+            $slots = $query->orderBy('date')->get();
+
+            $slots = $slots->filter(function ($slot) {
+                return $slot->customerslot !== null;
+            });
+
+            if ($slots->isNotEmpty()) {
+                return $this->sendOk($slots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendOk([], 'No Session available', '200');
+            }
         }
     }
-}
 
    
 
@@ -2954,8 +2980,59 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Session available', '302');
         }
     }
-    
-    public function rateSession(Request $request) {
+
+    public function rateSession(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'slot_id' => 'required|integer',
+            'rating' => 'required|integer',
+            'comment' => 'nullable|string',
+            'change_trainer' => 'nullable|in:yes,no',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $user = JWTAuth::parseToken()->toUser();
+        $slot = ServiceProviderSlot::find($request->slot_id);
+
+        if (!$slot) {
+            return $this->sendNotOk('No Session available', '302');
+        }
+
+        // Update rating and comments
+        $slot->rating = $request->rating;
+        $slot->comments = $request->comment;
+        $slot->change_trainer = $request->change_trainer ?? 'No';
+        $slot->save();
+
+        if ($request->change_trainer === 'yes') {
+            $order = Order::find($slot->order_id);
+            if ($order) {
+                DB::beginTransaction();
+                try {
+                    Ticket::create([
+                        'user_id' => $user->id,
+                        'order_id' => $order->id,
+                        'session_id' =>  $request->slot_id,
+                        'priority' =>  "normal",
+                        'user_name' => $order->service_provider_id,
+                        'title' => 'Request to Change Trainer for Invoice ID #' . $order->order_id,
+                        'description' => $request->comment ?? 'Requested trainer change after rating session',
+                        'status' => 'pending'
+                    ]);
+                    DB::commit();
+                } catch (\Exception $e) {
+                    Log::error('Error creating trainer change ticket', [$e->getMessage()]);
+                    DB::rollBack();
+                }
+            }
+        }
+        return $this->sendOk($slot, 'Session rated successfully', '200');
+    }
+
+    public function rateSession1(Request $request) {
         $validator = Validator::make($request->all(), [
             'slot_id' => 'required|integer',
             'rating' => 'required|integer'
@@ -7163,6 +7240,88 @@ class ServiceProviderSlotController extends ApiBaseController
     }
 
     public function getSpSlotsBymembershipDetail(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $query = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->orderBy('date', 'desc');
+
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No membership sessions found", 204);
+        }
+
+        $uniqueCustomerIds = $slots->pluck('user_id')->unique();
+        $uniqueOrderIds = $slots->pluck('order_id')->filter()->unique();
+
+        $orders = \App\Order::with(['cakepackage:id,title'])
+            ->whereIn('id', $uniqueOrderIds)
+            ->get();
+
+        $totalPackages = $orders->count();
+        $activePackages = $orders->where('expiry_date', '>=', now())->count();
+        $inactivePackages = $orders->where('expiry_date', '<', now())->count();
+
+        // Free & Paid Packages
+        $freePackages = 0;
+        $paidPackages = 0;
+
+        foreach ($orders as $order) {
+            foreach ($order->orderitems as $item) {
+                if ($item->product_id == 384) {
+                    $freePackages++;
+                } else {
+                    $paidPackages++;
+                }
+            }
+        }
+
+        $activeCustomers = $orders->where('expiry_date', '>=', now())->pluck('user_id')->unique();
+        $inactiveCustomers = $orders->where('expiry_date', '<', now())->pluck('user_id')->unique();
+
+        $customersWithNoSessions = \App\Order::whereNotIn('user_id', $uniqueCustomerIds)
+            ->whereNotNull('package_id')
+            ->pluck('user_id')
+            ->unique();
+
+        $inactiveCustomers = $inactiveCustomers->merge($customersWithNoSessions)->unique();
+
+        $response = [
+            'status'             => 'ok',
+            'statuscode'         => 200,
+            'message'            => 'Membership sessions fetched successfully',
+            'total_customers'    => $uniqueCustomerIds->count(),
+            'total_orders'       => $uniqueOrderIds->count(),
+            'total_packages'     => $totalPackages,
+            'active_packages'    => $activePackages,
+            'inactive_packages'  => $inactivePackages,
+            'free_packages'      => $freePackages,
+            'paid_packages'      => $paidPackages,
+            'active_customers'   => $activeCustomers->count(),
+            'inactive_customers' => $inactiveCustomers->count(),
+            'orders'             => $orders,
+            'data'               => $slots,
+        ];
+
+        return response()->json($response, 200);
+    }
+
+    public function getSpSlotsBymembershipDetail22(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
