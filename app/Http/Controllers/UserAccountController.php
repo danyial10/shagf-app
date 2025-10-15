@@ -2002,6 +2002,13 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         {
             $userProfile->push_notify = $userProfile->push_notify;
         }
+        if(isset($request->biometric_status)){
+          $userProfile->biometric_status = $request->biometric_status;
+        }
+        else
+        {
+            $userProfile->biometric_status = $userProfile->biometric_status;
+        }
        
        
         $userProfile->save();
@@ -2011,6 +2018,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
              'phone_notify' => $userProfile->phone_notify,
              'email_notify' => $userProfile->email_notify,
              'push_notify' => $userProfile->push_notify,
+             'biometric_status' => $userProfile->biometric_status,
          ], 'Notification Updated Successfully', '309');
         }
  
@@ -4985,7 +4993,7 @@ if($country_codes_details->sms_provider_id ===8){
         return response()->json(['message' => 'Biometric key registered']);
     }
 
-    public function verifyBiometricLogin(Request $request)
+    public function verifyBiometricLogin1(Request $request)
     {
         $request->validate([
             'public_key'    => 'required|string',
@@ -4996,7 +5004,7 @@ if($country_codes_details->sms_provider_id ===8){
             ->where('public_key', $request->public_key)
             ->first();
         
-        $user = User::where('id', $credentials->user_id)->where('type',6)
+        $user = User::with('userprofile')->where('id', $credentials->user_id)->where('type',6)
                     ->first();
 
         if (!$user) {
@@ -5008,6 +5016,7 @@ if($country_codes_details->sms_provider_id ===8){
                 'data'       => null
             ], 404);
         }
+
 
         $credential = DB::table('user_credentials')
             ->where('public_key', $request->public_key)
@@ -5038,6 +5047,71 @@ if($country_codes_details->sms_provider_id ===8){
         return response()->json([
             'status'     => 'ok',
             'statuscode' => 200, // you can change to 200 if you want standard
+            'message'    => 'User Biometric logged in successfully',
+            'token'      => $token,
+            'data'       => $user
+        ], 200);
+    }
+
+    public function verifyBiometricLogin(Request $request)
+    {
+        $request->validate([
+            'public_key' => 'required|string',
+        ]);
+
+        $credential = DB::table('user_credentials')
+            ->where('public_key', $request->public_key)
+            ->first();
+
+        if (!$credential) {
+            return response()->json([
+                'status'     => 'error',
+                'statuscode' => 401,
+                'message'    => 'Invalid credential.Please login by otp.',
+                'token'      => null,
+                'data'       => null
+            ], 401);
+        }
+
+        $user = User::with('userprofile')
+            ->where('id', $credential->user_id)
+            ->where('type', 6)
+            ->first();
+
+        if (!$user) {
+            return response()->json([
+                'status'     => 'error',
+                'statuscode' => 404,
+                'message'    => 'User not found',
+            ], 404);
+        }
+
+       
+        if (!$user->userprofile || $user->userprofile->biometric_status === "inactive") {
+            return response()->json([
+                'status'     => 'error',
+                'statuscode' => 403,
+                'message'    => 'Biometric is not enabled for this user login by otp',
+                'token'      => null,
+                'data'       => null
+            ], 403);
+        }
+
+        try {
+            $token = JWTAuth::fromUser($user);
+        } catch (JWTException $e) {
+            return response()->json([
+                'status'     => 'error',
+                'statuscode' => 500,
+                'message'    => 'Could not create token',
+                'token'      => null,
+                'data'       => null
+            ], 500);
+        }
+
+        return response()->json([
+            'status'     => 'ok',
+            'statuscode' => 200,
             'message'    => 'User Biometric logged in successfully',
             'token'      => $token,
             'data'       => $user
