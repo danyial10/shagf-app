@@ -17,7 +17,8 @@ class Ticket extends Model
         'priority',
         'image',
         'status',
-        'order_id'
+        'order_id',
+        "session_id"
     ];
     public function user()
     {
