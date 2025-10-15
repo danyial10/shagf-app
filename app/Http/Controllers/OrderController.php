@@ -5077,12 +5077,12 @@ class OrderController extends ApiBaseController
             $order->save();
 
         $ticket = Ticket::where('order_id', $order->id)
-            ->where('status', 'Pending')
+            ->where('status', 'pending')
             ->latest()
             ->first();
 
         if ($ticket) {
-            $ticket->status = 'Resolved';
+            $ticket->status = 'resolved';
             $ticket->save();
         }
             
