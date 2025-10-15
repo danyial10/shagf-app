@@ -2052,6 +2052,14 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         {
             $userProfile->push_notify = $userProfile->push_notify;
         }
+        if(isset($request->biometric_status)){
+          $userProfile->biometric_status = $request->biometric_status;
+        }
+        else
+        {
+            $userProfile->biometric_status = $userProfile->biometric_status;
+        }
+
        
        
        $userProfile = $userProfile->save();
@@ -5001,7 +5009,6 @@ if($country_codes_details->sms_provider_id ===8){
             ], 404);
         }
 
-        // Validate credential
         $credential = DB::table('user_credentials')
             ->where('public_key', $request->public_key)
             ->first();
@@ -5017,7 +5024,6 @@ if($country_codes_details->sms_provider_id ===8){
         }
 
         try {
-            // Generate JWT token
             $token = JWTAuth::fromUser($user);
         } catch (JWTException $e) {
             return response()->json([
@@ -5029,7 +5035,6 @@ if($country_codes_details->sms_provider_id ===8){
             ], 500);
         }
 
-        // ✅ Custom response format
         return response()->json([
             'status'     => 'ok',
             'statuscode' => 200, // you can change to 200 if you want standard
