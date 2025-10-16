@@ -251,6 +251,7 @@ Route::prefix('service-provider')->group(function() {
         Route::get('/slots-detail', 'ServiceProviderSlotController@getSpSlotsByStatus');
         Route::get('/session-detail', 'ServiceProviderSlotController@getSpSlotsByStatusDetail');
         Route::get('/membership-detail', 'ServiceProviderSlotController@getSpSlotsBymembershipDetail');
+         Route::get('/team-lead-report', 'ServiceProviderSlotController@teamleadreport');
         Route::get('/refresh-qblox', 'RefreshQbloxController@refresh');
         Route::get('booking', 'ServiceBookingController@index');
         Route::get('booking-details/{id}', 'ServiceBookingController@show');
