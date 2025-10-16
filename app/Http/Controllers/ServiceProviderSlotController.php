@@ -7895,6 +7895,109 @@ public function getRecipientDetails(Request $request, $phone_number)
         return $this->sendOk($queueData, 'Queued bookings fetched successfully', '200');
     }
 
+    public function spteammember()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        if ($user->type != 24) {
+            return $this->sendNotOk("Access denied. Only trainers can access this report.", 403);
+        }
+
+        $teammember = TrainerTeam::with('follower.serviceProviderProfile')->where('leader_id',$user->id)->get();
+
+       return $this->sendOk($teammember, 'Team Member fetched successfully', '200');
+    }
+
+
+    public function singlereportview($followerId, Request $request)
+    {
+        // ✅ Get follower user
+        $follower = User::with('userprofile')->find($followerId);
+
+        if (!$follower) {
+            return response()->json([
+                'status' => 'error',
+                'statuscode' => 404,
+                'message' => 'Follower not found'
+            ], 404);
+        }
+
+        // 🔹 Check if date filter is applied
+        $useDateFilter = (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        );
+
+        // 🔹 Slots of this follower
+        $slotQuery = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $followerId)
+            ->orderBy('date', 'desc');
+
+        if ($useDateFilter) {
+            $slotQuery->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $slotQuery->get();
+
+        // 🔹 Orders of this follower
+        $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+            ->where('service_provider_id', $followerId);
+
+        if ($useDateFilter) {
+            $ordersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
+        }
+
+        $orders = $ordersQuery->get();
+
+        // 🔹 Count free / paid packages
+        $freePackages = 0;
+        $paidPackages = 0;
+        foreach ($orders as $order) {
+            foreach ($order->orderitems as $item) {
+                if ($item->product_id == 384) {
+                    $freePackages++;
+                } else {
+                    $paidPackages++;
+                }
+            }
+        }
+
+        // 🔹 Active / inactive packages
+        $activePackages   = $orders->where('expiry_date', '>=', now())->count();
+        $inactivePackages = $orders->where('expiry_date', '<', now())->count();
+
+        $response = [
+            'status'                    => 'ok',
+            'statuscode'                => 200,
+            'message'                   => 'Follower report fetched successfully',
+
+            // follower info
+            'follower_id'               => $follower->id,
+            'follower_name'             => $follower->userprofile->name ?? $follower->name,
+
+            // stats
+            'total_packages'            => $orders->count(),
+            'free_packages'             => $freePackages,
+            'paid_packages'             => $paidPackages,
+            'active_packages'           => $activePackages,
+            'inactive_packages'         => $inactivePackages,
+            'total_customers'           => $orders->pluck('user_id')->unique()->count(),
+
+            // raw data
+            'orders'                    => $orders,
+            'sessions'                  => $slots,
+        ];
+
+        return response()->json($response, 200);
+    }
+
+
     public function teamleadreport(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
