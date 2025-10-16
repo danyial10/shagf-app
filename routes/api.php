@@ -696,6 +696,8 @@ Route::prefix('admin')->group( function () {
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
 
+    Route::get('viewteammember/{id}','ServiceProviderSlotController@viewteammember');
+
     Route::get('view-employee-request', 'ServiceProviderController@adminviewemployeerequest');
     Route::post('leave-type', 'ServiceProviderController@adminleavetype');
     Route::post('update-leave-type/{id}', 'ServiceProviderController@adminupdateleavetype');
