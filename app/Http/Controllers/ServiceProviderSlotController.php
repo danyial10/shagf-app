@@ -7975,7 +7975,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         $response = [
             'status'                    => 'ok',
             'statuscode'                => 200,
-            'message'                   => 'Follower report fetched successfully',
+            'message'                   => 'Trainer report fetched successfully',
 
             // follower info
             'follower_id'               => $follower->id,
