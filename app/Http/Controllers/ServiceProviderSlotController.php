@@ -8201,7 +8201,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         $response = [
             'status'                     => 'ok',
             'statuscode'                 => 200,
-            'message'                    => 'Team Lead report fetched successfully',
+            'message'                    => 'Team Member report fetched successfully',
 
             // // Trainer stats
             // 'trainer_id'                 => $trainer->id,
