@@ -673,7 +673,7 @@ class ServiceProviderController extends ApiBaseController
             return $this->sendNotOk('Invalid Country code', '302');
         }
 
-        // $smsProvider = $country_codes_details->smsProvider;
+        $smsProvider = $country_codes_details->smsProvider;
         // if ($smsProvider == SettingsSmsProvider::MSG91) {
         //     $otp_exist = (new \App\Helpers\Msg91)->verifyOtp($mobile, $country_code, $otp);
         //     if ($otp_exist['status'] == "smserror") {
