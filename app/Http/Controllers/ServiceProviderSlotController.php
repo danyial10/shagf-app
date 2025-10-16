@@ -8063,5 +8063,171 @@ public function getRecipientDetails(Request $request, $phone_number)
         return response()->json($response, 200);
     }
 
+    public function viewteammember($id, Request $request)
+    {
+        $trainer = User::with('userprofile')->find($id);
+
+        if (!$trainer || $trainer->type != 24) {
+            return $this->sendNotOk("Invalid Team Lead ID or not a trainer.", 404);
+        }
+
+        $useDateFilter = (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        );
+
+        $query = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $trainer->id)
+            ->orderBy('date', 'desc');
+
+        if ($useDateFilter) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        $uniqueOrderIds = $slots->pluck('order_id')->filter()->unique();
+        $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+            ->whereIn('id', $uniqueOrderIds);
+
+        if ($useDateFilter) {
+            $ordersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
+        }
+
+        $orders = $ordersQuery->get();
+
+        $totalPackages    = $orders->count();
+        $activePackages   = $orders->where('expiry_date', '>=', now())->count();
+        $inactivePackages = $orders->where('expiry_date', '<', now())->count();
+
+        $freePackages = 0;
+        $paidPackages = 0;
+        foreach ($orders as $order) {
+            foreach ($order->orderitems as $item) {
+                if ($item->product_id == 384) {
+                    $freePackages++;
+                } else {
+                    $paidPackages++;
+                }
+            }
+        }
+
+        $followers = TrainerTeam::with('follower')
+            ->where('leader_id', $trainer->id)
+            ->get();
+
+        $followersCount = $followers->count();
+        $followersDetail = [];
+
+        // Global counters
+        $followersTotalPackages    = 0;
+        $followersFreePackages     = 0;
+        $followersPaidPackages     = 0;
+        $followersActivePackages   = 0;
+        $followersInactivePackages = 0;
+
+        foreach ($followers as $follower) {
+            // follower orders (filter by created_at)
+            $followerOrdersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+                ->where('service_provider_id', $follower->follower_id);
+
+            if ($useDateFilter) {
+                $followerOrdersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
+            }
+
+            $followerOrders = $followerOrdersQuery->get();
+
+            $followerFreePackages = 0;
+            $followerPaidPackages = 0;
+            foreach ($followerOrders as $fOrder) {
+                foreach ($fOrder->orderitems as $item) {
+                    if ($item->product_id == 384) {
+                        $followerFreePackages++;
+                    } else {
+                        $followerPaidPackages++;
+                    }
+                }
+            }
+
+            $followerActivePackages   = $followerOrders->where('expiry_date', '>=', now())->count();
+            $followerInactivePackages = $followerOrders->where('expiry_date', '<', now())->count();
+
+            if (!$useDateFilter) {
+                $allFollowerOrders = Order::where('service_provider_id', $follower->follower_id)->get();
+                $followerActivePackages   = $allFollowerOrders->where('expiry_date', '>=', now())->count();
+                $followerInactivePackages = $allFollowerOrders->where('expiry_date', '<', now())->count();
+            }
+
+            // follower slots
+            $followerSlotsQuery = ServiceProviderSlot::with([
+                'customer.userprofile',
+                'serviceProviderProfile',
+                'order.cakepackage:id,title'
+            ])
+                ->where('service_provider_id', $follower->follower_id)
+                ->orderBy('date', 'desc');
+
+            if ($useDateFilter) {
+                $followerSlotsQuery->whereBetween('date', [$request->date, $request->end_date]);
+            }
+
+            $followerSlots = $followerSlotsQuery->get();
+
+            // update global counters
+            $followersTotalPackages    += $followerOrders->count();
+            $followersFreePackages     += $followerFreePackages;
+            $followersPaidPackages     += $followerPaidPackages;
+            $followersActivePackages   += $followerActivePackages;
+            $followersInactivePackages += $followerInactivePackages;
+
+            $followersDetail[] = [
+                'follower_id'        => $follower->follower_id,
+                'total_orders'       => $followerOrders->count(),
+                'total_customers'    => $followerOrders->pluck('user_id')->unique()->count(),
+                'total_packages'     => $followerOrders->count(),
+                'free_packages'      => $followerFreePackages,
+                'paid_packages'      => $followerPaidPackages,
+                'active_packages'    => $followerActivePackages,
+                'inactive_packages'  => $followerInactivePackages,
+            ];
+        }
+
+        $response = [
+            'status'                     => 'ok',
+            'statuscode'                 => 200,
+            'message'                    => 'Team Lead report fetched successfully',
+
+            // // Trainer stats
+            // 'trainer_id'                 => $trainer->id,
+            // 'trainer_name'               => $trainer->userprofile->name ?? $trainer->name,
+            // 'trainer_total_packages'     => $totalPackages,
+            // 'trainer_active_packages'    => $activePackages,
+            // 'trainer_inactive_packages'  => $inactivePackages,
+            // 'trainer_free_packages'      => $freePackages,
+            // 'trainer_paid_packages'      => $paidPackages,
+
+            // Followers summary
+            'followers_count'            => $followersCount,
+            'followers_total_packages'   => $followersTotalPackages,
+            'followers_free_packages'    => $followersFreePackages,
+            'followers_paid_packages'    => $followersPaidPackages,
+            'followers_active_packages'  => $followersActivePackages,
+            'followers_inactive_packages'=> $followersInactivePackages,
+            'followers_detail'           => $followersDetail,
+
+            // Raw trainer data
+            'followerorders'   => $followerOrders,
+            'followersessions' => $followerSlots,
+        ];
+
+        return response()->json($response, 200);
+    }
+
    
 }
