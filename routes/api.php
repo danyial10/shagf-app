@@ -267,7 +267,6 @@ Route::prefix('service-provider')->group(function() {
         Route::post('customer/health-profile', 'ServiceProviderController@createHealthProfile');
         Route::get('get-health-profile', 'ServiceProviderController@getHealthProfile');
         Route::get('health-profile/pdf', 'ServiceProviderController@getHealthProfilePdf');
-        Route::post('sendreport', 'ServiceProviderController@sendreport');
 
 
     });
