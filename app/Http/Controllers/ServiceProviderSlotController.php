@@ -7909,9 +7909,9 @@ public function getRecipientDetails(Request $request, $phone_number)
     }
 
 
-    public function singlereportview($followerId, Request $request)
+    public function singlereportview1($followerId, Request $request)
     {
-        // ✅ Get follower user
+        
         $follower = User::with('userprofile')->find($followerId);
 
         if (!$follower) {
@@ -7922,7 +7922,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             ], 404);
         }
 
-        // 🔹 Check if date filter is applied
+       
         $useDateFilter = (
             $request->filled('date') &&
             $request->filled('end_date') &&
@@ -7930,7 +7930,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             strtolower($request->end_date) !== 'null'
         );
 
-        // 🔹 Slots of this follower
+        
         $slotQuery = ServiceProviderSlot::with([
             'customer.userprofile',
             'serviceProviderProfile',
@@ -7945,7 +7945,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
         $slots = $slotQuery->get();
 
-        // 🔹 Orders of this follower
+       
         $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
             ->where('service_provider_id', $followerId);
 
@@ -7955,7 +7955,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
         $orders = $ordersQuery->get();
 
-        // 🔹 Count free / paid packages
+        
         $freePackages = 0;
         $paidPackages = 0;
         foreach ($orders as $order) {
@@ -7968,7 +7968,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             }
         }
 
-        // 🔹 Active / inactive packages
+
         $activePackages   = $orders->where('expiry_date', '>=', now())->count();
         $inactivePackages = $orders->where('expiry_date', '<', now())->count();
 
@@ -7996,6 +7996,104 @@ public function getRecipientDetails(Request $request, $phone_number)
 
         return response()->json($response, 200);
     }
+    public function singlereportview($followerId, Request $request)
+    {
+        $follower = User::with('userprofile')->find($followerId);
+
+        if (!$follower) {
+            return response()->json([
+                'status' => 'error',
+                'statuscode' => 404,
+                'message' => 'Follower not found'
+            ], 404);
+        }
+
+        $useDateFilter = (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        );
+
+        // fetch slots
+        $slotQuery = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $followerId)
+            ->orderBy('date', 'desc');
+
+        if ($useDateFilter) {
+            $slotQuery->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $slotQuery->get();
+
+        // fetch orders
+        $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+            ->where('service_provider_id', $followerId);
+
+        if ($useDateFilter) {
+            $ordersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
+        }
+
+        $orders = $ordersQuery->get();
+
+        // package stats
+        $freePackages = 0;
+        $paidPackages = 0;
+        foreach ($orders as $order) {
+            foreach ($order->orderitems as $item) {
+                if ($item->product_id == 384) {
+                    $freePackages++;
+                } else {
+                    $paidPackages++;
+                }
+            }
+        }
+
+        $activePackages   = $orders->where('expiry_date', '>=', now())->count();
+        $inactivePackages = $orders->where('expiry_date', '<', now())->count();
+
+        // session stats
+        $totalSessions    = $slots->count();
+        $sessionsScheduled = $slots->where('status', 'scheduled')->count();
+        $sessionsCompleted = $slots->where('status', 'completed')->count();
+        $sessionsConfirmed = $slots->where('status', 'confirmed')->count();
+
+        $response = [
+            'status'           => 'ok',
+            'statuscode'       => 200,
+            'message'          => 'Trainer report fetched successfully',
+
+            // follower info
+            'follower_id'      => $follower->id,
+            // 'follower_name'    => $follower->serviceProviderProfile->name ?? $follower->name,
+
+            // package stats
+            'total_packages'   => $orders->count(),
+            'free_packages'    => $freePackages,
+            'paid_packages'    => $paidPackages,
+            'active_packages'  => $activePackages,
+            'inactive_packages'=> $inactivePackages,
+            'total_customers'  => $orders->pluck('user_id')->unique()->count(),
+
+            // session stats
+            'total_session' => $sessionsScheduled + $sessionsCompleted + $sessionsConfirmed,
+            'scheduled_session' => $sessionsScheduled,
+            'completed_session' => $sessionsCompleted,
+            'confirmed_session' => $sessionsConfirmed,
+            
+
+            // raw data
+            'orders'   => $orders,
+        ];
+
+        return response()->json($response, 200);
+    }
+
+
 
 
     public function teamleadreport(Request $request)
