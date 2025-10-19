@@ -8609,6 +8609,22 @@ public function getRecipientDetails(Request $request, $phone_number)
 
         $totalTakenSessions = $slots->whereIn('status', ['completed', 'confirmed', 'cancelled'])->count();
 
+        $customersData = [];
+
+        $uniqueUserIds = $slots->pluck('user_id')->filter()->unique();
+
+        foreach ($uniqueUserIds as $userId) {
+            $userSlot = $slots->where('user_id', $userId)->first();
+
+            if ($userSlot && $userSlot->customer && $userSlot->customer->userprofile) {
+                $customersData[] = [
+                    'user_id' => $userId,
+                    'customer' => $userSlot->customer,
+                    'userprofile' => $userSlot->customer->userprofile
+                ];
+            }
+        }
+
         $response = [
             'status'             => 'ok',
             'statuscode'         => 200,
@@ -8631,7 +8647,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             'cancelled_sessions' => $cancelledSessions,
             'rejected_sessions' => $rejectedSessions,
             'orders'             => $ordersWithSessionData,
-//            'data'               => $slots,
+            'data'               => $customersData,
         ];
 
         return response()->json($response, 200);
