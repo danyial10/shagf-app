@@ -8673,29 +8673,33 @@ public function getRecipientDetails(Request $request, $phone_number)
             ->where('service_provider_id', $user->id)
             ->orderBy('date', 'desc');
 
+        // Date filters
         if (
             $request->filled('date') &&
             $request->filled('end_date') &&
             strtolower($request->date) !== 'null' &&
             strtolower($request->end_date) !== 'null'
         ) {
+            // Both start and end dates provided
             $query->whereBetween('date', [$request->date, $request->end_date]);
-        }
-
-        if (
+        } elseif (
             $request->filled('date') &&
-            (empty($request->end_date) || strtolower($request->end_date) === 'null')
+            (empty($request->end_date) || strtolower($request->end_date) === 'null') &&
+            strtolower($request->date) !== 'null'
         ) {
+            // Only date provided → from that date onward
             $query->whereDate('date', '>=', $request->date);
-        }
-
-        if (
+        } elseif (
             $request->filled('end_date') &&
-            (empty($request->date) || strtolower($request->date) === 'null')
+            (empty($request->date) || strtolower($request->date) === 'null') &&
+            strtolower($request->end_date) !== 'null'
         ) {
+            // Only end_date provided → up to that date
             $query->whereDate('date', '<=', $request->end_date);
+        } else {
         }
         $slots = $query->get();
+
 
         if ($slots->isEmpty()) {
             return $this->sendNotOk("No membership sessions found", 204);
