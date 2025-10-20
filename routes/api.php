@@ -255,6 +255,7 @@ Route::prefix('service-provider')->group(function() {
         Route::get('/slots-detail', 'ServiceProviderSlotController@getSpSlotsByStatus');
         Route::get('/session-detail', 'ServiceProviderSlotController@getSpSlotsByStatusDetail');
         Route::get('/membership-detail', 'ServiceProviderSlotController@getSpSlotsBymembershipDetail');
+        Route::get('/client-detail', 'ServiceProviderSlotController@coachClientDetail');
         Route::get('/team-member', 'ServiceProviderSlotController@spteammember');
         Route::get('/singlereportview/{id}', 'ServiceProviderSlotController@singlereportview');
         Route::get('/team-lead-report', 'ServiceProviderSlotController@teamleadreport');
