@@ -8682,6 +8682,19 @@ public function getRecipientDetails(Request $request, $phone_number)
             $query->whereBetween('date', [$request->date, $request->end_date]);
         }
 
+        if (
+            $request->filled('date') &&
+            (empty($request->end_date) || strtolower($request->end_date) === 'null')
+        ) {
+            $query->whereDate('date', '>=', $request->date);
+        }
+
+        if (
+            $request->filled('end_date') &&
+            (empty($request->date) || strtolower($request->date) === 'null')
+        ) {
+            $query->whereDate('date', '<=', $request->end_date);
+        }
         $slots = $query->get();
 
         if ($slots->isEmpty()) {
