@@ -8778,7 +8778,6 @@ public function getRecipientDetails(Request $request, $phone_number)
                 }
             }
 
-            // Get taken sessions for this order directly from $slots collection
             $takenSessions = $slots->where('order_id', $order->id)
                 ->whereIn('status', ['completed', 'confirmed', 'cancelled'])
                 ->count();
@@ -8788,35 +8787,42 @@ public function getRecipientDetails(Request $request, $phone_number)
             $totalAllSessions += $totalSessions;
             $totalRemainingSessions += $remainingSessions;
 
-            // Add session data to order
             $order->taken_sessions = $takenSessions;
             $order->remaining_sessions = $remainingSessions;
             $order->total_sessions = $totalSessions;
 
-            // Remove user relationships from order_data to avoid duplicates
+            // keep user and userprofile only inside order_data
+            $user = $order->user;
+            $userprofile = $order->user && $order->user->userprofile ? $order->user->userprofile : null;
+
+            // Remove relations to avoid nesting duplication
             unset($order->user);
             unset($order->service_provider_slots);
 
-            // Return structured data with only selected user fields
             return [
-                'order_id' => $order->id,
-                'order_data' => $order,
-                'user' => $order->user ? [
-                    'id' => $order->user->id,
-                    'mobileno' => $order->user->mobileno,
-                    'status' => $order->user->status
-                ] : null,
-                'userprofile' => $order->user && $order->user->userprofile ? [
-                    'name' => $order->user->userprofile->name,
-                    'email' => $order->user->userprofile->email,
-                    'dob' => $order->user->userprofile->dob,
-                    'city' => $order->user->userprofile->city,
-                    'nationality' => $order->user->userprofile->nationality
-                ] : null
+                'order_id'   => $order->id,
+                'order_data' => array_merge(
+                    $order->toArray(),
+                    [
+                        'user' => $user ? [
+                            'id' => $user->id,
+                            'mobileno' => $user->mobileno,
+                            'status' => $user->status,
+                        ] : null,
+                        'userprofile' => $userprofile ? [
+                            'name' => $userprofile->name,
+                            'email' => $userprofile->email,
+                            'dob' => $userprofile->dob,
+                            'city' => $userprofile->city,
+                            'nationality' => $userprofile->nationality,
+                        ] : null,
+                    ]
+                ),
             ];
         })->filter(function ($item) {
-            return $item['user'] !== null;
+            return $item['order_data']['user'] !== null;
         });
+
 
         $totalTakenSessions = $slots->whereIn('status', ['completed', 'confirmed', 'cancelled'])->count();
 
