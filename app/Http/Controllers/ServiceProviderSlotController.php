@@ -7909,93 +7909,6 @@ public function getRecipientDetails(Request $request, $phone_number)
     }
 
 
-    public function singlereportview1($followerId, Request $request)
-    {
-        
-        $follower = User::with('userprofile')->find($followerId);
-
-        if (!$follower) {
-            return response()->json([
-                'status' => 'error',
-                'statuscode' => 404,
-                'message' => 'Follower not found'
-            ], 404);
-        }
-
-       
-        $useDateFilter = (
-            $request->filled('date') &&
-            $request->filled('end_date') &&
-            strtolower($request->date) !== 'null' &&
-            strtolower($request->end_date) !== 'null'
-        );
-
-        
-        $slotQuery = ServiceProviderSlot::with([
-            'customer.userprofile',
-            'serviceProviderProfile',
-            'order.cakepackage:id,title'
-        ])
-            ->where('service_provider_id', $followerId)
-            ->orderBy('date', 'desc');
-
-        if ($useDateFilter) {
-            $slotQuery->whereBetween('date', [$request->date, $request->end_date]);
-        }
-
-        $slots = $slotQuery->get();
-
-       
-        $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
-            ->where('service_provider_id', $followerId);
-
-        if ($useDateFilter) {
-            $ordersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
-        }
-
-        $orders = $ordersQuery->get();
-
-        
-        $freePackages = 0;
-        $paidPackages = 0;
-        foreach ($orders as $order) {
-            foreach ($order->orderitems as $item) {
-                if ($item->product_id == 384) {
-                    $freePackages++;
-                } else {
-                    $paidPackages++;
-                }
-            }
-        }
-
-
-        $activePackages   = $orders->where('expiry_date', '>=', now())->count();
-        $inactivePackages = $orders->where('expiry_date', '<', now())->count();
-
-        $response = [
-            'status'                    => 'ok',
-            'statuscode'                => 200,
-            'message'                   => 'Trainer report fetched successfully',
-
-            // follower info
-            'follower_id'               => $follower->id,
-            'follower_name'             => $follower->userprofile->name ?? $follower->name,
-
-            // stats
-            'total_packages'            => $orders->count(),
-            'free_packages'             => $freePackages,
-            'paid_packages'             => $paidPackages,
-            'active_packages'           => $activePackages,
-            'inactive_packages'         => $inactivePackages,
-            'total_customers'           => $orders->pluck('user_id')->unique()->count(),
-
-            // raw data
-            'orders'                    => $orders,
-            'sessions'                  => $slots,
-        ];
-
-        return response()->json($response, 200);
-    }
     public function singlereportview($followerId, Request $request)
     {
         $follower = User::with('userprofile')->find($followerId);
@@ -8022,7 +7935,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             'order.cakepackage:id,title'
         ])
             ->where('service_provider_id', $followerId)
-            ->orderBy('date', 'desc');
+            ->orderBy('date', 'desc'); // latest sessions first
 
         if ($useDateFilter) {
             $slotQuery->whereBetween('date', [$request->date, $request->end_date]);
@@ -8030,9 +7943,10 @@ public function getRecipientDetails(Request $request, $phone_number)
 
         $slots = $slotQuery->get();
 
-        // fetch orders
+        // fetch orders (sorted by expiry_date latest first)
         $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
-            ->where('service_provider_id', $followerId);
+            ->where('service_provider_id', $followerId)
+            ->orderBy('expiry_date', 'desc'); // 👈 key change
 
         if ($useDateFilter) {
             $ordersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
@@ -8057,41 +7971,40 @@ public function getRecipientDetails(Request $request, $phone_number)
         $inactivePackages = $orders->where('expiry_date', '<', now())->count();
 
         // session stats
-        $totalSessions    = $slots->count();
+        $totalSessions     = $slots->count();
         $sessionsScheduled = $slots->where('status', 'scheduled')->count();
         $sessionsCompleted = $slots->where('status', 'completed')->count();
         $sessionsConfirmed = $slots->where('status', 'confirmed')->count();
 
         $response = [
-            'status'           => 'ok',
-            'statuscode'       => 200,
-            'message'          => 'Trainer report fetched successfully',
+            'status'            => 'ok',
+            'statuscode'        => 200,
+            'message'           => 'Trainer report fetched successfully',
 
             // follower info
-            'follower_id'      => $follower->id,
-            // 'follower_name'    => $follower->serviceProviderProfile->name ?? $follower->name,
+            'follower_id'       => $follower->id,
 
             // package stats
-            'total_packages'   => $orders->count(),
-            'free_packages'    => $freePackages,
-            'paid_packages'    => $paidPackages,
-            'active_packages'  => $activePackages,
-            'inactive_packages'=> $inactivePackages,
-            'total_customers'  => $orders->pluck('user_id')->unique()->count(),
+            'total_packages'    => $orders->count(),
+            'free_packages'     => $freePackages,
+            'paid_packages'     => $paidPackages,
+            'active_packages'   => $activePackages,
+            'inactive_packages' => $inactivePackages,
+            'total_customers'   => $orders->pluck('user_id')->unique()->count(),
 
             // session stats
-            'total_session' => $sessionsScheduled + $sessionsCompleted + $sessionsConfirmed,
+            'total_session'     => $sessionsScheduled + $sessionsCompleted + $sessionsConfirmed,
             'scheduled_session' => $sessionsScheduled,
             'completed_session' => $sessionsCompleted,
             'confirmed_session' => $sessionsConfirmed,
-            
 
             // raw data
-            'orders'   => $orders,
+            'orders'            => $orders, 
         ];
 
         return response()->json($response, 200);
     }
+
 
 
 
