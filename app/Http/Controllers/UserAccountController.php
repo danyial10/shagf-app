@@ -3751,6 +3751,25 @@ public function userArea($user_id){
     
         ]);   
      }
+
+    public function trainerDelete(Request $request){
+        $user = JWTAuth::parseToken()->toUser();
+
+        $service_provider_profile=$user->id;
+
+        $user_data=User::whereIn('type', [7, 24])->where('id',$user->id)->first();
+        if(!$user_data){
+            return  $this->sendNotOk('User not found','309');
+        }
+        $user_data->status='deleted';
+        $user_data->save();
+        return response()->json([
+            'status' => 'ok',
+            'statuscode'    => '302',
+            'message' => 'your account deleted Successfully',
+
+        ]);
+    }
      
      /**
 
