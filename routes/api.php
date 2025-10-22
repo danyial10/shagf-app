@@ -275,6 +275,9 @@ Route::prefix('service-provider')->group(function() {
         Route::get('get-health-profile', 'ServiceProviderController@getHealthProfile');
         Route::get('health-profile/pdf', 'ServiceProviderController@getHealthProfilePdf');
 
+        Route::get('delete','UserAccountController@trainerDelete');
+
+
 
     });
 
