@@ -3450,6 +3450,10 @@ class ServiceProviderController extends ApiBaseController
             return  $this->sendNotOk('You can login after approving the credintials', '305');
         }
 
+        if ($user->status == 'deleted') {
+            return  $this->sendNotOk('Your account has been deleted.Please conatct customer care', '305');
+        }
+
         if ($user->status == 'Under-Review') {
             return  $this->sendNotOk('Your account is under review and cannot log in', '302');
         }
