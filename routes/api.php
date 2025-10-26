@@ -255,6 +255,10 @@ Route::prefix('service-provider')->group(function() {
         Route::get('/slots-detail', 'ServiceProviderSlotController@getSpSlotsByStatus');
         Route::get('/session-detail', 'ServiceProviderSlotController@getSpSlotsByStatusDetail');
         Route::get('/membership-detail', 'ServiceProviderSlotController@getSpSlotsBymembershipDetail');
+        Route::get('/client-detail', 'ServiceProviderSlotController@coachClientDetail');
+        Route::get('/team-member', 'ServiceProviderSlotController@spteammember');
+        Route::get('/singlereportview/{id}', 'ServiceProviderSlotController@singlereportview');
+        Route::get('/team-lead-report', 'ServiceProviderSlotController@teamleadreport');
         Route::get('/refresh-qblox', 'RefreshQbloxController@refresh');
         Route::get('booking', 'ServiceBookingController@index');
         Route::get('booking-details/{id}', 'ServiceBookingController@show');
@@ -270,7 +274,9 @@ Route::prefix('service-provider')->group(function() {
         Route::post('customer/health-profile', 'ServiceProviderController@createHealthProfile');
         Route::get('get-health-profile', 'ServiceProviderController@getHealthProfile');
         Route::get('health-profile/pdf', 'ServiceProviderController@getHealthProfilePdf');
-        Route::post('sendreport', 'ServiceProviderController@sendreport');
+
+        Route::get('delete','UserAccountController@trainerDelete');
+
 
 
     });
@@ -695,6 +701,8 @@ Route::prefix('admin')->group( function () {
     Route::get('service-provider-trianerkpi/{id}', 'ServiceProviderController@admintrainerkpireport');
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
+
+    Route::get('viewteammember/{id}','ServiceProviderSlotController@viewteammember');
 
     Route::get('view-employee-request', 'ServiceProviderController@adminviewemployeerequest');
     Route::post('leave-type', 'ServiceProviderController@adminleavetype');

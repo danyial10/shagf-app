@@ -3450,6 +3450,10 @@ class ServiceProviderController extends ApiBaseController
             return  $this->sendNotOk('You can login after approving the credintials', '305');
         }
 
+        if ($user->status == 'deleted') {
+            return  $this->sendNotOk('Your account has been deleted.Please conatct customer care', '305');
+        }
+
         if ($user->status == 'Under-Review') {
             return  $this->sendNotOk('Your account is under review and cannot log in', '302');
         }
@@ -5594,27 +5598,7 @@ class ServiceProviderController extends ApiBaseController
         ], 200);
     }
 
-    public function sendreport(Request $request)
-    {
-        $user = JWTAuth::parseToken()->authenticate();
-
-        $teamlead = TrainerTeam::where('follower_id',$user->id)->first();
-        
-        $teamreport = new Teamleadreport();
-        $teamreport->service_provider_id = $user->id;
-        $teamreport->message = $request->message;
-        $teamreport->team_lead_id = $teamlead ? $teamlead->leader_id : null;
-        $teamreport->save();
-
-        return  $this->sendOK($teamreport, 'Report Send Successfully', 200);
-    }
-
-    public function teamleadreport($id)
-    {
-        $data = Teamleadreport::with('teamleaduser.serviceProviderProfile')->where('team_lead_id',$id)->get();
-
-        return  $this->sendOK($data, 'Trainer Report fetched Successfully', 200);
-    }
+    
 
 
 }
