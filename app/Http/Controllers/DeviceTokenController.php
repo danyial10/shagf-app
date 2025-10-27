@@ -74,7 +74,55 @@ class DeviceTokenController extends ApiBaseController
         //end save token to the device_tokens
     }
 
-    public function getDeviceToken($token, $id)
+    public function getDeviceToken($token,$id)
+    {
+        //checking token prasent in the request and perform action - device_tokens
+        if($token['value'])
+        {
+            $deviceToken = $token;
+            if($deviceToken['value']) {
+                if($deviceToken['device']=="ios")
+                {
+                   
+                        // $newDevice = Device_token::create([
+                        //       'user_id' => $id,      
+                        //       'token'    => $deviceToken['value'],
+                        //       'device'   => $deviceToken['device']
+                        // ]);  
+                        
+                        
+                        $device = new Device_token;
+                        $device->user_id = $id;
+                        $device->token = $deviceToken['value'];
+                        $device->device = $deviceToken['device'];
+                        $newDevice = $device->save();
+                        //   return $newDevice;
+                    
+
+                }
+                
+
+                if($deviceToken['device']=="android")
+                {
+                    
+                        $deviceExist->token = $deviceToken['value'];
+                        $deviceExist->save();
+
+                    
+                        $newDevice = Device_token::create([
+                            'user_id'   => $id,     
+                            'token'     => $deviceToken['value'],
+                            'device'    => $deviceToken['device']
+                        ]); 
+                    
+                }
+            }
+            
+        }
+        //end save token to the device_tokens
+    }
+
+    public function getDeviceToken2($token, $id)
     {
         // Check if token value exists in request
         if (!isset($token['value']) || !$token['value']) {
@@ -197,6 +245,66 @@ class DeviceTokenController extends ApiBaseController
     }
 
     public function updateDeviceToken(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'device'   => 'required',
+            'value'  => 'required',
+          
+         ]);
+ 
+         if($validator->fails())
+         {
+             
+             return  $this->sendError('Validation Failed',$validator->messages());
+
+         }
+        $user = JWTAuth::parseToken()->toUser(); 
+        $token = $request->value;
+      
+        $id = $user->id; 
+        if($request->device)
+        {
+           
+
+            if($request->device=="ios")
+            {
+                
+                    // $newDevice = Device_token::create([
+                    //       'user_id' => $id,      
+                    //       'token'    => $deviceToken['value'],
+                    //       'device'   => $deviceToken['device']
+                    // ]);  
+                    
+                    
+                    $device = new Device_token;
+                    $device->user_id = $id;
+                    $device->token = $token;
+                    $device->device = $request->device;
+                    $newDevice = $device->save();
+                      //   return $newDevice;
+                
+
+            }
+            
+
+            if($request->device=="android")
+            {
+                
+                
+                    $newDevice = Device_token::create([
+                          'user_id'     => $id,     
+                          'token'       => $token,
+                          'device'  => $request->device
+                    ]); 
+                
+            }
+
+          return $this->sendResponse('Token updated successfully',302);
+        }
+        //end save token to the device_tokens
+    }
+
+    public function updateDeviceToken2(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'device' => 'required|string',
