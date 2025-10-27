@@ -13,7 +13,7 @@ class DeviceTokenController extends ApiBaseController
      *
      * @return \Illuminate\Http\Response
      */
-    public function getDeviceToken($token,$id)
+    public function getDeviceToken1($token,$id)
     {
         //checking token prasent in the request and perform action - device_tokens
         if($token['value'])
@@ -73,6 +73,36 @@ class DeviceTokenController extends ApiBaseController
         }
         //end save token to the device_tokens
     }
+
+    public function getDeviceToken($token, $id)
+    {
+        // Check if token value exists in request
+        if (!isset($token['value']) || !$token['value']) {
+            return; // Nothing to process
+        }
+
+        $deviceToken = $token;
+        $deviceType = strtolower($deviceToken['device']);
+        $tokenValue = $deviceToken['value'];
+
+        // ✅ Check if this token already exists for the user
+        $existing = Device_token::where('user_id', $id)
+            ->where('device', $deviceType)
+            ->where('token', $tokenValue)
+            ->first();
+
+        // ✅ If token does not exist, create a new record (don’t overwrite)
+        if (!$existing) {
+            Device_token::create([
+                'user_id' => $id,
+                'device'  => $deviceType,
+                'token'   => $tokenValue,
+            ]);
+        }
+
+        // If token exists, do nothing (no update — user may have multiple devices)
+    }
+
 
     /**
      * Show the form for creating a new resource.
