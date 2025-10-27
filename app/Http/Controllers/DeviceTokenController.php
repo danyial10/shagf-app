@@ -105,10 +105,6 @@ class DeviceTokenController extends ApiBaseController
                 if($deviceToken['device']=="android")
                 {
                     
-                        $deviceExist->token = $deviceToken['value'];
-                        $deviceExist->save();
-
-                    
                         $newDevice = Device_token::create([
                             'user_id'   => $id,     
                             'token'     => $deviceToken['value'],
