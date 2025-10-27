@@ -90,7 +90,7 @@ class DeviceTokenController extends ApiBaseController
      * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\Response
      */
-     public function updateDeviceToken(Request $request)
+    public function updateDeviceToken1(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'device'   => 'required',
@@ -165,6 +165,47 @@ class DeviceTokenController extends ApiBaseController
         }
         //end save token to the device_tokens
     }
+
+    public function updateDeviceToken(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'device' => 'required|string',
+            'value'  => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        try {
+            $user = JWTAuth::parseToken()->authenticate();
+        } catch (\Exception $e) {
+            return $this->sendError('Token error', ['error' => 'Unauthorized'], 401);
+        }
+
+        $userId = $user->id;
+        $deviceType = strtolower($request->device);
+        $tokenValue = $request->value;
+
+        $existingToken = Device_token::where('user_id', $userId)
+            ->where('device', $deviceType)
+            ->where('token', $tokenValue)
+            ->first();
+
+      
+        if (!$existingToken) {
+            Device_token::create([
+                'user_id' => $userId,
+                'device'  => $deviceType,
+                'token'   => $tokenValue,
+            ]);
+        }
+
+        return $this->sendResponse('Device token stored successfully', 200);
+    }
+
+
+
 
 
     /**
