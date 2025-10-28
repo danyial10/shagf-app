@@ -10,6 +10,11 @@ class ChildPromocode extends Model
 {
     protected $table = "child_promocodes";
 
+
+    public function orders()
+{
+    return $this->hasMany(Order::class, 'discount_code', 'code');
+}
 }
 
 ?>
