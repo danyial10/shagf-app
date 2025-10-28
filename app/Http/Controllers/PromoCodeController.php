@@ -534,14 +534,16 @@ class PromoCodeController extends ApiBaseController
     'children' => function ($q) {
         $q->withCount([
             'orders as times_used' => function ($q2) {
-                $q2->whereNotNull('discount_code');
+                $q2->whereNotNull('discount_code')
+                    ->where('order_status_id', 1);
             }
         ]);
     },
 ])
 ->withCount([
     'orders as times_used' => function ($q) {
-        $q->whereNotNull('discount_code');
+        $q->whereNotNull('discount_code')
+            ->where('order_status_id', 1);
     },
     'children'
 ])
@@ -555,6 +557,7 @@ $promoCodes->getCollection()->transform(function ($promo) {
     }
     return $promo;
 });
+
 
 return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
 
