@@ -3007,8 +3007,8 @@ class CommonController extends ApiBaseController
             $messaging = $firebase->createMessaging();
 
             // Notification payload (FCM Notification structure)
-            $title = $data['subject'];
-            $body  = $data['message'];
+            $title = $params['subject'];
+            $body  = $params['message'];
 
             // Fetch all device tokens for this user
             $deviceTokens = DB::table('device_tokens')
