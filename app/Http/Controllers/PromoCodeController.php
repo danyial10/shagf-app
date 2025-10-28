@@ -530,7 +530,19 @@ class PromoCodeController extends ApiBaseController
                 $query->orderBy('created_at', 'DESC');
             }
         }
-        $promoCodes = $query->withCount('children')->orderBy('id', 'DESC')->paginate(30);
+        // $promoCodes = $query->withCount('children')->orderBy('id', 'DESC')->paginate(30);
+
+        $promoCodes = $query
+        ->withCount([
+            'orders as times_used' => function ($q) {
+                $q->whereNotNull('discount_code');
+            },
+            'children' // if you already have a children relationship
+        ])
+        ->orderBy('id', 'DESC')
+        ->paginate(30);
+
+
         return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
     }
 
