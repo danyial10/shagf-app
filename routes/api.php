@@ -205,6 +205,8 @@ Route::prefix('customer')->group(function() {
         Route::post('credit', 'WalletController@credit');
         Route::post('debit', 'WalletController@debit');
         Route::get('transactions', 'WalletController@transactions');
+        Route::post('/wallet/fatrooah/callback', 'WalletController@fatrooahCallback')->name('wallet.callback');;
+        Route::post('/wallet/myfatoorah/error', 'WalletController@fatoorahError')->name('wallet.error');
 
         
     });
