@@ -5254,8 +5254,9 @@ if($country_codes_details->sms_provider_id ===8){
 
     public function getkey()
     {
+        // Get the latest record by 'id' (highest value)
         $data = DB::table('user_credentials')
-            ->orderByDesc('updated_at') // or 'created_at' if you prefer
+            ->orderByDesc('id')
             ->first();
 
         if (! $data) {
@@ -5264,6 +5265,7 @@ if($country_codes_details->sms_provider_id ===8){
 
         return $this->sendOk($data, 'Latest key fetched successfully', 200);
     }
+
 
 
 
