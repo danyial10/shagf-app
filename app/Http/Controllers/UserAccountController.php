@@ -5252,6 +5252,20 @@ if($country_codes_details->sms_provider_id ===8){
         ], 200);
     }
 
+    public function getkey()
+    {
+        $data = DB::table('user_credentials')
+            ->orderByDesc('updated_at') // or 'created_at' if you prefer
+            ->first();
+
+        if (! $data) {
+            return $this->sendNotOk('No key found', 404);
+        }
+
+        return $this->sendOk($data, 'Latest key fetched successfully', 200);
+    }
+
+
 
 
 
