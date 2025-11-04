@@ -5262,7 +5262,7 @@ if($country_codes_details->sms_provider_id ===8){
             ->first();
 
         if (! $data) {
-            return $this->sendNotOk('No key found', 200);
+            return $this->sendOk($data,'No key found', 404);
         }
 
         return $this->sendOk($data, 'Latest key fetched successfully', 200);
