@@ -5252,12 +5252,12 @@ if($country_codes_details->sms_provider_id ===8){
         ], 200);
     }
 
-    public function getkey(Request $request)
+    public function getkey($id)
     {
 
         // Get the latest record by 'id' (highest value)
         $data = DB::table('user_credentials')
-                ->where('user_id',$request->user_id)
+                ->where('user_id',$id)
             ->orderByDesc('id')
             ->first();
 
