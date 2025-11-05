@@ -5120,7 +5120,9 @@ if($country_codes_details->sms_provider_id ===8){
         // ✅ Correct: match by user_id, update public_key
         DB::table('user_credentials')->updateOrInsert(
             ['user_id' => $user->id],              // condition
-            ['public_key' => $request->public_key] // values to update
+            ['public_key' => $request->public_key] ,// values to update
+            ['signature' => $request->signature] ,// values to update
+            ['payload' => $request->payload] ,// values to update
         );
 
         return response()->json(['message' => 'Biometric key registered successfully']);
@@ -5187,14 +5189,14 @@ if($country_codes_details->sms_provider_id ===8){
         ], 200);
     }
 
-    public function verifyBiometricLogin(Request $request)
+    public function verifyBiometricLogin2(Request $request)
     {
         $request->validate([
             'public_key' => 'required|string',
         ]);
 
         $credential = DB::table('user_credentials')
-            ->where('public_key', $request->public_key)
+            ->where('user_id', $request->user_id)
             ->first();
 
         if (!$credential) {
@@ -5251,6 +5253,95 @@ if($country_codes_details->sms_provider_id ===8){
             'data'       => $user
         ], 200);
     }
+
+    public function verifyBiometricLogin(Request $request)
+{
+    $request->validate([
+        'user_id'    => 'required|integer',
+        'payload'    => 'required|string',  // e.g., a timestamp or challenge string
+        'signature'  => 'required|string',  // signed with user's private key
+    ]);
+
+    // 1. Get the user's biometric record
+    $biometricData = DB::table('user_biometrics')
+        ->where('user_id', $request->user_id)
+        ->first();
+
+    if (!$biometricData) {
+        return response()->json([
+            'status'     => 'error',
+            'statuscode' => 401,
+            'message'    => 'No biometric key found for this user. Please register biometrics.',
+        ], 401);
+    }
+
+    // 2. Format the stored public key properly
+    $publicKey = "-----BEGIN PUBLIC KEY-----\n" .
+        wordwrap($biometricData->public_key, 64, "\n", true) .
+        "\n-----END PUBLIC KEY-----";
+
+    // 3. Decode and verify the signature
+    $signature = base64_decode($request->signature);
+    $isVerified = openssl_verify(
+        $request->payload,
+        $signature,
+        $publicKey,
+        OPENSSL_ALGO_SHA256
+    );
+
+    if ($isVerified !== 1) {
+        return response()->json([
+            'status'     => 'error',
+            'statuscode' => 403,
+            'message'    => 'Biometric verification failed',
+        ], 403);
+    }
+
+    // 4. Get the user and verify biometric status
+    $user = User::with('userprofile')
+        ->where('id', $request->user_id)
+        ->where('type', 6)
+        ->first();
+
+    if (!$user) {
+        return response()->json([
+            'status'     => 'error',
+            'statuscode' => 404,
+            'message'    => 'User not found',
+        ], 404);
+    }
+
+    if (!$user->userprofile || $user->userprofile->biometric_status === 'inactive') {
+        return response()->json([
+            'status'     => 'error',
+            'statuscode' => 403,
+            'message'    => 'Biometric login not enabled. Please use OTP.',
+        ], 403);
+    }
+
+    // 5. Create JWT token
+    try {
+        $token = JWTAuth::fromUser($user);
+    } catch (JWTException $e) {
+        return response()->json([
+            'status'     => 'error',
+            'statuscode' => 500,
+            'message'    => 'Could not create token',
+            'token'      => null,
+            'data'       => null
+        ], 500);
+    }
+
+    // 6. Success response
+    return response()->json([
+        'status'     => 'ok',
+        'statuscode' => 200,
+        'message'    => 'User biometric login successful',
+        'token'      => $token,
+        'data'       => $user
+    ], 200);
+}
+
 
     public function getkey($id)
     {
