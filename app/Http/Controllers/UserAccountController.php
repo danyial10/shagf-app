@@ -5258,15 +5258,14 @@ if($country_codes_details->sms_provider_id ===8){
 {
     $request->validate([
         'user_id'    => 'required|integer',
-        'payload'    => 'required|string',
-        'signature'  => 'required|string',
+        
     ]);
 
     // 1. Get the user's biometric record
     $biometricData = DB::table('user_credentials')
         ->where('user_id', $request->user_id)
         ->first();
-    dd($biometricData);
+    
 
     if (!$biometricData || empty($biometricData->public_key)) {
         return response()->json([
