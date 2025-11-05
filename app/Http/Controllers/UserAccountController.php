@@ -5105,11 +5105,11 @@ if($country_codes_details->sms_provider_id ===8){
     public function registerBiometric(Request $request)
     {
         $this->validate($request, [
-            'mobileno'   => 'required|integer',
+            'user_id'   => 'required|integer',
             'public_key' => 'required|string',
         ]);
 
-        $user = User::where('mobileno', $request->mobileno)
+        $user = User::where('id', $request->user_id)
             ->where('type', 6)
             ->first();
 
