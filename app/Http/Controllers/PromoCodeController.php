@@ -530,8 +530,37 @@ class PromoCodeController extends ApiBaseController
                 $query->orderBy('created_at', 'DESC');
             }
         }
-        $promoCodes = $query->withCount('children')->orderBy('id', 'DESC')->paginate(30);
-        return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
+      $promoCodes = PromoCode::with([
+    'children' => function ($q) {
+        $q->withCount([
+            'orders as times_used' => function ($q2) {
+                $q2->whereNotNull('discount_code')
+                    ->where('order_status_id', 1);
+            }
+        ]);
+    },
+])
+->withCount([
+    'orders as times_used' => function ($q) {
+        $q->whereNotNull('discount_code')
+            ->where('order_status_id', 1);
+    },
+    'children'
+])
+->orderBy('id', 'DESC')
+->paginate(30);
+
+$promoCodes->getCollection()->transform(function ($promo) {
+    if ($promo->bundel_key === 'bundle' && $promo->children->count() > 0) {
+        $childUsageTotal = $promo->children->sum('times_used');
+        $promo->times_used += $childUsageTotal; // combine parent + children
+    }
+    return $promo;
+});
+
+
+return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
+
     }
 
     /**
@@ -1192,6 +1221,15 @@ class PromoCodeController extends ApiBaseController
             return $this->sendNotOk('Promo code cannot be applied on Free Sessions', '307');
         }
 
+        $inactiveCake = Cake::whereIn('id', $cartProductIds)
+            ->where('coupon_code_status', 'inactive')
+            ->first();
+
+        if ($inactiveCake) {
+            $notAllowPkgCouponCodeMessage = $this->getTranslations($page_id = 'page43', $label = 'notAllowPkgCouponCode', $lang);
+            return  $this->sendNotOk($notAllowPkgCouponCodeMessage, '302');
+        }
+
         $promocode = PromoCode::with('children')
                     ->where(function ($q) use ($request) {
                         $q->where('code', $request->promo_code) // main promo code match
@@ -1346,8 +1384,8 @@ class PromoCodeController extends ApiBaseController
             $customPromoAllowed = false;
 
             if (
-                $promocode->product_id == 481 ||
-                Cakepromocodeproduct::where('promo_code_id', $promocode->id)->where('cake_id', 481)->exists()
+                $promocode->product_id == 497 ||
+                Cakepromocodeproduct::where('promo_code_id', $promocode->id)->where('cake_id', 497)->exists()
             ) {
                 $customPromoAllowed = true;
             }
@@ -1358,9 +1396,9 @@ class PromoCodeController extends ApiBaseController
         }
 
 
-        $searchCakeId = 481;
+        $searchCakeId = 497;
        
-        if ((int)$searchCakeId === 481) {
+        if ((int)$searchCakeId === 497) {
             Log::info('Checking custom cakes for 492 promo');
 
             $hasCustom = Cake::whereIn('id', $cartProductIds)

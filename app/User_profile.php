@@ -43,6 +43,12 @@ class User_profile extends Model
         return $this->belongsTo('App\City','city_id');
     }
 
+
+    public function badge()
+    {
+        return $this->belongsTo(CustomerBadge::class, 'badge_id');
+    }
+
     public function profile()
     {
         return $this->hasOne(User_profile::class);

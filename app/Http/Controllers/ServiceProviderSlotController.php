@@ -21,6 +21,7 @@ use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
 use App\Gymdetail;
 use App\TrainerTeam;
+use App\SessionStatus;
 use Illuminate\Http\Request;
 use Validator;
 use JWTAuth;
@@ -32,6 +33,8 @@ use Spatie\IcalendarGenerator\Components\Event;
 use Excel;
 use Illuminate\Support\Facades\DB;
 use App\User_address;
+use App\Ticket;
+use App\QueueBookedCustomer;
 
 use Illuminate\Support\Facades\Storage;
 
@@ -63,41 +66,13 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function getSessions2($order_id) {
-        $user = JWTAuth::parseToken()->authenticate();
-        $lang = $user->userprofile->language;
-
-        // Check if the order exists
-        $order = Order::where('id', $order_id)->first();
-
-
-        // Check if a service provider is assigned in the Order table
-        if (empty($order->service_provider_id)) {
-            $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
-            return $this->sendNotOk($trainerNotAssignedMsg, '204');
-        }
-
-        // Fetch sessions excluding 'free' and 'cancelled' statuses
-        $data = ServiceProviderSlot::where('order_id', $order_id)
-            ->whereNotIn('status', ['free', 'cancelled'])
-            ->get();
-
-        if ($data->isNotEmpty()) {
-            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
-        } else {
-            $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
-            return $this->sendNotOk($sessionmesg, '204');
-        }
-    }
-
     public function getSessions(Request $request, $order_id) {
         $user = JWTAuth::parseToken()->authenticate();
         $lang = $user->userprofile->language;
 
-        // Get the 'alert' variable from the frontend request (default to 'inactive' if not provided)
+       
         $alert = $request->input('alert', 'inactive'); 
 
-        // Check if the order exists
         $order = Order::where('id', $order_id)->first();
 
         if (!$order) {
@@ -105,18 +80,20 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk($sessionmesg, '204');
         }
 
-        // Show "Trainer Not Assigned" only if alert is "active" and service provider is missing
+        
         if ($alert === "active" && empty($order->service_provider_id)) {
             $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
             return $this->sendNotOk($trainerNotAssignedMsg, '204');
         }
 
-        // Fetch sessions excluding 'free' and 'cancelled' statuses
-        $data = ServiceProviderSlot::where('order_id', $order_id)
-            ->whereNotIn('status', ['free', 'cancelled'])
-            ->get();
+       $data = ServiceProviderSlot::where('order_id', $order_id)
+                ->whereNotIn('status', ['free', 'cancelled'])
+                ->orderByRaw("CASE WHEN status = 'scheduled' THEN 1 ELSE 2 END") // scheduled first
+                ->orderByRaw("CASE WHEN status = 'scheduled' THEN date END DESC") // latest scheduled first
+                ->orderBy('id', 'asc') // fallback ordering
+                ->get();
 
-        // If alert is "inactive", do NOT show the session message
+        
         if ($alert === "inactive") {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         }
@@ -132,11 +109,6 @@ class ServiceProviderSlotController extends ApiBaseController
 
 
 
-
-
-
-
-    
     public function getSessionDetails($session_id) {
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'userAddress',  'order.orderitems.product','serviceProvider.countryCode' )
             ->where('id', $session_id)
@@ -220,48 +192,105 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function getSlots($order_id, Request $request) {
-    Log::info('sessions request', [$request->all(), $order_id]);
+    public function getSlots2($order_id, Request $request) {
+        Log::info('sessions request', [$request->all(), $order_id]);
 
-    $order = Order::find($order_id);
-    if (!$order) {
-        return $this->sendNotOk('Order not found', '404');
-    }
 
-    $query = ServiceProviderSlot::where('service_provider_id', $order->service_provider_id)
-        ->where('date', '>', Carbon::today())
-        ->whereIn('status', ['free', 'scheduled']);
+        $order = Order::find($order_id);
+        if (!$order) {
+            return $this->sendNotOk('Order not found', '404');
+        }
 
-    if ($request->date) {
-        $query->where('date', $request->date);
-        $slots = $query->orderBy('time')->take(15)->get();
+        $query = ServiceProviderSlot::with('customerslot')->where('service_provider_id', $order->service_provider_id)
+            ->where('date', '>', Carbon::today())
+            ->whereIn('status', ['free', 'scheduled']);
 
-        $filteredSlots = [];
-        $futureTimeLimit = Carbon::now()->addHours(12);
+        if ($request->date) {
+            $query->where('date', $request->date);
+            $slots = $query->orderBy('time')->take(15)->get();
 
-        foreach ($slots as $slot) {
-            $slotDateTime = Carbon::parse($request->date . ' ' . $slot->time);
-            if ($slotDateTime->greaterThan($futureTimeLimit)) {
-                $filteredSlots[] = $slot;
+            $filteredSlots = [];
+            $futureTimeLimit = Carbon::now()->addHours(12);
+
+            foreach ($slots as $slot) {
+                $slotDateTime = Carbon::parse($request->date . ' ' . $slot->time);
+                if ($slotDateTime->greaterThan($futureTimeLimit)) {
+                    $filteredSlots[] = $slot;
+                }
+            }
+
+            if (!empty($filteredSlots)) {
+                return $this->sendOk($filteredSlots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendNotOk('No Slots available', '302');
+            }
+        } else {
+            // NO date provided, get upcoming slots without groupBy
+            $slots = $query->orderBy('date')->get();
+
+            if ($slots->isNotEmpty()) {
+                return $this->sendOk($slots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendOk([], 'No Session available', '200');
             }
         }
+    }
 
-        if (!empty($filteredSlots)) {
-            return $this->sendOk($filteredSlots, 'Sessions fetched Successfully', '302');
-        } else {
-            return $this->sendNotOk('No Slots available', '302');
+
+    public function getSlots($order_id, Request $request) {
+        Log::info('sessions request', [$request->all(), $order_id]);
+
+        $user = JWTAuth::parseToken()->authenticate(); 
+
+        $order = Order::find($order_id);
+        if (!$order) {
+            return $this->sendNotOk('Order not found', '404');
         }
-    } else {
-        // NO date provided, get upcoming slots without groupBy
-        $slots = $query->orderBy('date')->get();
 
-        if ($slots->isNotEmpty()) {
-            return $this->sendOk($slots, 'Sessions fetched Successfully', '302');
+       
+        $query = ServiceProviderSlot::with(['customerslot' => function($q) use ($user) {
+                $q->where('user_id', $user->id);
+            }])
+            ->where('service_provider_id', $order->service_provider_id)
+            ->where('date', '>', Carbon::today())
+            ->whereIn('status', ['free', 'scheduled']);
+
+        if ($request->date) {
+            $query->where('date', $request->date);
+            $slots = $query->orderBy('time')->take(15)->get();
+
+            $filteredSlots = [];
+            $futureTimeLimit = Carbon::now()->addHours(12);
+
+            foreach ($slots as $slot) {
+                $slotDateTime = Carbon::parse($request->date . ' ' . $slot->time);
+                if ($slotDateTime->greaterThan($futureTimeLimit)) {
+                    if ($slot->customerslot) {
+                        $filteredSlots[] = $slot;
+                    }
+                }
+            }
+
+            if (!empty($filteredSlots)) {
+                return $this->sendOk($filteredSlots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendNotOk('No Slots available', '302');
+            }
         } else {
-            return $this->sendOk([], 'No Session available', '200');
+            
+            $slots = $query->orderBy('date')->get();
+
+            $slots = $slots->filter(function ($slot) {
+                return $slot->customerslot !== null;
+            });
+
+            if ($slots->isNotEmpty()) {
+                return $this->sendOk($slots, 'Sessions fetched Successfully', '302');
+            } else {
+                return $this->sendOk([], 'No Session available', '200');
+            }
         }
     }
-}
 
    
 
@@ -283,6 +312,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $orderId = $request->order_id;
 
         $user = JWTAuth::parseToken()->toUser();
+        log::info("new booking system",[$user]);
         $lang = $user->userprofile->language;
         $session_status = Order::where('id', $request->order_id)->first();
         // dd($session_status);
@@ -359,15 +389,168 @@ class ServiceProviderSlotController extends ApiBaseController
             ->orderBy('time', 'asc')
             ->get();
 
-        if ($todaysSessions->isNotEmpty()) {
-            foreach ($todaysSessions as $session) {
-                $sessionTime = Carbon::parse($session->time)->format('H:i:s'); // Convert to 24-hour format
+        // if ($todaysSessions->isNotEmpty()) {
+        //     foreach ($todaysSessions as $session) {
+        //         $sessionTime = Carbon::parse($session->time)->format('H:i:s'); // Convert to 24-hour format
 
-                // If current time is AFTER the session's scheduled time → Block new scheduling
-                if ($currentTime < $sessionTime) {
-                    $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
-                    return $this->sendNotOk($book_today_only_message, '302');
+        //         // If current time is AFTER the session's scheduled time → Block new scheduling
+        //         if ($currentTime < $sessionTime) {
+        //             $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
+        //             return $this->sendNotOk($book_today_only_message, '302');
+        //         }
+        //     }
+        // }
+
+         if ($data->status !== 'free') {
+            if ($data->status === 'scheduled') {
+                $alreadyQueued = QueueBookedCustomer::where('service_provider_slot_id', $request->slot_id)
+                    ->where('user_id', $user->id)
+                    ->first();
+                if ($alreadyQueued) {
+                    $alreadyQueueMessage = $this->getTranslations($page_id = 'page43', $label = 'alreadyQueue', $lang);
+                    return $this->sendNotOk($alreadyQueueMessage, '302');
                 }
+                $waiting = new QueueBookedCustomer();
+                $waiting->service_provider_slot_id = $request->slot_id;
+                $waiting->user_id = $user->id;
+                $waiting->order_id = $request->order_id;
+                $waiting->address_id = $request->address_id;
+                $waiting->status = "Wishlist";
+                $savedwaiting = $waiting->save();
+
+                if ($savedwaiting) {
+                    $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+                    log::info("notification start",[$sendData['customer_tokens']]);
+                    if (empty($sendData['customer_tokens'])) {
+                        return $this->sendOk([], 'Added to waiting list, but no customer tokens found for notification.', '302');
+                    }
+
+                    $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
+                    $customer_name = $customer['userprofile']['name'];
+                    $date = $data->date;
+                    $time = $data->time;
+                    $customer_care_email = "customercare@shagfapp.com";
+                    $customer_care_phone = "+966 55 130 9323";
+
+                    $message_ar = getTranslation(
+                        'reserved_for_booking',  // Translation key
+                        'ar',  // Arabic language
+                        [
+                            'customer_name' => $customer_name,
+                            'trainer_name' => $trainer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                            'customer_care_phone' => $customer_care_phone
+                        ]
+                    );
+
+                    $message_ar = str_replace(
+                        [
+                            "{customer_name}",
+                            "{trainer_name}",
+                            "{date}",
+                            "{time}",
+                            "{customer_care_email}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name,
+                            $trainer_name,
+                            $date,
+                            $time,
+                            $customer_care_email,
+                            $customer_care_phone,
+                        ],
+                        $message_ar
+                    );
+
+                    $message_en = getTranslation(
+                        'reserved_for_booking',  // Translation key
+                        'en',  // English language
+                        [
+                            'customer_name' => $customer_name,
+                            'trainer_name' => $trainer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                            'customer_care_phone' => $customer_care_phone
+                        ]
+                    );
+
+                    $message_en = str_replace(
+                        [
+                            "{customer_name}",
+                            "{trainer_name}",
+                            "{date}",
+                            "{time}",
+                            "{customer_care_email}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name,
+                            $trainer_name,
+                            $date,
+                            $time,
+                            $customer_care_email,
+                            $customer_care_phone,
+                        ],
+                        $message_en
+                    );
+
+                    if ($customer['userprofile']['language'] == 'ar') {
+                        $message = getTranslation(
+                            'reserved_for_booking',
+                            'ar',
+                            [
+                                'customer_name' => $customer_name,
+                                'trainer_name' => $trainer_name,
+                                'date' => $date,
+                                'time' => $time,
+                                'customer_care_email' => $customer_care_email,
+                                'customer_care_phone' => $customer_care_phone
+                            ]
+                        );
+                    } else {
+                        $message = getTranslation(
+                            'reserved_for_booking',
+                            'en',
+                            [
+                                'customer_name' => $customer_name,
+                                'trainer_name' => $trainer_name,
+                                'date' => $date,
+                                'time' => $time,
+                                'customer_care_email' => $customer_care_email,
+                                'customer_care_phone' => $customer_care_phone
+                            ]
+                        );
+                    }
+
+                    $customerProfile = $customer['userprofile'];
+                    $sendData['sms'] = $customerProfile['sms_notify'];
+                    $sendData['email'] = $customerProfile['email_notify'];
+                    $sendData['push'] = "active";
+                    $sendData['customer'] = $customer;
+                    $sendData['message'] = $message;
+                    $sendData['subject'] = "Shagf - Added to Waiting List";
+                    $sendData['subject_ar'] = "شغف - تمت الإضافة إلى قائمة الانتظار";
+                    $sendData['message_en'] = $message_en;
+                    $sendData['message_ar'] = $message_ar;
+                    $sendData['message'] = ($customer['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
+                    log::info("subject",[$sendData['message']]);
+                    log::info("subject1",[ $sendData['message_en']]);
+                    log::info("subject11",[$sendData['message_ar']]);
+
+                    if ($sendData['push'] === "active") {
+                        (new CommonController())->SendNotification($sendData);
+                    }
+
+                    return $this->sendOk([], 'Slot added in queue', '200');
+                } else {
+                    return $this->sendNotOk('Failed to add to waiting list', '302');
+                }
+            } else {
+                return $this->sendNotOk('Slot not available for scheduling', '302');
             }
         }
 
@@ -798,13 +981,13 @@ class ServiceProviderSlotController extends ApiBaseController
         $user = JWTAuth::parseToken()->authenticate();
 
         $lang = $user->userprofile->language;
- 
+
         if($validator->fails()) {
             return  $this->sendError('Validation Failed',$validator->messages());
         }
         $logged_in_user_id = auth()->id();
         $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
-         if ($data_old->order->starting_date) {
+        if ($data_old->order->starting_date) {
             $slotDate = Carbon::parse($request->date);
             $startingDate = Carbon::parse($data_old->order->starting_date);
 
@@ -813,11 +996,11 @@ class ServiceProviderSlotController extends ApiBaseController
                 return $this->sendNotOk('You cannot reschedule a session before the allowed starting date', '403');
             }
         }
-            $today = Carbon::today();
-         if ($data_old->order->freeze_end_date && Carbon::parse($data_old->order->freeze_end_date)->gte($today)) {
+        $today = Carbon::today();
+        if ($data_old->order->freeze_end_date && Carbon::parse($data_old->order->freeze_end_date)->gte($today)) {
             $freezeMessage = $this->getTranslations($page_id = 'page24', $label = 'notReSchFreezePeriod', $lang);
             return $this->sendNotOk($freezeMessage, '302');
-      }
+        }
 
 
         // Check if the session status is "complete" or "confirm"
@@ -897,6 +1080,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $data_new->address_id = $data_old->address_id;
         $data_new->user_id = $data_old->user_id;
         $data_new->reschedule_count = $data_old->reschedule_count + 1;
+        $data_new->reschedule_app = "App";
         
         if($data_new->save()) {
             //Log::info('reschedule data saved', [$data]);
@@ -909,6 +1093,81 @@ class ServiceProviderSlotController extends ApiBaseController
             // $data_new->old = $data_old->reschedule_count + 1;
             $data_old->save();
 
+            // Check if there are any waiting list entries for this slot
+//            $waitingListEntries = QueueBookedCustomer::where('service_provider_slot_id', $data_old->id)->get();
+            $waitingListEntries = QueueBookedCustomer::where('service_provider_slot_id', $request->session_id)
+                ->orderBy('created_at', 'asc')
+                ->get();
+
+            if ($waitingListEntries->isNotEmpty()) {
+                foreach ($waitingListEntries as $waitingEntry) {
+                    $waitingCustomer = User::with('userprofile', 'countrycode')
+                        ->where('id', $waitingEntry->user_id)
+                        ->first();
+
+                    if ($waitingCustomer) {
+                        // Prepare notification data for waiting customer
+                        $sendDataWaiting['customer_tokens'] = Device_token::where('user_id', $waitingCustomer->id)
+                            ->pluck('token')->toArray();
+
+                        $trainer_name = $data_old->serviceProvider->serviceProviderProfile->name;
+                        $customer_name = $waitingCustomer->userprofile->name;
+                        $date = $data_old->date;
+                        $time = $data_old->time;
+                        $customer_care_email = "customercare@shagfapp.com";
+                        $customer_care_phone = "+966 55 130 9323";
+
+                        if ($waitingCustomer->userprofile->language == 'ar') {
+                            $message = getTranslation(
+                                'slot_available',
+                                'ar',
+                                [
+                                    'customer_name' => $customer_name,
+                                    'trainer_name' => $trainer_name,
+                                    'date' => $date,
+                                    'time' => $time,
+                                    'customer_care_email' => $customer_care_email,
+                                    'customer_care_phone' => $customer_care_phone
+                                ]
+                            );
+                        } else {
+                            $message = getTranslation(
+                                'slot_available',
+                                'en',
+                                [
+                                    'customer_name' => $customer_name,
+                                    'trainer_name' => $trainer_name,
+                                    'date' => $date,
+                                    'time' => $time,
+                                    'customer_care_email' => $customer_care_email,
+                                    'customer_care_phone' => $customer_care_phone
+                                ]
+                            );
+                        }
+
+                        $customerProfile = $waitingCustomer->userprofile;
+                        $sendDataWaiting['sms'] = $customerProfile['sms_notify'];
+                        $sendDataWaiting['email'] = $customerProfile['email_notify'];
+                        $sendDataWaiting['push'] = "active";
+                        $sendDataWaiting['customer'] = $waitingCustomer;
+                        $sendDataWaiting['message'] = $message;
+                        $sendDataWaiting['subject'] = "Shagf - Slot Available";
+                        $sendDataWaiting['subject_ar'] = "شغف - فتحة متاحة";
+
+                        // Send notification
+                        if ($sendDataWaiting['sms'] || $sendDataWaiting['email'] || $sendDataWaiting['push'] === "active") {
+                            (new CommonController())->SendNotification($sendDataWaiting);
+                        }
+
+                        // Remove from waiting list after notification
+                        $waitingEntry->delete();
+
+                        // Break after notifying the first customer
+                        break;
+                    }
+                }
+            }
+
             $order = $data_old->order; // Get the associated order
 
             if ($order) {
@@ -916,11 +1175,11 @@ class ServiceProviderSlotController extends ApiBaseController
                 $order->service_provider_id = $request->trainer_id;
                 $order->save(); // Save the order with the updated trainer ID
             }
-            
+
             $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
-            
+
             Log::info('reschedule data new updated', [$data]);
-            
+
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
 
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
@@ -931,7 +1190,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 Log::warning('Customer tokens not found for user ID ' . $data['customer']['id']);
                 return $this->sendOk($data, 'Session rescheduled, but no customer tokens found for notification.', '302');
             }
-            
+
             $customer_name = $data['customer']['userprofile']['name'];
             $dob = $data['customer']['userprofile']['dob'];
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
@@ -939,197 +1198,197 @@ class ServiceProviderSlotController extends ApiBaseController
             $time = $data->time;
             $old_date_time = $old_date . '/' . $old_time;
             $new_date_time = $date . '/' . $time;
-            
+
             $customer_care_email = "customercare@shagfapp.com";
             $customer_care_phone = "+966 55 130 9323";
 
-            
-           //  if($current_trainer_id == $request->trainer_id) {
-           //      $sendData['subject'] = "Shagf - Resheduled";
-           //      if($data['customer']['userprofile']['language'] == 'ar') {
-           //          $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-           //          $message = "أهلاً " . $customer_name . "\n" .
-           // "تمت اعادة جدولة جلستك للباقة " . $package_name . " المحددة مع المدرب " . $trainer_name . " في " . $old_date_time . " إلى " . $new_date_time . "\n\n" .
-           // "لأي مساعدة يرجى التواصل معنا على " . $customer_care_email;
 
-                    
-           //      } else {
-           //           $package_name = $data['order']['orderitems'][0]['product']['title'];
-           //          $message = "Hello $customer_name, We have rescheduled your session for $package_name booked with $trainer_name on $old_date/$old_time to $date/$time. For any further assistance, please contact us at $customer_care_email";
-                   
-           //      }
-           //  } else {
-           //      $sendData['subject'] = "Shagf - Trainer and schedule updated";
-           //      if($data['customer']['userprofile']['language'] == 'ar') {
-           //          $package_name = $new_date_time;
-           //          $message = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
-                    
-           //      } else {
-           //          $message = "Hello $customer_name, We have assigned $trainer_name as a trainer for your session $date at $time. For any further assistance, please contact us at $customer_care_email";
-                    
-           //      }
-                
-           //  }
+            //  if($current_trainer_id == $request->trainer_id) {
+            //      $sendData['subject'] = "Shagf - Resheduled";
+            //      if($data['customer']['userprofile']['language'] == 'ar') {
+            //          $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+            //          $message = "أهلاً " . $customer_name . "\n" .
+            // "تمت اعادة جدولة جلستك للباقة " . $package_name . " المحددة مع المدرب " . $trainer_name . " في " . $old_date_time . " إلى " . $new_date_time . "\n\n" .
+            // "لأي مساعدة يرجى التواصل معنا على " . $customer_care_email;
+
+
+            //      } else {
+            //           $package_name = $data['order']['orderitems'][0]['product']['title'];
+            //          $message = "Hello $customer_name, We have rescheduled your session for $package_name booked with $trainer_name on $old_date/$old_time to $date/$time. For any further assistance, please contact us at $customer_care_email";
+
+            //      }
+            //  } else {
+            //      $sendData['subject'] = "Shagf - Trainer and schedule updated";
+            //      if($data['customer']['userprofile']['language'] == 'ar') {
+            //          $package_name = $new_date_time;
+            //          $message = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+
+            //      } else {
+            //          $message = "Hello $customer_name, We have assigned $trainer_name as a trainer for your session $date at $time. For any further assistance, please contact us at $customer_care_email";
+
+            //      }
+
+            //  }
 
             if ($current_trainer_id == $request->trainer_id) {
                 // Set subject for the email
                 $sendData['subject'] = "Shagf - Rescheduled";
                 $sendData['subject_ar'] = "شغف - تم إعادة جدولته";
-                    $package_name = $data['order']['orderitems'][0]['product']['title'] ?? '';
-                    $expiry_date = $data['order']['expiry_date'] ?? '';
-                    $purchase_date = $data['order']['date_of_purchase'] ?? '';
+                $package_name = $data['order']['orderitems'][0]['product']['title'] ?? '';
+                $expiry_date = $data['order']['expiry_date'] ?? '';
+                $purchase_date = $data['order']['date_of_purchase'] ?? '';
 
-                    // Fetch the Arabic message dynamically
-                    $message_ar = getTranslation(
-                        'rescheduled_session',  // Translation key for Arabic message
-                        'ar',  // Arabic language
-                        [
-                            'customer_name' => $customer_name,
-                            'trainer_name'  => $trainer_name,
-                            'old_date_time' => $old_date_time,
-                            'new_date_time' => $new_date_time,
-                            'package_name'  => $package_name ?? '',
-                            'customer_care_email' => $customer_care_email,
-                            'dob'=>$dob,
-                            'expiry_date'=>$expiry_date,
-                            'date_of_purchase'=> $purchase_date,
-                            'customer_care_phone'=> $customer_care_phone,
-                        ]
-                    );
-                     $message_ar = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
-                            "{session_schedule_date}", 
-                            "{session_delivery_date}",
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
-                            "{package_start_date}",
-                            "{customer_care_phone}",
-                        ],
-                        [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
-                            $purchase_date,
-                            $customer_care_phone
-                        ],
-                        $message_ar
-                    );
-
-
-                     $package_name = $data['order']['orderitems'][0]['product']['title'] ?? '';
-                    $expiry_date = $data['order']['expiry_date'] ?? '';
-                    $purchase_date = $data['order']['date_of_purchase'] ?? '';
-
-                    // Fetch the English message dynamically
-                    $message_en = getTranslation(
-                        'rescheduled_session',  // Translation key for English message
-                        'en',  // English language
-                        [
-                            'customer_name' => $customer_name,
-                            'trainer_name'  => $trainer_name,
-                            'old_date_time' => $old_date_time,
-                            'new_date_time' => $new_date_time,
-                            'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email,
-                            'dob'=>$dob,
-                            'expiry_date'=>$expiry_date,
-                            'date_of_purchase'=> $purchase_date,
-                            'customer_care_phone'=> $customer_care_phone,
-                        ]
-                    );
-
-                     $message_en = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
-                            "{session_schedule_date}",
-                            "{session_delivery_date}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
-                            "{package_start_date}",
-                            "{customer_care_phone}",
-                        ],
-                        [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
-                            $purchase_date,
-                            $customer_care_phone
-                        ],
-                        $message_en
-                    );
+                // Fetch the Arabic message dynamically
+                $message_ar = getTranslation(
+                    'rescheduled_session',  // Translation key for Arabic message
+                    'ar',  // Arabic language
+                    [
+                        'customer_name' => $customer_name,
+                        'trainer_name'  => $trainer_name,
+                        'old_date_time' => $old_date_time,
+                        'new_date_time' => $new_date_time,
+                        'package_name'  => $package_name ?? '',
+                        'customer_care_email' => $customer_care_email,
+                        'dob'=>$dob,
+                        'expiry_date'=>$expiry_date,
+                        'date_of_purchase'=> $purchase_date,
+                        'customer_care_phone'=> $customer_care_phone,
+                    ]
+                );
+                $message_ar = str_replace(
+                    [
+                        "{customer_name}",
+                        "{customer_dob}",  // Placeholder for customer_dob
+                        "{package_name}",
+                        "{trainer_name}",
+                        "{old_date_time}",
+                        "{session_schedule_date}",
+                        "{session_delivery_date}",
+                        "{customer_care_email}",
+                        "{package_expiry_date}",
+                        "{package_start_date}",
+                        "{customer_care_phone}",
+                    ],
+                    [
+                        $customer_name,
+                        $dob,
+                        $package_name,
+                        $trainer_name,
+                        $old_date_time,
+                        $new_date_time,
+                        $new_date_time,
+                        $customer_care_email,
+                        $expiry_date,
+                        $purchase_date,
+                        $customer_care_phone
+                    ],
+                    $message_ar
+                );
 
 
-                    //  $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-                    // $expiry_date = $data['order']['expiry_date'];
-                    // $purchase_date = $data['order']['date_of_purchase'];
+                $package_name = $data['order']['orderitems'][0]['product']['title'] ?? '';
+                $expiry_date = $data['order']['expiry_date'] ?? '';
+                $purchase_date = $data['order']['date_of_purchase'] ?? '';
 
-                    // Fetch the Arabic message dynamically
-                    $message_ar = getTranslation(
-                        'rescheduled_session',  // Translation key for Arabic message
-                        'ar',  // Arabic language
-                        [
-                            'customer_name' => $customer_name,
-                            'trainer_name'  => $trainer_name,
-                            'old_date_time' => $old_date_time,
-                            'new_date_time' => $new_date_time,
-                            'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email,
-                            'dob'=>$dob,
-                            'expiry_date'=>$expiry_date,
-                            'date_of_purchase'=> $purchase_date,
-                            'customer_care_phone'=> $customer_care_phone,
-                        ]
-                    );
-                     $message_ar = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
-                            "{session_schedule_date}", 
-                            "{session_delivery_date}",
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
-                            "{package_start_date}",
-                            "{customer_care_phone}",
-                        ],
-                        [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
-                            $purchase_date,
-                            $customer_care_phone
-                        ],
-                        $message_ar
-                    );
+                // Fetch the English message dynamically
+                $message_en = getTranslation(
+                    'rescheduled_session',  // Translation key for English message
+                    'en',  // English language
+                    [
+                        'customer_name' => $customer_name,
+                        'trainer_name'  => $trainer_name,
+                        'old_date_time' => $old_date_time,
+                        'new_date_time' => $new_date_time,
+                        'package_name'  => $package_name,
+                        'customer_care_email' => $customer_care_email,
+                        'dob'=>$dob,
+                        'expiry_date'=>$expiry_date,
+                        'date_of_purchase'=> $purchase_date,
+                        'customer_care_phone'=> $customer_care_phone,
+                    ]
+                );
+
+                $message_en = str_replace(
+                    [
+                        "{customer_name}",
+                        "{customer_dob}",  // Placeholder for customer_dob
+                        "{package_name}",
+                        "{trainer_name}",
+                        "{old_date_time}",
+                        "{session_schedule_date}",
+                        "{session_delivery_date}",
+                        "{customer_care_email}",
+                        "{package_expiry_date}",
+                        "{package_start_date}",
+                        "{customer_care_phone}",
+                    ],
+                    [
+                        $customer_name,
+                        $dob,
+                        $package_name,
+                        $trainer_name,
+                        $old_date_time,
+                        $new_date_time,
+                        $new_date_time,
+                        $customer_care_email,
+                        $expiry_date,
+                        $purchase_date,
+                        $customer_care_phone
+                    ],
+                    $message_en
+                );
+
+
+                //  $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                // $expiry_date = $data['order']['expiry_date'];
+                // $purchase_date = $data['order']['date_of_purchase'];
+
+                // Fetch the Arabic message dynamically
+                $message_ar = getTranslation(
+                    'rescheduled_session',  // Translation key for Arabic message
+                    'ar',  // Arabic language
+                    [
+                        'customer_name' => $customer_name,
+                        'trainer_name'  => $trainer_name,
+                        'old_date_time' => $old_date_time,
+                        'new_date_time' => $new_date_time,
+                        'package_name'  => $package_name,
+                        'customer_care_email' => $customer_care_email,
+                        'dob'=>$dob,
+                        'expiry_date'=>$expiry_date,
+                        'date_of_purchase'=> $purchase_date,
+                        'customer_care_phone'=> $customer_care_phone,
+                    ]
+                );
+                $message_ar = str_replace(
+                    [
+                        "{customer_name}",
+                        "{customer_dob}",  // Placeholder for customer_dob
+                        "{package_name}",
+                        "{trainer_name}",
+                        "{old_date_time}",
+                        "{session_schedule_date}",
+                        "{session_delivery_date}",
+                        "{customer_care_email}",
+                        "{package_expiry_date}",
+                        "{package_start_date}",
+                        "{customer_care_phone}",
+                    ],
+                    [
+                        $customer_name,
+                        $dob,
+                        $package_name,
+                        $trainer_name,
+                        $old_date_time,
+                        $new_date_time,
+                        $new_date_time,
+                        $customer_care_email,
+                        $expiry_date,
+                        $purchase_date,
+                        $customer_care_phone
+                    ],
+                    $message_ar
+                );
                 // Check if customer language is Arabic or English
                 if ($data['customer']['userprofile']['language'] == 'ar') {
                     // Set Arabic package name
@@ -1154,30 +1413,30 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
-                     $message = str_replace(
+                    $message = str_replace(
                         [
-                            "{customer_name}", 
+                            "{customer_name}",
                             "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
-                            "{session_schedule_date}", 
+                            "{package_name}",
+                            "{trainer_name}",
+                            "{old_date_time}",
+                            "{session_schedule_date}",
                             "{session_delivery_date}",
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
+                            "{customer_care_email}",
+                            "{package_expiry_date}",
                             "{package_start_date}",
                             "{customer_care_phone}",
                         ],
                         [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
+                            $customer_name,
+                            $dob,
+                            $package_name,
+                            $trainer_name,
+                            $old_date_time,
+                            $new_date_time,
+                            $new_date_time,
+                            $customer_care_email,
+                            $expiry_date,
                             $purchase_date,
                             $customer_care_phone
                         ],
@@ -1185,7 +1444,7 @@ class ServiceProviderSlotController extends ApiBaseController
                     );
                 } else {
 
-                     $package_name = $data['order']['orderitems'][0]['product']['title'] ?? '';
+                    $package_name = $data['order']['orderitems'][0]['product']['title'] ?? '';
                     $expiry_date = $data['order']['expiry_date'] ?? '';
                     $purchase_date = $data['order']['date_of_purchase'] ?? '';
 
@@ -1207,30 +1466,30 @@ class ServiceProviderSlotController extends ApiBaseController
                         ]
                     );
 
-                     $message_en = str_replace(
+                    $message_en = str_replace(
                         [
-                            "{customer_name}", 
+                            "{customer_name}",
                             "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
+                            "{package_name}",
+                            "{trainer_name}",
+                            "{old_date_time}",
                             "{session_schedule_date}",
-                            "{session_delivery_date}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
+                            "{session_delivery_date}",
+                            "{customer_care_email}",
+                            "{package_expiry_date}",
                             "{package_start_date}",
                             "{customer_care_phone}",
                         ],
                         [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
+                            $customer_name,
+                            $dob,
+                            $package_name,
+                            $trainer_name,
+                            $old_date_time,
+                            $new_date_time,
+                            $new_date_time,
+                            $customer_care_email,
+                            $expiry_date,
                             $purchase_date,
                             $customer_care_phone
                         ],
@@ -1259,30 +1518,30 @@ class ServiceProviderSlotController extends ApiBaseController
                         ]
                     );
 
-                     $message = str_replace(
+                    $message = str_replace(
                         [
-                            "{customer_name}", 
+                            "{customer_name}",
                             "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
+                            "{package_name}",
+                            "{trainer_name}",
+                            "{old_date_time}",
                             "{session_schedule_date}",
-                            "{session_delivery_date}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
+                            "{session_delivery_date}",
+                            "{customer_care_email}",
+                            "{package_expiry_date}",
                             "{package_start_date}",
                             "{customer_care_phone}",
                         ],
                         [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
+                            $customer_name,
+                            $dob,
+                            $package_name,
+                            $trainer_name,
+                            $old_date_time,
+                            $new_date_time,
+                            $new_date_time,
+                            $customer_care_email,
+                            $expiry_date,
                             $purchase_date,
                             $customer_care_phone
                         ],
@@ -1294,54 +1553,54 @@ class ServiceProviderSlotController extends ApiBaseController
                 $sendData['subject'] = "Shagf - Trainer and schedule updated";
                 $sendData['subject_ar'] = "شغف - تم تحديث المدرب والجدول";
 
-                   $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-                    $expiry_date = $data['order']['expiry_date'];
-                    $purchase_date = $data['order']['date_of_purchase'];
+                $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
+                $expiry_date = $data['order']['expiry_date'];
+                $purchase_date = $data['order']['date_of_purchase'];
 
-                    // Fetch the Arabic message dynamically
-                    $message_ar = getTranslation(
-                        'trainer_assigned',  // Translation key for Arabic message
-                        'ar',  // Arabic language
-                        [
-                            'customer_name' => $customer_name,
-                            'trainer_name'  => $trainer_name,
-                            'package_name'  => $package_name,
-                            'customer_care_email' => $customer_care_email,
-                            'dob'=>$dob,
-                            'expiry_date'=>$expiry_date,
-                            'date_of_purchase'=> $purchase_date,
-                            'customer_care_phone'=> $customer_care_phone,
-                        ]
-                    );
-                     $message_ar = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
-                           "{session_schedule_date}", 
-                           "{session_delivery_date}",
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
-                            "{package_start_date}",
-                            "{customer_care_phone}",
-                        ],
-                        [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
-                            $purchase_date,
-                            $customer_care_phone
-                        ],
-                        $message_ar
-                    );
+                // Fetch the Arabic message dynamically
+                $message_ar = getTranslation(
+                    'trainer_assigned',  // Translation key for Arabic message
+                    'ar',  // Arabic language
+                    [
+                        'customer_name' => $customer_name,
+                        'trainer_name'  => $trainer_name,
+                        'package_name'  => $package_name,
+                        'customer_care_email' => $customer_care_email,
+                        'dob'=>$dob,
+                        'expiry_date'=>$expiry_date,
+                        'date_of_purchase'=> $purchase_date,
+                        'customer_care_phone'=> $customer_care_phone,
+                    ]
+                );
+                $message_ar = str_replace(
+                    [
+                        "{customer_name}",
+                        "{customer_dob}",  // Placeholder for customer_dob
+                        "{package_name}",
+                        "{trainer_name}",
+                        "{old_date_time}",
+                        "{session_schedule_date}",
+                        "{session_delivery_date}",
+                        "{customer_care_email}",
+                        "{package_expiry_date}",
+                        "{package_start_date}",
+                        "{customer_care_phone}",
+                    ],
+                    [
+                        $customer_name,
+                        $dob,
+                        $package_name,
+                        $trainer_name,
+                        $old_date_time,
+                        $new_date_time,
+                        $new_date_time,
+                        $customer_care_email,
+                        $expiry_date,
+                        $purchase_date,
+                        $customer_care_phone
+                    ],
+                    $message_ar
+                );
 
                 // Check if customer language is Arabic or English
                 if ($data['customer']['userprofile']['language'] == 'ar') {
@@ -1365,30 +1624,30 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
-                     $message = str_replace(
+                    $message = str_replace(
                         [
-                            "{customer_name}", 
+                            "{customer_name}",
                             "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
-                           "{session_schedule_date}", 
-                           "{session_delivery_date}",
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
+                            "{package_name}",
+                            "{trainer_name}",
+                            "{old_date_time}",
+                            "{session_schedule_date}",
+                            "{session_delivery_date}",
+                            "{customer_care_email}",
+                            "{package_expiry_date}",
                             "{package_start_date}",
                             "{customer_care_phone}",
                         ],
                         [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
+                            $customer_name,
+                            $dob,
+                            $package_name,
+                            $trainer_name,
+                            $old_date_time,
+                            $new_date_time,
+                            $new_date_time,
+                            $customer_care_email,
+                            $expiry_date,
                             $purchase_date,
                             $customer_care_phone
                         ],
@@ -1396,7 +1655,7 @@ class ServiceProviderSlotController extends ApiBaseController
                     );
                 } else {
 
-                     $package_name = $data['order']['orderitems'][0]['product']['title'];
+                    $package_name = $data['order']['orderitems'][0]['product']['title'];
                     $expiry_date = $data['order']['expiry_date'];
                     $purchase_date = $data['order']['date_of_purchase'];
                     // Fetch the English message dynamically
@@ -1414,30 +1673,30 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
-                     $message_en = str_replace(
+                    $message_en = str_replace(
                         [
-                            "{customer_name}", 
+                            "{customer_name}",
                             "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
-                            "{session_schedule_date}", 
-                            "{session_delivery_date}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
+                            "{package_name}",
+                            "{trainer_name}",
+                            "{old_date_time}",
+                            "{session_schedule_date}",
+                            "{session_delivery_date}",
+                            "{customer_care_email}",
+                            "{package_expiry_date}",
                             "{package_start_date}",
                             "{customer_care_phone}",
                         ],
                         [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
+                            $customer_name,
+                            $dob,
+                            $package_name,
+                            $trainer_name,
+                            $old_date_time,
+                            $new_date_time,
+                            $new_date_time,
+                            $customer_care_email,
+                            $expiry_date,
                             $purchase_date,
                             $customer_care_phone
                         ],
@@ -1462,30 +1721,30 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
-                     $message = str_replace(
+                    $message = str_replace(
                         [
-                            "{customer_name}", 
+                            "{customer_name}",
                             "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
-                            "{session_schedule_date}", 
-                            "{session_delivery_date}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
+                            "{package_name}",
+                            "{trainer_name}",
+                            "{old_date_time}",
+                            "{session_schedule_date}",
+                            "{session_delivery_date}",
+                            "{customer_care_email}",
+                            "{package_expiry_date}",
                             "{package_start_date}",
                             "{customer_care_phone}",
                         ],
                         [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
+                            $customer_name,
+                            $dob,
+                            $package_name,
+                            $trainer_name,
+                            $old_date_time,
+                            $new_date_time,
+                            $new_date_time,
+                            $customer_care_email,
+                            $expiry_date,
                             $purchase_date,
                             $customer_care_phone
                         ],
@@ -1493,13 +1752,13 @@ class ServiceProviderSlotController extends ApiBaseController
                     );
                 }
             }
-        
+
             if(isset($message) || isset($message_en) || isset($message_ar)) {
                 $customerProfile = $data['customer']['userprofile'];
 
-                $sendData['sms'] = $customerProfile['sms_notify']; 
-                $sendData['email'] = $customerProfile['email_notify']; 
-                $sendData['push'] = true; 
+                $sendData['sms'] = $customerProfile['sms_notify'];
+                $sendData['email'] = $customerProfile['email_notify'];
+                $sendData['push'] = true;
                 $sendData['message_en'] = $message_en;
                 $sendData['message_ar'] = $message_ar;
                 $sendData['message'] = ($data['customer']['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
@@ -1518,13 +1777,13 @@ class ServiceProviderSlotController extends ApiBaseController
                 // if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
                 //     $data['notifications'] = (new CommonController())->SendNotification($sendData);
                 // }
-                
+
                 $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
                 $sendDataTrainer['sms'] = true;
                 $sendDataTrainer['email'] = false;
                 $sendDataTrainer['push'] = true;
                 $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
-                
+
                 // if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
                 //     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
                 //     $messageTrainer = "مرحبًا $trainer_name
@@ -1532,11 +1791,11 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 // يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
                 // ";
-                    
+
                 // } else {
                 //     $package_name = $data['order']['orderitems'][0]['product']['title'];
                 //     $messageTrainer = "Hello $trainer_name, A session booked with $customer_name on $old_date/$old_time for $package_name has been Rescheduled to $date/$time. Please contact Customer Care for futher assistance. ";
-                    
+
                 // }
 
                 if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
@@ -1558,30 +1817,30 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
-                     $messageTrainer = str_replace(
+                    $messageTrainer = str_replace(
                         [
-                            "{customer_name}", 
+                            "{customer_name}",
                             "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
-                            "{session_schedule_date}",  
-                            "{session_delivery_date}",  
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
+                            "{package_name}",
+                            "{trainer_name}",
+                            "{old_date_time}",
+                            "{session_schedule_date}",
+                            "{session_delivery_date}",
+                            "{customer_care_email}",
+                            "{package_expiry_date}",
                             "{package_start_date}",
                             "{customer_care_phone}",
                         ],
                         [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
+                            $customer_name,
+                            $dob,
+                            $package_name,
+                            $trainer_name,
+                            $old_date_time,
+                            $new_date_time,
+                            $new_date_time,
+                            $customer_care_email,
+                            $expiry_date,
                             $purchase_date,
                             $customer_care_phone
                         ],
@@ -1606,48 +1865,48 @@ class ServiceProviderSlotController extends ApiBaseController
                             'customer_care_phone'=> $customer_care_phone,
                         ]
                     );
-                     $messageTrainer = str_replace(
+                    $messageTrainer = str_replace(
                         [
-                            "{customer_name}", 
+                            "{customer_name}",
                             "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{old_date_time}", 
-                            "{session_schedule_date}", 
-                            "{session_delivery_date}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
+                            "{package_name}",
+                            "{trainer_name}",
+                            "{old_date_time}",
+                            "{session_schedule_date}",
+                            "{session_delivery_date}",
+                            "{customer_care_email}",
+                            "{package_expiry_date}",
                             "{package_start_date}",
                             "{customer_care_phone}",
                         ],
                         [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $old_date_time, 
-                            $new_date_time, 
-                            $new_date_time, 
-                            $customer_care_email, 
-                            $expiry_date, 
+                            $customer_name,
+                            $dob,
+                            $package_name,
+                            $trainer_name,
+                            $old_date_time,
+                            $new_date_time,
+                            $new_date_time,
+                            $customer_care_email,
+                            $expiry_date,
                             $purchase_date,
                             $customer_care_phone
                         ],
                         $messageTrainer
                     );
                 }
-                
+
                 $sendDataTrainer['message'] = $messageTrainer;
                 $sendDataTrainer['subject'] = "Shagf - Session rescheduled";
                 (new CommonController())->SendTrainerNotification($sendDataTrainer);
             }
-            
+
             // send notification end
             return $this->sendOk($data, 'Sessions updated Successfully', '302');
         } else {
             return $this->sendNotOk('Failed', '302');
         }
-        
+
     }
     
     public function nextSession() {
@@ -1735,11 +1994,15 @@ class ServiceProviderSlotController extends ApiBaseController
             $new->save();
         }
         
+
+
         
 
         if($data) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+
+
             
             $customer_name = $data['customer']['userprofile']['name'];
             $dob = $data['customer']['userprofile']['dob'];
@@ -1866,6 +2129,8 @@ class ServiceProviderSlotController extends ApiBaseController
                         ],
                         $message_en
                     );
+
+
 
             if ($data['customer']['userprofile']['language'] == 'ar') {
                 $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
@@ -2114,7 +2379,101 @@ class ServiceProviderSlotController extends ApiBaseController
             $sendDataTrainer['subject'] = "Shagf - Session cancelled";
             (new CommonController())->SendTrainerNotification($sendDataTrainer);
             // send notification end
-            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+            
+
+            $wishlistUsers = QueueBookedCustomer::with('user.userprofile')
+                            ->where('service_provider_slot_id', $request->slot_id)
+                            ->get();
+
+            foreach ($wishlistUsers as $wishlist) {
+                $wishlistUser = $wishlist->user;
+                if (!$wishlistUser) {
+                    continue;
+                }
+
+                $wishlistUserName = $wishlistUser->userprofile->name ?? '';
+                $wishlistLang     = $wishlistUser->userprofile->language ?? 'en';
+                $wishlistDob      = $wishlistUser->userprofile->dob ?? '';
+
+                $package_name = ($wishlistLang == 'ar')
+                    ? $data['order']['orderitems'][0]['product']['title_ar']
+                    : $data['order']['orderitems'][0]['product']['title'];
+
+                $expiry_date   = $data['order']['expiry_date'];
+                $purchase_date = $data['order']['date_of_purchase'];
+
+                // Dynamic translation for wishlist user
+                $wishlistMessage = getTranslation(
+                    'wishlist_session_cancelled',   // create a new translation key for wishlist users
+                    $wishlistLang,
+                    [
+                        'customer_name' => $customer_name,
+                        'wishlist_user' => $wishlistUserName,
+                        'trainer_name'  => $trainer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'package_name'  => $package_name,
+                        'customer_care_email' => $customer_care_email,
+                        'dob'           => $wishlistDob,
+                        'expiry_date'   => $expiry_date,
+                        'date_of_purchase' => $purchase_date,
+                        'customer_care_phone' => $customer_care_phone,
+                    ]
+                );
+
+                $wishlistMessage = str_replace(
+                    [
+                        "{wishlist_user}",
+                        "{customer_name}",
+                        "{customer_dob}",
+                        "{package_name}",
+                        "{trainer_name}",
+                        "{session_schedule_date}",
+                        "{session_schedule_time}",
+                        "{session_delivery_date}",
+                        "{session_delivery_time}",
+                        "{customer_care_email}",
+                        "{package_expiry_date}",
+                        "{package_start_date}",
+                        "{customer_care_phone}",
+                    ],
+                    [
+                        $wishlistUserName,
+                        $customer_name,
+                        $wishlistDob,
+                        $package_name,
+                        $trainer_name,
+                        $date,
+                        $time,
+                        $date,
+                        $time,
+                        $customer_care_email,
+                        $expiry_date,
+                        $purchase_date,
+                        $customer_care_phone,
+                    ],
+                    $wishlistMessage
+                );
+
+
+
+                $sendDataWishlist['sms'] = true;
+                $sendDataWishlist['email'] = true;
+                $sendDataWishlist['push'] = true;
+                $sendDataWishlist['customer'] = $wishlistUser;
+                $sendDataWishlist['customer_tokens'] = Device_token::where('user_id', $wishlistUser->id)->pluck('token')->toArray();
+                $sendDataWishlist['message'] = $wishlistMessage;
+                $sendDataWishlist['subject'] = ($wishlistLang == 'ar')
+                    ? "شغف - تم إلغاء الجلسة"
+                    : "Shagf - Session cancelled notify for wishlist user";
+                    
+                (new CommonController())->SendNotification($sendDataWishlist);
+
+                return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+            }
+
+
+
         } else {
             return $this->sendNotOk('No Session available', '302');
         }
@@ -2621,8 +2980,59 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Session available', '302');
         }
     }
-    
-    public function rateSession(Request $request) {
+
+    public function rateSession(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'slot_id' => 'required|integer',
+            'rating' => 'required|integer',
+            'comment' => 'nullable|string',
+            'change_trainer' => 'nullable|in:yes,no',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $user = JWTAuth::parseToken()->toUser();
+        $slot = ServiceProviderSlot::find($request->slot_id);
+
+        if (!$slot) {
+            return $this->sendNotOk('No Session available', '302');
+        }
+
+        // Update rating and comments
+        $slot->rating = $request->rating;
+        $slot->comments = $request->comment;
+        $slot->change_trainer = $request->change_trainer ?? 'No';
+        $slot->save();
+
+        if ($request->change_trainer === 'yes') {
+            $order = Order::find($slot->order_id);
+            if ($order) {
+                DB::beginTransaction();
+                try {
+                    Ticket::create([
+                        'user_id' => $user->id,
+                        'order_id' => $order->id,
+                        'session_id' =>  $request->slot_id,
+                        'priority' =>  "normal",
+                        'user_name' => $order->service_provider_id,
+                        'title' => 'Request to Change Trainer for Invoice ID #' . $order->order_id,
+                        'description' => $request->comment ?? 'Requested trainer change after rating session',
+                        'status' => 'pending'
+                    ]);
+                    DB::commit();
+                } catch (\Exception $e) {
+                    Log::error('Error creating trainer change ticket', [$e->getMessage()]);
+                    DB::rollBack();
+                }
+            }
+        }
+        return $this->sendOk($slot, 'Session rated successfully', '200');
+    }
+
+    public function rateSession1(Request $request) {
         $validator = Validator::make($request->all(), [
             'slot_id' => 'required|integer',
             'rating' => 'required|integer'
@@ -4263,7 +4673,9 @@ class ServiceProviderSlotController extends ApiBaseController
   public function adminUpdateSessionStatus(Request $request) {
     $validator = Validator::make($request->all(), [
         'session_id' => 'required|integer',
-        'status' => 'required|in:scheduled,enroute,completed,confirmed,cancelled,rejected'
+        'status' => 'required|in:scheduled,enroute,completed,confirmed,cancelled,rejected',
+        'status_description' => 'nullable|string|max:500',
+
     ]);
 
     if($validator->fails()) {
@@ -4275,6 +4687,9 @@ class ServiceProviderSlotController extends ApiBaseController
     if($request->status == 'completed')
         $data->completed_on = Carbon::now();
     $data->status = $request->status;
+      if ($request->has('status_description')) {
+          $data->status_description = $request->status_description;
+      }
 
     $loginuser = JWTAuth::parseToken()->authenticate();
 
@@ -5161,23 +5576,16 @@ class ServiceProviderSlotController extends ApiBaseController
         if (!$data_new) {
             return $this->sendError('Time Field is required.', 404);
         }
-        Log::info('reschedule data old', [$data_old]);
-        Log::info('reschedule data new', [$data_new]);
-        $current_trainer_id = $data_old->service_provider_id;
-        $old_date = $data_old->date;
-        $old_time = $data_old->time;
-        // $data->service_provider_id = $request->trainer_id;
-        $data_new->status = $data_old->status;
-        $data_new->order_id = $data_old->order_id;
-        $data_new->address_id = $data_old->address_id;
-        $data_new->user_id = $data_old->user_id;
-
 
         $loginuser = JWTAuth::parseToken()->authenticate();
 
         $usertype = UserType::where('id',$loginuser->type)->first();
         
         $name = $usertype->name;
+
+        $username = User_profile::where('user_id',$loginuser->id)->first();
+
+         $reschedule_name = $username ? $username->name : null;
 
         // Retrieve user permissions (assuming $permission is assigned somewhere)
         $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
@@ -5191,6 +5599,22 @@ class ServiceProviderSlotController extends ApiBaseController
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
             return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
+
+
+        Log::info('reschedule data old', [$data_old]);
+        Log::info('reschedule data new', [$data_new]);
+        $current_trainer_id = $data_old->service_provider_id;
+        $old_date = $data_old->date;
+        $old_time = $data_old->time;
+        // $data->service_provider_id = $request->trainer_id;
+        $data_new->status = $data_old->status;
+        $data_new->order_id = $data_old->order_id;
+        $data_new->address_id = $data_old->address_id;
+        $data_new->user_id = $data_old->user_id;
+        $data_new->reschedule_name = $reschedule_name;
+        $data_new->reschedule_count = $data_old->reschedule_count + 1;
+
+        
          
         if($data_new->save()) {
             //Log::info('reschedule data saved', [$data]);
@@ -5198,8 +5622,82 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->order_id = null;
             $data_old->address_id = null;
             $data_old->user_id = $data_old->user_id ;
-
             $data_old->save();
+
+
+            // Check if there are any waiting list entries for this slot
+            $waitingListEntries = QueueBookedCustomer::where('service_provider_slot_id', $request->session_id)
+                ->orderBy('created_at', 'asc')
+                ->get();
+
+            if ($waitingListEntries->isNotEmpty()) {
+                foreach ($waitingListEntries as $waitingEntry) {
+                    $waitingCustomer = User::with('userprofile', 'countrycode')
+                        ->where('id', $waitingEntry->user_id)
+                        ->first();
+
+                    if ($waitingCustomer) {
+                        $sendDataWaiting['customer_tokens'] = Device_token::where('user_id', $waitingCustomer->id)
+                            ->pluck('token')->toArray();
+
+                        $trainer_name = $data_old->serviceProvider->serviceProviderProfile->name;
+                        $customer_name = $waitingCustomer->userprofile->name;
+                        $date = $data_old->date;
+                        $time = $data_old->time;
+                        $customer_care_email = "customercare@shagfapp.com";
+                        $customer_care_phone = "+966 55 130 9323";
+
+                        if ($waitingCustomer->userprofile->language == 'ar') {
+                            $message = getTranslation(
+                                'slot_available',
+                                'ar',
+                                [
+                                    'customer_name' => $customer_name,
+                                    'trainer_name' => $trainer_name,
+                                    'date' => $date,
+                                    'time' => $time,
+                                    'customer_care_email' => $customer_care_email,
+                                    'customer_care_phone' => $customer_care_phone
+                                ]
+                            );
+                        } else {
+                            $message = getTranslation(
+                                'slot_available',
+                                'en',
+                                [
+                                    'customer_name' => $customer_name,
+                                    'trainer_name' => $trainer_name,
+                                    'date' => $date,
+                                    'time' => $time,
+                                    'customer_care_email' => $customer_care_email,
+                                    'customer_care_phone' => $customer_care_phone
+                                ]
+                            );
+                        }
+
+                        $customerProfile = $waitingCustomer->userprofile;
+                        $sendDataWaiting['sms'] = $customerProfile['sms_notify'];
+                        $sendDataWaiting['email'] = $customerProfile['email_notify'];
+                        $sendDataWaiting['push'] = "active";
+                        $sendDataWaiting['customer'] = $waitingCustomer;
+                        $sendDataWaiting['message'] = $message;
+                        $sendDataWaiting['subject'] = "Shagf - Slot Available";
+                        $sendDataWaiting['subject_ar'] = "شغف - فتحة متاحة";
+
+                        log::info("waiting from admin",[$sendDataWaiting['message']]);
+
+                        // Send notification
+                        if ($sendDataWaiting['sms'] || $sendDataWaiting['email'] || $sendDataWaiting['push'] === "active") {
+                            (new CommonController())->SendNotification($sendDataWaiting);
+                        }
+
+                        // Remove from waiting list after notification
+                        $waitingEntry->delete();
+                        break;
+                    }
+                }
+            }
+            // END: New functionality to notify waiting list customers
 
             $order = $data_old->order; // Get the associated order
 
@@ -5687,6 +6185,14 @@ class ServiceProviderSlotController extends ApiBaseController
         
     }
     
+
+    public function session_status()
+    {
+        $data = SessionStatus::get();
+
+        return $this->sendOk($data, 'Sessions Status fetched Successfully', '302');
+    }
+
     public function adminServiceProviderUpdateSlot(Request $request) {
         $validator = Validator::make($request->all(), [
             'slot_id' => 'required|integer',
@@ -5919,7 +6425,7 @@ class ServiceProviderSlotController extends ApiBaseController
     public function spSessions(Request $request) {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
-        
+       
         $query = ServiceProviderSlot::with('order.user.userprofile','userAddress',  'order.orderitems', 'order.orderitems.product','serviceProvider.countryCode', 'order.parq', 'order.user.userGoals.goal')
             ->where('service_provider_id', $user->id)
             ->where('status', '<>', 'free')
@@ -6513,7 +7019,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
 
     
-    public function spSummary(Request $request) {
+    public function spSummary1(Request $request) {
         Log::info('summary trainer', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
         
@@ -6549,6 +7055,411 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No sessions', '302');
         }
     }
+    public function spSummary(Request $request) {
+        Log::info('summary trainer', [$request->all()]);
+        $user = JWTAuth::parseToken()->toUser();
+
+        $query = ServiceProviderSlot::select('status', DB::raw('count(*) as total'))
+            ->where('service_provider_id', $user->id);
+
+        //Only apply date filter if values are provided and not "null"
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $inputDate1 = Carbon::parse($request->date);
+            $inputDate2 = Carbon::parse($request->end_date);
+
+            if ($inputDate1->isToday() && $inputDate2->isToday()) {
+                Log::info('summary today ' . $inputDate1->isToday());
+                $query->whereBetween('date', [
+                    Carbon::now()->startOfMonth()->toDateString(),
+                    Carbon::now()->toDateString()
+                ]);
+            } else {
+                Log::info('summary not today ' . $inputDate1->isToday());
+                $query->whereBetween('date', [$request->date, $request->end_date]);
+            }
+        }
+
+        $data1 = $query->groupBy('status')->get();
+
+        $total = 0;
+        $data = [];
+        foreach ($data1 as $item) {
+            $data[$item->status] = $item->total;
+            if ($item->status !== 'free') {
+                $total += $item->total;
+            }
+        }
+
+        $data['total'] = $total;
+
+        if ($data) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No sessions', '302');
+        }
+    }
+
+    public function getSpSlotsByStatus1(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Validate status param
+        $request->validate([
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute'
+        ]);
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->where('status', $request->status)
+            ->orderBy('date', 'desc');
+
+        // Optional date filtering if frontend sends date range
+        if ($request->has(['date', 'end_date'])) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No {$request->status} sessions found", 204);
+        }
+
+        return $this->sendOk($slots, ucfirst($request->status) . ' sessions fetched successfully', 200);
+    }
+
+    public function getSpSlotsByStatus(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Validate status param
+        $request->validate([
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute'
+        ]);
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->where('status', $request->status)
+            ->orderBy('date', 'desc');
+
+        //Date filter only if valid values are provided
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $inputDate1 = Carbon::parse($request->date);
+            $inputDate2 = Carbon::parse($request->end_date);
+
+            if ($inputDate1->isToday() && $inputDate2->isToday()) {
+                // if both are today, show from start of month till now
+                $query->whereBetween('date', [
+                    Carbon::now()->startOfMonth()->toDateString(),
+                    Carbon::now()->toDateString()
+                ]);
+            } else {
+                $query->whereBetween('date', [$request->date, $request->end_date]);
+            }
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No {$request->status} sessions found", 204);
+        }
+
+        return $this->sendOk($slots, ucfirst($request->status) . ' sessions fetched successfully', 200);
+    }
+
+
+
+    public function getSpSlotsByStatusDetail(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Validate status param
+        $request->validate([
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute,rejected'
+        ]);
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->where('status', $request->status)
+            ->orderBy('date', 'desc');
+
+        //Only apply date filter if both are provided and not "null"
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No {$request->status} sessions found", 204);
+        }
+
+        $totalCustomers = $slots->pluck('user_id')->unique()->count();
+        $totalOrders = $slots->pluck('order_id')->unique()->count();
+
+        $response = [
+            'status' => 'ok',
+            'statuscode' => 200,
+            'message' => ucfirst($request->status) . ' sessions fetched successfully',
+            'total_customers' => $totalCustomers,
+            'total_orders' => $totalOrders,
+            'data' => $slots
+        ];
+
+        return response()->json($response, 200);
+    }
+
+    public function getSpSlotsBymembershipDetail(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $query = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->orderBy('date', 'desc');
+
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No membership sessions found", 204);
+        }
+
+        $uniqueCustomerIds = $slots->pluck('user_id')->unique();
+        $uniqueOrderIds = $slots->pluck('order_id')->filter()->unique();
+
+        $orders = \App\Order::with(['cakepackage:id,title'])
+            ->whereIn('id', $uniqueOrderIds)
+            ->get();
+
+        $totalPackages = $orders->count();
+        $activePackages = $orders->where('expiry_date', '>=', now())->count();
+        $inactivePackages = $orders->where('expiry_date', '<', now())->count();
+
+        // Free & Paid Packages
+        $freePackages = 0;
+        $paidPackages = 0;
+
+        foreach ($orders as $order) {
+            foreach ($order->orderitems as $item) {
+                if ($item->product_id == 384) {
+                    $freePackages++;
+                } else {
+                    $paidPackages++;
+                }
+            }
+        }
+
+        $activeCustomers = $orders->where('expiry_date', '>=', now())->pluck('user_id')->unique();
+        $inactiveCustomers = $orders->where('expiry_date', '<', now())->pluck('user_id')->unique();
+
+        $customersWithNoSessions = \App\Order::whereNotIn('user_id', $uniqueCustomerIds)
+            ->whereNotNull('package_id')
+            ->pluck('user_id')
+            ->unique();
+
+        $inactiveCustomers = $inactiveCustomers->merge($customersWithNoSessions)->unique();
+
+        $response = [
+            'status'             => 'ok',
+            'statuscode'         => 200,
+            'message'            => 'Membership sessions fetched successfully',
+            'total_customers'    => $uniqueCustomerIds->count(),
+            'total_orders'       => $uniqueOrderIds->count(),
+            'total_packages'     => $totalPackages,
+            'active_packages'    => $activePackages,
+            'inactive_packages'  => $inactivePackages,
+            'free_packages'      => $freePackages,
+            'paid_packages'      => $paidPackages,
+            'active_customers'   => $activeCustomers->count(),
+            'inactive_customers' => $inactiveCustomers->count(),
+            'orders'             => $orders,
+            'data'               => $slots,
+        ];
+
+        return response()->json($response, 200);
+    }
+
+    public function getSpSlotsBymembershipDetail22(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->orderBy('date', 'desc');
+
+        // Apply date filter only if both are provided and not "null"
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No membership sessions found", 204);
+        }
+
+        // Unique customers
+        $uniqueCustomerIds = $slots->pluck('user_id')->unique();
+
+        // Get all related orders for those customers
+        $orders = \App\Order::with('cakepackage:id,title')
+            ->whereIn('user_id', $uniqueCustomerIds)
+            ->get();
+
+        $activeCustomers = $orders->where('expiry_date', '>=', now())->pluck('user_id')->unique();
+        $inactiveCustomers = $orders->where('expiry_date', '<', now())->pluck('user_id')->unique();
+
+        // Also include customers who bought package but have NO scheduled sessions (still inactive)
+        $customersWithNoSessions = \App\Order::whereNotIn('user_id', $uniqueCustomerIds)
+            ->whereNotNull('package_id')
+            ->pluck('user_id')
+            ->unique();
+
+        $inactiveCustomers = $inactiveCustomers->merge($customersWithNoSessions)->unique();
+
+        $totalCustomers = $uniqueCustomerIds->count();
+        $totalOrders = $slots->pluck('order_id')->unique()->count();
+
+        $response = [
+            'status'            => 'ok',
+            'statuscode'        => 200,
+            'message'           => 'Membership sessions fetched successfully',
+            'total_customers'   => $totalCustomers,
+            'total_orders'      => $totalOrders,
+            'active_customers'  => $activeCustomers->count(),
+            'inactive_customers'=> $inactiveCustomers->count(),
+            'data'              => $slots
+        ];
+
+        return response()->json($response, 200);
+    }
+
+    public function getSpSlotsBymembershipDetail1(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $query = ServiceProviderSlot::with([
+            'customer' => function ($q) {
+                $q->with('userprofile');
+            },
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->orderBy('date', 'desc');
+
+        // Apply date filter only if both are provided and not "null"
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No membership sessions found", 204);
+        }
+
+        // Unique customers from sessions
+        $uniqueCustomerIds = $slots->pluck('user_id')->unique();
+
+        // All related orders
+        $orders = \App\Order::with('cakepackage:id,title')
+            ->whereIn('user_id', $uniqueCustomerIds)
+            ->get();
+
+        // Active & inactive customers
+        $activeCustomers = $orders->where('expiry_date', '>=', now())->pluck('user_id')->unique();
+        $inactiveCustomers = $orders->where('expiry_date', '<', now())->pluck('user_id')->unique();
+
+        // Customers who bought package but no scheduled sessions
+        $customersWithNoSessions = \App\Order::whereNotIn('user_id', $uniqueCustomerIds)
+            ->whereNotNull('package_id')
+            ->pluck('user_id')
+            ->unique();
+
+        $inactiveCustomers = $inactiveCustomers->merge($customersWithNoSessions)->unique();
+
+        $totalCustomers = $uniqueCustomerIds->count();
+        $totalOrders = $slots->pluck('order_id')->unique()->count();
+
+        $response = [
+            'status'             => 'ok',
+            'statuscode'         => 200,
+            'message'            => 'Membership sessions fetched successfully',
+            'total_customers'    => $totalCustomers,
+            'total_orders'       => $totalOrders,
+            'active_customers'   => [
+                'count' => $activeCustomers->count(),
+                'ids'   => $activeCustomers->values()  // return as array
+            ],
+            'inactive_customers' => [
+                'count' => $inactiveCustomers->count(),
+                'ids'   => $inactiveCustomers->values() // return as array
+            ],
+            'data'               => $slots
+        ];
+
+        return response()->json($response, 200);
+    }
+
 
 
 
@@ -7018,5 +7929,678 @@ public function getRecipientDetails(Request $request, $phone_number)
 }
 
 
+    public function getQueueCustomer(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer',
+        ]);
 
+        $userId = $request->input('user_id');
+
+        $queueData = QueueBookedCustomer::with(['serviceProviderSlot','user.userprofile'])
+            ->where('user_id', $userId)
+            ->get();
+
+        if ($queueData->isEmpty()) {
+            return $this->sendNotOk('No queued bookings found for this user', '302');
+        }
+        return $this->sendOk($queueData, 'Queued bookings fetched successfully', '200');
+    }
+
+    public function spteammember()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        if ($user->type != 24) {
+            return $this->sendNotOk("Access denied. Only trainers can access this report.", 403);
+        }
+
+        $teammember = TrainerTeam::with('follower.serviceProviderProfile')->where('leader_id',$user->id)->get();
+
+       return $this->sendOk($teammember, 'Team Member fetched successfully', '200');
+    }
+
+
+    public function singlereportview($followerId, Request $request)
+    {
+        $follower = User::with('userprofile')->find($followerId);
+
+        if (!$follower) {
+            return response()->json([
+                'status' => 'error',
+                'statuscode' => 404,
+                'message' => 'Follower not found'
+            ], 404);
+        }
+
+        $useDateFilter = (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        );
+
+        // fetch slots
+        $slotQuery = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $followerId)
+            ->orderBy('date', 'desc'); // latest sessions first
+
+        if ($useDateFilter) {
+            $slotQuery->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $slotQuery->get();
+
+        // fetch orders (sorted by expiry_date latest first)
+        $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+            ->where('service_provider_id', $followerId)
+            ->orderBy('expiry_date', 'desc'); // 👈 key change
+
+        if ($useDateFilter) {
+            $ordersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
+        }
+
+        $orders = $ordersQuery->get();
+
+        // package stats
+        $freePackages = 0;
+        $paidPackages = 0;
+        foreach ($orders as $order) {
+            foreach ($order->orderitems as $item) {
+                if ($item->product_id == 384) {
+                    $freePackages++;
+                } else {
+                    $paidPackages++;
+                }
+            }
+        }
+
+        $activePackages   = $orders->where('expiry_date', '>=', now())->count();
+        $inactivePackages = $orders->where('expiry_date', '<', now())->count();
+
+        // session stats
+        $totalSessions     = $slots->count();
+        $sessionsScheduled = $slots->where('status', 'scheduled')->count();
+        $sessionsCompleted = $slots->where('status', 'completed')->count();
+        $sessionsConfirmed = $slots->where('status', 'confirmed')->count();
+
+        $response = [
+            'status'            => 'ok',
+            'statuscode'        => 200,
+            'message'           => 'Trainer report fetched successfully',
+
+            // follower info
+            'follower_id'       => $follower->id,
+
+            // package stats
+            'total_packages'    => $orders->count(),
+            'free_packages'     => $freePackages,
+            'paid_packages'     => $paidPackages,
+            'active_packages'   => $activePackages,
+            'inactive_packages' => $inactivePackages,
+            'total_customers'   => $orders->pluck('user_id')->unique()->count(),
+
+            // session stats
+            'total_session'     => $sessionsScheduled + $sessionsCompleted + $sessionsConfirmed,
+            'scheduled_session' => $sessionsScheduled,
+            'completed_session' => $sessionsCompleted,
+            'confirmed_session' => $sessionsConfirmed,
+
+            // raw data
+            'orders'            => $orders, 
+        ];
+
+        return response()->json($response, 200);
+    }
+
+
+
+
+
+    public function teamleadreport(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        if ($user->type != 24) {
+            return $this->sendNotOk("Access denied. Only trainers can access this report.", 403);
+        }
+
+        $trainer = User::with('userprofile')->find($user->id);
+
+        $useDateFilter = (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        );
+
+        $query = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->orderBy('date', 'desc');
+
+        if ($useDateFilter) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+
+        $uniqueOrderIds = $slots->pluck('order_id')->filter()->unique();
+        $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+            ->whereIn('id', $uniqueOrderIds);
+
+        if ($useDateFilter) {
+            $ordersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
+        }
+
+        $orders = $ordersQuery->get();
+
+        $totalPackages    = $orders->count();
+        $activePackages   = $orders->where('expiry_date', '>=', now())->count();
+        $inactivePackages = $orders->where('expiry_date', '<', now())->count();
+
+        $freePackages = 0;
+        $paidPackages = 0;
+        foreach ($orders as $order) {
+            foreach ($order->orderitems as $item) {
+                if ($item->product_id == 384) {
+                    $freePackages++;
+                } else {
+                    $paidPackages++;
+                }
+            }
+        }
+
+        
+        $followers = TrainerTeam::with('follower')
+            ->where('leader_id', $user->id)
+            ->get();
+
+        $followersCount = $followers->count();
+        $followersDetail = [];
+
+        // Global counters for all followers
+        $followersTotalPackages    = 0;
+        $followersFreePackages     = 0;
+        $followersPaidPackages     = 0;
+        $followersActivePackages   = 0;
+        $followersInactivePackages = 0;
+
+        foreach ($followers as $follower) {
+            
+            $followerOrdersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+                ->where('service_provider_id', $follower->follower_id);
+
+            if ($useDateFilter) {
+                $followerOrdersQuery->whereBetween('expiry_date', [$request->date, $request->end_date]);
+            }
+
+            $followerOrders = $followerOrdersQuery->get();
+
+            $followerFreePackages = 0;
+            $followerPaidPackages = 0;
+            foreach ($followerOrders as $fOrder) {
+                foreach ($fOrder->orderitems as $item) {
+                    if ($item->product_id == 384) {
+                        $followerFreePackages++;
+                    } else {
+                        $followerPaidPackages++;
+                    }
+                }
+            }
+
+            $followerActivePackages   = $followerOrders->where('expiry_date', '>=', now())->count();
+            $followerInactivePackages = $followerOrders->where('expiry_date', '<', now())->count();
+
+            if (!$useDateFilter) {
+                $allFollowerOrders = Order::where('service_provider_id', $follower->follower_id)->get();
+                $followerActivePackages   = $allFollowerOrders->where('expiry_date', '>=', now())->count();
+                $followerInactivePackages = $allFollowerOrders->where('expiry_date', '<', now())->count();
+            }
+
+            // follower slots
+            $followerSlotsQuery = ServiceProviderSlot::with([
+                'customer.userprofile',
+                'serviceProviderProfile',
+                'order.cakepackage:id,title'
+            ])
+                ->where('service_provider_id', $follower->follower_id)
+                ->orderBy('date', 'desc');
+
+            if ($useDateFilter) {
+                $followerSlotsQuery->whereBetween('date', [$request->date, $request->end_date]);
+            }
+
+            $followerSlots = $followerSlotsQuery->get();
+
+            // update global counters
+            $followersTotalPackages    += $followerOrders->count();
+            $followersFreePackages     += $followerFreePackages;
+            $followersPaidPackages     += $followerPaidPackages;
+            $followersActivePackages   += $followerActivePackages;
+            $followersInactivePackages += $followerInactivePackages;
+
+            $followersDetail[] = [
+                'follower_id'        => $follower->follower_id,
+                'total_orders'       => $followerOrders->count(),
+                'total_customers'    => $followerOrders->pluck('user_id')->unique()->count(),
+                'total_packages'     => $followerOrders->count(),
+                'free_packages'      => $followerFreePackages,
+                'paid_packages'      => $followerPaidPackages,
+                'active_packages'    => $followerActivePackages,
+                'inactive_packages'  => $followerInactivePackages,
+            ];
+        }
+
+        $response = [
+            'status'                     => 'ok',
+            'statuscode'                 => 200,
+            'message'                    => 'Trainer Team Lead report fetched successfully',
+
+            // // Trainer stats
+            // 'trainer_total_packages'     => $totalPackages,
+            // 'trainer_active_packages'    => $activePackages,
+            // 'trainer_inactive_packages'  => $inactivePackages,
+            // 'trainer_free_packages'      => $freePackages,
+            // 'trainer_paid_packages'      => $paidPackages,
+
+            // Followers summary
+            'followers_count'            => $followersCount,
+            'followers_total_packages'   => $followersTotalPackages,
+            'followers_free_packages'    => $followersFreePackages,
+            'followers_paid_packages'    => $followersPaidPackages,
+            'followers_active_packages'  => $followersActivePackages,
+            'followers_inactive_packages'=> $followersInactivePackages,
+            'followers_detail'           => $followersDetail,
+
+            // Raw trainer data
+            'followerorders'   => $followerOrders,
+            'followersessions' => $followerSlots,
+        ];
+
+        return response()->json($response, 200);
+    }
+
+    public function viewteammember($id, Request $request)
+    {
+        $trainer = User::with('userprofile')->find($id);
+
+        if (!$trainer || $trainer->type != 24) {
+            return $this->sendNotOk("Invalid Team Lead ID or not a trainer.", 404);
+        }
+
+        $useDateFilter = (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        );
+
+        $query = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $trainer->id)
+            ->orderBy('date', 'desc');
+
+        if ($useDateFilter) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        $uniqueOrderIds = $slots->pluck('order_id')->filter()->unique();
+        $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+            ->whereIn('id', $uniqueOrderIds);
+
+        if ($useDateFilter) {
+            $ordersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
+        }
+
+        $orders = $ordersQuery->get();
+
+        $totalPackages    = $orders->count();
+        $activePackages   = $orders->where('expiry_date', '>=', now())->count();
+        $inactivePackages = $orders->where('expiry_date', '<', now())->count();
+
+        $freePackages = 0;
+        $paidPackages = 0;
+        foreach ($orders as $order) {
+            foreach ($order->orderitems as $item) {
+                if ($item->product_id == 384) {
+                    $freePackages++;
+                } else {
+                    $paidPackages++;
+                }
+            }
+        }
+
+        $followers = TrainerTeam::with('follower')
+            ->where('leader_id', $trainer->id)
+            ->get();
+
+        $followersCount = $followers->count();
+        $followersDetail = [];
+
+        // Global counters
+        $followersTotalPackages    = 0;
+        $followersFreePackages     = 0;
+        $followersPaidPackages     = 0;
+        $followersActivePackages   = 0;
+        $followersInactivePackages = 0;
+
+        foreach ($followers as $follower) {
+            // follower orders (filter by created_at)
+            $followerOrdersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+                ->where('service_provider_id', $follower->follower_id);
+
+            if ($useDateFilter) {
+                $followerOrdersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
+            }
+
+            $followerOrders = $followerOrdersQuery->get();
+
+            $followerFreePackages = 0;
+            $followerPaidPackages = 0;
+            foreach ($followerOrders as $fOrder) {
+                foreach ($fOrder->orderitems as $item) {
+                    if ($item->product_id == 384) {
+                        $followerFreePackages++;
+                    } else {
+                        $followerPaidPackages++;
+                    }
+                }
+            }
+
+            $followerActivePackages   = $followerOrders->where('expiry_date', '>=', now())->count();
+            $followerInactivePackages = $followerOrders->where('expiry_date', '<', now())->count();
+
+            if (!$useDateFilter) {
+                $allFollowerOrders = Order::where('service_provider_id', $follower->follower_id)->get();
+                $followerActivePackages   = $allFollowerOrders->where('expiry_date', '>=', now())->count();
+                $followerInactivePackages = $allFollowerOrders->where('expiry_date', '<', now())->count();
+            }
+
+            // follower slots
+            $followerSlotsQuery = ServiceProviderSlot::with([
+                'customer.userprofile',
+                'serviceProviderProfile',
+                'order.cakepackage:id,title'
+            ])
+                ->where('service_provider_id', $follower->follower_id)
+                ->orderBy('date', 'desc');
+
+            if ($useDateFilter) {
+                $followerSlotsQuery->whereBetween('date', [$request->date, $request->end_date]);
+            }
+
+            $followerSlots = $followerSlotsQuery->get();
+
+            // update global counters
+            $followersTotalPackages    += $followerOrders->count();
+            $followersFreePackages     += $followerFreePackages;
+            $followersPaidPackages     += $followerPaidPackages;
+            $followersActivePackages   += $followerActivePackages;
+            $followersInactivePackages += $followerInactivePackages;
+
+            $followersDetail[] = [
+                'follower_id'        => $follower->follower_id,
+                'total_orders'       => $followerOrders->count(),
+                'total_customers'    => $followerOrders->pluck('user_id')->unique()->count(),
+                'total_packages'     => $followerOrders->count(),
+                'free_packages'      => $followerFreePackages,
+                'paid_packages'      => $followerPaidPackages,
+                'active_packages'    => $followerActivePackages,
+                'inactive_packages'  => $followerInactivePackages,
+            ];
+        }
+
+        $response = [
+            'status'                     => 'ok',
+            'statuscode'                 => 200,
+            'message'                    => 'Team Member report fetched successfully',
+
+            // // Trainer stats
+            // 'trainer_id'                 => $trainer->id,
+            // 'trainer_name'               => $trainer->userprofile->name ?? $trainer->name,
+            // 'trainer_total_packages'     => $totalPackages,
+            // 'trainer_active_packages'    => $activePackages,
+            // 'trainer_inactive_packages'  => $inactivePackages,
+            // 'trainer_free_packages'      => $freePackages,
+            // 'trainer_paid_packages'      => $paidPackages,
+
+            // Followers summary
+            'followers_count'            => $followersCount,
+            'followers_total_packages'   => $followersTotalPackages,
+            'followers_free_packages'    => $followersFreePackages,
+            'followers_paid_packages'    => $followersPaidPackages,
+            'followers_active_packages'  => $followersActivePackages,
+            'followers_inactive_packages'=> $followersInactivePackages,
+            'followers_detail'           => $followersDetail,
+
+            // Raw trainer data
+            'followerorders'   => $followerOrders,
+            'followersessions' => $followerSlots,
+        ];
+
+        return response()->json($response, 200);
+    }
+    public function coachClientDetail(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Base query
+        $query = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.orderitems.product'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->orderBy('date', 'desc');
+
+        // Date filters
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            // Both start and end dates provided
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        } elseif (
+            $request->filled('date') &&
+            (empty($request->end_date) || strtolower($request->end_date) === 'null') &&
+            strtolower($request->date) !== 'null'
+        ) {
+            // Only date provided → from that date onward
+            $query->whereDate('date', '>=', $request->date);
+        } elseif (
+            $request->filled('end_date') &&
+            (empty($request->date) || strtolower($request->date) === 'null') &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            // Only end_date provided → up to that date
+            $query->whereDate('date', '<=', $request->end_date);
+        } else {
+        }
+        $slots = $query->get();
+
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No membership sessions found", 204);
+        }
+
+        $uniqueCustomerIds = $slots->pluck('user_id')->filter()->unique();
+        $uniqueOrderIds = $slots->pluck('order_id')->filter()->unique();
+
+        // Load orders with user and userprofile
+        $orders = \App\Order::with([
+            'orderitems.product',
+            'serviceProviderSlots',
+            'user.userprofile'
+        ])
+            ->whereIn('id', $uniqueOrderIds)
+            ->get();
+
+        // Count unique orders
+        $uniqueOrders = $orders->unique('id');
+        $totalPackages    = $uniqueOrders->count();
+        $activePackages   = $uniqueOrders->where('expiry_date', '>=', now())->count();
+        $inactivePackages = $uniqueOrders->where('expiry_date', '<', now())->count();
+
+        $allCustomerIds = $uniqueCustomerIds->toArray();
+
+        // Get all unique customers from orders
+        $allCustomersWithOrders = \App\Order::whereIn('id', $uniqueOrderIds)
+            ->pluck('user_id')
+            ->unique()
+            ->toArray();
+
+        // Combine both sources and get unique customers
+        $allUniqueCustomerIds = array_unique(array_merge($allCustomerIds, $allCustomersWithOrders));
+
+        $activeCustomers = collect();
+        $inactiveCustomers = collect();
+
+        foreach ($allUniqueCustomerIds as $customerId) {
+            $hasActiveOrder = \App\Order::where('user_id', $customerId)
+                ->whereIn('id', $uniqueOrderIds)
+                ->where('expiry_date', '>=', now())
+                ->exists();
+
+            if ($hasActiveOrder) {
+                $activeCustomers->push($customerId);
+            } else {
+                $inactiveCustomers->push($customerId);
+            }
+        }
+
+        $activeCustomers = $activeCustomers->filter()->unique();
+        $inactiveCustomers = $inactiveCustomers->filter()->unique();
+
+        // Free vs Paid Packages
+        $freePackages = 0;
+        $paidPackages = 0;
+
+        foreach ($uniqueOrders as $order) {
+            foreach ($order->orderitems as $item) {
+                if ($item->product_id == 384) {
+                    $freePackages++;
+                } else {
+                    $paidPackages++;
+                }
+            }
+        }
+
+        // Session status counts
+        $scheduledSessions = $slots->whereIn('status', ['scheduled', 'enroute', 'arrived'])->count();
+        $completedSessions = $slots->where('status', 'completed')->count();
+        $confirmedSessions = $slots->where('status', 'confirmed')->count();
+        $cancelledSessions = $slots->where('status', 'cancelled')->count();
+        $rejectedSessions = $slots->where('status', 'rejected')->count();
+
+        // Calculate total sessions across all orders
+        $totalAllSessions = 0;
+        $totalTakenSessions = 0;
+        $totalRemainingSessions = 0;
+
+        $ordersWithSessionAndUserData = $orders->map(function ($order) use (&$totalAllSessions, &$totalRemainingSessions, $slots) {
+            $totalSessions = 0;
+            foreach ($order->orderitems as $item) {
+                if ($item->product) {
+                    if (isset($item->product->session)) {
+                        $totalSessions += $item->product->session;
+                    } elseif (isset($item->product->sessions)) {
+                        $totalSessions += $item->product->sessions;
+                    } elseif (isset($item->product->session_count)) {
+                        $totalSessions += $item->product->session_count;
+                    } elseif (isset($item->product->total_sessions)) {
+                        $totalSessions += $item->product->total_sessions;
+                    }
+                }
+            }
+
+            $takenSessions = $slots->where('order_id', $order->id)
+                ->whereIn('status', ['completed', 'confirmed', 'cancelled'])
+                ->count();
+
+            $remainingSessions = max($totalSessions - $takenSessions, 0);
+
+            $totalAllSessions += $totalSessions;
+            $totalRemainingSessions += $remainingSessions;
+
+            $order->taken_sessions = $takenSessions;
+            $order->remaining_sessions = $remainingSessions;
+            $order->total_sessions = $totalSessions;
+
+            // keep user and userprofile only inside order_data
+            $user = $order->user;
+            $userprofile = $order->user && $order->user->userprofile ? $order->user->userprofile : null;
+
+            // Remove relations to avoid nesting duplication
+            unset($order->user);
+            unset($order->service_provider_slots);
+
+            return [
+                'order_id'   => $order->id,
+                'order_data' => array_merge(
+                    $order->toArray(),
+                    [
+                        'user' => $user ? [
+                            'id' => $user->id,
+                            'mobileno' => $user->mobileno,
+                            'status' => $user->status,
+                        ] : null,
+                        'userprofile' => $userprofile ? [
+                            'name' => $userprofile->name,
+                            'email' => $userprofile->email,
+                            'dob' => $userprofile->dob,
+                            'city' => $userprofile->city,
+                            'nationality' => $userprofile->nationality,
+                        ] : null,
+                    ]
+                ),
+            ];
+        })->filter(function ($item) {
+            return $item['order_data']['user'] !== null;
+        });
+
+
+        $totalTakenSessions = $slots->whereIn('status', ['completed', 'confirmed', 'cancelled'])->count();
+
+        $response = [
+            'status'             => 'ok',
+            'statuscode'         => 200,
+            'message'            => 'Coach Client information fetched successfully',
+            'total_customers'    => count($allUniqueCustomerIds),
+            'total_orders'       => $uniqueOrderIds->count(),
+            'total_packages'     => $totalPackages,
+            'active_packages'    => $activePackages,
+            'inactive_packages'  => $inactivePackages,
+            'free_packages'      => $freePackages,
+            'paid_packages'      => $paidPackages,
+            'active_customers'   => $activeCustomers->count(),
+            'inactive_customers' => $inactiveCustomers->count(),
+            'total_sessions'     => $totalAllSessions,
+            'taken_sessions'     => $totalTakenSessions,
+            'remaining_sessions' => $totalRemainingSessions,
+            'scheduled_sessions' => $scheduledSessions,
+            'completed_sessions' => $completedSessions,
+            'confirmed_sessions' => $confirmedSessions,
+            'cancelled_sessions' => $cancelledSessions,
+            'rejected_sessions' => $rejectedSessions,
+            'orders'             => $ordersWithSessionAndUserData,
+        ];
+
+        return response()->json($response, 200);
+    }
 }

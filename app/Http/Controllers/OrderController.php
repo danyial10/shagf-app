@@ -50,6 +50,7 @@ use App\RedeemLog;
 use App\Card;
 use App\OrderBuddie;
 use App\OrderParq;
+use App\ColumnPref;
 use App\ServiceProviderSlot;
 use App\Http\Controllers\MyFatoorahController;
 use App\Cakepromocodeproduct;
@@ -74,6 +75,7 @@ use App\Mail\PaymentLinkEmail;
 use Illuminate\Support\Facades\Mail;
 use App\Helpers\TinyUrlHelper;
 use App\TrainerTeam;
+use App\Ticket;
 
 class OrderController extends ApiBaseController
 {
@@ -200,6 +202,8 @@ class OrderController extends ApiBaseController
             $order->outlet_code = $store->outlet_code;
             $order->expiry_date = Carbon::now()->addDays($product_item->validity_days);
             $order->created_at = $created_at;
+            $order->package_id = $product_item->id;
+            $order->address_id = $request->user_address_id;
 
 
             $order->save();
@@ -223,10 +227,20 @@ class OrderController extends ApiBaseController
             $ordered_item->price = $product_item->price;
             $ordered_item->image = $product_item->image;
             $order_item_save = $order->orderItems()->save($ordered_item);
+
+            $lastInsertedOrderItemId = $order_item_save->id;
     
             if (!$order_item_save) {
                 return $this->sendNotOk('Something went wrong', '30');
             }
+            $ordered_addon = new OrderItemListAddon();
+            $ordered_addon->order_item_id = $product_item->id;
+            $ordered_addon->price = $product_addon->price;
+            $ordered_addon->save();
+
+           $order_item_save->addons()->create([
+                'price' => $product_addon->price,
+            ]);
     
             DB::commit();
             if ($payment_option == "cod") {
@@ -464,6 +478,7 @@ class OrderController extends ApiBaseController
 
                 // Cache the result
                 cache()->put($cacheKey, $distance, now()->addMinutes(60));
+                // cache()->put($cacheKey, $distances, now()->addHours(24));
 
                 return $distance;
             }
@@ -1705,7 +1720,7 @@ class OrderController extends ApiBaseController
         // ->orderBy('id','DESC')
         // ->get();
         
-        $lang = $user->userprofile->language;
+       $lang = optional($user->userprofile)->language ?? 'en';
 
         $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
             ->with('orderitems.product', 'orderitems.product.categories')
@@ -2427,6 +2442,47 @@ class OrderController extends ApiBaseController
 
     }
 
+    public function saveColumnPreferences(Request $request)
+    {
+        $user = auth()->user();
+
+        $request->validate([
+            'type' => 'required|string',
+            'selected_columns' => 'required|array'
+        ]);
+
+        $pref = ColumnPref::updateOrCreate(
+            ['user_id' => $user->id, 'type' => $request->type],
+            ['selected_columns' => $request->selected_columns]
+        );
+
+        return $this->sendOk($pref, 'Cloumn Pref saved successfully', '304');
+    }
+
+    public function getSelectedColumns(Request $request)
+    {
+        $user = auth()->user();
+
+        // Get saved preferences for this user & type
+        $pref = ColumnPref::where('user_id', $user->id)
+            ->where('type', $request->type)
+            ->first();
+
+        if (!$pref) {
+            return response()->json([
+                'status' => 'Data not found',
+                'selected_columns' => []
+            ]);
+        }
+
+
+        return response()->json([
+            'status' => 'Data Fetched Successfuly',
+            'selected_columns' => $pref
+        ]);
+    }
+
+
     public function activesubscrption(Request $request)
     {
         $leader = auth()->user();
@@ -2451,7 +2507,7 @@ class OrderController extends ApiBaseController
                 'sessions',
                 'serviceProviderSlots'
             ]);
-if ($leader->type == 24) {
+        if ($leader->type == 24) {
             $followerIds = TrainerTeam::where('leader_id', $leader->id)
                 ->pluck('follower_id')
                 ->toArray();
@@ -2506,92 +2562,6 @@ if ($leader->type == 24) {
 
         return $this->sendOk($orders, 'Orders fetched Successfully', '304');
     }
-
-    public function downloadOrderList1($data)
-    {
-        return Excel::create('odds', function ($excel) use ($data) {
-            $excel->sheet('mySheet', function ($sheet) use ($data) {
-                // Define the header row
-                $sheet->cell('A1', 'Invoice No');
-                $sheet->cell('B1', 'Customer Name');
-                $sheet->cell('C1', 'Customer Mobile');
-                $sheet->cell('D1', 'Customer Email');
-                $sheet->cell('E1', 'Address');
-                $sheet->cell('F1', 'Item Bought');
-                $sheet->cell('G1', 'Sales Type');
-                $sheet->cell('H1', 'Category');
-                $sheet->cell('I1', 'Trainee');
-                $sheet->cell('J1', 'Expiry Date');
-                $sheet->cell('K1', 'Trainer Name');
-                $sheet->cell('L1', 'Trainer Mobile');
-                $sheet->cell('M1', 'Trainer Email');
-                $sheet->cell('N1', 'Sessions');
-                $sheet->cell('O1', 'Purchase Date');
-                $sheet->cell('P1', 'Package Price');
-                $sheet->cell('Q1', 'Discount Amount');
-                $sheet->cell('R1', 'Coupon Code');
-                $sheet->cell('S1', 'Invoice Amount');
-                $sheet->cell('T1', 'Tax');
-                $sheet->cell('U1', 'Subtotal');
-                $sheet->cell('V1', 'Paid Amount');
-                $sheet->cell('W1', 'Payment Mode');
-                $sheet->cell('X1', 'Active Sessions');
-                $sheet->cell('Y1', 'Remaining Sessions');
-                
-                $rowIndex = 2;
-                foreach ($data as $value) {
-                    $orderItems = $value->orderitems[0] ?? null;
-                    $product = $orderItems->product ?? null;
-                    //$sessions = is_array($value->sessions) ? $value->sessions : [];
-                    $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->count();
-
-                    $scheduleSession = ServiceProviderSlot::where('order_id', $value->id)
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived', 'confirmed', 'completed','rejected'])->count();
-                    // $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
-                    $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
-
-                    $remainingSessions = $totalSessions - $scheduleSession;
-
-                    $totalPrice = $value->total_price ?? 0.0; // Package Price
-                    $discountPrice = $value->discount_price ?? 0.0; // Discount Amount
-
-                    $pacakgeprice =  $totalPrice + $discountPrice;
-                    $tax = $value->tax ?? 0.0; // Tax
-                    $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
-                    $subtotal = abs($invoiceAmount - $tax); // Subtotal
-
-                    $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
-                    $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
-                    $sheet->cell('C' . $rowIndex, '+' . ($value->user->countrycode->country_code ?? '') . ($value->user->mobileno ?? ''));
-                    $sheet->cell('D' . $rowIndex, (string)($value->user->email ?? ''));
-                    $sheet->cell('E' . $rowIndex, (string)($value->address_other_details ?? ''));
-                    $sheet->cell('F' . $rowIndex, (string)($orderItems->item_name ?? ''));
-                    $sheet->cell('G' . $rowIndex, 'Package');
-                    $sheet->cell('H' . $rowIndex, (string)($product->categories[0]->title ?? ''));
-                    $sheet->cell('I' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
-                    $sheet->cell('J' . $rowIndex, (string)($value->expiry_date ?? ''));
-                    $sheet->cell('K' . $rowIndex, (string)($value->serviceProvider->serviceProviderProfile->name ?? ''));
-                    $sheet->cell('L' . $rowIndex, '+' . ($value->serviceProvider->countrycode->country_code ?? '') . ($value->serviceProvider->mobileno ?? ''));
-                    $sheet->cell('M' . $rowIndex, (string)($value->serviceProvider->email ?? ''));
-                    $sheet->cell('N' . $rowIndex, (string)($totalSessions));
-                    $sheet->cell('O' . $rowIndex, (string)($value->created_at ?? ''));
-                    $sheet->cell('P' . $rowIndex, number_format($pacakgeprice, 2, '.', '')); // Package Price
-                    $sheet->cell('Q' . $rowIndex, number_format($discountPrice, 2, '.', '')); // Discount Amount
-                    $sheet->cell('R' . $rowIndex, $value->discount_code == '0' ? 'NA' : (string)$value->discount_code);
-                    $sheet->cell('S' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Invoice Amount
-                    $sheet->cell('T' . $rowIndex, number_format($tax, 2, '.', '')); // Tax
-                    $sheet->cell('U' . $rowIndex, number_format($subtotal, 2, '.', '')); // Subtotal
-                    $sheet->cell('V' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Paid Amount
-                    $sheet->cell('W' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
-                    $sheet->cell('X' . $rowIndex, (string)$activeSessions);
-                    $sheet->cell('Y' . $rowIndex, (string)$remainingSessions);
-
-                    $rowIndex++;
-                }
-            });
-        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
-    }
-
     public function downloadOrderList($data)
     {
         return Excel::create('odds', function ($excel) use ($data) {
@@ -2666,12 +2636,16 @@ if ($leader->type == 24) {
                                 $previousEndDate = Carbon::parse($previousOrder->expiry_date);
                                 $newStartDate    = Carbon::parse($value->date_of_purchase);
 
-                                $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
-
-                                if (abs($daysDiff) <= 30) {
+                                if ($newStartDate->lte($previousEndDate)) {
                                     $subscriptionType = 'Renewal';
                                 } else {
-                                    $subscriptionType = 'New';
+                                    $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
+
+                                    if ($daysDiff <= 30) {
+                                        $subscriptionType = 'Renewal';
+                                    } else {
+                                        $subscriptionType = 'New';
+                                    }
                                 }
                             } else {
                                 $subscriptionType = 'New';
@@ -5101,6 +5075,16 @@ if ($leader->type == 24) {
         
             $order->service_provider_id = $request->trainer_id;
             $order->save();
+
+        $ticket = Ticket::where('order_id', $order->id)
+            ->where('status', 'pending')
+            ->latest()
+            ->first();
+
+        if ($ticket) {
+            $ticket->status = 'resolved';
+            $ticket->save();
+        }
             
             // Fetch user data
             $user = $order->user;

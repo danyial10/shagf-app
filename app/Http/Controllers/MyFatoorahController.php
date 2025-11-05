@@ -129,8 +129,19 @@ class MyFatoorahController extends Controller {
                         $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
                         $invoice_url = env('APP_URL') . $pdf;
                         
-                        $order->payment_status_id="2";
-                        $order->order_status_id=1;
+
+                        if (isset($data->PaymentGateway) && strtolower($data->PaymentGateway) === 'Tamara') {
+                            $order->payment_status_id = 2;   
+                            $order->order_status_id = 1;  
+                           
+
+                        } else {
+                            
+                            $order->payment_status_id = 2;   // Completed
+                            $order->order_status_id = 1;     // Order active
+        
+                        }   
+
                         $order->save();
                         
                         try {
