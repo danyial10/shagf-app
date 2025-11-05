@@ -5258,16 +5258,17 @@ if($country_codes_details->sms_provider_id ===8){
 {
     $request->validate([
         'user_id'    => 'required|integer',
-        'payload'    => 'required|string',  // e.g., a timestamp or challenge string
-        'signature'  => 'required|string',  // signed with user's private key
+        'payload'    => 'required|string',
+        'signature'  => 'required|string',
     ]);
 
     // 1. Get the user's biometric record
     $biometricData = DB::table('user_credentials')
         ->where('user_id', $request->user_id)
         ->first();
+    dd($biometricData);
 
-    if (!$biometricData) {
+    if (!$biometricData || empty($biometricData->public_key)) {
         return response()->json([
             'status'     => 'error',
             'statuscode' => 401,
@@ -5275,13 +5276,20 @@ if($country_codes_details->sms_provider_id ===8){
         ], 401);
     }
 
-    // 2. Format the stored public key properly
+    // 2. Format the stored public key properly (convert base64 to PEM)
     $publicKey = "-----BEGIN PUBLIC KEY-----\n" .
-        wordwrap($biometricData->public_key, 64, "\n", true) .
-        "\n-----END PUBLIC KEY-----";
+        chunk_split(trim($biometricData->public_key), 64, "\n") .
+        "-----END PUBLIC KEY-----";
 
     // 3. Decode and verify the signature
     $signature = base64_decode($request->signature);
+    if ($signature === false) {
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Invalid signature format (not base64)',
+        ], 400);
+    }
+
     $isVerified = openssl_verify(
         $request->payload,
         $signature,
@@ -5294,10 +5302,11 @@ if($country_codes_details->sms_provider_id ===8){
             'status'     => 'error',
             'statuscode' => 403,
             'message'    => 'Biometric verification failed',
+            'openssl_error' => openssl_error_string(), // helps debug
         ], 403);
     }
 
-    // 4. Get the user and verify biometric status
+    // 4. Get user and check biometric status
     $user = User::with('userprofile')
         ->where('id', $request->user_id)
         ->where('type', 6)
@@ -5319,7 +5328,7 @@ if($country_codes_details->sms_provider_id ===8){
         ], 403);
     }
 
-    // 5. Create JWT token
+    // 5. Generate JWT token
     try {
         $token = JWTAuth::fromUser($user);
     } catch (JWTException $e) {
@@ -5327,8 +5336,6 @@ if($country_codes_details->sms_provider_id ===8){
             'status'     => 'error',
             'statuscode' => 500,
             'message'    => 'Could not create token',
-            'token'      => null,
-            'data'       => null
         ], 500);
     }
 
@@ -5338,9 +5345,10 @@ if($country_codes_details->sms_provider_id ===8){
         'statuscode' => 200,
         'message'    => 'User biometric login successful',
         'token'      => $token,
-        'data'       => $user
+        'data'       => $user,
     ], 200);
 }
+
 
 
     public function getkey($id)
