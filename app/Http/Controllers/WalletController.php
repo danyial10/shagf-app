@@ -222,7 +222,7 @@ class WalletController extends ApiBaseController
         }
 
         // Try to find as Wallet Transaction
-        $transaction = WalletTransaction::where('reference_id', $id)->first();
+        $transaction = Transaction::where('reference_id', $id)->first();
         if ($transaction) {
             return response()->json([
                 'type' => 'wallet',
