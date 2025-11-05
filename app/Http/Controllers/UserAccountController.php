@@ -5263,7 +5263,7 @@ if($country_codes_details->sms_provider_id ===8){
     ]);
 
     // 1. Get the user's biometric record
-    $biometricData = DB::table('user_biometrics')
+    $biometricData = DB::table('user_credentials')
         ->where('user_id', $request->user_id)
         ->first();
 
