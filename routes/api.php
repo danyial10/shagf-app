@@ -209,6 +209,13 @@ Route::prefix('customer')->group(function() {
 
         Route::post('saveanalytics','CustomerController@saveanalytics');
 
+        Route::get('walletbalance', 'WalletController@showwallet');
+        Route::post('credit', 'WalletController@credit');
+        Route::post('debit', 'WalletController@debit');
+        Route::get('transactions', 'WalletController@transactions');
+        Route::post('/wallet/fatoorah/callback', 'WalletController@fatoorahCallback')->name('wallet.callback');;
+        Route::post('/wallet/myfatoorah/error', 'WalletController@fatoorahError')->name('wallet.error');
+
         
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');

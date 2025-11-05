@@ -31,6 +31,7 @@ use App\ServiceProviderSlot;
 use App\Usermanagment;
 use App\Trainerzone;
 use App\CustomerBadge;
+use App\Wallet;
 use DB;
 use Auth;
 use Illuminate\Http\Request;
@@ -5024,6 +5025,8 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendResponse('User details updated successfully', 200);
     }
 
+    
+}
 
     public function savebadge(Request $request)
     {
@@ -5273,4 +5276,3 @@ if($country_codes_details->sms_provider_id ===8){
 
 
 
-}

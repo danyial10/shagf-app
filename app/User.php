@@ -191,4 +191,8 @@ class User extends Authenticatable
     {
         return $this->hasMany(CustomerHealthProfile::class, 'user_id', 'id');
     }
+    public function wallet()
+    {
+        return $this->hasOne(Wallet::class);
+    }
 }
