@@ -5258,8 +5258,7 @@ if($country_codes_details->sms_provider_id ===8){
 {
     $request->validate([
         'user_id'   => 'required|integer',
-        'payload'   => 'required|string',
-        'signature' => 'required|string',
+        
     ]);
 
     try {
