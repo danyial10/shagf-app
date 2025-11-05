@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use App\Exceptions\InsufficientBalanceException;
 use MyFatoorah\Library\PaymentMyfatoorahApiV2;
 use App\Wallet;
+use App\Transactions;
 use DB;
 
 class WalletController extends ApiBaseController
