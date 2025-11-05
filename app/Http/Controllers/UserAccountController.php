@@ -5121,8 +5121,6 @@ if($country_codes_details->sms_provider_id ===8){
         DB::table('user_credentials')->updateOrInsert(
             ['user_id' => $user->id],              // condition
             ['public_key' => $request->public_key] ,// values to update
-            ['signature' => $request->signature] ,// values to update
-            ['payload' => $request->payload] ,// values to update
         );
 
         return response()->json(['message' => 'Biometric key registered successfully']);
