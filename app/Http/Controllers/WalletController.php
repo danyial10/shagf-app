@@ -131,7 +131,7 @@ class WalletController extends ApiBaseController
         }
     }
 
-    public function fatrooahCallback(Request $request)
+    public function fatoorahCallback(Request $request)
     {
         try {
             
