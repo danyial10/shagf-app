@@ -5136,6 +5136,7 @@ if($country_codes_details->sms_provider_id ===8){
       
         $credentials = DB::table('user_credentials')
             ->where('public_key', $request->public_key)
+            ->where('user_id',$request->user_id)
             ->first();
         
         $user = User::with('userprofile')->where('id', $credentials->user_id)->where('type',6)
@@ -5154,6 +5155,7 @@ if($country_codes_details->sms_provider_id ===8){
 
         $credential = DB::table('user_credentials')
             ->where('public_key', $request->public_key)
+            ->where('user_id',$request->user_id)
             ->first();
 
         if (!$credential) {
