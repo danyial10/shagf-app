@@ -32,8 +32,6 @@ use App\Usermanagment;
 use App\Trainerzone;
 use App\CustomerBadge;
 use App\Wallet;
-use App\CustomerBadge;
-
 use DB;
 use Auth;
 use Illuminate\Http\Request;

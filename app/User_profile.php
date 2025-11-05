@@ -54,11 +54,4 @@ class User_profile extends Model
         return $this->hasOne(User_profile::class);
     }
 
-
-
-    public function badge()
-    {
-        return $this->belongsTo(CustomerBadge::class, 'badge_id');
-    }
-
 }
