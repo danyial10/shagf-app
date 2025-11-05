@@ -5025,7 +5025,6 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendResponse('User details updated successfully', 200);
     }
 
-
     public function savebadge(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -5270,7 +5269,4 @@ if($country_codes_details->sms_provider_id ===8){
     }
 
 }
-
-
-
 
