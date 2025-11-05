@@ -5189,14 +5189,14 @@ if($country_codes_details->sms_provider_id ===8){
         ], 200);
     }
 
-    public function verifyBiometricLogin2(Request $request)
+    public function verifyBiometricLogin(Request $request)
     {
         $request->validate([
             'public_key' => 'required|string',
         ]);
 
         $credential = DB::table('user_credentials')
-            ->where('user_id', $request->user_id)
+            ->where('public_key', $request->public_key)
             ->first();
 
         if (!$credential) {
@@ -5254,130 +5254,55 @@ if($country_codes_details->sms_provider_id ===8){
         ], 200);
     }
 
-    public function verifyBiometricLogin(Request $request)
+
+
+    public function verifyBiometricLogin2(Request $request)
     {
-        $request->validate([
-            'user_id'   => 'required|integer',
-            
-        ]);
+        $signature = $request->input('signature');
+        $payload = $request->input('payload');
+ 
+        $userId = $request->user_id;
+ 
+        $user = $this->getUserFromDatabaseByUserId($userId);
 
-        try {
-            // 1️⃣ Fetch user’s biometric key
-            $biometricData = DB::table('user_credentials')
-                ->where('user_id', $request->user_id)
-                ->first();
-
-            if (!$biometricData || empty($biometricData->public_key)) {
-                return response()->json([
-                    'status'     => 'error',
-                    'statuscode' => 401,
-                    'message'    => 'No biometric key found. Please register biometrics first.',
-                ], 401);
-            }
-
-            // 2️⃣ Normalize the public key to valid PEM format
-            $keyString = trim($biometricData->public_key);
-            $keyString = str_replace([
-                '-----BEGIN PUBLIC KEY-----',
-                '-----END PUBLIC KEY-----',
-                "\r", "\n", " "
-            ], '', $keyString);
-
-            $publicKey = "-----BEGIN PUBLIC KEY-----\n" .
-                chunk_split($keyString, 64, "\n") .
-                "-----END PUBLIC KEY-----\n";
-
-
-            // 3️⃣ Verify the key is usable by OpenSSL
-            $keyResource = openssl_pkey_get_public($publicKey);
-            
-            if ($keyResource === false) {
-                return response()->json([
-                    'status'     => 'error',
-                    'statuscode' => 400,
-                    'message'    => 'Invalid public key format.',
-                    'openssl_error' => openssl_error_string(),
-                ], 400);
-            }
-
-            // 4️⃣ Decode signature and verify payload
-            $signature = base64_decode($request->signature, true);
-            if ($signature === false) {
-                return response()->json([
-                    'status'     => 'error',
-                    'statuscode' => 400,
-                    'message'    => 'Signature must be valid Base64.',
-                ], 400);
-            }
-
-            $isVerified = openssl_verify(
-                $request->payload,
-                $signature,
-                $keyResource,
-                OPENSSL_ALGO_SHA256
-            );
-
-            if ($isVerified !== 1) {
-                return response()->json([
-                    'status'     => 'error',
-                    'statuscode' => 403,
-                    'message'    => 'Biometric verification failed.',
-                    'openssl_error' => openssl_error_string(),
-                ], 403);
-            }
-
-            // 5️⃣ Load user and check biometric status
-            $user = User::with('userprofile')
-                ->where('id', $request->user_id)
-                ->where('type', 6)
-                ->first();
-
-            if (!$user) {
-                return response()->json([
-                    'status'     => 'error',
-                    'statuscode' => 404,
-                    'message'    => 'User not found.',
-                ], 404);
-            }
-
-            if (!$user->userprofile || $user->userprofile->biometric_status !== 'active') {
-                return response()->json([
-                    'status'     => 'error',
-                    'statuscode' => 403,
-                    'message'    => 'Biometric login not active. Please use OTP login.',
-                ], 403);
-            }
-
-            // 6️⃣ Generate JWT token
-            $token = JWTAuth::fromUser($user);
-
-            // 7️⃣ Return success
+ 
+        if (!$user) {
             return response()->json([
-                'status'     => 'ok',
-                'statuscode' => 200,
-                'message'    => 'User biometric login successful.',
-                'token'      => $token,
-                'data'       => $user,
-            ], 200);
-
-        } catch (JWTException $e) {
-            return response()->json([
-                'status'     => 'error',
-                'statuscode' => 500,
-                'message'    => 'Could not generate token.',
-                'error'      => $e->getMessage(),
-            ], 500);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'status'     => 'error',
-                'statuscode' => 500,
-                'message'    => 'Unexpected error during biometric login.',
-                'error'      => $e->getMessage(),
-            ], 500);
+                'status' => 'failed',
+                'message' => 'Something went wrong during your Face ID authentication.'
+            ], 400);
         }
-    }
+ 
+        $publicKey = $user->public_key;
+        
+ 
+        $publicKeyPem = "-----BEGIN PUBLIC KEY-----\n" . $publicKey . "\n-----END PUBLIC KEY-----";
 
+      
+ 
+        $verified = openssl_verify($payload, $signature, $publicKeyPem, OPENSSL_ALGO_SHA256);
+
+
+ 
+        if ($verified !== 1) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Unfortunately we could not verify your Face ID authentication'
+            ], 400);
+        }
+ 
+        return response()->json([
+            'status' => 'success',
+        ], 200);
+
+
+    }
+ 
+    private function getUserFromDatabaseByUserId2($userId)
+    {
+        // Example query: adjust this according to your DB schema
+        return DB::table('user_credentials')->where('user_id', $userId)->first();
+    }
 
 
 
