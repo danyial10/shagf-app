@@ -5265,7 +5265,7 @@ if($country_codes_details->sms_provider_id ===8){
     $biometricData = DB::table('user_credentials')
         ->where('user_id', $request->user_id)
         ->first();
-    dd($biometricData);
+    
 
     if (!$biometricData || empty($biometricData->public_key)) {
         return response()->json([
