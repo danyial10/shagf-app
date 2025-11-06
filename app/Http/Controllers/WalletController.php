@@ -245,13 +245,16 @@ class WalletController extends ApiBaseController
         ]);
 
         $user = $request->user();
-        $wallet = $user->wallet;
 
+
+        $wallet = $user->wallet;
         if (!$wallet) {
+            
             return response()->json(['error' => 'Wallet not found'], 404);
         }
 
         if ($wallet->balance < $request->amount) {
+            
             return response()->json(['error' => 'Insufficient wallet balance'], 400);
         }
 
