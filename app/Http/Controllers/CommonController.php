@@ -2875,6 +2875,7 @@ class CommonController extends ApiBaseController
 
     public function SendPromotionalNotification($data) 
     {
+        
         Log::info('SendPromotionalNotification', [$data]);
 
         $smsProvider = $data['customer']['countrycode']['sms_provider'];
