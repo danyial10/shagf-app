@@ -52,7 +52,7 @@ class WalletController extends ApiBaseController
             // MyFatoorah parameters
             $data = [
                 'CustomerName'       => $profile->name ?? $user->name ?? 'Unknown User',
-                'DisplayCurrencyIso' => 'KWD',
+                'DisplayCurrencyIso' => 'SAR',
                 'MobileCountryCode'  => '+965',
                 'CustomerMobile'     => $user->mobileno ?? '00000000',
                 'CustomerEmail'      => $profile->email ?? $user->email ?? 'noemail@example.com',
