@@ -921,7 +921,7 @@ class CustomerController extends ApiBaseController
     }
 
 
-    public function uploadpromotionalMessage1(Request $request)
+    public function uploadPromotionalMessage(Request $request)
     {
         try {
             $request->validate([
@@ -940,9 +940,6 @@ class CustomerController extends ApiBaseController
             $header = array_map(fn($h) => strtolower(trim($h)), $fileData[0]);
             unset($fileData[0]);
 
-            $imported = 0;
-            $errors = [];
-
             if (!in_array('title', $header) || !in_array('description', $header)) {
                 return response()->json([
                     'status' => 'error',
@@ -950,6 +947,9 @@ class CustomerController extends ApiBaseController
                     'found_headers' => $header,
                 ], 422);
             }
+
+            $imported = 0;
+            $errors = [];
 
             foreach ($fileData as $index => $row) {
                 if (empty(array_filter($row))) continue;
@@ -968,39 +968,38 @@ class CustomerController extends ApiBaseController
                     continue;
                 }
 
-                // ✅ Save to DB
+                // Save message (only title + description)
                 PromotionalMessage::create([
                     'title' => $title,
                     'description' => $description,
                 ]);
 
-              $fakeRequest = new \Illuminate\Http\Request([
-                    'title' => $title,
-                    'description' => $description,
-                    'customer_ids' => (array) $request->input('customer_ids', []),
-                    'type' => $request->input('type', 'all'),
-                    'filter' => $request->input('filter', 'all'),
-                    'notification_types' => (array) $request->input('notification_types', ['push']),
-                ]);
+               $imported++;
+                // $fakeRequest = new \Illuminate\Http\Request([
+                //     'title' => $title,
+                //     'description' => $description,
+                //     'customer_ids' => (array) $request->input('customer_ids', []),
+                //     'type' => $request->input('type', 'all'), 
+                //     'filter' => $request->input('filter', 'all'), 
+                //     'notification_types' => (array) $request->input('notification_types', ['push']),
+                // ]);
 
-                                // Call the existing promotionalMessage logic
-                           try {
-                    $this->promotionalMessage1($fakeRequest);
-                    $imported++;
-                } catch (\Illuminate\Validation\ValidationException $ex) {
-                    $errors[] = "Row " . ($index + 2) . ": " . implode(', ', $ex->validator->errors()->all());
-                    continue;
-                } catch (\Exception $ex) {
-                    $errors[] = "Row " . ($index + 2) . ": " . $ex->getMessage();
-                    continue;
-                }
+                // try {
+                //     $this->promotionalMessagedriectly($fakeRequest);
+                //     $imported++;
+                // } catch (\Illuminate\Validation\ValidationException $ex) {
+                //     $messages = implode(', ', $ex->validator->errors()->all());
+                //     $errors[] = "Row " . ($index + 2) . " failed validation: " . $messages;
+                // } catch (\Exception $ex) {
+                //     $errors[] = "Row " . ($index + 2) . " failed: " . $ex->getMessage();
+                // }
             }
 
             return response()->json([
                 'status' => 'ok',
                 'message' => "{$imported} messages imported and sent successfully.",
-                'statuscode' => '200',
-            ]);
+                'statuscode' => 200,
+            ], 200);
 
         } catch (\Exception $e) {
             Log::error('Upload promotional message failed', ['error' => $e->getMessage()]);
@@ -1011,111 +1010,8 @@ class CustomerController extends ApiBaseController
         }
     }
 
-    public function uploadpromotionalMessage(Request $request)
-{
-    try {
-        // ✅ Only 'file' is required. The rest get defaults.
-        $request->validate([
-            'file' => 'required|file|mimes:csv,txt|max:2048',
-            'type' => 'nullable|string|in:customer,service provider,all',
-            'filter' => 'nullable|string|in:all,selected,except_selected',
-            'customer_ids' => 'nullable|array',
-            'notification_types' => 'nullable|array|min:1',
-            'notification_types.*' => 'string|in:push,sms,email',
-        ]);
 
-        if (!$request->hasFile('file')) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'No file uploaded.',
-            ], 400);
-        }
-
-        $file = $request->file('file');
-        $fileData = array_map('str_getcsv', file($file->getRealPath()));
-        $header = array_map(fn($h) => strtolower(trim($h)), $fileData[0]);
-        unset($fileData[0]);
-
-        if (!in_array('title', $header) || !in_array('description', $header)) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'CSV must include "title" and "description" columns.',
-                'found_headers' => $header,
-            ], 422);
-        }
-
-        $imported = 0;
-        $errors = [];
-
-        foreach ($fileData as $index => $row) {
-            if (empty(array_filter($row))) continue;
-
-            $rowData = @array_combine($header, $row);
-            if (!$rowData) {
-                $errors[] = "Row " . ($index + 2) . " column mismatch.";
-                continue;
-            }
-
-            $title = trim($rowData['title'] ?? '');
-            $description = trim($rowData['description'] ?? '');
-
-            if (!$title || !$description) {
-                $errors[] = "Row " . ($index + 2) . " missing title or description.";
-                continue;
-            }
-
-            // ✅ Save or update
-            $promotionalMessage = PromotionalMessage::updateOrCreate(
-                ['title' => $title, 'description' => $description],
-                ['updated_at' => now()]
-            );
-
-            // ✅ Use defaults if frontend didn’t send values
-            $fakeRequest = new \Illuminate\Http\Request([
-                'title' => $title,
-                'description' => $description,
-                'type' => $request->input('type', 'all'),
-                'filter' => $request->input('filter', 'all'),
-                'customer_ids' => (array) $request->input('customer_ids', []),
-                'notification_types' => (array) $request->input('notification_types', ['push']),
-            ]);
-
-            try {
-                $this->promotionalMessage1($fakeRequest);
-                $imported++;
-            } catch (\Exception $ex) {
-                $errors[] = "Row " . ($index + 2) . ": " . $ex->getMessage();
-                continue;
-            }
-        }
-
-        return response()->json([
-            'status' => 'ok',
-            'message' => "{$imported} messages imported and sent successfully.",
-            'errors' => $errors,
-            'statuscode' => '200',
-        ]);
-
-    } catch (\Illuminate\Validation\ValidationException $e) {
-        // ✅ Show validation details instead of generic error
-        return response()->json([
-            'status' => 'error',
-            'message' => 'Validation failed.',
-            'errors' => $e->errors(),
-        ], 422);
-
-    } catch (\Exception $e) {
-        Log::error('Upload promotional message failed', ['error' => $e->getMessage()]);
-        return response()->json([
-            'status' => 'error',
-            'message' => 'Failed to process CSV: ' . $e->getMessage(),
-        ], 500);
-    }
-}
-
-
-
-    public function promotionalMessage1(Request $request)
+    public function promotionalMessagedriectly(Request $request)
     {
 
         $validated = $request->validate([
