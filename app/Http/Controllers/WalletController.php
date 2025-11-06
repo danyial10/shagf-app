@@ -147,85 +147,120 @@ class WalletController extends ApiBaseController
     }
 
     public function fatoorahCallback(Request $request)
-    {
-        try {
-            
+{
+    try {
+        $payload = $request->all();
 
-            $payload = $request->all();
+        // 🔹 Try to extract payment/invoice ID from all possible fields
+        $paymentId = $payload['paymentId']
+            ?? $payload['PaymentId']
+            ?? $payload['InvoiceId']
+            ?? ($payload['Data']['InvoiceId'] ?? null)
+            ?? null;
 
-            // Try to extract payment/invoice ID from all possible fields
-            $paymentId = $payload['paymentId']
-                ?? $payload['PaymentId']
-                ?? $payload['InvoiceId']
-                ?? ($payload['Data']['InvoiceId'] ?? null)
-                ?? null;
+        if (!$paymentId) {
+            Log::error('MyFatoorah Callback Missing Payment ID', ['payload' => $payload]);
 
-            if (!$paymentId) {
-                Log::error('MyFatoorah Callback Missing Payment ID', ['payload' => $payload]);
-                return response()->json(['error' => 'Payment ID or Invoice ID not found'], 400);
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Payment ID or Invoice ID not found.',
+                'statuscode' => 400,
+            ], 400);
+        }
+
+        // 🔹 Fetch payment status
+        $data = $this->mfObj->getPaymentStatus($paymentId, 'InvoiceId');
+
+        // 🔹 Handle successful payment
+        if (isset($data->InvoiceStatus) && $data->InvoiceStatus === 'Paid') {
+            DB::beginTransaction();
+
+            $walletId = $data->CustomerReference ?? null;
+            if (!$walletId) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Missing wallet reference.',
+                    'statuscode' => 400,
+                ], 400);
             }
 
-            // Always use InvoiceId when the ID looks numeric (MyFatoorah invoice number)
-            $data = $this->mfObj->getPaymentStatus($paymentId, 'InvoiceId');
-            
+            $wallet = Wallet::find($walletId);
+            if (!$wallet) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Wallet not found.',
+                    'statuscode' => 404,
+                ], 404);
+            }
 
-            if (isset($data->InvoiceStatus) && $data->InvoiceStatus === 'Paid') {
-                DB::beginTransaction();
-
-                $walletId = $data->CustomerReference ?? null;
-                if (!$walletId) {
-                    DB::rollBack();
-                    return response()->json(['error' => 'Missing wallet reference'], 400);
-                }
-
-                $wallet = Wallet::find($walletId);
-                if (!$wallet) {
-                    DB::rollBack();
-                    return response()->json(['error' => 'Wallet not found'], 404);
-                }
-
-                $exists = $wallet->transactions()->where('reference_id', $data->InvoiceId)->exists();
-                if ($exists) {
-                    DB::rollBack();
-                    return response()->json([
-                        'message' => 'Payment already processed',
+            // 🔹 Prevent duplicate processing
+            $exists = $wallet->transactions()->where('reference_id', $data->InvoiceId)->exists();
+            if ($exists) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'ok',
+                    'message' => 'Payment already processed.',
+                    'data' => [
                         'invoice_id' => $data->InvoiceId,
                         'balance' => $wallet->balance,
-                    ]);
-                }
+                    ],
+                    'statuscode' => 200,
+                ], 200);
+            }
 
-                $wallet->balance += $data->InvoiceValue;
-                $wallet->save();
+            // 🔹 Credit wallet
+            $wallet->balance += $data->InvoiceValue;
+            $wallet->save();
 
-                $wallet->transactions()->create([
-                    'amount' => $data->InvoiceValue,
-                    'type' => 'credit',
-                    'description' => 'Top-up via MyFatoorah',
-                    'reference_id' => $data->InvoiceId,
-                    'status' => 'success',
-                ]);
+            // 🔹 Log transaction
+            $wallet->transactions()->create([
+                'amount' => $data->InvoiceValue,
+                'type' => 'credit',
+                'description' => 'Top-up via MyFatoorah',
+                'reference_id' => $data->InvoiceId,
+                'status' => 'success',
+            ]);
 
-                DB::commit();
+            DB::commit();
 
-                return response()->json([
-                    'message' => 'Wallet credited successfully',
+            return response()->json([
+                'status' => 'ok',
+                'message' => 'Wallet credited successfully.',
+                'data' => [
                     'invoice_id' => $data->InvoiceId,
                     'amount' => $data->InvoiceValue,
                     'balance' => $wallet->balance,
-                ]);
-            }
-
-            return response()->json([
-                'error' => 'Payment not successful',
-                'status' => $data->InvoiceStatus ?? 'Unknown',
-            ], 400);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('MyFatoorah Callback Error:', ['message' => $e->getMessage()]);
-            return response()->json(['error' => $e->getMessage()], 422);
+                ],
+                'statuscode' => 200,
+            ], 200);
         }
+
+        // 🔹 Handle payment failure
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Payment not successful.',
+            'data' => [
+                'status' => $data->InvoiceStatus ?? 'Unknown',
+                'invoice_id' => $data->InvoiceId ?? null,
+            ],
+            'statuscode' => 400,
+        ], 400);
+
+    } catch (\Exception $e) {
+        DB::rollBack();
+        Log::error('MyFatoorah Callback Error:', ['message' => $e->getMessage()]);
+
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Payment callback failed.',
+            'error' => $e->getMessage(),
+            'statuscode' => 422,
+        ], 422);
     }
+}
+
 
 
     public function getPaymentStatus($id)
