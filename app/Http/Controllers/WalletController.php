@@ -37,6 +37,7 @@ class WalletController extends ApiBaseController
 
         return  $this->sendOk($data, 'Wallet Show Successfully', '304');
     }
+    
     public function credit(Request $request)
     {
         $request->validate([
@@ -49,11 +50,11 @@ class WalletController extends ApiBaseController
         $profile = User_profile::where('user_id', $wallet->user_id)->first();
 
         try {
-            // MyFatoorah parameters
+            // ✅ Prepare MyFatoorah request data
             $data = [
                 'CustomerName'       => $profile->name ?? $user->name ?? 'Unknown User',
                 'DisplayCurrencyIso' => 'SAR',
-                'MobileCountryCode'  => '+965',
+                'MobileCountryCode'  => '+966',
                 'CustomerMobile'     => $user->mobileno ?? '00000000',
                 'CustomerEmail'      => $profile->email ?? $user->email ?? 'noemail@example.com',
                 'InvoiceValue'       => $request->amount,
@@ -64,20 +65,33 @@ class WalletController extends ApiBaseController
                 'UserDefinedField'   => $request->description ?? 'Wallet top-up',
             ];
 
-            // Create payment request via MyFatoorah SDK
+            // ✅ Create payment request
             $payment = $this->mfObj->getInvoiceURL($data);
 
+            // ✅ Handle success response
             return response()->json([
-                'message'      => 'Payment initialized successfully',
-                'payment_url'  => $payment['invoiceURL'] ?? null,
-                'invoice_id'   => $payment['invoiceId'] ?? null,
-                'balance'      => $wallet->balance,
-            ], 201);
+                'status'       => 'ok',
+                'message'      => 'Payment initialized successfully.',
+                'data' => [
+                    'payment_url' => $payment['invoiceURL'] ?? null,
+                    'invoice_id'  => $payment['invoiceId'] ?? null,
+                    'amount'      => $request->amount,
+                    'balance'     => $wallet->balance,
+                ],
+                'statuscode' => 200,
+            ], 200);
 
         } catch (\Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
+            // ✅ Handle any MyFatoorah or internal error
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Payment initialization failed.',
+                'error'   => $e->getMessage(),
+                'statuscode' => 422,
+            ], 422);
         }
     }
+
 
     /**
      * Callback from MyFatoorah after payment completion
