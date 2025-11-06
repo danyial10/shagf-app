@@ -50,7 +50,7 @@ class WalletController extends ApiBaseController
         $profile = User_profile::where('user_id', $wallet->user_id)->first();
 
         try {
-            // ✅ Prepare MyFatoorah request data
+            
             $data = [
                 'CustomerName'       => $profile->name ?? $user->name ?? 'Unknown User',
                 'DisplayCurrencyIso' => 'SAR',
@@ -65,10 +65,10 @@ class WalletController extends ApiBaseController
                 'UserDefinedField'   => $request->description ?? 'Wallet top-up',
             ];
 
-            // ✅ Create payment request
+            
             $payment = $this->mfObj->getInvoiceURL($data);
 
-            // ✅ Handle success response
+            
             return response()->json([
                 'status'       => 'ok',
                 'message'      => 'Payment initialized successfully.',
@@ -82,7 +82,7 @@ class WalletController extends ApiBaseController
             ], 200);
 
         } catch (\Exception $e) {
-            // ✅ Handle any MyFatoorah or internal error
+            
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Payment initialization failed.',
@@ -259,28 +259,38 @@ class WalletController extends ApiBaseController
         ]);
 
         $user = $request->user();
-
-
         $wallet = $user->wallet;
+
+       
         if (!$wallet) {
-            
-            return response()->json(['error' => 'Wallet not found'], 404);
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Wallet not found.',
+                'statuscode' => 404,
+            ], 404);
         }
 
+        
         if ($wallet->balance < $request->amount) {
-            
-            return response()->json(['error' => 'Insufficient wallet balance'], 400);
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Insufficient wallet balance.',
+                'data' => [
+                    'current_balance' => $wallet->balance,
+                    'requested_amount' => $request->amount,
+                ],
+                'statuscode' => 400,
+            ], 400);
         }
 
         try {
             DB::beginTransaction();
 
-            // Deduct balance
+            
             $wallet->balance -= $request->amount;
-            $wallet->description = $request->description;
             $wallet->save();
 
-            // Record transaction
+            
             $wallet->transactions()->create([
                 'amount' => $request->amount,
                 'type' => 'debit',
@@ -290,15 +300,27 @@ class WalletController extends ApiBaseController
 
             DB::commit();
 
+            
             return response()->json([
-                'message' => 'Wallet debited successfully',
-                'amount' => $request->amount,
-                'balance' => $wallet->balance,
-            ]);
+                'status' => 'ok',
+                'message' => 'Wallet debited successfully.',
+                'data' => [
+                    'amount' => $request->amount,
+                    'balance' => $wallet->balance,
+                    'description' => $request->description ?? 'Wallet debit',
+                ],
+                'statuscode' => 200,
+            ], 200);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['error' => $e->getMessage()], 422);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to debit wallet.',
+                'error' => $e->getMessage(),
+                'statuscode' => 422,
+            ], 422);
         }
     }
 
