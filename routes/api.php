@@ -73,6 +73,8 @@ Route::prefix('customer')->group(function() {
     Route::post('/loginresend-otp', 'UserAccountController@loginresendotp');
     
     Route::get('banners/{type}/{layout}', 'BannerController@banners');
+    Route::post('/wallet/fatoorah/callback', 'WalletController@fatoorahCallback')->name('wallet.callback');;
+    Route::get('/wallet/myfatoorah/error', 'WalletController@fatoorahError')->name('wallet.error');
     
     Route::group(['middleware' => ['jwt.auth']], function() {
 
@@ -213,8 +215,8 @@ Route::prefix('customer')->group(function() {
         Route::post('credit', 'WalletController@credit');
         Route::post('debit', 'WalletController@debit');
         Route::get('transactions', 'WalletController@transactions');
-        Route::post('/wallet/fatoorah/callback', 'WalletController@fatoorahCallback')->name('wallet.callback');;
-        Route::post('/wallet/myfatoorah/error', 'WalletController@fatoorahError')->name('wallet.error');
+       
+        
 
         
     });
