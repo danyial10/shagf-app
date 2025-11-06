@@ -58,8 +58,8 @@ class WalletController extends ApiBaseController
                 'CustomerMobile'     => $user->mobileno ?? '00000000',
                 'CustomerEmail'      => $profile->email ?? $user->email ?? 'noemail@example.com',
                 'InvoiceValue'       => $request->amount,
-                'CallBackUrl'        => route('wallet.callback'),
-                'ErrorUrl'           => route('wallet.error'),
+                'CallBackUrl'        => route('wallet.fatoorahCallback'),
+                'ErrorUrl'           => route('wallet.fatoorahError'),
                 'Language'           => 'en',
                 'CustomerReference'  => $wallet->id,
                 'UserDefinedField'   => $request->description ?? 'Wallet top-up',
@@ -93,58 +93,6 @@ class WalletController extends ApiBaseController
     }
 
 
-    /**
-     * Callback from MyFatoorah after payment completion
-     */
-    public function fatrooahCallback1(Request $request)
-    {
-        try {
-            $paymentId = $request->input('paymentId');
-            if (!$paymentId) {
-                return response()->json(['error' => 'Payment ID not found'], 400);
-            }
-
-            $data = $this->mfObj->getPaymentStatus($paymentId, 'PaymentId');
-
-            if ($data->InvoiceStatus === 'Paid') {
-                DB::beginTransaction();
-
-                $walletId = $data->CustomerReference;
-                $wallet = Wallet::find($walletId);
-
-                if (!$wallet) {
-                    return response()->json(['error' => 'Wallet not found'], 404);
-                }
-
-                // Credit wallet balance
-                $wallet->balance += $data->InvoiceValue;
-                $wallet->save();
-
-                // Record transaction
-                $wallet->transactions()->create([
-                    'amount' => $data->InvoiceValue,
-                    'type' => 'credit',
-                    'description' => 'Top-up via MyFatoorah',
-                    'status' => 'success',
-                ]);
-
-                DB::commit();
-
-                return response()->json([
-                    'message' => 'Wallet credited successfully',
-                    'invoice_id' => $data->InvoiceId,
-                    'amount' => $data->InvoiceValue,
-                    'balance' => $wallet->balance,
-                ]);
-            }
-
-            return response()->json(['error' => 'Payment not successful'], 400);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return response()->json(['error' => $e->getMessage()], 422);
-        }
-    }
 
     public function fatoorahCallback(Request $request)
     {
@@ -374,61 +322,6 @@ class WalletController extends ApiBaseController
         ], 400);
     }
 
-
-    
-    // Credit wallet
-    public function credit1(Request $request)
-    {
-        $request->validate([
-            'amount' => 'required|numeric|min:1',
-            'description' => 'nullable|string',
-        ]);
-        
-        $wallet = $request->user()->wallet ?? $request->user()->wallet()->create();
-
-        $transaction = $this->walletService->credit(
-            $wallet,
-            $request->amount,
-            $request->description
-        );
-
-        return response()->json([
-            'message' => 'Wallet credited successfully',
-            'transaction' => $transaction,
-            'balance' => $wallet->balance,
-        ], 201);
-    }
-
-    // Debit wallet
-    public function debit1(Request $request)
-    {
-        $request->validate([
-            'amount' => 'required|numeric|min:1',
-            'description' => 'nullable|string',
-        ]);
-
-        $wallet = $request->user()->wallet;
-
-        if (!$wallet) {
-            return response()->json(['error' => 'Wallet not found'], 404);
-        }
-
-        try {
-            $transaction = $this->walletService->debit(
-                $wallet,
-                $request->amount,
-                $request->description
-            );
-        } catch (\Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
-        }
-
-        return response()->json([
-            'message' => 'Wallet debited successfully',
-            'transaction' => $transaction,
-            'balance' => $wallet->balance,
-        ]);
-    }
 
     
 }
