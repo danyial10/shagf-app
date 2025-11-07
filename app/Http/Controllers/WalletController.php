@@ -235,8 +235,9 @@ class WalletController extends ApiBaseController
         return response()->json(['error' => 'No order or wallet transaction found'], 404);
     }
 
-    public function credit(Request $request)
+   public function credit(Request $request)
 {
+    // 🧩 Step 1: Validate input
     $request->validate([
         'amount' => 'required|numeric|min:1',
         'description' => 'nullable|string',
@@ -247,17 +248,19 @@ class WalletController extends ApiBaseController
     $profile = User_profile::where('user_id', $wallet->user_id)->first();
 
     try {
-        // ✅ 1. Create a pending wallet transaction before payment
+        // 🧾 Step 2: Create a pending transaction before sending to MyFatoorah
+        $referenceId = uniqid('ref_', true); // ✅ simpler, avoids Str::uuid() error
+
         $transaction = $wallet->transactions()->create([
-            'user_id'       => $user->id,
-            'amount'        => $request->amount,
-            'status'        => 'pending',
-            'type'          => 'credit',
-            'description'   => $request->description ?? 'Wallet top-up',
-            'reference_id' => (string) Str::uuid(),
+            'user_id'      => $user->id,
+            'amount'       => $request->amount,
+            'status'       => 'pending',
+            'type'         => 'credit',
+            'description'  => $request->description ?? 'Wallet top-up',
+            'reference_id' => $referenceId,
         ]);
 
-        // ✅ 2. Prepare MyFatoorah payment data
+        // 💳 Step 3: Prepare MyFatoorah payload
         $data = [
             'CustomerName'       => $profile->name ?? $user->name ?? 'Unknown User',
             'DisplayCurrencyIso' => 'SAR',
@@ -268,32 +271,40 @@ class WalletController extends ApiBaseController
             'CallBackUrl'        => route('wallet.fatoorahCallback'),
             'ErrorUrl'           => route('wallet.fatoorahError'),
             'Language'           => 'en',
-            'CustomerReference'  => $transaction->reference_id, // link to transaction
+            'CustomerReference'  => $referenceId,
             'UserDefinedField'   => $request->description ?? 'Wallet top-up',
         ];
 
-        // ✅ 3. Create invoice via MyFatoorah SDK
+        // 🧠 Step 4: Create MyFatoorah invoice
         $payment = $this->mfObj->getInvoiceURL($data);
 
-        // ✅ 4. Store invoice info in the transaction record
+        // 🧩 Step 5: Store invoice info in the transaction record
         $transaction->update([
-            'invoice_id' => $payment['invoiceId'] ?? null,
+            'invoice_id'  => $payment['invoiceId'] ?? null,
             'payment_url' => $payment['invoiceURL'] ?? null,
         ]);
 
-        // ✅ 5. Return payment URL to frontend
+        // ✅ Step 6: Return successful response
         return response()->json([
             'status'  => 'ok',
             'message' => 'Payment initialized successfully.',
             'data'    => [
                 'payment_url' => $payment['invoiceURL'] ?? null,
                 'invoice_id'  => $payment['invoiceId'] ?? null,
+                'reference_id' => $referenceId,
                 'amount'      => $transaction->amount,
                 'balance'     => $wallet->balance,
             ],
             'statuscode' => 200,
-        ]);
+        ], 200);
+
     } catch (\Exception $e) {
+        // ❌ Step 7: Handle errors gracefully
+        \Log::error('MyFatoorah payment init failed', [
+            'user_id' => $user->id,
+            'error'   => $e->getMessage(),
+        ]);
+
         return response()->json([
             'status'     => 'error',
             'message'    => 'Payment initialization failed.',
