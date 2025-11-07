@@ -223,14 +223,16 @@ class WalletController extends ApiBaseController
                 ]);
             }
 
-            // Fetch payment status from MyFatoorah
+            // 🔹 Fetch payment status from MyFatoorah
             $response = $this->mfObj->getPaymentStatus($paymentId, 'PaymentId');
-            $invoiceId = $response['InvoiceId'] ?? null;
-            $referenceId = $response['CustomerReference'] ?? null;
-            $invoiceStatus = $response['InvoiceStatus'] ?? null;
-            $invoiceValue = $response['InvoiceValue'] ?? 0;
 
-            // Find existing transaction
+            // ✅ Access as object, not array
+            $invoiceId      = $response->InvoiceId ?? null;
+            $referenceId    = $response->CustomerReference ?? null;
+            $invoiceStatus  = $response->InvoiceStatus ?? null;
+            $invoiceValue   = $response->InvoiceValue ?? 0;
+
+            // 🔹 Find existing transaction
             $transaction = Transaction::where('invoice_id', $invoiceId)
                 ->orWhere('reference_id', $referenceId)
                 ->first();
@@ -246,10 +248,10 @@ class WalletController extends ApiBaseController
 
             $wallet = $transaction->wallet;
 
+            // 🔹 Handle successful payment
             if ($invoiceStatus === 'Paid') {
                 DB::beginTransaction();
 
-                // Update transaction & wallet
                 $transaction->update(['status' => 'success']);
                 $wallet->increment('balance', $transaction->amount);
 
@@ -267,7 +269,7 @@ class WalletController extends ApiBaseController
                 ]);
             }
 
-            // Failed / Cancelled
+            // 🔹 Handle failed / cancelled
             $transaction->update(['status' => 'failed']);
 
             return response()->json([
@@ -295,6 +297,7 @@ class WalletController extends ApiBaseController
 
 
 
+
     public function getPaymentStatus1($id)
     {
 
@@ -318,137 +321,137 @@ class WalletController extends ApiBaseController
         return response()->json(['error' => 'No order or wallet transaction found'], 404);
     }
 
-  public function credit(Request $request)
-{
-    $request->validate([
-        'amount' => 'required|numeric|min:1',
-        'description' => 'nullable|string',
-    ]);
-
-    $user = $request->user();
-    $wallet = $user->wallet ?? $user->wallet()->create();
-    $profile = User_profile::where('user_id', $wallet->user_id)->first();
-
-    try {
-        $referenceId = uniqid('ref_', true);
-
-        // Step 1️⃣ Create pending transaction
-        $transaction = $wallet->transactions()->create([
-            'user_id'      => $user->id,
-            'amount'       => $request->amount,
-            'status'       => 'pending',
-            'type'         => 'credit',
-            'description'  => $request->description ?? 'Wallet top-up',
-            'reference_id' => $referenceId,
+    public function credit(Request $request)
+    {
+        $request->validate([
+            'amount' => 'required|numeric|min:1',
+            'description' => 'nullable|string',
         ]);
 
-        // Step 2️⃣ Build payment data
-        $data = [
-            'CustomerName'       => $profile->name ?? $user->name ?? 'Unknown User',
-            'DisplayCurrencyIso' => 'SAR',
-            'MobileCountryCode'  => '+966',
-            'CustomerMobile'     => $user->mobileno ?? '00000000',
-            'CustomerEmail'      => $profile->email ?? $user->email ?? 'noemail@example.com',
-            'InvoiceValue'       => $request->amount,
-            'CallBackUrl'        => route('wallet.fatoorahCallback'),
-            'ErrorUrl'           => route('wallet.fatoorahError'),
-            'Language'           => 'en',
-            'CustomerReference'  => $referenceId,
-            'UserDefinedField'   => $request->description ?? 'Wallet top-up',
-        ];
+        $user = $request->user();
+        $wallet = $user->wallet ?? $user->wallet()->create();
+        $profile = User_profile::where('user_id', $wallet->user_id)->first();
 
-        // Step 3️⃣ Create invoice via MyFatoorah SDK
-        $payment = $this->mfObj->getInvoiceURL($data);
+        try {
+            $referenceId = uniqid('ref_', true);
 
-        // Step 4️⃣ Save invoice info
-        $transaction->update([
-            'invoice_id'  => $payment['invoiceId'] ?? null,
-            'payment_url' => $payment['invoiceURL'] ?? null,
-        ]);
-
-        // Step 5️⃣ Return data
-        return response()->json([
-            'status'  => 'ok',
-            'message' => 'Payment initialized successfully.',
-            'data'    => [
-                'payment_url'  => $payment['invoiceURL'] ?? null,
-                'invoice_id'   => $payment['invoiceId'] ?? null,
+            // Step 1️⃣ Create pending transaction
+            $transaction = $wallet->transactions()->create([
+                'user_id'      => $user->id,
+                'amount'       => $request->amount,
+                'status'       => 'pending',
+                'type'         => 'credit',
+                'description'  => $request->description ?? 'Wallet top-up',
                 'reference_id' => $referenceId,
-                'amount'       => $transaction->amount,
-                'balance'      => $wallet->balance,
-            ],
-            'statuscode' => 200,
-        ]);
+            ]);
 
-    } catch (\Exception $e) {
-        \Log::error('MyFatoorah init failed', ['error' => $e->getMessage()]);
+            // Step 2️⃣ Build payment data
+            $data = [
+                'CustomerName'       => $profile->name ?? $user->name ?? 'Unknown User',
+                'DisplayCurrencyIso' => 'SAR',
+                'MobileCountryCode'  => '+966',
+                'CustomerMobile'     => $user->mobileno ?? '00000000',
+                'CustomerEmail'      => $profile->email ?? $user->email ?? 'noemail@example.com',
+                'InvoiceValue'       => $request->amount,
+                'CallBackUrl'        => route('wallet.fatoorahCallback'),
+                'ErrorUrl'           => route('wallet.fatoorahError'),
+                'Language'           => 'en',
+                'CustomerReference'  => $referenceId,
+                'UserDefinedField'   => $request->description ?? 'Wallet top-up',
+            ];
 
-        return response()->json([
-            'status'  => 'error',
-            'message' => 'Payment initialization failed.',
-            'error'   => $e->getMessage(),
-            'statuscode' => 422,
-        ], 422);
-    }
-}
+            // Step 3️⃣ Create invoice via MyFatoorah SDK
+            $payment = $this->mfObj->getInvoiceURL($data);
 
+            // Step 4️⃣ Save invoice info
+            $transaction->update([
+                'invoice_id'  => $payment['invoiceId'] ?? null,
+                'payment_url' => $payment['invoiceURL'] ?? null,
+            ]);
 
+            // Step 5️⃣ Return data
+            return response()->json([
+                'status'  => 'ok',
+                'message' => 'Payment initialized successfully.',
+                'data'    => [
+                    'payment_url'  => $payment['invoiceURL'] ?? null,
+                    'invoice_id'   => $payment['invoiceId'] ?? null,
+                    'reference_id' => $referenceId,
+                    'amount'       => $transaction->amount,
+                    'balance'      => $wallet->balance,
+                ],
+                'statuscode' => 200,
+            ]);
 
-public function getPaymentStatus($id)
-{
-    try {
-        // 🔹 Find wallet transaction by reference_id, invoice_id, or payment_id
-        $transaction = Transaction::where('reference_id', $id)
-            ->orWhere('invoice_id', $id)
-            ->orWhere('payment_id', $id)
-            ->first();
+        } catch (\Exception $e) {
+            \Log::error('MyFatoorah init failed', ['error' => $e->getMessage()]);
 
-        if (!$transaction) {
             return response()->json([
                 'status'  => 'error',
-                'message' => 'No wallet transaction found',
-                'statuscode' => 404,
-            ], 404);
+                'message' => 'Payment initialization failed.',
+                'error'   => $e->getMessage(),
+                'statuscode' => 422,
+            ], 422);
         }
-
-        // 🔹 Check status from MyFatoorah
-        $paymentStatus = $this->mfObj->getPaymentStatus($transaction->invoice_id, 'InvoiceId');
-        $invoiceStatus = $paymentStatus['InvoiceStatus'] ?? null;
-
-        // 🔹 Auto-update transaction and wallet
-        if ($invoiceStatus === 'Paid' && $transaction->status !== 'success') {
-            $transaction->update(['status' => 'success']);
-            $wallet = $transaction->wallet;
-            $wallet->increment('balance', $transaction->amount);
-        } elseif (in_array($invoiceStatus, ['Failed', 'Expired', 'Cancelled'])) {
-            $transaction->update(['status' => 'failed']);
-        }
-
-        // 🔹 Return status
-        return response()->json([
-            'status'       => 'ok',
-            'type'         => 'wallet',
-            'payment_status' => $invoiceStatus ?? $transaction->status,
-            'transaction_status' => $transaction->status,
-            'invoice_id'   => $transaction->invoice_id,
-            'reference_id' => $transaction->reference_id,
-            'amount'       => $transaction->amount,
-            'balance'      => $transaction->wallet->balance,
-            'message'      => 'Wallet payment status fetched successfully.',
-            'statuscode'   => 200,
-        ], 200);
-
-    } catch (\Exception $e) {
-        \Log::error('MyFatoorah getPaymentStatus error', ['error' => $e->getMessage()]);
-
-        return response()->json([
-            'status'     => 'error',
-            'message'    => 'Failed to fetch payment status.',
-            'error'      => $e->getMessage(),
-            'statuscode' => 422,
-        ], 422);
     }
-}
+
+
+
+    public function getPaymentStatus($id)
+    {
+        try {
+            // 🔹 Find wallet transaction by reference_id, invoice_id, or payment_id
+            $transaction = Transaction::where('reference_id', $id)
+                ->orWhere('invoice_id', $id)
+                ->orWhere('payment_id', $id)
+                ->first();
+
+            if (!$transaction) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'No wallet transaction found',
+                    'statuscode' => 404,
+                ], 404);
+            }
+
+            // 🔹 Check status from MyFatoorah
+            $paymentStatus = $this->mfObj->getPaymentStatus($transaction->invoice_id, 'InvoiceId');
+            $invoiceStatus = $paymentStatus['InvoiceStatus'] ?? null;
+
+            // 🔹 Auto-update transaction and wallet
+            if ($invoiceStatus === 'Paid' && $transaction->status !== 'success') {
+                $transaction->update(['status' => 'success']);
+                $wallet = $transaction->wallet;
+                $wallet->increment('balance', $transaction->amount);
+            } elseif (in_array($invoiceStatus, ['Failed', 'Expired', 'Cancelled'])) {
+                $transaction->update(['status' => 'failed']);
+            }
+
+            // 🔹 Return status
+            return response()->json([
+                'status'       => 'ok',
+                'type'         => 'wallet',
+                'payment_status' => $invoiceStatus ?? $transaction->status,
+                'transaction_status' => $transaction->status,
+                'invoice_id'   => $transaction->invoice_id,
+                'reference_id' => $transaction->reference_id,
+                'amount'       => $transaction->amount,
+                'balance'      => $transaction->wallet->balance,
+                'message'      => 'Wallet payment status fetched successfully.',
+                'statuscode'   => 200,
+            ], 200);
+
+        } catch (\Exception $e) {
+            \Log::error('MyFatoorah getPaymentStatus error', ['error' => $e->getMessage()]);
+
+            return response()->json([
+                'status'     => 'error',
+                'message'    => 'Failed to fetch payment status.',
+                'error'      => $e->getMessage(),
+                'statuscode' => 422,
+            ], 422);
+        }
+    }
 
 
    
