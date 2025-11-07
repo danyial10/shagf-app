@@ -210,102 +210,113 @@ class WalletController extends ApiBaseController
         }
     }
 
-    public function fatoorahCallback(Request $request)
-    {
-        try {
-            $paymentId = $request->get('paymentId') ?? $request->get('PaymentId');
+   public function fatoorahCallback(Request $request)
+{
+    try {
+        $paymentId = $request->get('paymentId') ?? $request->get('PaymentId');
 
-            if (!$paymentId) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Missing Payment ID.',
-                    'statuscode' => 400,
-                ]);
-            }
-
-            // 🔹 Get payment info from MyFatoorah
-            $response = $this->mfObj->getPaymentStatus($paymentId, 'PaymentId');
-
-            $invoiceId     = $response->InvoiceId ?? null;
-            $referenceId   = $response->CustomerReference ?? null;
-            $invoiceStatus = $response->InvoiceStatus ?? null;
-            $invoiceValue  = $response->InvoiceValue ?? 0;
-
-            // 🔹 Find existing transaction
-            $transaction = Transaction::where('invoice_id', $invoiceId)
-                ->orWhere('reference_id', $referenceId)
-                ->first();
-
-            if (!$transaction) {
-                \Log::warning('Transaction not found in callback', compact('invoiceId', 'referenceId'));
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Transaction not found.',
-                    'statuscode' => 404,
-                ]);
-            }
-
-            // 🔹 Fetch wallet
-            $wallet = $transaction->wallet ?? Wallet::where('user_id', $transaction->user_id)->first();
-
-            if ($invoiceStatus === 'Paid') {
-                DB::beginTransaction();
-
-                $transaction->update(['status' => 'success']);
-
-                if ($wallet) {
-                    // ✅ Force update balance correctly
-                    $wallet->balance = $wallet->balance + $transaction->amount;
-                    $wallet->save();
-
-                    \Log::info('Wallet balance updated', [
-                        'wallet_id' => $wallet->id,
-                        'new_balance' => $wallet->balance,
-                        'amount_added' => $transaction->amount,
-                    ]);
-                } else {
-                    \Log::warning('Wallet not found for user', ['user_id' => $transaction->user_id]);
-                }
-
-                DB::commit();
-
-                return response()->json([
-                    'status'  => 'ok',
-                    'message' => 'Wallet credited successfully.',
-                    'data'    => [
-                        'invoice_id' => $invoiceId,
-                        'amount'     => $invoiceValue,
-                        'balance'    => $wallet->balance ?? null,
-                    ],
-                    'statuscode' => 200,
-                ]);
-            }
-
-            // 🔹 Failed / cancelled
-            $transaction->update(['status' => 'failed']);
-
+        if (!$paymentId) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Payment failed or cancelled.',
-                'data' => [
-                    'invoice_id' => $invoiceId,
-                    'status' => $invoiceStatus,
-                ],
+                'message' => 'Missing Payment ID.',
                 'statuscode' => 400,
             ]);
+        }
 
-        } catch (\Exception $e) {
-            DB::rollBack();
-            \Log::error('Fatoorah Callback Error', ['error' => $e->getMessage()]);
+        // 🔹 Fetch payment status from MyFatoorah
+        $response = $this->mfObj->getPaymentStatus($paymentId, 'PaymentId');
 
+        $invoiceId     = $response->InvoiceId ?? null;
+        $referenceId   = $response->CustomerReference ?? null;
+        $invoiceStatus = strtolower($response->InvoiceStatus ?? '');
+        $invoiceValue  = $response->InvoiceValue ?? 0;
+
+        // 🔹 Find the transaction
+        $transaction = Transaction::where('invoice_id', $invoiceId)
+            ->orWhere('reference_id', $referenceId)
+            ->first();
+
+        if (!$transaction) {
+            \Log::warning('💡 Transaction not found during callback', compact('invoiceId', 'referenceId'));
             return response()->json([
                 'status' => 'error',
-                'message' => 'Callback failed.',
-                'error' => $e->getMessage(),
-                'statuscode' => 422,
+                'message' => 'Transaction not found.',
+                'statuscode' => 404,
             ]);
         }
+
+        // 🔹 Fetch wallet — make sure we get the same one created in credit()
+        $wallet = Wallet::where('user_id', $transaction->user_id)->first();
+
+        if (!$wallet) {
+            // Optional: auto-create if not found (just in case)
+            $wallet = Wallet::create([
+                'user_id' => $transaction->user_id,
+                'balance' => 0,
+            ]);
+            \Log::warning('⚠️ Wallet was missing, created new one.', ['user_id' => $transaction->user_id]);
+        }
+
+        // 🔹 Handle payment status
+        if ($invoiceStatus === 'paid') {
+            DB::beginTransaction();
+
+            $transaction->update(['status' => 'success']);
+
+            // ✅ Update wallet balance
+            $wallet->update([
+                'balance' => $wallet->balance + $transaction->amount,
+            ]);
+
+            DB::commit();
+
+            \Log::info('✅ Wallet updated successfully.', [
+                'user_id' => $wallet->user_id,
+                'wallet_id' => $wallet->id,
+                'added_amount' => $transaction->amount,
+                'new_balance' => $wallet->balance,
+            ]);
+
+            return response()->json([
+                'status'  => 'ok',
+                'message' => 'Wallet credited successfully.',
+                'data'    => [
+                    'invoice_id' => $invoiceId,
+                    'amount'     => $invoiceValue,
+                    'balance'    => $wallet->balance,
+                ],
+                'statuscode' => 200,
+            ]);
+        }
+
+        // 🔹 Handle failed or cancelled
+        $transaction->update(['status' => 'failed']);
+
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Payment failed or cancelled.',
+            'data' => [
+                'invoice_id' => $invoiceId,
+                'status' => $invoiceStatus,
+            ],
+            'statuscode' => 400,
+        ]);
+
+    } catch (\Exception $e) {
+        DB::rollBack();
+
+        \Log::error('🚨 Fatoorah Callback Error', ['error' => $e->getMessage()]);
+
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Callback failed.',
+            'error' => $e->getMessage(),
+            'statuscode' => 422,
+        ]);
     }
+}
+
+
 
 
 
