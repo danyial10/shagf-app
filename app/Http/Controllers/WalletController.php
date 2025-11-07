@@ -9,6 +9,7 @@ use App\User_profile;
 use App\Services\WalletService;
 use App\Services\FatrooahService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str; 
 use App\Exceptions\InsufficientBalanceException;
 use MyFatoorah\Library\PaymentMyfatoorahApiV2;
 use App\Wallet;
@@ -253,7 +254,8 @@ class WalletController extends ApiBaseController
             'status'        => 'pending',
             'type'          => 'credit',
             'description'   => $request->description ?? 'Wallet top-up',
-            'reference_id'  => (string) \Illuminate\Support\Str::uuid(), // unique ref
+            'reference_id' => (string) Str::uuid(),
+, // unique ref
         ]);
 
         // ✅ 2. Prepare MyFatoorah payment data
