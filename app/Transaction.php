@@ -20,4 +20,9 @@ class Transaction extends Model
     "invoice_id"
     
     ];
+
+    public function wallet()
+    {
+        return $this->belongsTo(Wallet::class, 'wallet_id', 'id');
+    }
 }
