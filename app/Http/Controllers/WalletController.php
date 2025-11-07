@@ -255,7 +255,6 @@ class WalletController extends ApiBaseController
             'type'          => 'credit',
             'description'   => $request->description ?? 'Wallet top-up',
             'reference_id' => (string) Str::uuid(),
-, // unique ref
         ]);
 
         // ✅ 2. Prepare MyFatoorah payment data
