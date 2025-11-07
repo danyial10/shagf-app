@@ -297,7 +297,10 @@ class WalletController extends ApiBaseController
             'status' => 'error',
             'message' => 'Callback failed.',
             'error' => $e->getMessage(),
-            'statusco
+            'statuscode' => 422,
+        ]);
+    }
+}
 
 
 
