@@ -12,7 +12,11 @@ class Transaction extends Model
     'amount',
     'type',
     'description',
-    "wallet_id"
+    "wallet_id",
+    "payment_id",
+    "reference_id",
+    "status",
+    "payment_url"
     
     ];
 }
