@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 use App\Exceptions\InsufficientBalanceException;
 use MyFatoorah\Library\PaymentMyfatoorahApiV2;
 use App\Wallet;
-use App\Transactions;
+use App\Transaction;
 use DB;
 
 class WalletController extends ApiBaseController
