@@ -5203,7 +5203,7 @@ if($country_codes_details->sms_provider_id ===8){
             return response()->json([
                 'status'     => 'error',
                 'statuscode' => 401,
-                'message'    => 'Invalid credential.Please login by otp.',
+                'message'    => 'Public Key does not match',
                 'token'      => null,
                 'data'       => null
             ], 401);
