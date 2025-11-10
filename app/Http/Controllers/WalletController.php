@@ -469,7 +469,7 @@ class WalletController extends ApiBaseController
 
 
 
-    public function fatoorahError(Request $request)
+    public function fatoorahError1(Request $request)
     {
         $paymentId = $request->get('paymentId');
 
@@ -492,6 +492,51 @@ class WalletController extends ApiBaseController
             'statuscode' => 400,
         ]);
     }
+
+    public function fatoorahError(Request $request)
+{
+    $paymentId = $request->get('paymentId') ?? $request->get('PaymentID') ?? null;
+
+    if (!$paymentId) {
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Payment ID is missing from the request.',
+            'data' => null,
+            'statuscode' => 400,
+        ], 400);
+    }
+
+    // 🔹 Try to find transaction by invoice_id or payment_id
+    $transaction = Transaction::where('invoice_id', $paymentId)
+        ->orWhere('payment_id', $paymentId)
+        ->first();
+
+    if ($transaction) {
+        $transaction->update(['status' => 'failed']);
+
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Payment failed or was cancelled.',
+            'data' => [
+                'paymentId' => $paymentId,
+                'reference_id' => $transaction->reference_id,
+                'user_id' => $transaction->user_id,
+                'amount' => $transaction->amount,
+            ],
+            'statuscode' => 400,
+        ], 400);
+    }
+
+    // 🔹 Transaction not found
+    return response()->json([
+        'status' => 'error',
+        'message' => 'Transaction not found for the given Payment ID.',
+        'data' => [
+            'paymentId' => $paymentId,
+        ],
+        'statuscode' => 404,
+    ], 404);
+}
 
 
 
