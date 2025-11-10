@@ -5212,6 +5212,7 @@ if($country_codes_details->sms_provider_id ===8){
         $user = User::with('userprofile')
             ->where('id', $credential->user_id)
             ->where('type', 6)
+            ->where('status','active')
             ->first();
 
         if (!$user) {
