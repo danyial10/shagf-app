@@ -306,9 +306,36 @@ class WalletController extends ApiBaseController
                         'amount'     => $invoiceValue,
                         'balance'    => $wallet->balance,
                     ],
+                    'statuscode' => 200,
+                ]);
+            }
 
+            // 🔹 Handle failed or cancelled payments
+            $transaction->update(['status' => 'failed']);
 
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Payment failed or cancelled.',
+                'data' => [
+                    'invoice_id' => $invoiceId,
+                    'status' => $invoiceStatus,
+                ],
+                'statuscode' => 400,
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            \Log::error('🚨 Fatoorah Callback Error', ['error' => $e->getMessage()]);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Callback failed.',
+                'error' => $e->getMessage(),
+                'statuscode' => 422,
+            ]);
+        }
     }
+
     public function getPaymentStatus($id)
     {
         try {
