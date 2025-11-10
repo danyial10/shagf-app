@@ -228,87 +228,87 @@ class WalletController extends ApiBaseController
     }
 
     public function fatoorahCallback(Request $request)
-{
-    try {
-        // 🔹 Accept either PaymentId or InvoiceId
-        $paymentId = $request->get('paymentId') ?? $request->get('PaymentId');
-        $invoiceIdFromRequest = $request->get('invoiceId') ?? $request->get('InvoiceId');
+    {
+        try {
+            // 🔹 Accept either PaymentId or InvoiceId
+            $paymentId = $request->get('paymentId') ?? $request->get('PaymentId');
+            $invoiceIdFromRequest = $request->get('invoiceId') ?? $request->get('InvoiceId');
 
-        if (!$paymentId && !$invoiceIdFromRequest) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Missing Payment ID or Invoice ID.',
-                'statuscode' => 400,
-            ]);
-        }
+            if (!$paymentId && !$invoiceIdFromRequest) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Missing Payment ID or Invoice ID.',
+                    'statuscode' => 400,
+                ]);
+            }
 
-        // 🔹 Fetch payment status from MyFatoorah
-        $response = $this->mfObj->getPaymentStatus($paymentId ?? $invoiceIdFromRequest, $paymentId ? 'PaymentId' : 'InvoiceId');
+            // 🔹 Fetch payment status from MyFatoorah
+            $response = $this->mfObj->getPaymentStatus($paymentId ?? $invoiceIdFromRequest, $paymentId ? 'PaymentId' : 'InvoiceId');
 
-        $invoiceId     = $response->InvoiceId ?? null;
-        $referenceId   = $response->CustomerReference ?? null;
-        $invoiceStatus = strtolower($response->InvoiceStatus ?? '');
-        $invoiceValue  = $response->InvoiceValue ?? 0;
+            $invoiceId     = $response->InvoiceId ?? null;
+            $referenceId   = $response->CustomerReference ?? null;
+            $invoiceStatus = strtolower($response->InvoiceStatus ?? '');
+            $invoiceValue  = $response->InvoiceValue ?? 0;
 
-        // 🔹 Find transaction by invoice or reference
-        $transaction = Transaction::where('invoice_id', $invoiceId)
-            ->orWhere('reference_id', $referenceId)
-            ->first();
+            // 🔹 Find transaction by invoice or reference
+            $transaction = Transaction::where('invoice_id', $invoiceId)
+                ->orWhere('reference_id', $referenceId)
+                ->first();
 
-        if (!$transaction) {
-            \Log::warning('💡 Transaction not found during callback', compact('invoiceId', 'referenceId'));
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Transaction not found.',
-                'statuscode' => 404,
-            ]);
-        }
+            if (!$transaction) {
+                \Log::warning('💡 Transaction not found during callback', compact('invoiceId', 'referenceId'));
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Transaction not found.',
+                    'statuscode' => 404,
+                ]);
+            }
 
-        // 🔹 Fetch wallet safely
-        $wallet = $transaction->wallet_id
-            ? Wallet::find($transaction->wallet_id)
-            : Wallet::where('user_id', $transaction->user_id)->first();
+            // 🔹 Fetch wallet safely
+            $wallet = $transaction->wallet_id
+                ? Wallet::find($transaction->wallet_id)
+                : Wallet::where('user_id', $transaction->user_id)->first();
 
-        if (!$wallet) {
-            \Log::error('❌ No wallet found for user', ['user_id' => $transaction->user_id]);
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Wallet not found for user.',
-                'statuscode' => 404,
-            ]);
-        }
+            if (!$wallet) {
+                \Log::error('❌ No wallet found for user', ['user_id' => $transaction->user_id]);
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Wallet not found for user.',
+                    'statuscode' => 404,
+                ]);
+            }
 
-        // ✅ Process payment
-        if ($invoiceStatus === 'paid') {
-            DB::beginTransaction();
+            // ✅ Process payment
+            if ($invoiceStatus === 'paid') {
+                DB::beginTransaction();
 
-            $transaction->update(['status' => 'success']);
+                $transaction->update(['status' => 'success']);
 
-            $oldBalance = $wallet->balance;
-            $wallet->balance += $transaction->amount;
-            $wallet->save();
+                $oldBalance = $wallet->balance;
+                $wallet->balance += $transaction->amount;
+                $wallet->save();
 
-            DB::commit();
+                DB::commit();
 
-            \Log::info('✅ Wallet updated successfully.', [
-                'user_id' => $wallet->user_id,
-                'wallet_id' => $wallet->id,
-                'previous_balance' => $oldBalance,
-                'added_amount' => $transaction->amount,
-                'new_balance' => $wallet->balance,
-            ]);
+                \Log::info('✅ Wallet updated successfully.', [
+                    'user_id' => $wallet->user_id,
+                    'wallet_id' => $wallet->id,
+                    'previous_balance' => $oldBalance,
+                    'added_amount' => $transaction->amount,
+                    'new_balance' => $wallet->balance,
+                ]);
 
-            return response()->json([
-                'status'  => 'ok',
-                'message' => 'Wallet credited successfully.',
-                'data'    => [
-                    'invoice_id' => $invoiceId,
-                    'amount'     => $invoiceValue,
-                    'balance'    => $wallet->balance,
-                ],
+                return response()->json([
+                    'status'  => 'ok',
+                    'message' => 'Wallet credited successfully.',
+                    'data'    => [
+                        'invoice_id' => $invoiceId,
+                        'amount'     => $invoiceValue,
+                        'balance'    => $wallet->balance,
+                    ],
 
 
-
+    }
     public function getPaymentStatus($id)
     {
         try {
