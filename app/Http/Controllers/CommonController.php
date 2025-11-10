@@ -2939,7 +2939,7 @@ class CommonController extends ApiBaseController
                 $messaging = $firebase->createMessaging();
                 $notification = Notification::create($data['subject'], $data['message']);
 
-              dd($data['customer_tokens']);
+              // dd($data['customer_tokens']);
                 // Fetch device tokens from the database based on user ID and provided tokens
                 $deviceTokens = DB::table('device_tokens')
                     ->where('user_id', $data['customer']['id'])
@@ -2961,9 +2961,9 @@ class CommonController extends ApiBaseController
                             $message = CloudMessage::withTarget('token', $token)->withNotification($notification);
                             
                            
-                            dd($messaging->send($message));
+                            $messaging->send($message);
                         } catch (\Exception $e) {
-                            dd($e);
+                            
                             Log::error("Failed to send $platform notification", [
                                 'token' => $token,
                                 'error' => $e->getMessage()
