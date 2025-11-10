@@ -5195,6 +5195,7 @@ if($country_codes_details->sms_provider_id ===8){
             'public_key' => 'required|string',
         ]);
 
+        // 🔹 Find credential
         $credential = DB::table('user_credentials')
             ->where('public_key', $request->public_key)
             ->first();
@@ -5209,10 +5210,8 @@ if($country_codes_details->sms_provider_id ===8){
             ], 401);
         }
 
-        $user = User::with('userprofile')
-            ->where('id', $credential->user_id)
-            ->where('type', 6)
-            ->first();
+        // 🔹 Fetch user (without filtering by status first)
+        $user = User::with('userprofile')->find($credential->user_id);
 
         if (!$user) {
             return response()->json([
@@ -5222,17 +5221,62 @@ if($country_codes_details->sms_provider_id ===8){
             ], 404);
         }
 
-       
+        // 🔹 Check user type (if required)
+        if ($user->type != 6) {
+            return response()->json([
+                'status'     => 'error',
+                'statuscode' => 403,
+                'message'    => 'Invalid user type for biometric login',
+            ], 403);
+        }
+
+        // 🔹 Handle user status separately
+        switch ($user->status) {
+            case 'inactive':
+                return response()->json([
+                    'status'     => 'error',
+                    'statuscode' => 403,
+                    'message'    => 'User account is inactive. Please contact support.',
+                ], 403);
+
+            case 'deleted':
+                return response()->json([
+                    'status'     => 'error',
+                    'statuscode' => 410,
+                    'message'    => 'User account has been deleted.',
+                ], 410);
+
+            case 'blocked':
+                return response()->json([
+                    'status'     => 'error',
+                    'statuscode' => 423,
+                    'message'    => 'User account is blocked. Please contact admin.',
+                ], 423);
+
+            case 'active':
+                // continue the flow
+                break;
+
+            default:
+                return response()->json([
+                    'status'     => 'error',
+                    'statuscode' => 400,
+                    'message'    => 'Invalid user status.',
+                ], 400);
+        }
+
+        // 🔹 Check biometric status
         if (!$user->userprofile || $user->userprofile->biometric_status === "inactive") {
             return response()->json([
                 'status'     => 'error',
                 'statuscode' => 403,
-                'message'    => 'Biometric is not enabled for this user login by otp',
+                'message'    => 'Biometric is not enabled for this user. Please login using OTP.',
                 'token'      => null,
                 'data'       => null
             ], 403);
         }
 
+        // 🔹 Generate JWT token
         try {
             $token = JWTAuth::fromUser($user);
         } catch (JWTException $e) {
@@ -5245,6 +5289,7 @@ if($country_codes_details->sms_provider_id ===8){
             ], 500);
         }
 
+        // ✅ Success response
         return response()->json([
             'status'     => 'ok',
             'statuscode' => 200,
