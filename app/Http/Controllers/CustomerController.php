@@ -471,6 +471,7 @@ class CustomerController extends ApiBaseController
 
     public function promotionalMessage(Request $request)
     {
+
         $validated = $request->validate([
             'title' => 'required|string',
             'description' => 'required|string',
@@ -535,145 +536,145 @@ class CustomerController extends ApiBaseController
         
 
          // Base query for users
-    $userQuery = User::whereHas('userType', function ($query) use ($type) {
-        if ($type === 'all') {
-            $query->whereIn('type', [6, 7]);
-        } elseif ($type === 'customer') {
-            $query->where('type', 6);
-        } elseif ($type === 'service provider') {
-            $query->where('type', 7);
-        }
-    });
+        $userQuery = User::whereHas('userType', function ($query) use ($type) {
+            if ($type === 'all') {
+                $query->whereIn('type', [6, 7]);
+            } elseif ($type === 'customer') {
+                $query->where('type', 6);
+            } elseif ($type === 'service provider') {
+                $query->where('type', 7);
+            }
+        });
 
-    // Apply gender filter only if provided
-    if ($gender !== null) {
-        if ($type === 'customer') {
-            $userQuery->whereHas('userprofile', function ($query) use ($gender) {
-                $query->where('gender', $gender);
-            });
-        } elseif ($type === 'service provider') {
-            $userQuery->whereHas('serviceProviderProfile', function ($query) use ($gender) {
-                $query->where('gender', $gender);
-            });
-        } elseif ($type === 'all') {
-            $userQuery->where(function ($query) use ($gender) {
-                $query->whereHas('userprofile', function ($subQuery) use ($gender) {
-                    $subQuery->where('gender', $gender);
-                })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($gender) {
-                    $subQuery->where('gender', $gender);
+        // Apply gender filter only if provided
+        if ($gender !== null) {
+            if ($type === 'customer') {
+                $userQuery->whereHas('userprofile', function ($query) use ($gender) {
+                    $query->where('gender', $gender);
                 });
-            });
+            } elseif ($type === 'service provider') {
+                $userQuery->whereHas('serviceProviderProfile', function ($query) use ($gender) {
+                    $query->where('gender', $gender);
+                });
+            } elseif ($type === 'all') {
+                $userQuery->where(function ($query) use ($gender) {
+                    $query->whereHas('userprofile', function ($subQuery) use ($gender) {
+                        $subQuery->where('gender', $gender);
+                    })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($gender) {
+                        $subQuery->where('gender', $gender);
+                    });
+                });
+            }
         }
-    }
 
        // Apply paid_active_orders filter only if true
-    if ($active_user_not_take_free_session === true) {
-        $userQuery->whereHas('orders', function ($query) {
-            $query->where('order_status_id', 1)
-                  ->where('payment_option', '!=', 'Free');
-        });
-    }
+        if ($active_user_not_take_free_session === true) {
+            $userQuery->whereHas('orders', function ($query) {
+                $query->where('order_status_id', 1)
+                      ->where('payment_option', '!=', 'Free');
+            });
+        }
 
       // Apply expiring_soon filter only if true
-    if ($expiringSoon === true) {
-        $userQuery->whereHas('orders', function ($query) {
-            $query->where('order_status_id', 1)
-                  ->where('expiry_date', '<=', now()->addDays(7))
-                  ->where('expiry_date', '>=', now());
-        });
-    }
+        if ($expiringSoon === true) {
+            $userQuery->whereHas('orders', function ($query) {
+                $query->where('order_status_id', 1)
+                      ->where('expiry_date', '<=', now()->addDays(7))
+                      ->where('expiry_date', '>=', now());
+            });
+        }
 
     
-    // Apply free_session filter only if true
-        if ($freeSession === true) {
-            $userQuery->whereHas('orders', function ($query) {
-                $query->where('payment_option', 'Free');
-            })->whereDoesntHave('orders', function ($query) {
-                $query->whereIn('payment_option', ['online_payment','Tamara','Bank Transfer','Tabby','By Cash','Manual MyFatoora','Commission Promoter','Generate Payment Link']);
-            });
-        }
-
-    // Apply age_range filter only if provided
-    if ($ageRange !== null) {
-        $minAge = $ageRange[0];
-        $maxAge = $ageRange[1];
-        $minDate = now()->subYears($minAge)->toDateString();
-        $maxDate = now()->subYears($maxAge + 1)->toDateString();
-
-        if ($type === 'customer') {
-            $userQuery->whereHas('userprofile', function ($query) use ($minDate, $maxDate) {
-                $query->where('dob', '>=', $maxDate)
-                      ->where('dob', '<=', $minDate);
-            });
-        } elseif ($type === 'service provider') {
-            $userQuery->whereHas('serviceProviderProfile', function ($query) use ($minDate, $maxDate) {
-                $query->where('dob', '>=', $maxDate)
-                      ->where('dob', '<=', $minDate);
-            });
-        } elseif ($type === 'all') {
-            $userQuery->where(function ($query) use ($minDate, $maxDate) {
-                $query->whereHas('userprofile', function ($subQuery) use ($minDate, $maxDate) {
-                    $subQuery->where('dob', '>=', $maxDate)
-                             ->where('dob', '<=', $minDate);
-                })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($minDate, $maxDate) {
-                    $subQuery->where('dob', '>=', $maxDate)
-                             ->where('dob', '<=', $minDate);
+        // Apply free_session filter only if true
+            if ($freeSession === true) {
+                $userQuery->whereHas('orders', function ($query) {
+                    $query->where('payment_option', 'Free');
+                })->whereDoesntHave('orders', function ($query) {
+                    $query->whereIn('payment_option', ['online_payment','Tamara','Bank Transfer','Tabby','By Cash','Manual MyFatoora','Commission Promoter','Generate Payment Link']);
                 });
-            });
+            }
+
+        // Apply age_range filter only if provided
+        if ($ageRange !== null) {
+            $minAge = $ageRange[0];
+            $maxAge = $ageRange[1];
+            $minDate = now()->subYears($minAge)->toDateString();
+            $maxDate = now()->subYears($maxAge + 1)->toDateString();
+
+            if ($type === 'customer') {
+                $userQuery->whereHas('userprofile', function ($query) use ($minDate, $maxDate) {
+                    $query->where('dob', '>=', $maxDate)
+                          ->where('dob', '<=', $minDate);
+                });
+            } elseif ($type === 'service provider') {
+                $userQuery->whereHas('serviceProviderProfile', function ($query) use ($minDate, $maxDate) {
+                    $query->where('dob', '>=', $maxDate)
+                          ->where('dob', '<=', $minDate);
+                });
+            } elseif ($type === 'all') {
+                $userQuery->where(function ($query) use ($minDate, $maxDate) {
+                    $query->whereHas('userprofile', function ($subQuery) use ($minDate, $maxDate) {
+                        $subQuery->where('dob', '>=', $maxDate)
+                                 ->where('dob', '<=', $minDate);
+                    })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($minDate, $maxDate) {
+                        $subQuery->where('dob', '>=', $maxDate)
+                                 ->where('dob', '<=', $minDate);
+                    });
+                });
+            }
         }
-    }
 
-     // Apply birthday_range filter only if true
-    if ($birthdayRange === true) {
-        $startDate = \Carbon\Carbon::today();
-        $endDate = \Carbon\Carbon::today()->addDays(31);
+        // Apply birthday_range filter only if true
+        if ($birthdayRange === true) {
+            $startDate = \Carbon\Carbon::today();
+            $endDate = \Carbon\Carbon::today()->addDays(31);
 
-        if ($type === 'customer') {
-            $userQuery->whereHas('userprofile', function ($query) use ($startDate, $endDate) {
-                $query->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
-                    $startDate->month * 100 + $startDate->day,
-                    $endDate->month * 100 + $endDate->day
-                ]);
-            });
-        } elseif ($type === 'service provider') {
-            $userQuery->whereHas('serviceProviderProfile', function ($query) use ($startDate, $endDate) {
-                $query->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
-                    $startDate->month * 100 + $startDate->day,
-                    $endDate->month * 100 + $endDate->day
-                ]);
-            });
-        } elseif ($type === 'all') {
-            $userQuery->where(function ($query) use ($startDate, $endDate) {
-                $query->whereHas('userprofile', function ($subQuery) use ($startDate, $endDate) {
-                    $subQuery->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
-                        $startDate->month * 100 + $startDate->day,
-                        $endDate->month * 100 + $endDate->day
-                    ]);
-                })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($startDate, $endDate) {
-                    $subQuery->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+            if ($type === 'customer') {
+                $userQuery->whereHas('userprofile', function ($query) use ($startDate, $endDate) {
+                    $query->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
                         $startDate->month * 100 + $startDate->day,
                         $endDate->month * 100 + $endDate->day
                     ]);
                 });
-            });
+            } elseif ($type === 'service provider') {
+                $userQuery->whereHas('serviceProviderProfile', function ($query) use ($startDate, $endDate) {
+                    $query->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                        $startDate->month * 100 + $startDate->day,
+                        $endDate->month * 100 + $endDate->day
+                    ]);
+                });
+            } elseif ($type === 'all') {
+                $userQuery->where(function ($query) use ($startDate, $endDate) {
+                    $query->whereHas('userprofile', function ($subQuery) use ($startDate, $endDate) {
+                        $subQuery->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                            $startDate->month * 100 + $startDate->day,
+                            $endDate->month * 100 + $endDate->day
+                        ]);
+                    })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($startDate, $endDate) {
+                        $subQuery->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                            $startDate->month * 100 + $startDate->day,
+                            $endDate->month * 100 + $endDate->day
+                        ]);
+                    });
+                });
+            }
         }
-    }
 
-    // Apply filter for selected/except_selected
-    if ($filter === 'all') {
-        $users = $userQuery->get();
-        // $users = $userQuery->limit(10)->get();
-    } elseif ($filter === 'selected') {
-        $users = $userQuery->whereIn('id', $customerIds)->get();
-    } elseif ($filter === 'except_selected') {
-        $users = $userQuery->whereNotIn('id', $customerIds)->get();
-    } else {
-        return response()->json(['message' => 'Invalid filter'], 400);
-    }
+        // Apply filter for selected/except_selected
+        if ($filter === 'all') {
+            $users = $userQuery->get();
+            // $users = $userQuery->limit(10)->get();
+        } elseif ($filter === 'selected') {
+            $users = $userQuery->whereIn('id', $customerIds)->get();
+        } elseif ($filter === 'except_selected') {
+            $users = $userQuery->whereNotIn('id', $customerIds)->get();
+        } else {
+            return response()->json(['message' => 'Invalid filter'], 400);
+        }
 
-    if ($users->isEmpty()) {
-        return response()->json(['message' => 'No users found matching the criteria'], 404);
-    }
+        if ($users->isEmpty()) {
+            return response()->json(['message' => 'No users found matching the criteria'], 404);
+        }
 
         // Logic for sending push notification
         // log::info("usermmm",[$users]);
@@ -918,6 +919,514 @@ class CustomerController extends ApiBaseController
             'notification_types' => $notificationTypes,
         ], 200);
     }
+
+
+    public function uploadPromotionalMessage(Request $request)
+    {
+        try {
+            $request->validate([
+                'file' => 'required|file|mimes:csv,txt|max:2048',
+            ]);
+
+            if (!$request->hasFile('file')) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'No file uploaded.',
+                ], 400);
+            }
+
+            $file = $request->file('file');
+            $fileData = array_map('str_getcsv', file($file->getRealPath()));
+            $header = array_map(fn($h) => strtolower(trim($h)), $fileData[0]);
+            unset($fileData[0]);
+
+            if (!in_array('title', $header) || !in_array('description', $header)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'CSV must include "title" and "description" columns.',
+                    'found_headers' => $header,
+                ], 422);
+            }
+
+            $imported = 0;
+            $errors = [];
+
+            foreach ($fileData as $index => $row) {
+                if (empty(array_filter($row))) continue;
+
+                $rowData = @array_combine($header, $row);
+                if (!$rowData) {
+                    $errors[] = "Row " . ($index + 2) . " column mismatch.";
+                    continue;
+                }
+
+                $title = trim($rowData['title'] ?? '');
+                $description = trim($rowData['description'] ?? '');
+
+                if (!$title || !$description) {
+                    $errors[] = "Row " . ($index + 2) . " missing title or description.";
+                    continue;
+                }
+
+                // Save message (only title + description)
+                PromotionalMessage::create([
+                    'title' => $title,
+                    'description' => $description,
+                ]);
+
+               $imported++;
+                // $fakeRequest = new \Illuminate\Http\Request([
+                //     'title' => $title,
+                //     'description' => $description,
+                //     'customer_ids' => (array) $request->input('customer_ids', []),
+                //     'type' => $request->input('type', 'all'), 
+                //     'filter' => $request->input('filter', 'all'), 
+                //     'notification_types' => (array) $request->input('notification_types', ['push']),
+                // ]);
+
+                // try {
+                //     $this->promotionalMessagedriectly($fakeRequest);
+                //     $imported++;
+                // } catch (\Illuminate\Validation\ValidationException $ex) {
+                //     $messages = implode(', ', $ex->validator->errors()->all());
+                //     $errors[] = "Row " . ($index + 2) . " failed validation: " . $messages;
+                // } catch (\Exception $ex) {
+                //     $errors[] = "Row " . ($index + 2) . " failed: " . $ex->getMessage();
+                // }
+            }
+
+            return response()->json([
+                'status' => 'ok',
+                'message' => "{$imported} messages imported and sent successfully.",
+                'statuscode' => 200,
+            ], 200);
+
+        } catch (\Exception $e) {
+            Log::error('Upload promotional message failed', ['error' => $e->getMessage()]);
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to process CSV: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+
+    public function promotionalMessagedriectly(Request $request)
+    {
+
+        $validated = $request->validate([
+            'title' => 'required|string',
+            'description' => 'required|string',
+            'type' => 'required|string|in:customer,service provider,all',
+            'filter' => 'required|string|in:all,selected,except_selected',
+           
+            'gender' => 'nullable|string|in:male,female,all',
+            'expiring_soon' => 'nullable|boolean',
+            'free_session' => 'nullable|boolean',
+            'age_range' => [
+             'nullable',
+             'array',
+             'size:2',
+             function ($attribute, $value, $fail) {
+                 if ($value[1] < $value[0]) {
+                     $fail('The maximum age must be greater than or equal to the minimum age.');
+                 }
+             },
+         ],
+         'age_range.*' => 'integer|min:0', // Each element must be a non-negative integer
+         'birthday_range' => 'nullable|boolean',
+         'active_user_not_take_free_session' => 'nullable|boolean',
+             'notification_types' => 'required|array|min:1', // At least one notification type required
+             'notification_types.*' => 'string|in:push,sms,email' // Valid notification types
+         ]);
+
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+          log::info("userrr",[$loginuser]);
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','promotional_messages')->first();
+
+        
+       if ($permission) {
+       
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+        $type = $validated['type'];
+        $description = $validated['description'];
+        $title = $validated['title'];
+        $filter = $validated['filter'];
+        $customerIds = $validated['customer_ids'] ?? [];
+        $notificationTypes = $validated['notification_types'];
+        $update_id = $request->input('id'); 
+        $gender = $validated['gender'] ?? null;
+        $expiringSoon = $validated['expiring_soon'] ?? null;
+        $freeSession = $validated['free_session'] ?? null;
+        $ageRange = $validated['age_range'] ?? null;
+        $birthdayRange = $validated['birthday_range'] ?? null;
+        $active_user_not_take_free_session = $validated['active_user_not_take_free_session'] ?? null; 
+
+        
+            
+
+         // Base query for users
+        $userQuery = User::whereHas('userType', function ($query) use ($type) {
+            if ($type === 'all') {
+                $query->whereIn('type', [6, 7]);
+            } elseif ($type === 'customer') {
+                $query->where('type', 6);
+            } elseif ($type === 'service provider') {
+                $query->where('type', 7);
+            }
+        });
+
+        // Apply gender filter only if provided
+        if ($gender !== null) {
+            if ($type === 'customer') {
+                $userQuery->whereHas('userprofile', function ($query) use ($gender) {
+                    $query->where('gender', $gender);
+                });
+            } elseif ($type === 'service provider') {
+                $userQuery->whereHas('serviceProviderProfile', function ($query) use ($gender) {
+                    $query->where('gender', $gender);
+                });
+            } elseif ($type === 'all') {
+                $userQuery->where(function ($query) use ($gender) {
+                    $query->whereHas('userprofile', function ($subQuery) use ($gender) {
+                        $subQuery->where('gender', $gender);
+                    })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($gender) {
+                        $subQuery->where('gender', $gender);
+                    });
+                });
+            }
+        }
+
+       // Apply paid_active_orders filter only if true
+        if ($active_user_not_take_free_session === true) {
+            $userQuery->whereHas('orders', function ($query) {
+                $query->where('order_status_id', 1)
+                      ->where('payment_option', '!=', 'Free');
+            });
+        }
+
+      // Apply expiring_soon filter only if true
+        if ($expiringSoon === true) {
+            $userQuery->whereHas('orders', function ($query) {
+                $query->where('order_status_id', 1)
+                      ->where('expiry_date', '<=', now()->addDays(7))
+                      ->where('expiry_date', '>=', now());
+            });
+        }
+
+    
+        // Apply free_session filter only if true
+            if ($freeSession === true) {
+                $userQuery->whereHas('orders', function ($query) {
+                    $query->where('payment_option', 'Free');
+                })->whereDoesntHave('orders', function ($query) {
+                    $query->whereIn('payment_option', ['online_payment','Tamara','Bank Transfer','Tabby','By Cash','Manual MyFatoora','Commission Promoter','Generate Payment Link']);
+                });
+            }
+
+        // Apply age_range filter only if provided
+        if ($ageRange !== null) {
+            $minAge = $ageRange[0];
+            $maxAge = $ageRange[1];
+            $minDate = now()->subYears($minAge)->toDateString();
+            $maxDate = now()->subYears($maxAge + 1)->toDateString();
+
+            if ($type === 'customer') {
+                $userQuery->whereHas('userprofile', function ($query) use ($minDate, $maxDate) {
+                    $query->where('dob', '>=', $maxDate)
+                          ->where('dob', '<=', $minDate);
+                });
+            } elseif ($type === 'service provider') {
+                $userQuery->whereHas('serviceProviderProfile', function ($query) use ($minDate, $maxDate) {
+                    $query->where('dob', '>=', $maxDate)
+                          ->where('dob', '<=', $minDate);
+                });
+            } elseif ($type === 'all') {
+                $userQuery->where(function ($query) use ($minDate, $maxDate) {
+                    $query->whereHas('userprofile', function ($subQuery) use ($minDate, $maxDate) {
+                        $subQuery->where('dob', '>=', $maxDate)
+                                 ->where('dob', '<=', $minDate);
+                    })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($minDate, $maxDate) {
+                        $subQuery->where('dob', '>=', $maxDate)
+                                 ->where('dob', '<=', $minDate);
+                    });
+                });
+            }
+        }
+
+        // Apply birthday_range filter only if true
+        if ($birthdayRange === true) {
+            $startDate = \Carbon\Carbon::today();
+            $endDate = \Carbon\Carbon::today()->addDays(31);
+
+            if ($type === 'customer') {
+                $userQuery->whereHas('userprofile', function ($query) use ($startDate, $endDate) {
+                    $query->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                        $startDate->month * 100 + $startDate->day,
+                        $endDate->month * 100 + $endDate->day
+                    ]);
+                });
+            } elseif ($type === 'service provider') {
+                $userQuery->whereHas('serviceProviderProfile', function ($query) use ($startDate, $endDate) {
+                    $query->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                        $startDate->month * 100 + $startDate->day,
+                        $endDate->month * 100 + $endDate->day
+                    ]);
+                });
+            } elseif ($type === 'all') {
+                $userQuery->where(function ($query) use ($startDate, $endDate) {
+                    $query->whereHas('userprofile', function ($subQuery) use ($startDate, $endDate) {
+                        $subQuery->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                            $startDate->month * 100 + $startDate->day,
+                            $endDate->month * 100 + $endDate->day
+                        ]);
+                    })->orWhereHas('serviceProviderProfile', function ($subQuery) use ($startDate, $endDate) {
+                        $subQuery->whereRaw('MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?', [
+                            $startDate->month * 100 + $startDate->day,
+                            $endDate->month * 100 + $endDate->day
+                        ]);
+                    });
+                });
+            }
+        }
+
+        // Apply filter for selected/except_selected
+        if ($filter === 'all') {
+            $users = $userQuery->get();
+            // $users = $userQuery->limit(10)->get();
+        } elseif ($filter === 'selected') {
+            $users = $userQuery->whereIn('id', $customerIds)->get();
+        } elseif ($filter === 'except_selected') {
+            $users = $userQuery->whereNotIn('id', $customerIds)->get();
+        } else {
+            return response()->json(['message' => 'Invalid filter'], 400);
+        }
+
+        if ($users->isEmpty()) {
+            return response()->json(['message' => 'No users found matching the criteria'], 404);
+        }
+
+        // Logic for sending push notification
+        // log::info("usermmm",[$users]);
+        // log::info("usermmm count",[$users->count()]);
+        foreach ($users as $user) {
+            $customerVariables = [
+                '{name}' => $user->type == "6"
+                        ? (string) (optional($user->userprofile)->name ?? '')
+                       : (string) (optional($user->serviceProviderProfile)->name ?? ''),
+                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
+
+                '{dob}' => $user->type == "6"
+                      ? (string) (optional($user->userprofile)->dob ?? '')
+                      : (string) (optional($user->serviceProviderProfile)->dob ?? ''),
+              '{package_name}' => $user->type == "6" 
+                ? (string) (optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '') 
+                : "",
+              '{package_expiry_date}' => $user->type == "6"
+                    ? (string) (optional($user->orders->first())->expiry_date ?? '')
+                     : "",
+              '{package_start_date}' => $user->type == "6"
+                    ? (string) (optional($user->orders->first())->created_at ?? '')
+                     : "",
+
+            '{session_schedule_date}' => (string) (optional($user->sessions->first())->date ?? ''),
+           '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed' 
+             ? (string) (optional($user->sessions->first())->date ?? '') 
+             : '',
+
+
+                '{customer_care_email}' => 'customercare@shagfapp.com',
+                '{customer_care_phone}' => '+966 55 130 9323',
+            ];
+            
+
+            $customizeTitle = [
+                '{name}' => $user->type == "6"
+                        ? (string) (optional($user->userprofile)->name ?? '')
+                       : (string) (optional($user->serviceProviderProfile)->name ?? ''),
+                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
+
+                '{dob}' => $user->type == "6"
+                      ? (string) (optional($user->userprofile)->dob ?? '')
+                      : (string) (optional($user->serviceProviderProfile)->dob ?? ''),
+               '{package_name}' => $user->type == "6" 
+                ? (string) (optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '') 
+                : "",
+
+               '{package_expiry_date}' => $user->type == "6"
+                    ? (string) (optional($user->orders->first())->expiry_date ?? '')
+                     : "",
+               '{package_start_date}' => $user->type == "6"
+                    ? (string) (optional($user->orders->first())->created_at ?? '')
+                     : "",
+
+            '{session_schedule_date}' => (string) (optional($user->sessions->first())->date ?? ''),
+           '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed' 
+             ? (string) (optional($user->sessions->first())->date ?? '') 
+             : '',
+
+
+                '{customer_care_email}' => 'customercare@shagfapp.com',
+                '{customer_care_phone}' => '+966 55 130 9323',
+            ];
+            $customerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $customerVariables);
+            $customizeTitleMessage = PlaceholderHelper::replacePlaceholders($title, $customizeTitle);
+
+            $customerProfile = $user->userprofile;
+
+            
+            // $trainerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $trainerVariables);
+
+            log::info("customize message",[$customerCustomizeMessage]);
+            log::info("customize title",[$customizeTitleMessage]);
+            // log::info("trainer message",[$trainerCustomizeMessage]);
+            if (in_array('push', $notificationTypes)) {
+                switch ($user->type) {
+                    case 7:
+                        $sendData['trainer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+                        $sendData['sms'] = "";
+                        $sendData['email'] = "";
+                        $sendData['push'] = "active";
+                        $sendData['mobile']=$user->mobileno;
+                        $sendData['customer'] = $user;
+                        $sendData['message'] = $customerCustomizeMessage;
+                        $sendData['subject'] = $customizeTitleMessage;
+                        (new CommonController())->SendTrainerNotification($sendData);
+                        break;
+                    case 6:
+                        $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+                        $sendData['sms'] = "";
+                        $sendData['email'] = "";
+                        $sendData['push'] =  "active";
+                        $sendData['customer'] = $user;
+                        $sendData['message'] = $customerCustomizeMessage;
+                        $sendData['subject'] = $customizeTitleMessage;
+                        
+
+                        (new CommonController())->SendPromotionalNotification($sendData);
+                       
+                        break;
+                    default:
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => 'Invalid User Type',
+                        ], 409);
+                }
+            }
+
+            if (in_array('sms', $notificationTypes)) {
+                switch ($user->type) {
+                    case 7: // Trainer
+                        $countryCode = optional($user->countrycode)->country_code ?? '';
+                        $mobile = $user->mobileno ?? '';
+                        $message = $customerCustomizeMessage;
+                        $mshastra = new \App\Helpers\MShastra();
+                        // Send the SMS
+                        $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $message, 0);
+                        // Log response
+                        if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
+                            Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+                        } else {
+                            Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+                        }
+                        break;
+
+                    case 6: // Customer
+                        $countryCode = optional($user->countrycode)->country_code ?? '';
+                        $mobile = $user->mobileno ?? '';
+                        $customerName = optional($user->userprofile)->name ?? 'Customer';
+                        $message =$customerCustomizeMessage;
+                        $mshastra = new \App\Helpers\MShastra();
+                        // Send the SMS
+                        $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $message, 0);
+                        // Log response
+                        if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
+                            Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+                        } else {
+                            Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+                        }
+                        break;
+
+                    default:
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => 'Invalid User Type',
+                        ], 409);
+                }
+            }
+
+            
+        }
+        
+    
+        if ($update_id) {
+            $existingMessageUpdate = PromotionalMessage::find($update_id);
+    
+            if (!$existingMessageUpdate) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Promotional message not found.'
+                ], 404);
+            }
+    
+            // Update the record
+            $existingMessageUpdate->update([
+                'title' => $title,
+                'description' => $description
+            ]);
+    
+            return response()->json([
+                'status' => 'success',
+                'message' => 'message sent successfully',
+                'data' => $existingMessageUpdate
+            ], 200);
+        }
+    
+        // Check if title & description already exist
+        $existingMessage = PromotionalMessage::where('title', $title)
+            ->where('description', $description)
+            ->first();
+    
+            if ($existingMessage) {
+                // Update the existing record
+                $existingMessage->updated_at = now(); // Update timestamp or other fields if needed
+                $existingMessage->save();
+            
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'message sent successfully.',
+                    'data' => $existingMessage
+                ], 200);
+            }
+            
+            // If no existing record, create a new one
+            $promotionalMessage = new PromotionalMessage();
+            $promotionalMessage->title = $title;
+            $promotionalMessage->description = $description;
+            $promotionalMessage->save();
+
+        return response()->json([
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'users' => $users,
+            'notification_types' => $notificationTypes,
+        ], 200);
+    }
+
 
     public function getPromotionalMessages()
     {

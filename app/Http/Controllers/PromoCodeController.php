@@ -530,8 +530,37 @@ class PromoCodeController extends ApiBaseController
                 $query->orderBy('created_at', 'DESC');
             }
         }
-        $promoCodes = $query->withCount('children')->orderBy('id', 'DESC')->paginate(30);
-        return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
+      $promoCodes = PromoCode::with([
+    'children' => function ($q) {
+        $q->withCount([
+            'orders as times_used' => function ($q2) {
+                $q2->whereNotNull('discount_code')
+                    ->where('order_status_id', 1);
+            }
+        ]);
+    },
+])
+->withCount([
+    'orders as times_used' => function ($q) {
+        $q->whereNotNull('discount_code')
+            ->where('order_status_id', 1);
+    },
+    'children'
+])
+->orderBy('id', 'DESC')
+->paginate(30);
+
+$promoCodes->getCollection()->transform(function ($promo) {
+    if ($promo->bundel_key === 'bundle' && $promo->children->count() > 0) {
+        $childUsageTotal = $promo->children->sum('times_used');
+        $promo->times_used += $childUsageTotal; // combine parent + children
+    }
+    return $promo;
+});
+
+
+return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
+
     }
 
     /**

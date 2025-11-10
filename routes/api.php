@@ -27,6 +27,7 @@ Route::prefix('customer')->group(function() {
 
     //adhoc sms,email,notification
     Route::post('promotional-message','CustomerController@promotionalMessage');
+    Route::post('upload-promotional-message','CustomerController@uploadPromotionalMessage');
     //get all promotioanl message
     Route::get('promotional-messages','CustomerController@getPromotionalMessages');
     Route::post('reset-password','CustomerController@resetPassword');
@@ -65,6 +66,7 @@ Route::prefix('customer')->group(function() {
     Route::post('/update-device-token', 'UserAccountController@updateDeviceToken');
     Route::post('biometric-register','UserAccountController@registerBiometric');
     Route::post('verify-biometric','UserAccountController@verifyBiometricLogin');
+    Route::get('get-key/{id}','UserAccountController@getkey');
 
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
@@ -72,6 +74,8 @@ Route::prefix('customer')->group(function() {
     Route::post('/loginresend-otp', 'UserAccountController@loginresendotp');
     
     Route::get('banners/{type}/{layout}', 'BannerController@banners');
+    Route::get('/wallet/fatoorah/callback', 'WalletController@fatoorahCallback')->name('wallet.fatoorahCallback');;
+    Route::get('/wallet/myfatoorah/error', 'WalletController@fatoorahError')->name('wallet.fatoorahError');
     
     Route::group(['middleware' => ['jwt.auth']], function() {
 
@@ -207,6 +211,13 @@ Route::prefix('customer')->group(function() {
         Route::get('newnotification','CustomerController@newnotification');
 
         Route::post('saveanalytics','CustomerController@saveanalytics');
+
+        Route::get('walletbalance', 'WalletController@showwallet');
+        Route::post('credit', 'WalletController@credit');
+        Route::post('debit', 'WalletController@debit');
+        Route::get('transactions', 'WalletController@transactions');
+       
+        
 
         
     });

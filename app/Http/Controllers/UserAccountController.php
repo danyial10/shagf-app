@@ -31,6 +31,7 @@ use App\ServiceProviderSlot;
 use App\Usermanagment;
 use App\Trainerzone;
 use App\CustomerBadge;
+use App\Wallet;
 use DB;
 use Auth;
 use Illuminate\Http\Request;
@@ -5024,7 +5025,6 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendResponse('User details updated successfully', 200);
     }
 
-
     public function savebadge(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -5105,11 +5105,11 @@ if($country_codes_details->sms_provider_id ===8){
     public function registerBiometric(Request $request)
     {
         $this->validate($request, [
-            'mobileno'   => 'required|integer',
+            'user_id'   => 'required|integer',
             'public_key' => 'required|string',
         ]);
 
-        $user = User::where('mobileno', $request->mobileno)
+        $user = User::where('id', $request->user_id)
             ->where('type', 6)
             ->first();
 
@@ -5120,7 +5120,7 @@ if($country_codes_details->sms_provider_id ===8){
         // ✅ Correct: match by user_id, update public_key
         DB::table('user_credentials')->updateOrInsert(
             ['user_id' => $user->id],              // condition
-            ['public_key' => $request->public_key] // values to update
+            ['public_key' => $request->public_key] ,// values to update
         );
 
         return response()->json(['message' => 'Biometric key registered successfully']);
@@ -5136,6 +5136,7 @@ if($country_codes_details->sms_provider_id ===8){
       
         $credentials = DB::table('user_credentials')
             ->where('public_key', $request->public_key)
+            ->where('user_id',$request->user_id)
             ->first();
         
         $user = User::with('userprofile')->where('id', $credentials->user_id)->where('type',6)
@@ -5154,6 +5155,7 @@ if($country_codes_details->sms_provider_id ===8){
 
         $credential = DB::table('user_credentials')
             ->where('public_key', $request->public_key)
+            ->where('user_id',$request->user_id)
             ->first();
 
         if (!$credential) {
@@ -5254,5 +5256,71 @@ if($country_codes_details->sms_provider_id ===8){
 
 
 
+    public function verifyBiometricLogin2(Request $request)
+    {
+        $signature = $request->input('signature');
+        $payload = $request->input('payload');
+ 
+        $userId = $request->user_id;
+ 
+        $user = $this->getUserFromDatabaseByUserId($userId);
+
+ 
+        if (!$user) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Something went wrong during your Face ID authentication.'
+            ], 400);
+        }
+ 
+        $publicKey = $user->public_key;
+        
+ 
+        $publicKeyPem = "-----BEGIN PUBLIC KEY-----\n" . $publicKey . "\n-----END PUBLIC KEY-----";
+
+      
+ 
+        $verified = openssl_verify($payload, $signature, $publicKeyPem, OPENSSL_ALGO_SHA256);
+
+
+ 
+        if ($verified !== 1) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Unfortunately we could not verify your Face ID authentication'
+            ], 400);
+        }
+ 
+        return response()->json([
+            'status' => 'success',
+        ], 200);
+
+
+    }
+ 
+    private function getUserFromDatabaseByUserId2($userId)
+    {
+        // Example query: adjust this according to your DB schema
+        return DB::table('user_credentials')->where('user_id', $userId)->first();
+    }
+
+
+
+    public function getkey($id)
+    {
+
+        // Get the latest record by 'id' (highest value)
+        $data = DB::table('user_credentials')
+                ->where('user_id',$id)
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $data) {
+            return $this->sendOk($data,'No key found', 404);
+        }
+
+        return $this->sendOk($data, 'Latest key fetched successfully', 200);
+    }
 
 }
+
