@@ -2468,190 +2468,190 @@ class CommonController extends ApiBaseController
         }
     }
     
-    //  if ($data['push'] === "active") {
-    //     try {
-    //         // Firebase setup
-    //         $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
-    //         $messaging = $firebase->createMessaging();
-    //         $notification = Notification::create($data['subject'], $data['message']);
-
-    //         // Fetch device tokens from the database based on user ID and provided tokens
-    //         $deviceTokens = DB::table('device_tokens')
-    //             ->where('user_id', $data['customer']['id'])
-    //             ->whereIn('token', $data['customer_tokens'])
-    //             ->pluck('device', 'token')
-    //             ->toArray(); // Convert to an array for better processing
-
-    //         // Separate Android and iOS tokens
-    //         $androidTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'android'));
-    //         $iosTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'ios'));
-    //         // Log the retrieved tokens
-    //         Log::info('Tokens retrieved', compact('androidTokens', 'iosTokens'));
-
-    //         // Function to send notifications
-    //         $sendNotification = function ($tokens, $platform) use ($messaging, $notification) {
-    //             foreach ($tokens as $token) {
-    //                 Log::info("Sending notification to $platform", ['token' => $token]);
-    //                 try {
-    //                     $message = CloudMessage::withTarget('token', $token)->withNotification($notification);
-
-    //                     $messaging->send($message);
-    //                 } catch (\Exception $e) {
-    //                     Log::error("Failed to send $platform notification", [
-    //                         'token' => $token,
-    //                         'error' => $e->getMessage()
-    //                     ]);
-    //                 }
-    //             }
-    //         };
-
-    //         // Send notifications
-    //         $sendNotification($androidTokens, 'Android');
-    //         $sendNotification($iosTokens, 'iOS');
-
-    //         DB::table('notification_message')->insert([
-    //         'user_id' => $data['customer']['id'],
-    //         'title' => $params['subject'],
-    //         'title_ar' => $params['subject_ar'],
-    //         'message' => $params['message'],
-    //         'message_en' => $data['message_en'] ?? '',
-    //         'message_ar' => $data['message_ar'] ?? '',
-    //         'mark_read' => false,
-    //         'type'=>"booking",
-    //     ]);
-
-    //         // Log if no tokens were found for a platform
-    //         if (empty($iosTokens)) {
-    //             Log::warning('No iOS tokens found for the user.');
-    //         }
-    //         if (empty($androidTokens)) {
-    //             Log::warning('No Android tokens found for the user.');
-    //         }
-
-    //         return true;
-    //     } catch (\Exception $e) {
-    //         Log::error('Push notification failed', ['error' => $e->getMessage()]);
-    //         return false;
-    //     }
-    // }
-   
-    if ($data['push'] === 'active') {
+     if ($data['push'] === "active") {
         try {
-            // Initialize Firebase Messaging
-            $firebase = (new Factory)
-                ->withServiceAccount(public_path('firebase/firebase.json'));
+            // Firebase setup
+            $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
             $messaging = $firebase->createMessaging();
+            $notification = Notification::create($data['subject'], $data['message']);
 
-            // Notification payload
-            $title = $data['subject'];
-            $body  = $data['message'];
-
-            // Fetch all device tokens for this user
+            // Fetch device tokens from the database based on user ID and provided tokens
             $deviceTokens = DB::table('device_tokens')
                 ->where('user_id', $data['customer']['id'])
+                ->whereIn('token', $data['customer_tokens'])
                 ->pluck('device', 'token')
-                ->toArray();
+                ->toArray(); // Convert to an array for better processing
 
-            // Separate by platform
-            $androidTokens = array_keys(array_filter($deviceTokens, fn($d) => $d === 'android'));
-            $iosTokens     = array_keys(array_filter($deviceTokens, fn($d) => $d === 'ios'));
+            // Separate Android and iOS tokens
+            $androidTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'android'));
+            $iosTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'ios'));
+            // Log the retrieved tokens
+            Log::info('Tokens retrieved', compact('androidTokens', 'iosTokens'));
 
-            // Clean invalid/empty tokens
-            $filterTokens = fn($tokens) => array_filter($tokens, fn($t) => !empty($t) && strlen($t) > 50);
-            $androidTokens = $filterTokens($androidTokens);
-            $iosTokens     = $filterTokens($iosTokens);
+            // Function to send notifications
+            $sendNotification = function ($tokens, $platform) use ($messaging, $notification) {
+                foreach ($tokens as $token) {
+                    Log::info("Sending notification to $platform", ['token' => $token]);
+                    try {
+                        $message = CloudMessage::withTarget('token', $token)->withNotification($notification);
 
-            // Log found tokens
-            Log::info('User device tokens found', [
-                'user_id'       => $data['customer']['id'],
-                'android_count' => count($androidTokens),
-                'ios_count'     => count($iosTokens),
-            ]);
-
-            /**
-             * Helper function: Send to all tokens of a platform
-             */
-            $sendNotification = function (array $tokens, string $platform) use ($messaging, $title, $body) {
-                if (empty($tokens)) {
-                    Log::warning("No {$platform} tokens found for push.");
-                    return;
-                }
-
-                Log::info("Sending {$platform} push notification(s)", [
-                    'token_count' => count($tokens),
-                ]);
-
-                // Create the Notification object
-                $notification = Notification::create($title, $body);
-
-                // Build CloudMessage objects for all tokens
-                $messages = array_map(fn($token) =>
-                    CloudMessage::withTarget('token', $token)
-                        ->withNotification($notification)
-                        ->withData([
-                            'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
-                            'type'         => 'promotion',
-                        ]),
-                    $tokens
-                );
-
-                try {
-                    // Send batch
-                    $responses = $messaging->sendAll($messages);
-
-                    Log::info("{$platform} notification results", [
-                        'success_count' => $responses->successes()->count(),
-                        'failure_count' => $responses->failures()->count(),
-                    ]);
-
-                    // Remove invalid tokens
-                    foreach ($responses->failures()->getItems() as $failure) {
-                        $error = $failure->error();
-                        $token = $failure->target()->value();
-
-                        if (str_contains($error->getMessage(), 'not a valid FCM registration token')) {
-                            DB::table('device_tokens')->where('token', $token)->delete();
-                            Log::warning("Removed invalid {$platform} token", ['token' => $token]);
-                        }
+                        $messaging->send($message);
+                    } catch (\Exception $e) {
+                        Log::error("Failed to send $platform notification", [
+                            'token' => $token,
+                            'error' => $e->getMessage()
+                        ]);
                     }
-                } catch (\Throwable $e) {
-                    Log::error("Failed to send {$platform} push notification(s)", [
-                        'error' => $e->getMessage(),
-                    ]);
                 }
             };
 
-            // Send to all devices
+            // Send notifications
             $sendNotification($androidTokens, 'Android');
             $sendNotification($iosTokens, 'iOS');
 
-            // Store in DB
             DB::table('notification_message')->insert([
-                 'user_id' => $data['customer']['id'],
-                'title' => $params['subject'],
-                'title_ar' => $params['subject_ar'],
-                'message' => $params['message'],
-                'message_en' => $data['message_en'] ?? '',
-                'message_ar' => $data['message_ar'] ?? '',
-                'mark_read' => false,
-                'type'=>"booking",
-            ]);
+            'user_id' => $data['customer']['id'],
+            'title' => $params['subject'],
+            'title_ar' => $params['subject_ar'],
+            'message' => $params['message'],
+            'message_en' => $data['message_en'] ?? '',
+            'message_ar' => $data['message_ar'] ?? '',
+            'mark_read' => false,
+            'type'=>"booking",
+        ]);
 
-            Log::info('✅ Push notification sent successfully', [
-                'user_id' => $data['customer']['id'],
-                'title'   => $title,
-            ]);
+            // Log if no tokens were found for a platform
+            if (empty($iosTokens)) {
+                Log::warning('No iOS tokens found for the user.');
+            }
+            if (empty($androidTokens)) {
+                Log::warning('No Android tokens found for the user.');
+            }
 
             return true;
-
-        } catch (\Throwable $e) {
-            Log::error('❌ Push notification failed', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
+        } catch (\Exception $e) {
+            Log::error('Push notification failed', ['error' => $e->getMessage()]);
             return false;
         }
     }
+   
+    // if ($data['push'] === 'active') {
+    //     try {
+    //         // Initialize Firebase Messaging
+    //         $firebase = (new Factory)
+    //             ->withServiceAccount(public_path('firebase/firebase.json'));
+    //         $messaging = $firebase->createMessaging();
+
+    //         // Notification payload
+    //         $title = $data['subject'];
+    //         $body  = $data['message'];
+
+    //         // Fetch all device tokens for this user
+    //         $deviceTokens = DB::table('device_tokens')
+    //             ->where('user_id', $data['customer']['id'])
+    //             ->pluck('device', 'token')
+    //             ->toArray();
+
+    //         // Separate by platform
+    //         $androidTokens = array_keys(array_filter($deviceTokens, fn($d) => $d === 'android'));
+    //         $iosTokens     = array_keys(array_filter($deviceTokens, fn($d) => $d === 'ios'));
+
+    //         // Clean invalid/empty tokens
+    //         $filterTokens = fn($tokens) => array_filter($tokens, fn($t) => !empty($t) && strlen($t) > 50);
+    //         $androidTokens = $filterTokens($androidTokens);
+    //         $iosTokens     = $filterTokens($iosTokens);
+
+    //         // Log found tokens
+    //         Log::info('User device tokens found', [
+    //             'user_id'       => $data['customer']['id'],
+    //             'android_count' => count($androidTokens),
+    //             'ios_count'     => count($iosTokens),
+    //         ]);
+
+    //         /**
+    //          * Helper function: Send to all tokens of a platform
+    //          */
+    //         $sendNotification = function (array $tokens, string $platform) use ($messaging, $title, $body) {
+    //             if (empty($tokens)) {
+    //                 Log::warning("No {$platform} tokens found for push.");
+    //                 return;
+    //             }
+
+    //             Log::info("Sending {$platform} push notification(s)", [
+    //                 'token_count' => count($tokens),
+    //             ]);
+
+    //             // Create the Notification object
+    //             $notification = Notification::create($title, $body);
+
+    //             // Build CloudMessage objects for all tokens
+    //             $messages = array_map(fn($token) =>
+    //                 CloudMessage::withTarget('token', $token)
+    //                     ->withNotification($notification)
+    //                     ->withData([
+    //                         'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
+    //                         'type'         => 'promotion',
+    //                     ]),
+    //                 $tokens
+    //             );
+
+    //             try {
+    //                 // Send batch
+    //                 $responses = $messaging->sendAll($messages);
+
+    //                 Log::info("{$platform} notification results", [
+    //                     'success_count' => $responses->successes()->count(),
+    //                     'failure_count' => $responses->failures()->count(),
+    //                 ]);
+
+    //                 // Remove invalid tokens
+    //                 foreach ($responses->failures()->getItems() as $failure) {
+    //                     $error = $failure->error();
+    //                     $token = $failure->target()->value();
+
+    //                     if (str_contains($error->getMessage(), 'not a valid FCM registration token')) {
+    //                         DB::table('device_tokens')->where('token', $token)->delete();
+    //                         Log::warning("Removed invalid {$platform} token", ['token' => $token]);
+    //                     }
+    //                 }
+    //             } catch (\Throwable $e) {
+    //                 Log::error("Failed to send {$platform} push notification(s)", [
+    //                     'error' => $e->getMessage(),
+    //                 ]);
+    //             }
+    //         };
+
+    //         // Send to all devices
+    //         $sendNotification($androidTokens, 'Android');
+    //         $sendNotification($iosTokens, 'iOS');
+
+    //         // Store in DB
+    //         DB::table('notification_message')->insert([
+    //              'user_id' => $data['customer']['id'],
+    //             'title' => $params['subject'],
+    //             'title_ar' => $params['subject_ar'],
+    //             'message' => $params['message'],
+    //             'message_en' => $data['message_en'] ?? '',
+    //             'message_ar' => $data['message_ar'] ?? '',
+    //             'mark_read' => false,
+    //             'type'=>"booking",
+    //         ]);
+
+    //         Log::info('✅ Push notification sent successfully', [
+    //             'user_id' => $data['customer']['id'],
+    //             'title'   => $title,
+    //         ]);
+
+    //         return true;
+
+    //     } catch (\Throwable $e) {
+    //         Log::error('❌ Push notification failed', [
+    //             'error' => $e->getMessage(),
+    //             'trace' => $e->getTraceAsString(),
+    //         ]);
+    //         return false;
+    //     }
+    // }
     
 
 
@@ -2930,194 +2930,194 @@ class CommonController extends ApiBaseController
             }
         }
 
-        //  if ($data['push'] === 'active') {
+         if ($data['push'] === 'active') {
 
 
-        //     try {
-        //         // Firebase setup
-        //         $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
-        //         $messaging = $firebase->createMessaging();
-        //         $notification = Notification::create($data['subject'], $data['message']);
+            try {
+                // Firebase setup
+                $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
+                $messaging = $firebase->createMessaging();
+                $notification = Notification::create($data['subject'], $data['message']);
 
-        //       dd($data['customer_tokens']);
-        //         // Fetch device tokens from the database based on user ID and provided tokens
-        //         $deviceTokens = DB::table('device_tokens')
-        //             ->where('user_id', $data['customer']['id'])
-        //             ->whereIn('token', $data['customer_tokens'])
-        //             ->pluck('device', 'token')
-        //             ->toArray(); // Convert to an array for better processing
+              dd($data['customer_tokens']);
+                // Fetch device tokens from the database based on user ID and provided tokens
+                $deviceTokens = DB::table('device_tokens')
+                    ->where('user_id', $data['customer']['id'])
+                    ->whereIn('token', $data['customer_tokens'])
+                    ->pluck('device', 'token')
+                    ->toArray(); // Convert to an array for better processing
 
-        //         // Separate Android and iOS tokens
-        //         $androidTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'android'));
-        //         $iosTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'ios'));
-        //         // Log the retrieved tokens
-        //         Log::info('Tokens retrieved', compact('androidTokens', 'iosTokens'));
+                // Separate Android and iOS tokens
+                $androidTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'android'));
+                $iosTokens = array_keys(array_filter($deviceTokens, fn($device) => $device === 'ios'));
+                // Log the retrieved tokens
+                Log::info('Tokens retrieved', compact('androidTokens', 'iosTokens'));
 
-        //         // Function to send notifications
-        //         $sendNotification = function ($tokens, $platform) use ($messaging, $notification) {
-        //             foreach ($tokens as $token) {
-        //                 Log::info("Sending notification to $platform", ['token' => $token]);
-        //                 try {
-        //                     $message = CloudMessage::withTarget('token', $token)->withNotification($notification);
+                // Function to send notifications
+                $sendNotification = function ($tokens, $platform) use ($messaging, $notification) {
+                    foreach ($tokens as $token) {
+                        Log::info("Sending notification to $platform", ['token' => $token]);
+                        try {
+                            $message = CloudMessage::withTarget('token', $token)->withNotification($notification);
                             
                            
-        //                     dd($messaging->send($message));
-        //                 } catch (\Exception $e) {
-        //                     dd($e);
-        //                     Log::error("Failed to send $platform notification", [
-        //                         'token' => $token,
-        //                         'error' => $e->getMessage()
-        //                     ]);
-        //                 }
-        //             }
-        //         };
-
-        //         // Send notifications
-        //         $sendNotification($androidTokens, 'Android');
-        //         $sendNotification($iosTokens, 'iOS');
-
-        //         DB::table('notification_message')->insert([
-        //         'user_id' => $data['customer']['id'],
-        //         'title' => $params['subject'],
-        //         'message' => $params['message'],
-        //         'message_ar' => $params['message'],
-        //         'mark_read' => false,
-        //         'type'=>"promotion",
-        //     ]);
-
-        //         // Log if no tokens were found for a platform
-        //         if (empty($iosTokens)) {
-        //             Log::warning('No iOS tokens found for the user.');
-        //         }
-        //         if (empty($androidTokens)) {
-        //             Log::warning('No Android tokens found for the user.');
-        //         }
-
-        //         return true;
-        //     } catch (\Exception $e) {
-        //         Log::error('Push notification failed', ['error' => $e->getMessage()]);
-        //         return false;
-        //     }
-        // }
-
-      if ($data['push'] === 'active') {
-        try {
-            // Initialize Firebase Messaging
-            $firebase = (new Factory)
-                ->withServiceAccount(public_path('firebase/firebase.json'));
-            $messaging = $firebase->createMessaging();
-
-            // Notification payload (FCM Notification structure)
-            $title = $params['subject'];
-            $body  = $params['message'];
-
-            // Fetch all device tokens for this user
-            $deviceTokens = DB::table('device_tokens')
-                ->where('user_id', $data['customer']['id'])
-                ->pluck('device', 'token')
-                ->toArray();
-
-            // Separate by platform
-            $androidTokens = array_keys(array_filter($deviceTokens, fn($d) => $d === 'android'));
-            $iosTokens     = array_keys(array_filter($deviceTokens, fn($d) => $d === 'ios'));
-
-            // Clean invalid/empty tokens
-            $filterTokens = fn($tokens) => array_filter($tokens, fn($t) => !empty($t) && strlen($t) > 50);
-            $androidTokens = $filterTokens($androidTokens);
-            $iosTokens     = $filterTokens($iosTokens);
-
-            // Log found tokens
-            Log::info('User device tokens found', [
-                'user_id'       => $data['customer']['id'],
-                'android_count' => count($androidTokens),
-                'ios_count'     => count($iosTokens),
-            ]);
-
-            /**
-             * Helper function: Send to all tokens of a platform
-             */
-            $sendNotification = function (array $tokens, string $platform) use ($messaging, $title, $body) {
-                if (empty($tokens)) {
-                    Log::warning("No {$platform} tokens found for push.");
-                    return;
-                }
-
-                Log::info("Sending {$platform} push notification(s)", [
-                    'token_count' => count($tokens),
-                ]);
-
-                // Build CloudMessage objects for all tokens
-                $messages = [];
-                foreach ($tokens as $token) {
-                    $messages[] = CloudMessage::withTarget('token', $token)
-                        ->withNotification([
-                            'title' => $title,
-                            'body'  => $body,
-                        ])
-                        ->withData([
-                            'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
-                            'type'         => 'promotion',
-                        ]);
-                }
-
-                try {
-                    // Send to all tokens (batch)
-                    $responses = $messaging->sendAll($messages);
-                    
-                    Log::info("{$platform} notification results", [
-                        'success_count' => $responses->successes()->count(),
-                        'failure_count' => $responses->failures()->count(),
-                    ]);
-
-                    // Clean invalid tokens
-                    foreach ($responses->failures()->getItems() as $failure) {
-                        $error = $failure->error();
-                        $token = $failure->target()->value();
-
-                        if (str_contains($error->getMessage(), 'not a valid FCM registration token')) {
-                            DB::table('device_tokens')->where('token', $token)->delete();
-                            Log::warning("Removed invalid {$platform} token", ['token' => $token]);
+                            dd($messaging->send($message));
+                        } catch (\Exception $e) {
+                            dd($e);
+                            Log::error("Failed to send $platform notification", [
+                                'token' => $token,
+                                'error' => $e->getMessage()
+                            ]);
                         }
                     }
+                };
 
-                } catch (\Throwable $e) {
-                    
-                    Log::error("Failed to send {$platform} push notification(s)", [
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-            };
+                // Send notifications
+                $sendNotification($androidTokens, 'Android');
+                $sendNotification($iosTokens, 'iOS');
 
-            // Send to all devices
-            $sendNotification($androidTokens, 'Android');
-            $sendNotification($iosTokens, 'iOS');
-
-            // Store in DB
-            DB::table('notification_message')->insert([
-                'user_id'     => $data['customer']['id'],
-                'title'       => $title,
-                'message'     => $body,
-                'message_ar'  => $body,
-                'mark_read'   => false,
-                'type'        => 'promotion',
-                'created_at'  => now(),
-            ]);
-
-            Log::info('✅ Push notification sent successfully', [
+                DB::table('notification_message')->insert([
                 'user_id' => $data['customer']['id'],
-                'title'   => $title,
+                'title' => $params['subject'],
+                'message' => $params['message'],
+                'message_ar' => $params['message'],
+                'mark_read' => false,
+                'type'=>"promotion",
             ]);
 
-            return true;
+                // Log if no tokens were found for a platform
+                if (empty($iosTokens)) {
+                    Log::warning('No iOS tokens found for the user.');
+                }
+                if (empty($androidTokens)) {
+                    Log::warning('No Android tokens found for the user.');
+                }
 
-        } catch (\Throwable $e) {
-            Log::error('❌ Push notification failed', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-            return false;
+                return true;
+            } catch (\Exception $e) {
+                Log::error('Push notification failed', ['error' => $e->getMessage()]);
+                return false;
+            }
         }
-    }
+
+    //   if ($data['push'] === 'active') {
+    //     try {
+    //         // Initialize Firebase Messaging
+    //         $firebase = (new Factory)
+    //             ->withServiceAccount(public_path('firebase/firebase.json'));
+    //         $messaging = $firebase->createMessaging();
+
+    //         // Notification payload (FCM Notification structure)
+    //         $title = $params['subject'];
+    //         $body  = $params['message'];
+
+    //         // Fetch all device tokens for this user
+    //         $deviceTokens = DB::table('device_tokens')
+    //             ->where('user_id', $data['customer']['id'])
+    //             ->pluck('device', 'token')
+    //             ->toArray();
+
+    //         // Separate by platform
+    //         $androidTokens = array_keys(array_filter($deviceTokens, fn($d) => $d === 'android'));
+    //         $iosTokens     = array_keys(array_filter($deviceTokens, fn($d) => $d === 'ios'));
+
+    //         // Clean invalid/empty tokens
+    //         $filterTokens = fn($tokens) => array_filter($tokens, fn($t) => !empty($t) && strlen($t) > 50);
+    //         $androidTokens = $filterTokens($androidTokens);
+    //         $iosTokens     = $filterTokens($iosTokens);
+
+    //         // Log found tokens
+    //         Log::info('User device tokens found', [
+    //             'user_id'       => $data['customer']['id'],
+    //             'android_count' => count($androidTokens),
+    //             'ios_count'     => count($iosTokens),
+    //         ]);
+
+    //         /**
+    //          * Helper function: Send to all tokens of a platform
+    //          */
+    //         $sendNotification = function (array $tokens, string $platform) use ($messaging, $title, $body) {
+    //             if (empty($tokens)) {
+    //                 Log::warning("No {$platform} tokens found for push.");
+    //                 return;
+    //             }
+
+    //             Log::info("Sending {$platform} push notification(s)", [
+    //                 'token_count' => count($tokens),
+    //             ]);
+
+    //             // Build CloudMessage objects for all tokens
+    //             $messages = [];
+    //             foreach ($tokens as $token) {
+    //                 $messages[] = CloudMessage::withTarget('token', $token)
+    //                     ->withNotification([
+    //                         'title' => $title,
+    //                         'body'  => $body,
+    //                     ])
+    //                     ->withData([
+    //                         'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
+    //                         'type'         => 'promotion',
+    //                     ]);
+    //             }
+
+    //             try {
+    //                 // Send to all tokens (batch)
+    //                 $responses = $messaging->sendAll($messages);
+                    
+    //                 Log::info("{$platform} notification results", [
+    //                     'success_count' => $responses->successes()->count(),
+    //                     'failure_count' => $responses->failures()->count(),
+    //                 ]);
+
+    //                 // Clean invalid tokens
+    //                 foreach ($responses->failures()->getItems() as $failure) {
+    //                     $error = $failure->error();
+    //                     $token = $failure->target()->value();
+
+    //                     if (str_contains($error->getMessage(), 'not a valid FCM registration token')) {
+    //                         DB::table('device_tokens')->where('token', $token)->delete();
+    //                         Log::warning("Removed invalid {$platform} token", ['token' => $token]);
+    //                     }
+    //                 }
+
+    //             } catch (\Throwable $e) {
+                    
+    //                 Log::error("Failed to send {$platform} push notification(s)", [
+    //                     'error' => $e->getMessage(),
+    //                 ]);
+    //             }
+    //         };
+
+    //         // Send to all devices
+    //         $sendNotification($androidTokens, 'Android');
+    //         $sendNotification($iosTokens, 'iOS');
+
+    //         // Store in DB
+    //         DB::table('notification_message')->insert([
+    //             'user_id'     => $data['customer']['id'],
+    //             'title'       => $title,
+    //             'message'     => $body,
+    //             'message_ar'  => $body,
+    //             'mark_read'   => false,
+    //             'type'        => 'promotion',
+    //             'created_at'  => now(),
+    //         ]);
+
+    //         Log::info('✅ Push notification sent successfully', [
+    //             'user_id' => $data['customer']['id'],
+    //             'title'   => $title,
+    //         ]);
+
+    //         return true;
+
+    //     } catch (\Throwable $e) {
+    //         Log::error('❌ Push notification failed', [
+    //             'error' => $e->getMessage(),
+    //             'trace' => $e->getTraceAsString(),
+    //         ]);
+    //         return false;
+    //     }
+    // }
 
  
         return "Push notifications were not enabled for this message";
