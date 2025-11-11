@@ -113,7 +113,7 @@ class WalletController extends ApiBaseController
         }
     }
 
-    public function fatoorahCallback1(Request $request)
+    public function fatoorahCallback(Request $request)
     {
         try {
             $paymentId = $request->get('paymentId') ?? $request->get('PaymentId');
@@ -227,7 +227,7 @@ class WalletController extends ApiBaseController
         }
     }
 
-    public function fatoorahCallback(Request $request)
+    public function fatoorahCallback1(Request $request)
     {
         try {
             // 🔹 Accept either PaymentId or InvoiceId
