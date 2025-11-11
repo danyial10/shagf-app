@@ -227,114 +227,6 @@ class WalletController extends ApiBaseController
         }
     }
 
-    public function fatoorahCallback1(Request $request)
-    {
-        try {
-            // 🔹 Accept either PaymentId or InvoiceId
-            $paymentId = $request->get('paymentId') ?? $request->get('PaymentId');
-            $invoiceIdFromRequest = $request->get('invoiceId') ?? $request->get('InvoiceId');
-
-            if (!$paymentId && !$invoiceIdFromRequest) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Missing Payment ID or Invoice ID.',
-                    'statuscode' => 400,
-                ]);
-            }
-
-            // 🔹 Fetch payment status from MyFatoorah
-            $response = $this->mfObj->getPaymentStatus($paymentId ?? $invoiceIdFromRequest, $paymentId ? 'PaymentId' : 'InvoiceId');
-
-            $invoiceId     = $response->InvoiceId ?? null;
-            $referenceId   = $response->CustomerReference ?? null;
-            $invoiceStatus = strtolower($response->InvoiceStatus ?? '');
-            $invoiceValue  = $response->InvoiceValue ?? 0;
-
-            // 🔹 Find transaction by invoice or reference
-            $transaction = Transaction::where('invoice_id', $invoiceId)
-                ->orWhere('reference_id', $referenceId)
-                ->first();
-
-            if (!$transaction) {
-                \Log::warning('💡 Transaction not found during callback', compact('invoiceId', 'referenceId'));
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Transaction not found.',
-                    'statuscode' => 404,
-                ]);
-            }
-
-            // 🔹 Fetch wallet safely
-            $wallet = $transaction->wallet_id
-                ? Wallet::find($transaction->wallet_id)
-                : Wallet::where('user_id', $transaction->user_id)->first();
-
-            if (!$wallet) {
-                \Log::error('❌ No wallet found for user', ['user_id' => $transaction->user_id]);
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Wallet not found for user.',
-                    'statuscode' => 404,
-                ]);
-            }
-
-            // ✅ Process payment
-            if ($invoiceStatus === 'paid') {
-                DB::beginTransaction();
-
-                $transaction->update(['status' => 'success']);
-
-                $oldBalance = $wallet->balance;
-                $wallet->balance += $transaction->amount;
-                $wallet->save();
-
-                DB::commit();
-
-                \Log::info('✅ Wallet updated successfully.', [
-                    'user_id' => $wallet->user_id,
-                    'wallet_id' => $wallet->id,
-                    'previous_balance' => $oldBalance,
-                    'added_amount' => $transaction->amount,
-                    'new_balance' => $wallet->balance,
-                ]);
-
-                return response()->json([
-                    'status'  => 'ok',
-                    'message' => 'Wallet credited successfully.',
-                    'data'    => [
-                        'invoice_id' => $invoiceId,
-                        'amount'     => $invoiceValue,
-                        'balance'    => $wallet->balance,
-                    ],
-                    'statuscode' => 200,
-                ]);
-            }
-
-            // 🔹 Handle failed or cancelled payments
-            $transaction->update(['status' => 'failed']);
-
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Payment failed or cancelled.',
-                'data' => [
-                    'invoice_id' => $invoiceId,
-                    'status' => $invoiceStatus,
-                ],
-                'statuscode' => 400,
-            ]);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            \Log::error('🚨 Fatoorah Callback Error', ['error' => $e->getMessage()]);
-
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Callback failed.',
-                'error' => $e->getMessage(),
-                'statuscode' => 422,
-            ]);
-        }
-    }
 
     public function getPaymentStatus($id)
     {
@@ -469,7 +361,7 @@ class WalletController extends ApiBaseController
 
 
 
-    public function fatoorahError1(Request $request)
+    public function fatoorahError(Request $request)
     {
         $paymentId = $request->get('paymentId');
 
@@ -492,51 +384,6 @@ class WalletController extends ApiBaseController
             'statuscode' => 400,
         ]);
     }
-
-    public function fatoorahError(Request $request)
-{
-    $paymentId = $request->get('paymentId') ?? $request->get('PaymentID') ?? null;
-
-    if (!$paymentId) {
-        return response()->json([
-            'status' => 'error',
-            'message' => 'Payment ID is missing from the request.',
-            'data' => null,
-            'statuscode' => 400,
-        ], 400);
-    }
-
-    // 🔹 Try to find transaction by invoice_id or payment_id
-    $transaction = Transaction::where('invoice_id', $paymentId)
-        ->orWhere('payment_id', $paymentId)
-        ->first();
-
-    if ($transaction) {
-        $transaction->update(['status' => 'failed']);
-
-        return response()->json([
-            'status' => 'error',
-            'message' => 'Payment failed or was cancelled.',
-            'data' => [
-                'paymentId' => $paymentId,
-                'reference_id' => $transaction->reference_id,
-                'user_id' => $transaction->user_id,
-                'amount' => $transaction->amount,
-            ],
-            'statuscode' => 400,
-        ], 400);
-    }
-
-    // 🔹 Transaction not found
-    return response()->json([
-        'status' => 'error',
-        'message' => 'Transaction not found for the given Payment ID.',
-        'data' => [
-            'paymentId' => $paymentId,
-        ],
-        'statuscode' => 404,
-    ], 404);
-}
 
 
 
