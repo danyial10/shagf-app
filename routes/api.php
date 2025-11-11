@@ -550,6 +550,8 @@ Route::prefix('admin')->group( function () {
 
     Route::post('assigntask','ServiceProviderController@assigntask');
 
+    Route::post('walletcredit/{id}', 'WalletController@walletcredit');
+
     // help
     Route::get('help-requests', 'HelpRequestController@adminHelpRequests');
     

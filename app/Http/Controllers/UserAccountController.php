@@ -1142,7 +1142,7 @@ class UserAccountController extends ApiBaseController
 
     public function usersLists(Request $request)
     {
-        $query = User::with('userprofile', 'countrycode','userprofile.badge', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
+        $query = User::with('userprofile', 'countrycode','userprofile.badge', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct','wallet')
               ->where('type', '6');
 
         
@@ -2175,7 +2175,8 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             'userGoals.goal',
             'userfilemedical',
             'userfilebody',
-            'healthProfiles'
+            'healthProfiles',
+            'wallet'
         )->find($id);
 
         if (!$user) {
