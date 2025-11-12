@@ -65,18 +65,18 @@ class WalletController extends ApiBaseController
 
             // Step 2️⃣ Build payment data
             $data = [
-                'CustomerName'       => $profile->name ?? $user->name ?? 'Unknown User',
-                'DisplayCurrencyIso' => 'SAR',
-                'MobileCountryCode'  => '+966',
-                'CustomerMobile'     => $user->mobileno ?? '00000000',
-                'CustomerEmail'      => $profile->email ?? $user->email ?? 'noemail@example.com',
-                'InvoiceValue'       => $request->amount,
-                'CallBackUrl'        => route('wallet.fatoorahCallback'),
-                'ErrorUrl'           => route('wallet.fatoorahError'),
-                'Language'           => 'en',
-                'CustomerReference'  => $referenceId,
-                'UserDefinedField'   => $request->description ?? 'Wallet top-up',
-            ];
+    'CustomerName'       => $profile->name ?? $user->name ?? 'Test User',
+    'DisplayCurrencyIso' => 'KWD',       // currency of the test key
+    'MobileCountryCode'  => '+965',      // Kuwait country code
+    'CustomerMobile'     => '50000000',  // dummy number
+    'CustomerEmail'      => 'test@example.com',
+    'InvoiceValue'       => $request->amount,
+    'CallBackUrl'        => route('wallet.fatoorahCallback'),
+    'ErrorUrl'           => route('wallet.fatoorahError'),
+    'Language'           => 'en',
+    'CustomerReference'  => $referenceId,
+    'UserDefinedField'   => $request->description ?? 'Wallet top-up',
+];
 
             // Step 3️⃣ Create invoice via MyFatoorah SDK
             $payment = $this->mfObj->getInvoiceURL($data);
