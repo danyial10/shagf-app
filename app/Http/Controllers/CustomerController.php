@@ -924,15 +924,16 @@ class CustomerController extends ApiBaseController
     public function uploadPromotionalMessage(Request $request)
     {
         try {
-            $request->validate([
+            $validator = Validator::make($request->all(), [
                 'file' => 'required|file|mimes:csv,txt|max:2048',
             ]);
 
-            if (!$request->hasFile('file')) {
+            if ($validator->fails()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'No file uploaded.',
-                ], 400);
+                    'message' => 'Validation failed',
+                    'errors' => $validator->errors(),
+                ], 422);
             }
 
             $file = $request->file('file');
@@ -1009,8 +1010,32 @@ class CustomerController extends ApiBaseController
             ], 500);
         }
     }
+    public function deletePromotionalMessage(Request $request, $id)
+    {
+        try {
+            $message = PromotionalMessage::find($id);
 
+            if (!$message) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Promotional message not found.',
+                ], 404);
+            }
 
+            $message->delete();
+
+            return response()->json([
+                'status' => 'ok',
+                'message' => 'Promotional message deleted successfully.',
+            ], 200);
+        } catch (\Exception $e) {
+            Log::error('Delete promotional message failed', ['error' => $e->getMessage()]);
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to delete promotional message: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
     public function promotionalMessagedriectly(Request $request)
     {
 
@@ -1431,7 +1456,7 @@ class CustomerController extends ApiBaseController
     public function getPromotionalMessages()
     {
 
-        $messages = PromotionalMessage::select('title', 'description','id')->get();
+        $messages = PromotionalMessage::select('title', 'description','id')->orderBy('desc')->get();
 
         // Return response as JSON
         return response()->json([

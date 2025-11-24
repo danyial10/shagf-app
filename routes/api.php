@@ -27,7 +27,7 @@ Route::prefix('customer')->group(function() {
 
     //adhoc sms,email,notification
     Route::post('promotional-message','CustomerController@promotionalMessage');
-    Route::post('upload-promotional-message','CustomerController@uploadPromotionalMessage');
+    // Route::post('upload-promotional-message','CustomerController@uploadPromotionalMessage');
     //get all promotioanl message
     Route::get('promotional-messages','CustomerController@getPromotionalMessages');
     Route::post('reset-password','CustomerController@resetPassword');
@@ -303,8 +303,9 @@ Route::group(['middleware' => ['jwt.auth']], function() {
 // old admin apis
 Route::prefix('admin')->group(function() {
     Route::group(['middleware' => ['jwt.auth']], function() {
+        Route::post('upload-promotional-message', 'CustomerController@uploadPromotionalMessage');
+        Route::get('delete-promotionl-message/{id}', 'ServiceProviderController@deletePromotionalMessage');
         Route::post('orders/failed/send-xml', 'OrderController@sendXMLfailedOrders');
-        
         Route::post('create-team', 'ServiceProviderController@createTeam');
         Route::post('assign-trainer-role', 'ServiceProviderController@assignTrainerLeaderRole');
         Route::get('get-teamleaders', 'ServiceProviderController@getTeamLeaders');
