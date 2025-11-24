@@ -1456,7 +1456,10 @@ class CustomerController extends ApiBaseController
     public function getPromotionalMessages()
     {
 
-        $messages = PromotionalMessage::select('title', 'description','id')->orderBy('desc')->get();
+        $messages = PromotionalMessage::select('id', 'title', 'description')
+            ->orderBy('id', 'desc')
+            ->get();
+
 
         // Return response as JSON
         return response()->json([
