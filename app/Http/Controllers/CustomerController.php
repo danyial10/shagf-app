@@ -1030,6 +1030,29 @@ class CustomerController extends ApiBaseController
         ], 200);
     }
 
+    public function downloadPromotionalFile($id)
+    {
+        $file = PromotionalMessageFile::findOrFail($id);
+
+        $fullPath = storage_path('app/public/' . $file->file_path);
+
+        if (!file_exists($fullPath)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'File not found on server: ' . $file->file_path
+            ], 404);
+        }
+
+        // Force download as CSV
+        $downloadName = pathinfo($file->file_name, PATHINFO_FILENAME) . '.csv';
+
+        return response()->download($fullPath, $downloadName, [
+            'Content-Type' => 'text/csv'
+        ]);
+    }
+
+
+
 
     public function deletePromotionalMessageFile(Request $request, $id)
     {
