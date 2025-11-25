@@ -117,7 +117,7 @@ class BannerController extends ApiBaseController
     public function BannersList(Request $request)
     {
         $country_code_id = $request->country_code_id ? $request->country_code_id : 3;
-        $query = Banner::orderBy('id', 'DESC')
+        $query = Banner::withCount('clickEvents')->orderBy('id', 'DESC')
         ->with('country')
         ->where('country_code_id', $country_code_id);
         

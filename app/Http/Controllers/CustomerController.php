@@ -940,7 +940,7 @@ class CustomerController extends ApiBaseController
             $file = $request->file('file');
 
             // Save file first
-            $filePath = $file->store('promotional_messages_files'); // You can customize path
+            $filePath = $file->store('promotional_messages_files', 'public');
             $fileRecord = PromotionalMessageFile::create([
                 'file_name' => $file->getClientOriginalName(),
                 'file_path' => $filePath,
@@ -1010,14 +1010,26 @@ class CustomerController extends ApiBaseController
         }
     }
 
-    public function getPromotionlMessageFiles(Request $request){
+    public function getPromotionlMessageFiles(Request $request)
+    {
         $files = PromotionalMessageFile::withCount('promotionalMessages')->get();
+
+        $files = $files->map(function ($file) {
+            return [
+                'id' => $file->id,
+                'file_name' => $file->file_name,
+                'file_path' => $file->file_path,
+                'file_url' => asset('storage/' . $file->file_path), // public URL
+                'promotional_messages_count' => $file->promotional_messages_count,
+            ];
+        });
 
         return response()->json([
             'status' => 'ok',
             'data' => $files,
         ], 200);
     }
+
 
     public function deletePromotionalMessageFile(Request $request, $id)
     {

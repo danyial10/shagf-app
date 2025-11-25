@@ -47,12 +47,12 @@ class CommonController extends ApiBaseController
      * URL: localhost:8003/api/v1/insertImage
      * METHOD: POST
 
-    JSON INPUT FORMAT
+   * JSON INPUT FORMAT
 
-    {
-        image_name: file,
-        folder_name:"users"
-    }
+    *{
+        *image_name: file,
+        *folder_name:"users"
+    *}
      */
 
     public function insertImage(Request $request)
