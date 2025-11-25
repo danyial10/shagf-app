@@ -29,6 +29,7 @@ use App\Helpers\PlaceholderHelper;
 use DB;
 use App\ServiceProviderSlot;
 use App\Order_item;
+use App\PromotionalMessageFile;
 use App\Ticket;
 use Illuminate\Support\Facades\Hash;
 
@@ -937,6 +938,14 @@ class CustomerController extends ApiBaseController
             }
 
             $file = $request->file('file');
+
+            // Save file first
+            $filePath = $file->store('promotional_messages_files'); // You can customize path
+            $fileRecord = PromotionalMessageFile::create([
+                'file_name' => $file->getClientOriginalName(),
+                'file_path' => $filePath,
+            ]);
+
             $fileData = array_map('str_getcsv', file($file->getRealPath()));
             $header = array_map(fn($h) => strtolower(trim($h)), $fileData[0]);
             unset($fileData[0]);
@@ -969,39 +978,29 @@ class CustomerController extends ApiBaseController
                     continue;
                 }
 
-                // Save message (only title + description)
+                // Check if message already exists
+                $exists = PromotionalMessage::where('title', $title)
+                    ->where('description', $description)
+                    ->exists();
+
+                if ($exists) continue;
+
+                // Save message with file ID
                 PromotionalMessage::create([
                     'title' => $title,
                     'description' => $description,
+                    'file_id' => $fileRecord->id, // assuming file_id column exists
                 ]);
 
-               $imported++;
-                // $fakeRequest = new \Illuminate\Http\Request([
-                //     'title' => $title,
-                //     'description' => $description,
-                //     'customer_ids' => (array) $request->input('customer_ids', []),
-                //     'type' => $request->input('type', 'all'), 
-                //     'filter' => $request->input('filter', 'all'), 
-                //     'notification_types' => (array) $request->input('notification_types', ['push']),
-                // ]);
-
-                // try {
-                //     $this->promotionalMessagedriectly($fakeRequest);
-                //     $imported++;
-                // } catch (\Illuminate\Validation\ValidationException $ex) {
-                //     $messages = implode(', ', $ex->validator->errors()->all());
-                //     $errors[] = "Row " . ($index + 2) . " failed validation: " . $messages;
-                // } catch (\Exception $ex) {
-                //     $errors[] = "Row " . ($index + 2) . " failed: " . $ex->getMessage();
-                // }
+                $imported++;
             }
 
             return response()->json([
                 'status' => 'ok',
                 'message' => "{$imported} messages imported and sent successfully.",
+                'errors' => $errors,
                 'statuscode' => 200,
             ], 200);
-
         } catch (\Exception $e) {
             Log::error('Upload promotional message failed', ['error' => $e->getMessage()]);
             return response()->json([
@@ -1010,6 +1009,46 @@ class CustomerController extends ApiBaseController
             ], 500);
         }
     }
+
+    public function getPromotionlMessageFiles(Request $request){
+        $files = PromotionalMessageFile::withCount('promotionalMessages')->get();
+
+        return response()->json([
+            'status' => 'ok',
+            'data' => $files,
+        ], 200);
+    }
+
+    public function deletePromotionalMessageFile(Request $request, $id)
+    {
+        // Find file record
+        $file = PromotionalMessageFile::find($id);
+
+        if (! $file) {
+            return response()->json([
+                'status' => false,
+                'message' => 'File not found'
+            ], 404);
+        }
+
+        // Delete file from storage
+        if (\Storage::exists($file->file_path)) {
+            \Storage::delete($file->file_path);
+        }
+
+        // Delete all promotional messages that reference this file_id
+        PromotionalMessage::where('file_id', $id)->delete();
+
+        // Delete the file record
+        $file->delete();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'File and all promotional messages referencing it deleted successfully'
+        ]);
+    }
+
+
     public function deletePromotionalMessage(Request $request, $id)
     {
         try {

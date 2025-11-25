@@ -303,6 +303,8 @@ Route::group(['middleware' => ['jwt.auth']], function() {
 Route::prefix('admin')->group(function() {
     Route::group(['middleware' => ['jwt.auth']], function() {
         Route::post('upload-promotional-message', 'CustomerController@uploadPromotionalMessage');
+        Route::get('get-promotionl-files', 'CustomerController@getPromotionlMessageFiles');
+        Route::get('delete-promotionl-file/{id}', 'CustomerController@deletePromotionalMessageFile');
         Route::get('delete-promotionl-message/{id}', 'CustomerController@deletePromotionalMessage');
         Route::post('orders/failed/send-xml', 'OrderController@sendXMLfailedOrders');
         Route::post('create-team', 'ServiceProviderController@createTeam');
