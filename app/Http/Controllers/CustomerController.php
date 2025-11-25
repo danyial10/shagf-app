@@ -1039,17 +1039,20 @@ class CustomerController extends ApiBaseController
         if (!file_exists($fullPath)) {
             return response()->json([
                 'status' => false,
-                'message' => 'File not found on server: ' . $file->file_path
+                'message' => 'File not found: ' . $file->file_path
             ], 404);
         }
 
-        // Force download as CSV
         $downloadName = pathinfo($file->file_name, PATHINFO_FILENAME) . '.csv';
 
-        return response()->download($fullPath, $downloadName, [
-            'Content-Type' => 'text/csv'
+        return response()->make(file_get_contents($fullPath), 200, [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="' . $downloadName . '"',
+            'Content-Length' => filesize($fullPath)
         ]);
     }
+
+
 
 
 
