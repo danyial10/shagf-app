@@ -1413,9 +1413,16 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 
         if ($request->export == 'yes') {
 
+            $exportLimit = 8000;
+            $latestIds = (clone $query)
+                ->orderBy('id', 'DESC')
+                ->limit($exportLimit)
+                ->pluck('id');
+            $data = $query->whereIn('id', $latestIds)
+                ->orderBy('id', 'DESC')
+                ->get();
 
-
-            $data = $query->get();
+//            $data = $query->get();
             $data->each(function ($data) {
                 $data->totalAmountSpent = $data->calculateTotalAmountSpent();
             });
