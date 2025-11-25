@@ -1413,7 +1413,7 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 
         if ($request->export == 'yes') {
 
-            $exportLimit = 8000;
+            $exportLimit = 1000;
             $latestIds = (clone $query)
                 ->orderBy('id', 'DESC')
                 ->limit($exportLimit)
