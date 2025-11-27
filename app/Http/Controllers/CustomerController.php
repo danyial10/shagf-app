@@ -921,6 +921,143 @@ class CustomerController extends ApiBaseController
         ], 200);
     }
 
+ public function sendMessagesOnCsvNumbers(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt',
+            'title' => 'required|string',
+            'description' => 'required|string',
+            'notification_types' => 'required|array|min:1', // At least one notification type required
+            'notification_types.*' => 'string|in:push,sms,email' // Valid notification types
+        ]);
+
+        $file = $request->file('file');
+        $numbers = [];
+
+        if (($handle = fopen($file->getRealPath(), 'r')) !== false) {
+            // Read header row
+            $header = fgetcsv($handle);
+
+            if (!$header) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'CSV file is empty or invalid.'
+                ]);
+            }
+
+            // Find the index of the phone column
+            $phoneIndex = array_search('phone', $header); // change 'phone' if your column has a different name
+
+            if ($phoneIndex === false) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'CSV does not contain a "phone" column.'
+                ]);
+            }
+
+            // Read each row and extract phone number
+            while (($data = fgetcsv($handle)) !== false) {
+                $line = trim($data[$phoneIndex] ?? '');
+                $cleanNumber = preg_replace('/\D/', '', $line); // remove non-digits
+
+                if (strlen($cleanNumber) > 9) {
+                    $cleanNumber = substr($cleanNumber, -9); // keep last 9 digits
+                }
+
+                if (!empty($cleanNumber)) {
+                    $numbers[] = $cleanNumber;
+                }
+            }
+
+            fclose($handle);
+        }
+
+        // Fetch only type 6 users whose phone exists
+        $users = User::whereIn('mobileno', $numbers)
+            ->where('type', 6)
+            ->get();
+
+        if ($users->isEmpty()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'No matching users found.'
+            ]);
+        }
+
+        foreach ($users as $user) {
+
+            // ---- Variables for placeholder replacement ----
+            $customerVariables = [
+                '{name}' => optional($user->userprofile)->name ?? '',
+                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . ($user->mobileno ?? ''),
+                '{dob}' => optional($user->userprofile)->dob ?? '',
+                '{package_name}' => optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '',
+                '{package_expiry_date}' => optional($user->orders->first())->expiry_date ?? '',
+                '{package_start_date}' => optional($user->orders->first())->created_at ?? '',
+                '{session_schedule_date}' => optional($user->sessions->first())->date ?? '',
+                '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed'
+                    ? optional($user->sessions->first())->date ?? ''
+                    : '',
+                '{customer_care_email}' => 'customercare@shagfapp.com',
+                '{customer_care_phone}' => '+966 55 130 9323',
+            ];
+
+            $finalMessage = PlaceholderHelper::replacePlaceholders($request->description, $customerVariables);
+            $finalTitle   = PlaceholderHelper::replacePlaceholders($request->title, $customerVariables);
+
+            /** --------------------------------------------
+             *  🔹 Send PUSH Notification
+             * ---------------------------------------------*/
+            if (in_array('push', $request->notification_types)) {
+                $tokens = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+
+                $sendData = [
+                    'customer_tokens' => $tokens,
+                    'push' => "active",
+                    'sms' => "",
+                    'email' => "",
+                    'customer' => $user,
+                    'message' => $finalMessage,
+                    'subject' => $finalTitle
+                ];
+
+                (new CommonController())->SendPromotionalNotification($sendData);
+            }
+
+            /** --------------------------------------------
+             *  🔹 Send SMS
+             * ---------------------------------------------*/
+            if (in_array('sms', $request->notification_types)) {
+                $countryCode = optional($user->countrycode)->country_code ?? '';
+                $mobile = $user->mobileno ?? '';
+
+                $mshastra = new \App\Helpers\MShastra();
+                $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $finalMessage, 0);
+
+                if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
+                    Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+                } else {
+                    Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+                }
+            }
+
+            /** --------------------------------------------
+             *  🔹 Send Email
+             * ---------------------------------------------*/
+            if (in_array('email', $request->notification_types)) {
+                $email = $user->email;
+
+                if ($email) {
+                    Mail::to($email)->send(new PromotionaMessagelMail($finalMessage, $email));
+                }
+            }
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Notifications sent successfully'
+        ]);
+    }
 
     public function uploadPromotionalMessage(Request $request)
     {

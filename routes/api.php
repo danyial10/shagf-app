@@ -78,7 +78,6 @@ Route::prefix('customer')->group(function() {
     Route::post('/login-page/impression', 'AnalyticsController@recordImpression');
     Route::post('/login-page/banner-click', 'AnalyticsController@recordClick');
     Route::get('/login-page/stats', 'AnalyticsController@getStats');
-});
     
     Route::group(['middleware' => ['jwt.auth']], function() {
 
@@ -218,11 +217,7 @@ Route::prefix('customer')->group(function() {
         Route::get('walletbalance', 'WalletController@showwallet');
         Route::post('credit', 'WalletController@credit');
         Route::post('debit', 'WalletController@debit');
-        Route::get('transactions', 'WalletController@transactions');
-       
-        
-
-        
+        Route::get('transactions', 'WalletController@transactions');        
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
     Route::post('search-product', 'CakeCategoryController@searchProduct');
@@ -239,7 +234,8 @@ Route::prefix('customer')->group(function() {
     Route::get('featured-products/{id}', 'CakeController@featuredProducts');
     Route::get('featured-categories/{id}/{store_id}', 'CakeCategoryController@listAllProductCategoryNew');
     Route::get('categories/{store_id}', 'CakeCategoryController@listAllCakeCategoryNew');
-   
+});
+
 
 Route::prefix('service-provider')->group(function() {
     Route::post('get-started', 'ServiceProviderController@getStarted');
@@ -309,7 +305,6 @@ Route::prefix('admin')->group(function() {
         Route::post('upload-promotional-message', 'CustomerController@uploadPromotionalMessage');
         Route::get('get-promotionl-files', 'CustomerController@getPromotionlMessageFiles');
         Route::get('download-promotionl-file/{id}', 'CustomerController@downloadPromotionalFile');
-
         Route::get('delete-promotionl-file/{id}', 'CustomerController@deletePromotionalMessageFile');
         Route::get('delete-promotionl-message/{id}', 'CustomerController@deletePromotionalMessage');
         Route::post('orders/failed/send-xml', 'OrderController@sendXMLfailedOrders');
@@ -325,6 +320,7 @@ Route::prefix('admin')->group(function() {
         // Route::post('assign-new-leader', 'ServiceProviderController@reassignTeamToNewLeader');
         // Route::post('change-follower-leader', 'ServiceProviderController@reassignSingleFollower');
         // Route::post('remove-follower', 'ServiceProviderController@removeFollowerFromTeam');
+        Route::post('send-messages-on-csv', 'CustomerController@SendMessagesOnCsv');
     });
 });
 
