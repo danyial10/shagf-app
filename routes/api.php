@@ -75,6 +75,10 @@ Route::prefix('customer')->group(function() {
     Route::get('banners/{type}/{layout}', 'BannerController@banners');
     Route::get('/wallet/fatoorah/callback', 'WalletController@fatoorahCallback')->name('wallet.fatoorahCallback');
     Route::get('/wallet/myfatoorah/error', 'WalletController@fatoorahError')->name('wallet.fatoorahError');
+    Route::post('/login-page/impression', 'AnalyticsController@recordImpression');
+    Route::post('/login-page/banner-click', 'AnalyticsController@recordClick');
+    Route::get('/login-page/stats', 'AnalyticsController@getStats');
+});
     
     Route::group(['middleware' => ['jwt.auth']], function() {
 
@@ -235,7 +239,7 @@ Route::prefix('customer')->group(function() {
     Route::get('featured-products/{id}', 'CakeController@featuredProducts');
     Route::get('featured-categories/{id}/{store_id}', 'CakeCategoryController@listAllProductCategoryNew');
     Route::get('categories/{store_id}', 'CakeCategoryController@listAllCakeCategoryNew');
-});
+   
 
 Route::prefix('service-provider')->group(function() {
     Route::post('get-started', 'ServiceProviderController@getStarted');
@@ -317,10 +321,6 @@ Route::prefix('admin')->group(function() {
         Route::get('all-team', 'ServiceProviderController@allTeams');
         Route::get('remove-team/{id}', 'ServiceProviderController@removeTeam');
         Route::get('remove-teamleaders/{id}', 'ServiceProviderController@removeteamleaders');
-        
-
-
-
         // Route::post('assign-teamlead', 'ServiceProviderController@assignTeamlead');
         // Route::post('assign-new-leader', 'ServiceProviderController@reassignTeamToNewLeader');
         // Route::post('change-follower-leader', 'ServiceProviderController@reassignSingleFollower');
