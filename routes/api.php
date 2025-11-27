@@ -320,7 +320,7 @@ Route::prefix('admin')->group(function() {
         // Route::post('assign-new-leader', 'ServiceProviderController@reassignTeamToNewLeader');
         // Route::post('change-follower-leader', 'ServiceProviderController@reassignSingleFollower');
         // Route::post('remove-follower', 'ServiceProviderController@removeFollowerFromTeam');
-        Route::post('send-messages-on-csv', 'CustomerController@SendMessagesOnCsv');
+        Route::post('send-messages-on-csv', 'CustomerController@sendMessagesOnCsvNumbers');
     });
 });
 
