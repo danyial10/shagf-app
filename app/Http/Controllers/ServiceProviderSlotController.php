@@ -3091,9 +3091,20 @@ class ServiceProviderSlotController extends ApiBaseController
             $query->whereIn('service_provider_id', $ids);
         }
 
-        if (isset($request->s_status)) {
-          $query->where('service_provider_slots.status', $request->s_status);
-          }
+//        if (isset($request->s_status)) {
+//          $query->where('service_provider_slots.status', $request->s_status);
+//          }
+
+        if (!empty($request->s_status)) {
+            $status = $request->s_status;
+
+
+            if (!is_array($status)) {
+                $status = explode(',', $status);
+            }
+
+            $query->whereIn('service_provider_slots.status', $status);
+        }
 
         if (isset($request->s_customer_name)) {
             $query->whereHas('order.user.userprofile', function ($q) use ($request) {
