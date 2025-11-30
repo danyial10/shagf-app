@@ -1467,6 +1467,7 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 
                     $user->age = "{$years}y, {$months}m";
                 }
+                $user->badge_name = $user->userprofile->badge->badge_name ?? null;
                 
                 $expiredSessions = $user->sessions()
                     ->where('date', '<', $today)
