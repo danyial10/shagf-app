@@ -1307,10 +1307,21 @@ class UserAccountController extends ApiBaseController
             $query->where('mobileno', $request->s_customer_mobile);
         }
 
-        if (isset($request->s_status)) {
+//        if (isset($request->s_status)) {
+//
+//            $query->where('status', $request->s_status);
+//        }
 
-            $query->where('status', $request->s_status);
+        if (!empty($request->s_status)) {
+            $status = $request->s_status;
+
+            if (!is_array($status)) {
+                $status = explode(',', $status);
+            }
+
+            $query->whereIn('status', $status);
         }
+
 
         if (isset($request->s_customer_mobile)) {
 
