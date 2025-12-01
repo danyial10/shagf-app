@@ -2585,20 +2585,12 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         );
     }
     
-
-    public function matchingZoneByAddress($id)
+public function matchingZoneByAddress($id)
 {
+
     $existingZones = UserMatchZone::with(['zone', 'address'])
         ->where('user_id', $id)
         ->get();
-
-    if ($existingZones->count() > 0) {
-        return $this->sendOk(
-            ['zones' => $existingZones],
-            'Zones fetched from profile',
-            200
-        );
-    }
 
     $addresses = User_address::where('user_id', $id)
         ->whereNotNull('latitude')
@@ -2613,6 +2605,25 @@ if (isset($shouldSortByExpiredPackageAmount)) {
     $allResults = [];
 
     foreach ($addresses as $address) {
+
+        if ($existingZones->firstWhere('address_id', $address->id)) {
+            // Add existing zone to results
+            $zone = $existingZones->firstWhere('address_id', $address->id);
+            $allResults[] = [
+                'address_id' => $address->id,
+                'address'    => $address->address,
+                'zone'       => [
+                    'id'        => $zone->zone->id,
+                    'name'      => $zone->zone->name,
+                    'latitude'  => $zone->zone->latitude,
+                    'longitude' => $zone->zone->longitude,
+                    'radius'    => $zone->zone->radius,
+                    'status'    => $zone->zone->status,
+                    'distance'  => $zone->distance ?? null,
+                ]
+            ];
+            continue;
+        }
 
         $userLat = $address->latitude;
         $userLng = $address->longitude;
@@ -2629,25 +2640,21 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         ->limit(10)
         ->get();
 
-        if ($zones->isEmpty()) {
-            continue;
-        }
+        if ($zones->isEmpty()) continue;
 
         $zoneDistances = $this->getGoogleMapsDistances($userLat, $userLng, $zones);
-
-        if (empty($zoneDistances)) {
-            continue;
-        }
-
+        if (empty($zoneDistances)) continue;
 
         $nearestZoneId = array_key_first(collect($zoneDistances)->sort()->toArray());
         $nearestZone   = $zones->firstWhere('id', $nearestZoneId);
         $nearestZone->distance = $zoneDistances[$nearestZoneId];
 
+
         UserMatchZone::create([
             'user_id'    => $id,
             'address_id' => $address->id,
             'zone_id'    => $nearestZone->id,
+            'distance'   => $nearestZone->distance ?? null,
         ]);
 
         $allResults[] = [
@@ -2665,8 +2672,9 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         ];
     }
 
+
     if (!empty($allResults)) {
-        $latest = $allResults[0]; // DESC → newest address first
+        $latest = $allResults[0];
         User_profile::updateOrCreate(
             ['user_id' => $id],
             ['zone_id' => $latest['zone']['id']]
@@ -2679,6 +2687,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         200
     );
 }
+
     private function getGoogleMapsDistances($originLat, $originLng, $zones)
     {
 
