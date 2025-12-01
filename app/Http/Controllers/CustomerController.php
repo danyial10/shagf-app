@@ -921,7 +921,7 @@ class CustomerController extends ApiBaseController
         ], 200);
     }
 
- public function sendMessagesOnCsvNumbers(Request $request)
+    public function sendMessagesOnCsvNumbers(Request $request)
     {
         $request->validate([
             'file' => 'required|file|mimes:csv,txt',
@@ -936,6 +936,7 @@ class CustomerController extends ApiBaseController
 
         if (($handle = fopen($file->getRealPath(), 'r')) !== false) {
             // Read header row
+            // Read header row
             $header = fgetcsv($handle);
 
             if (!$header) {
@@ -945,15 +946,21 @@ class CustomerController extends ApiBaseController
                 ]);
             }
 
-            // Find the index of the phone column
-            $phoneIndex = array_search('phone', $header); // change 'phone' if your column has a different name
+            // Normalize headers: lowercase + trim spaces
+            $normalizedHeader = array_map(function ($col) {
+                return strtolower(trim($col));
+            }, $header);
+
+            // Find the index of the phone number column
+            $phoneIndex = array_search('phone number', $normalizedHeader);
 
             if ($phoneIndex === false) {
                 return response()->json([
                     'status' => false,
-                    'message' => 'CSV does not contain a "phone" column.'
+                    'message' => 'CSV does not contain a \"phone number\" column.'
                 ]);
             }
+
 
             // Read each row and extract phone number
             while (($data = fgetcsv($handle)) !== false) {
