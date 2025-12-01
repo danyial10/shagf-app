@@ -163,6 +163,17 @@ class OrderController extends ApiBaseController
             $product_item = Cake::find($cakeId);
             $product_addon = ProductAddon::where('cake_id', $cakeId)->first();
 
+             if ($store->city->country->tax_included == 'no') {
+                $product_item = Cake::find($cakeId);
+                $product_addon = ProductAddon::where('cake_id', $cakeId)->first();
+                $tax = ($product_addon->price * $store->city->country->tax_percentage) / 100;
+                $tax = number_format($tax, 2);
+                $calculated_amount = $product_addon->price + $tax;
+            } else {
+                $tax = ($product_addon->price * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage);
+                $original_amount = round($product_addon->price + $discount_value - $tax, 2);
+            }
+
             if (!$product_item || !$product_addon) {
                 return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
             }
@@ -190,9 +201,10 @@ class OrderController extends ApiBaseController
                 ? "Free" : "online-payment";
             }
             $order->total_price = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
-            ? $price_after_discount : $product_addon->price;
+            ? $price_after_discount :$original_amount;
             $order->actual_total =$product_addon->price;
             $order->discount_price = $discount_value;
+            $order->tax = $tax;
             $order->date_of_purchase = $date_of_purchase;
             // $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
             $order->address_other_details = $default_address->address ?? "";
