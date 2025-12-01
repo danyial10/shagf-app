@@ -23,6 +23,7 @@ use App\User_address;
 use App\MobileNumberReset;
 use App\DeliveryArea;
 use App\Goal;
+use App\UserMatchZone;
 use App\UserGoal;
 use App\Order;
 use App\Mail\RegisterOtp;
@@ -1307,10 +1308,21 @@ class UserAccountController extends ApiBaseController
             $query->where('mobileno', $request->s_customer_mobile);
         }
 
-        if (isset($request->s_status)) {
+//        if (isset($request->s_status)) {
+//
+//            $query->where('status', $request->s_status);
+//        }
 
-            $query->where('status', $request->s_status);
+        if (!empty($request->s_status)) {
+            $status = $request->s_status;
+
+            if (!is_array($status)) {
+                $status = explode(',', $status);
+            }
+
+            $query->whereIn('status', $status);
         }
+
 
         if (isset($request->s_customer_mobile)) {
 
@@ -1467,6 +1479,7 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 
                     $user->age = "{$years}y, {$months}m";
                 }
+                $user->badge_name = $user->userprofile->badge->badge_name ?? null;
                 
                 $expiredSessions = $user->sessions()
                     ->where('date', '<', $today)
@@ -2571,7 +2584,109 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             200
         );
     }
+    
+public function matchingZoneByAddress($id)
+{
 
+    $existingZones = UserMatchZone::with(['zone', 'address'])
+        ->where('user_id', $id)
+        ->get();
+
+    $addresses = User_address::where('user_id', $id)
+        ->whereNotNull('latitude')
+        ->whereNotNull('longitude')
+        ->orderBy('id', 'DESC')
+        ->get();
+
+    if ($addresses->isEmpty()) {
+        return $this->sendNotOk('No valid address found for this user', 304);
+    }
+
+    $allResults = [];
+
+    foreach ($addresses as $address) {
+
+        if ($existingZones->firstWhere('address_id', $address->id)) {
+            // Add existing zone to results
+            $zone = $existingZones->firstWhere('address_id', $address->id);
+            $allResults[] = [
+                'address_id' => $address->id,
+                'address'    => $address->address,
+                'zone'       => [
+                    'id'        => $zone->zone->id,
+                    'name'      => $zone->zone->name,
+                    'latitude'  => $zone->zone->latitude,
+                    'longitude' => $zone->zone->longitude,
+                    'radius'    => $zone->zone->radius,
+                    'status'    => $zone->zone->status,
+                    'distance'  => $zone->distance ?? null,
+                ]
+            ];
+            continue;
+        }
+
+        $userLat = $address->latitude;
+        $userLng = $address->longitude;
+
+        $zones = Trainerzone::selectRaw("
+            id, name, latitude, longitude, radius, status,
+            (6371 * acos(
+                cos(radians(?)) * cos(radians(latitude)) *
+                cos(radians(longitude) - radians(?)) +
+                sin(radians(?)) * sin(radians(latitude))
+            )) AS haversine_distance
+        ", [$userLat, $userLng, $userLat])
+        ->orderBy("haversine_distance", "asc")
+        ->limit(10)
+        ->get();
+
+        if ($zones->isEmpty()) continue;
+
+        $zoneDistances = $this->getGoogleMapsDistances($userLat, $userLng, $zones);
+        if (empty($zoneDistances)) continue;
+
+        $nearestZoneId = array_key_first(collect($zoneDistances)->sort()->toArray());
+        $nearestZone   = $zones->firstWhere('id', $nearestZoneId);
+        $nearestZone->distance = $zoneDistances[$nearestZoneId];
+
+
+        UserMatchZone::create([
+            'user_id'    => $id,
+            'address_id' => $address->id,
+            'zone_id'    => $nearestZone->id,
+            'distance'   => $nearestZone->distance ?? null,
+        ]);
+
+        $allResults[] = [
+            'address_id' => $address->id,
+            'address'    => $address->address,
+            'zone'       => [
+                'id'        => $nearestZone->id,
+                'name'      => $nearestZone->name,
+                'latitude'  => $nearestZone->latitude,
+                'longitude' => $nearestZone->longitude,
+                'radius'    => $nearestZone->radius,
+                'status'    => $nearestZone->status,
+                'distance'  => $nearestZone->distance,
+            ]
+        ];
+    }
+
+
+    if (!empty($allResults)) {
+        $latest = $allResults[0];
+        User_profile::updateOrCreate(
+            ['user_id' => $id],
+            ['zone_id' => $latest['zone']['id']]
+        );
+    }
+
+    return $this->sendOk(
+        ['zones' => $allResults],
+        'Zones fetched for all user addresses',
+        200
+    );
+}
 
     private function getGoogleMapsDistances($originLat, $originLng, $zones)
     {
@@ -5199,7 +5314,7 @@ if($country_codes_details->sms_provider_id ===8){
         // 🔹 Find credential
         $credential = DB::table('user_credentials')
             ->where('public_key', $request->public_key)
-            ->where('user_id',$request->user_id)
+            // ->where('user_id',$request->user_id)
             ->first();
 
         if (!$credential) {

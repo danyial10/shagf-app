@@ -27,16 +27,15 @@ Route::prefix('customer')->group(function() {
 
     //adhoc sms,email,notification
     Route::post('promotional-message','CustomerController@promotionalMessage');
-    Route::post('upload-promotional-message','CustomerController@uploadPromotionalMessage');
+    // Route::post('upload-promotional-message','CustomerController@uploadPromotionalMessage');
     //get all promotioanl message
     Route::get('promotional-messages','CustomerController@getPromotionalMessages');
     Route::post('reset-password','CustomerController@resetPassword');
 
     //starting date freezing and transfer api
      Route::post('account-freeze-session-wise','CustomerController@freezeAccountSessionWise');
-
      Route::post('/request-trainer-change', 'CustomerController@requestTrainerChange');
-    
+
     // Init
     Route::get('settings', 'SettingsController@commonSettings');
     Route::get('languages', 'LanguagesTranslationController@downloadLanguages');
@@ -74,8 +73,11 @@ Route::prefix('customer')->group(function() {
     Route::post('/loginresend-otp', 'UserAccountController@loginresendotp');
     
     Route::get('banners/{type}/{layout}', 'BannerController@banners');
-    Route::get('/wallet/fatoorah/callback', 'WalletController@fatoorahCallback')->name('wallet.fatoorahCallback');;
+    Route::get('/wallet/fatoorah/callback', 'WalletController@fatoorahCallback')->name('wallet.fatoorahCallback');
     Route::get('/wallet/myfatoorah/error', 'WalletController@fatoorahError')->name('wallet.fatoorahError');
+    Route::post('/login-page/impression', 'AnalyticsController@recordImpression');
+    Route::post('/login-page/banner-click', 'AnalyticsController@recordClick');
+    Route::get('/login-page/stats', 'AnalyticsController@getStats');
     
     Route::group(['middleware' => ['jwt.auth']], function() {
 
@@ -215,11 +217,7 @@ Route::prefix('customer')->group(function() {
         Route::get('walletbalance', 'WalletController@showwallet');
         Route::post('credit', 'WalletController@credit');
         Route::post('debit', 'WalletController@debit');
-        Route::get('transactions', 'WalletController@transactions');
-       
-        
-
-        
+        Route::get('transactions', 'WalletController@transactions');        
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
     Route::post('search-product', 'CakeCategoryController@searchProduct');
@@ -237,6 +235,7 @@ Route::prefix('customer')->group(function() {
     Route::get('featured-categories/{id}/{store_id}', 'CakeCategoryController@listAllProductCategoryNew');
     Route::get('categories/{store_id}', 'CakeCategoryController@listAllCakeCategoryNew');
 });
+
 
 Route::prefix('service-provider')->group(function() {
     Route::post('get-started', 'ServiceProviderController@getStarted');
@@ -303,8 +302,12 @@ Route::group(['middleware' => ['jwt.auth']], function() {
 // old admin apis
 Route::prefix('admin')->group(function() {
     Route::group(['middleware' => ['jwt.auth']], function() {
+        Route::post('upload-promotional-message', 'CustomerController@uploadPromotionalMessage');
+        Route::get('get-promotionl-files', 'CustomerController@getPromotionlMessageFiles');
+        Route::get('download-promotionl-file/{id}', 'CustomerController@downloadPromotionalFile');
+        Route::get('delete-promotionl-file/{id}', 'CustomerController@deletePromotionalMessageFile');
+        Route::get('delete-promotionl-message/{id}', 'CustomerController@deletePromotionalMessage');
         Route::post('orders/failed/send-xml', 'OrderController@sendXMLfailedOrders');
-        
         Route::post('create-team', 'ServiceProviderController@createTeam');
         Route::post('assign-trainer-role', 'ServiceProviderController@assignTrainerLeaderRole');
         Route::get('get-teamleaders', 'ServiceProviderController@getTeamLeaders');
@@ -313,14 +316,11 @@ Route::prefix('admin')->group(function() {
         Route::get('all-team', 'ServiceProviderController@allTeams');
         Route::get('remove-team/{id}', 'ServiceProviderController@removeTeam');
         Route::get('remove-teamleaders/{id}', 'ServiceProviderController@removeteamleaders');
-        
-
-
-
         // Route::post('assign-teamlead', 'ServiceProviderController@assignTeamlead');
         // Route::post('assign-new-leader', 'ServiceProviderController@reassignTeamToNewLeader');
         // Route::post('change-follower-leader', 'ServiceProviderController@reassignSingleFollower');
         // Route::post('remove-follower', 'ServiceProviderController@removeFollowerFromTeam');
+        Route::post('send-messages-on-csv', 'CustomerController@sendMessagesOnCsvNumbers');
     });
 });
 
@@ -604,6 +604,9 @@ Route::prefix('admin')->group( function () {
     // cutomer 
     Route::get('userView/{id}', 'UserAccountController@userView');
     Route::get('users-matching-zone/{id}', 'UserAccountController@matchingZone');
+
+    Route::get('users-matching-zone-by-address/{id}', 'UserAccountController@matchingZoneByAddress');
+
     Route::post('userEdit/{id}', 'UserAccountController@userEdit');
     Route::post('customeradd', 'UserAccountController@customeradd');
     Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');

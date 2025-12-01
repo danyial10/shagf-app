@@ -29,6 +29,7 @@ use App\Helpers\PlaceholderHelper;
 use DB;
 use App\ServiceProviderSlot;
 use App\Order_item;
+use App\PromotionalMessageFile;
 use App\Ticket;
 use Illuminate\Support\Facades\Hash;
 
@@ -920,22 +921,175 @@ class CustomerController extends ApiBaseController
         ], 200);
     }
 
+    public function sendMessagesOnCsvNumbers(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt',
+            'title' => 'required|string',
+            'description' => 'required|string',
+            'notification_types' => 'required|array|min:1', // At least one notification type required
+            'notification_types.*' => 'string|in:push,sms,email' // Valid notification types
+        ]);
+
+        $file = $request->file('file');
+        $numbers = [];
+
+        if (($handle = fopen($file->getRealPath(), 'r')) !== false) {
+            // Read header row
+            // Read header row
+            $header = fgetcsv($handle);
+
+            if (!$header) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'CSV file is empty or invalid.'
+                ]);
+            }
+
+            // Normalize headers: lowercase + trim spaces
+            $normalizedHeader = array_map(function ($col) {
+                return strtolower(trim($col));
+            }, $header);
+
+            // Find the index of the phone number column
+            $phoneIndex = array_search('phone number', $normalizedHeader);
+
+            if ($phoneIndex === false) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'CSV does not contain a \"phone number\" column.'
+                ]);
+            }
+
+
+            // Read each row and extract phone number
+            while (($data = fgetcsv($handle)) !== false) {
+                $line = trim($data[$phoneIndex] ?? '');
+                $cleanNumber = preg_replace('/\D/', '', $line); // remove non-digits
+
+                if (strlen($cleanNumber) > 9) {
+                    $cleanNumber = substr($cleanNumber, -9); // keep last 9 digits
+                }
+
+                if (!empty($cleanNumber)) {
+                    $numbers[] = $cleanNumber;
+                }
+            }
+
+            fclose($handle);
+        }
+
+        // Fetch only type 6 users whose phone exists
+        $users = User::whereIn('mobileno', $numbers)
+            ->where('type', 6)
+            ->get();
+
+        if ($users->isEmpty()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'No matching users found.'
+            ]);
+        }
+
+        foreach ($users as $user) {
+
+            // ---- Variables for placeholder replacement ----
+            $customerVariables = [
+                '{name}' => optional($user->userprofile)->name ?? '',
+                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . ($user->mobileno ?? ''),
+                '{dob}' => optional($user->userprofile)->dob ?? '',
+                '{package_name}' => optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '',
+                '{package_expiry_date}' => optional($user->orders->first())->expiry_date ?? '',
+                '{package_start_date}' => optional($user->orders->first())->created_at ?? '',
+                '{session_schedule_date}' => optional($user->sessions->first())->date ?? '',
+                '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed'
+                    ? optional($user->sessions->first())->date ?? ''
+                    : '',
+                '{customer_care_email}' => 'customercare@shagfapp.com',
+                '{customer_care_phone}' => '+966 55 130 9323',
+            ];
+
+            $finalMessage = PlaceholderHelper::replacePlaceholders($request->description, $customerVariables);
+            $finalTitle   = PlaceholderHelper::replacePlaceholders($request->title, $customerVariables);
+
+            /** --------------------------------------------
+             *  🔹 Send PUSH Notification
+             * ---------------------------------------------*/
+            if (in_array('push', $request->notification_types)) {
+                $tokens = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+
+                $sendData = [
+                    'customer_tokens' => $tokens,
+                    'push' => "active",
+                    'sms' => "",
+                    'email' => "",
+                    'customer' => $user,
+                    'message' => $finalMessage,
+                    'subject' => $finalTitle
+                ];
+
+                (new CommonController())->SendPromotionalNotification($sendData);
+            }
+
+            /** --------------------------------------------
+             *  🔹 Send SMS
+             * ---------------------------------------------*/
+            if (in_array('sms', $request->notification_types)) {
+                $countryCode = optional($user->countrycode)->country_code ?? '';
+                $mobile = $user->mobileno ?? '';
+
+                $mshastra = new \App\Helpers\MShastra();
+                $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $finalMessage, 0);
+
+                if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
+                    Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+                } else {
+                    Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+                }
+            }
+
+            /** --------------------------------------------
+             *  🔹 Send Email
+             * ---------------------------------------------*/
+            if (in_array('email', $request->notification_types)) {
+                $email = $user->email;
+
+                if ($email) {
+                    Mail::to($email)->send(new PromotionaMessagelMail($finalMessage, $email));
+                }
+            }
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Notifications sent successfully'
+        ]);
+    }
 
     public function uploadPromotionalMessage(Request $request)
     {
         try {
-            $request->validate([
+            $validator = Validator::make($request->all(), [
                 'file' => 'required|file|mimes:csv,txt|max:2048',
             ]);
 
-            if (!$request->hasFile('file')) {
+            if ($validator->fails()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'No file uploaded.',
-                ], 400);
+                    'message' => 'Validation failed',
+                    'errors' => $validator->errors(),
+                ], 422);
             }
 
             $file = $request->file('file');
+
+            // Save file first
+            $filePath = $file->store('promotional_messages_files', 'public');
+            $fileRecord = PromotionalMessageFile::create([
+                'file_name' => $file->getClientOriginalName(),
+                'file_path' => $filePath,
+            ]);
+
             $fileData = array_map('str_getcsv', file($file->getRealPath()));
             $header = array_map(fn($h) => strtolower(trim($h)), $fileData[0]);
             unset($fileData[0]);
@@ -968,39 +1122,29 @@ class CustomerController extends ApiBaseController
                     continue;
                 }
 
-                // Save message (only title + description)
+                // Check if message already exists
+                $exists = PromotionalMessage::where('title', $title)
+                    ->where('description', $description)
+                    ->exists();
+
+                if ($exists) continue;
+
+                // Save message with file ID
                 PromotionalMessage::create([
                     'title' => $title,
                     'description' => $description,
+                    'file_id' => $fileRecord->id, // assuming file_id column exists
                 ]);
 
-               $imported++;
-                // $fakeRequest = new \Illuminate\Http\Request([
-                //     'title' => $title,
-                //     'description' => $description,
-                //     'customer_ids' => (array) $request->input('customer_ids', []),
-                //     'type' => $request->input('type', 'all'), 
-                //     'filter' => $request->input('filter', 'all'), 
-                //     'notification_types' => (array) $request->input('notification_types', ['push']),
-                // ]);
-
-                // try {
-                //     $this->promotionalMessagedriectly($fakeRequest);
-                //     $imported++;
-                // } catch (\Illuminate\Validation\ValidationException $ex) {
-                //     $messages = implode(', ', $ex->validator->errors()->all());
-                //     $errors[] = "Row " . ($index + 2) . " failed validation: " . $messages;
-                // } catch (\Exception $ex) {
-                //     $errors[] = "Row " . ($index + 2) . " failed: " . $ex->getMessage();
-                // }
+                $imported++;
             }
 
             return response()->json([
                 'status' => 'ok',
                 'message' => "{$imported} messages imported and sent successfully.",
+                'errors' => $errors,
                 'statuscode' => 200,
             ], 200);
-
         } catch (\Exception $e) {
             Log::error('Upload promotional message failed', ['error' => $e->getMessage()]);
             return response()->json([
@@ -1010,7 +1154,109 @@ class CustomerController extends ApiBaseController
         }
     }
 
+    public function getPromotionlMessageFiles(Request $request)
+    {
+        $files = PromotionalMessageFile::withCount('promotionalMessages')->get();
 
+        $files = $files->map(function ($file) {
+            return [
+                'id' => $file->id,
+                'file_name' => $file->file_name,
+                'file_path' => $file->file_path,
+                'file_url' => asset('storage/' . $file->file_path), // public URL
+                'promotional_messages_count' => $file->promotional_messages_count,
+            ];
+        });
+
+        return response()->json([
+            'status' => 'ok',
+            'data' => $files,
+        ], 200);
+    }
+
+    public function downloadPromotionalFile($id)
+    {
+        $file = PromotionalMessageFile::findOrFail($id);
+
+        $fullPath = storage_path('app/public/' . $file->file_path);
+
+        if (!file_exists($fullPath)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'File not found: ' . $file->file_path
+            ], 404);
+        }
+
+        $downloadName = pathinfo($file->file_name, PATHINFO_FILENAME) . '.csv';
+
+        return response()->make(file_get_contents($fullPath), 200, [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="' . $downloadName . '"',
+            'Content-Length' => filesize($fullPath)
+        ]);
+    }
+
+
+
+
+
+
+    public function deletePromotionalMessageFile(Request $request, $id)
+    {
+        // Find file record
+        $file = PromotionalMessageFile::find($id);
+
+        if (! $file) {
+            return response()->json([
+                'status' => false,
+                'message' => 'File not found'
+            ], 404);
+        }
+
+        // Delete file from storage
+        if (\Storage::exists($file->file_path)) {
+            \Storage::delete($file->file_path);
+        }
+
+        // Delete all promotional messages that reference this file_id
+        PromotionalMessage::where('file_id', $id)->delete();
+
+        // Delete the file record
+        $file->delete();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'File and all promotional messages referencing it deleted successfully'
+        ]);
+    }
+
+
+    public function deletePromotionalMessage(Request $request, $id)
+    {
+        try {
+            $message = PromotionalMessage::find($id);
+
+            if (!$message) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Promotional message not found.',
+                ], 404);
+            }
+
+            $message->delete();
+
+            return response()->json([
+                'status' => 'ok',
+                'message' => 'Promotional message deleted successfully.',
+            ], 200);
+        } catch (\Exception $e) {
+            Log::error('Delete promotional message failed', ['error' => $e->getMessage()]);
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to delete promotional message: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
     public function promotionalMessagedriectly(Request $request)
     {
 
@@ -1431,7 +1677,10 @@ class CustomerController extends ApiBaseController
     public function getPromotionalMessages()
     {
 
-        $messages = PromotionalMessage::select('title', 'description','id')->get();
+        $messages = PromotionalMessage::select('id', 'title', 'description')
+            ->orderBy('id', 'desc')
+            ->get();
+
 
         // Return response as JSON
         return response()->json([
