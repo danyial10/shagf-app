@@ -18,6 +18,7 @@ class AnalyticsController extends Controller
         $stat = LoginPageStat::firstOrCreate(
             [
                 'device_id' => $request->device_id,
+                'guest_id' => $request->guest_id,
                 'device_name' => $request->device_name,
                 'user_region' => $request->user_region,
                 'date' => $date,
@@ -30,7 +31,9 @@ class AnalyticsController extends Controller
                 'unique_id' => $request->unique_id,
                 'app_version' => $request->app_version,
                 'build_number' => $request->build_number,
-                'readable_version' => $request->readable_version
+                'readable_version' => $request->readable_version,
+                'screen' => $request->screen
+
             ],
             ['impressions' => 0, 'clicks' => 0]
         );
@@ -58,6 +61,7 @@ class AnalyticsController extends Controller
         $stat = LoginPageStat::firstOrCreate(
             [
                 'device_id'=>$request->device_id,
+                'guest_id' => $request->guest_id,
                 'device_name' => $request->device_name,
                 'user_region' => $request->user_region,
                 'date' => $date,
@@ -70,7 +74,9 @@ class AnalyticsController extends Controller
                 'unique_id'=>$request->unique_id,
                 'app_version'=>$request->app_version,
                 'build_number'=>$request->build_number,
-                'readable_version'=>$request->readable_version
+                'readable_version'=>$request->readable_version,
+                'screen' => $request->screen,
+
 
 
             ],
