@@ -87,9 +87,11 @@ class GoalController extends CommonController
         //
     }
     
-    public function goals()
+    public function goals(Request $request)
     {
-        $goals = Goal::where('status', 'active')->get();
+        $goals = Goal::where('status', 'active')
+                 ->where('app_type', $request->app_type)
+                 ->get();
         
         return  $this->sendOk($goals,'Goals fetched Successfully', '200');
     }
