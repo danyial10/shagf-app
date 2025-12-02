@@ -5,7 +5,8 @@ namespace App\Http\Controllers;
 use App\LoginPageStat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-class AnalyticsController extends Controller
+use App\Http\Controllers\ApiBaseController as ApiBaseController;
+class AnalyticsController extends ApiBaseController
 {
     public function recordImpression(Request $request)
     {
@@ -39,12 +40,13 @@ class AnalyticsController extends Controller
         );
 
         $stat->increment('impressions');
+        return  $this->sendOk(null, 'Login page impression recorded', '200');
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Login page impression recorded'
-        ]);
-        
+        // return response()->json([
+        //     'success' => true,
+        //     'message' => 'Login page impression recorded'
+        // ]);
+
     }
     
     public function recordClick(Request $request)
@@ -84,11 +86,11 @@ class AnalyticsController extends Controller
         );
 
         $stat->increment('clicks');
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Banner click recorded'
-        ]);
+        return  $this->sendOk(null, 'Banner click recorded', '200');
+        // return response()->json([
+        //     'success' => true,
+        //     'message' => 'Banner click recorded'
+        // ]);
     }
     public function getStats()
     {
