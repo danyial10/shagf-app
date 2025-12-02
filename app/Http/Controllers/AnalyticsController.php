@@ -99,8 +99,19 @@ class AnalyticsController extends ApiBaseController
         $totalClicks = LoginPageStat::whereNotNull('banner_id')->sum('clicks');
 
         $perDayDeviceStats = LoginPageStat::select(
+            'id',
             'device_id',
+            'device_name',
             'date',
+            'manufacturer',
+            'is_emulator',
+            'unique_id',
+            'guest_id',
+            'app_version',
+            'build_number',
+            'readable_version',
+            'screen',
+            
             DB::raw('SUM(impressions) as impressions'),
             DB::raw('SUM(clicks) as clicks')
         )
@@ -109,7 +120,18 @@ class AnalyticsController extends ApiBaseController
             ->get();
 
         $deviceTotals = LoginPageStat::select(
+            'id',
             'device_id',
+            'device_name',
+            'date',
+            'manufacturer',
+            'is_emulator',
+            'unique_id',
+            'guest_id',
+            'app_version',
+            'build_number',
+            'readable_version',
+            'screen',
             DB::raw('SUM(impressions) as total_impressions'),
             DB::raw('SUM(clicks) as total_clicks')
         )
