@@ -8,6 +8,8 @@ class LoginPageStat extends Model
 {
     protected $fillable = [
         'device_token',
+        'device_name',
+        'user_region',
         'date',
         'banner_id',
         'impressions',

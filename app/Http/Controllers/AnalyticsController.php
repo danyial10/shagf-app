@@ -19,6 +19,8 @@ class AnalyticsController extends Controller
         $stat = LoginPageStat::firstOrCreate(
             [
                 'device_token' => $deviceToken,
+                'device_name' => $request->device_name,
+                'user_region' => $request->user_region,
                 'date' => $date,
                 'banner_id' => null,
             ],
@@ -48,6 +50,8 @@ class AnalyticsController extends Controller
         $stat = LoginPageStat::firstOrCreate(
             [
                 'device_token' => $deviceToken,
+                'device_name' => $request->device_name,
+                'user_region' => $request->user_region,
                 'date' => $date,
                 'banner_id' => $bannerId,
             ],
