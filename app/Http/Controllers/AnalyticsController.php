@@ -5,7 +5,8 @@ namespace App\Http\Controllers;
 use App\LoginPageStat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-class AnalyticsController extends Controller
+use App\Http\Controllers\ApiBaseController as ApiBaseController;
+class AnalyticsController extends ApiBaseController
 {
     public function recordImpression(Request $request)
     {
@@ -18,6 +19,7 @@ class AnalyticsController extends Controller
         $stat = LoginPageStat::firstOrCreate(
             [
                 'device_id' => $request->device_id,
+                'guest_id' => $request->guest_id,
                 'device_name' => $request->device_name,
                 'user_region' => $request->user_region,
                 'date' => $date,
@@ -30,18 +32,21 @@ class AnalyticsController extends Controller
                 'unique_id' => $request->unique_id,
                 'app_version' => $request->app_version,
                 'build_number' => $request->build_number,
-                'readable_version' => $request->readable_version
+                'readable_version' => $request->readable_version,
+                'screen' => $request->screen
+
             ],
             ['impressions' => 0, 'clicks' => 0]
         );
 
         $stat->increment('impressions');
+        return  $this->sendOk(null, 'Login page impression recorded', '200');
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Login page impression recorded'
-        ]);
-        
+        // return response()->json([
+        //     'success' => true,
+        //     'message' => 'Login page impression recorded'
+        // ]);
+
     }
     
     public function recordClick(Request $request)
@@ -58,6 +63,7 @@ class AnalyticsController extends Controller
         $stat = LoginPageStat::firstOrCreate(
             [
                 'device_id'=>$request->device_id,
+                'guest_id' => $request->guest_id,
                 'device_name' => $request->device_name,
                 'user_region' => $request->user_region,
                 'date' => $date,
@@ -70,7 +76,9 @@ class AnalyticsController extends Controller
                 'unique_id'=>$request->unique_id,
                 'app_version'=>$request->app_version,
                 'build_number'=>$request->build_number,
-                'readable_version'=>$request->readable_version
+                'readable_version'=>$request->readable_version,
+                'screen' => $request->screen,
+
 
 
             ],
@@ -78,11 +86,11 @@ class AnalyticsController extends Controller
         );
 
         $stat->increment('clicks');
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Banner click recorded'
-        ]);
+        return  $this->sendOk(null, 'Banner click recorded', '200');
+        // return response()->json([
+        //     'success' => true,
+        //     'message' => 'Banner click recorded'
+        // ]);
     }
     public function getStats()
     {
