@@ -10,19 +10,27 @@ class AnalyticsController extends Controller
     public function recordImpression(Request $request)
     {
         $request->validate([
-            'device_token' => 'required|string',
+            'device_id' => 'required|string',
         ]);
 
-        $deviceToken = $request->device_token;
         $date = now()->toDateString();
 
         $stat = LoginPageStat::firstOrCreate(
             [
-                'device_token' => $deviceToken,
+                'device_id' => $request->device_id,
                 'device_name' => $request->device_name,
                 'user_region' => $request->user_region,
                 'date' => $date,
                 'banner_id' => null,
+                'brand' => $request->brand,
+                'system_name' => $request->system_name,
+                'system_version' => $request->system_version,
+                'manufacturer' => $request->manufacturer,
+                'is_emulator' => $request->is_emulator,
+                'unique_id' => $request->unique_id,
+                'app_version' => $request->app_version,
+                'build_number' => $request->build_number,
+                'readable_version' => $request->readable_version
             ],
             ['impressions' => 0, 'clicks' => 0]
         );
@@ -39,21 +47,32 @@ class AnalyticsController extends Controller
     public function recordClick(Request $request)
     {
         $request->validate([
-            'device_token' => 'required|string',
+            'device_id' => 'required|string',
             'banner_id' => 'required|integer|exists:banners,id'
+            
         ]);
 
-        $bannerId = $request->banner_id;
-        $deviceToken = $request->device_token;
+      
         $date = now()->toDateString();
 
         $stat = LoginPageStat::firstOrCreate(
             [
-                'device_token' => $deviceToken,
+                'device_id'=>$request->device_id,
                 'device_name' => $request->device_name,
                 'user_region' => $request->user_region,
                 'date' => $date,
-                'banner_id' => $bannerId,
+                'banner_id' => $request->banner_id,
+                'brand'=>$request->brand,
+                'system_name'=>$request->system_name,
+                'system_version'=>$request->system_version,
+                'manufacturer'=>$request->manufacturer,
+                'is_emulator'=>$request->is_emulator,
+                'unique_id'=>$request->unique_id,
+                'app_version'=>$request->app_version,
+                'build_number'=>$request->build_number,
+                'readable_version'=>$request->readable_version
+
+
             ],
             ['impressions' => 0, 'clicks' => 0]
         );
@@ -72,21 +91,21 @@ class AnalyticsController extends Controller
         $totalClicks = LoginPageStat::whereNotNull('banner_id')->sum('clicks');
 
         $perDayDeviceStats = LoginPageStat::select(
-            'device_token',
+            'device_id',
             'date',
             DB::raw('SUM(impressions) as impressions'),
             DB::raw('SUM(clicks) as clicks')
         )
-            ->groupBy('device_token', 'date')
+            ->groupBy('device_id', 'date')
             ->orderBy('date', 'desc')
             ->get();
 
         $deviceTotals = LoginPageStat::select(
-            'device_token',
+            'device_id',
             DB::raw('SUM(impressions) as total_impressions'),
             DB::raw('SUM(clicks) as total_clicks')
         )
-            ->groupBy('device_token')
+            ->groupBy('device_id')
             ->get();
 
         return response()->json([
