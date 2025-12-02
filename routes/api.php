@@ -321,6 +321,7 @@ Route::prefix('admin')->group(function() {
         // Route::post('change-follower-leader', 'ServiceProviderController@reassignSingleFollower');
         // Route::post('remove-follower', 'ServiceProviderController@removeFollowerFromTeam');
         Route::post('send-messages-on-csv', 'CustomerController@sendMessagesOnCsvNumbers');
+        Route::get('/login-page/stats', 'AnalyticsController@getStats');
     });
 });
 
