@@ -22,7 +22,11 @@ class LoginPageStat extends Model
         'unique_id',
         'app_version',
         'build_number',
-        'readable_version'    
+        'readable_version',    
+        'screen',
+        'guest_id',
+        
+        
     ];
 
     protected $casts = [
