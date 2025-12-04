@@ -4618,11 +4618,13 @@ if($country_codes_details->sms_provider_id ===8){
         // }
         UserGoal::where('user_id', $user->id)->where('app_type',$request->app_type)->delete();
         foreach($request->goals as $goal) {
+
             $user_goal = new UserGoal;
             
             $user_goal->goal_id = $goal['id'];
             $user_goal->user_id = $user->id;
-            $user_goal->app_type = $goal['app_type'];
+            $user_goal->app_type = $request->app_type;
+
             $user_goal->save();
         }
         
@@ -4652,6 +4654,7 @@ if($country_codes_details->sms_provider_id ===8){
               "latitude" => $request->latitude,
               "address" => $request->address,
               "map_link" => $request->map_link,
+              'app_type'=>$request->app_type,
             ]);
 
         $user->status="active";
