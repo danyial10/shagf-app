@@ -17,7 +17,7 @@ class UserGoalController extends ApiBaseController
     public function index(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
-        $goals = Goal::where('status', 'active')->where('app_type', $request->app_type)
+        $goals = Goal::where('status', 'active')->whereNotNull('app_type')->where('app_type', $request->app_type)
 
             //->with('userGoals')
             ->with(['userGoals' => function($query) use ($user){
