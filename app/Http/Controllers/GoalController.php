@@ -97,7 +97,8 @@ class GoalController extends CommonController
     }
     
     public function adminGoalsList(Request $request) {
-        $goals = Goal::where('status', '<>', 'pending')->get();
+        $goals = Goal::where('status', '<>', 'pending')->where('app_type',$request->app_type)->get();
+
         
         return  $this->sendOk($goals,'Goals fetched Successfully', '200');
     }
