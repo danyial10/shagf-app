@@ -1386,10 +1386,13 @@ class UserAccountController extends ApiBaseController
                 $query->orderBy('created_at', 'DESC');
             }
         }
-        
-        if (isset($request->s_created_date) && isset($request->s_created_date_to)) {
-            $query->whereBetween('created_at', [$request->s_created_date, $request->s_created_date_to]);
-            $query->orderBy('created_at', 'ASC');
+
+        if (!empty($request->s_created_date) && !empty($request->s_created_date_to)) {
+            $start = $request->s_created_date . ' 00:00:00';
+            $end   = $request->s_created_date_to . ' 23:59:59';
+
+            $query->whereBetween('users.created_at', [$start, $end]);
+            $query->orderBy('users.created_at', 'ASC');
         }
         if (isset($request->customer_status)) {
             if($request->customer_status == 'sort_asc') {
