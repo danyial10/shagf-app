@@ -501,7 +501,7 @@ class UserAddressController extends ApiBaseController
             return  $this->sendNotOk('No Access','301');
         }
         
-        $count_sessions = ServiceProviderSlot::where('address_id', $id)->count();
+        $count_sessions = ServiceProviderSlot::where('address_id', $id)->whereNotIn('status', ['completed', 'cancelled'])->count();
         if($count_sessions > 0) {
             $berror1 = $this->getTranslations($page_id = 'page22', $label = 'berror1', $lang);
             return  $this->sendNotOk($berror1,'301');
