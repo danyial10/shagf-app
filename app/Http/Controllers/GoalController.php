@@ -149,6 +149,7 @@ class GoalController extends CommonController
         $goal->title_ar = $request->title_ar;
         $goal->image = $request->image;
         $goal->status = $request->status;
+        $goal->app_type = $request->app_type;
         $saved = $goal->save();
         
         if ($saved) {
@@ -244,6 +245,7 @@ class GoalController extends CommonController
         $goal->title_ar = $request->title_ar;
         $goal->image = $request->image;
         $goal->status = $request->status;
+        $goal->app_type = $request->app_type;
         $saved = $goal->save();
 
        
