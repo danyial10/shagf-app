@@ -671,9 +671,11 @@ class CakeController extends ApiBaseController
 
     public function FullProductList(Request $request)
     {
+        
         $country_code_id = $request->country_id ? $request->country_id : 3;
         $query = Cake::with('categories', 'addons')
             ->where('country_code_id', $country_code_id)
+            ->where('app_type',$request->app_type)
             ->with('country');
         if (isset($request->s_package_name)) {
             $query->where('title', 'LIKE', "%{$request->s_package_name}%");
@@ -1443,6 +1445,7 @@ class CakeController extends ApiBaseController
             //     $request->file('image')->storeAs("public/images/cakes/", $fileName);
             //     $package->image = "images/cakes/$fileName";
             // }
+            $package->app_type = $request->app_type;
             $package->image = "images/cakes/" . $request->image;
             $package->description = $request->description;
             $package->description_ar = $request->description_ar;
@@ -1647,6 +1650,7 @@ class CakeController extends ApiBaseController
         $package->image = $request->image;
         $package->description = $request->description;
         $package->description_ar = htmlspecialchars($request->description_ar, ENT_QUOTES, 'UTF-8');
+        $package->app_type = $request->app_type;
         $package->status = $request->status;
         $package->coupon_code_status = $request->coupon_code_status;
         $package->slug = $request->slug;

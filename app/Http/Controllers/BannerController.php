@@ -102,7 +102,7 @@ class BannerController extends ApiBaseController
 
         return $this->sendOk($banners->toArray(), 'Banners retrieved successfully.','301');
     }
-
+    
 
     /**
      * Display a listing of the cake banners
@@ -116,10 +116,11 @@ class BannerController extends ApiBaseController
      */
     public function BannersList(Request $request)
     {
+
         $country_code_id = $request->country_code_id ? $request->country_code_id : 3;
         $query = Banner::withCount('clickEvents')->orderBy('id', 'DESC')
         ->with('country')
-        ->where('country_code_id', $country_code_id);
+        ->where('country_code_id', $country_code_id)->where('app_type',$request->app_type);
         
         if($request->s_type)
             $query->where('destination_type', $request->s_type);
@@ -129,6 +130,7 @@ class BannerController extends ApiBaseController
         
         
         $banners = $query->get();
+
         if($banners->isEmpty())
         {
             $this->sendNotOk('No Banners added','302');
@@ -187,6 +189,7 @@ class BannerController extends ApiBaseController
         $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
         $banner->global_banner = $request->global_banner;
         $banner->always = $request->always;
+        $banner->app_type = $request->app_type;
         // $banner->from_date = $request->from_date;
         // $banner->to_date = $request->to_date;
 
@@ -354,6 +357,9 @@ class BannerController extends ApiBaseController
             $banner->country_code_id = $request->country_code_id ?: 0;
         }
 
+        if (isset($request->app_type)) {
+            $banner->app_type = $request->app_type;
+        }
         if (isset($request->destination_id)) {
             if ($request->type == "food") {
                 $banner->destination_id = "0";
@@ -515,11 +521,13 @@ class BannerController extends ApiBaseController
 
 
 
-    public function banners($type, $layout)
+    public function banners(Request $request ,$type, $layout)
     {
-        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always')
+
+        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always','app_type')
             ->where('type', $type)
             ->where('layout', $layout)
+            ->where('app_type',$request->app_type)
             ->where('status', 'active')
             ->where(function ($query) {
                 $query->where('always', 'inactive_time') // Show all banners when always is inactive
