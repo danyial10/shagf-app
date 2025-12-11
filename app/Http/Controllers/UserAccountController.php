@@ -3209,7 +3209,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             $user_address = User_address::where('id',$id)->first();
              
             
-            $count_sessions = ServiceProviderSlot::where('address_id', $id)->whereNotIn('status', ['completed', 'cancelled'])->count();
+            $count_sessions = ServiceProviderSlot::where('address_id', $id)->whereNotIn('status', ['completed', 'cancelled','confirmed'])->count();
             if($count_sessions > 0) {
                  return $this->sendNotOk('This address is associate with sessions', '301');
             }
