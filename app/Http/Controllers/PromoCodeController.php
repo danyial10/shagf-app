@@ -530,7 +530,7 @@ class PromoCodeController extends ApiBaseController
                 $query->orderBy('created_at', 'DESC');
             }
         }
-      $promoCodes = PromoCode::with([
+        $promoCodes = $query->with([
     'children' => function ($q) {
         $q->withCount([
             'orders as times_used' => function ($q2) {
