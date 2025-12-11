@@ -175,23 +175,8 @@ class BannerController extends ApiBaseController
             return  $this->sendError('Validation Failed',$validator->messages());
         }
 
-        $banner = new Banner;
-        $banner->type = $request->type;
-        // if ($request->has('image'))  {
-        //     $file = $request->file('image');
-        //     $fileName = time() . '.' . $file->getClientOriginalExtension();
-        //     $request->file('image')->storeAs("public/images/banners/", $fileName);
-        //     $banner->image = "images/banners/$fileName";
-        // }
-        $banner->image = "images/banners/" . $request->image;
-        $banner->status = $request->status;
-        $banner->layout = $request->layout;
-        $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
-        $banner->global_banner = $request->global_banner;
-        $banner->always = $request->always;
-        $banner->app_type = $request->app_type;
-        // $banner->from_date = $request->from_date;
-        // $banner->to_date = $request->to_date;
+        
+      
 
 
         $loginuser = JWTAuth::parseToken()->authenticate();
@@ -225,6 +210,7 @@ class BannerController extends ApiBaseController
             $banner->layout = $request->layout;
             $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
             $banner->global_banner = $request->global_banner;
+            $banner->app_type = $request->app_type;
             // $banner->from_date = $request->from_date;
             // $banner->to_date = $request->to_date;
 
