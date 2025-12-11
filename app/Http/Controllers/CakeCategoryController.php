@@ -723,6 +723,7 @@ class CakeCategoryController extends ApiBaseController
         $country_code_id = $request->country_id ? $request->country_id : 0;
         $cake_category = Cake_category::
             where('country_code_id', $country_code_id)
+            ->where('app_type',$request->app_type)
             ->orderBy('sorting_order', 'ASC')->doesnthave('category')->paginate(30)->toArray();
         return  $this->sendOk($cake_category, 'Cake Category fetched Successfully', '304');
     }
@@ -888,6 +889,7 @@ class CakeCategoryController extends ApiBaseController
         $cake_category->title = $request->title;
         $cake_category->title_ar = $request->title_ar;
         $cake_category->sorting_order = $request->sorting_order;
+        $cake_category->app_type = $request->app_type;
         // if ($request->has('image'))  {
         //     $file = $request->file('image');
         //     $fileName = time() . '.' . $file->getClientOriginalExtension();
@@ -1032,6 +1034,9 @@ class CakeCategoryController extends ApiBaseController
         }
         if (isset($request->layout)) {
             $cake_category->layout = $request->layout;
+        }
+        if (isset($request->app_type)) {
+            $cake_category->app_type = $request->app_type;
         }
         if (isset($request->country_code_id)) {
             $cake_category->country_code_id = $request->country_code_id;
