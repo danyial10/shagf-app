@@ -1309,9 +1309,9 @@ class UserAccountController extends ApiBaseController
         }
 
         if (!empty($request->s_status)) {
+
             $status = $request->s_status;
 
-            $query->where('status', $request->s_status);
             if (!is_array($status)) {
                 $status = explode(',', $status);
             }
