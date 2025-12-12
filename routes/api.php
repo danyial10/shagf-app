@@ -725,6 +725,13 @@ Route::prefix('admin')->group( function () {
 
     Route::get('service-provider-trianerreport/{id}', 'ServiceProviderController@admintrianerreport');
 
+    Route::post('add-teacher', 'ServiceProviderController@adminAddteacher');
+    Route::post('update-teacher/{id}', 'ServiceProviderController@adminUpdateteacher');
+    Route::get('view-teacher','ServiceProviderController@adminviewteacher');
+    Route::get('singleteacherview/{id}','ServiceProviderController@adminsingleteacherview');
+    Route::post('allowfreesessionteacher/{teacher_id}', 'ServiceProviderController@allowfreesessionteacher');
+    Route::post('teacherStatusUpdate/{id}', 'ServiceProviderController@teacherStatusUpdate');
+
     Route::get('view-employee-request', 'ServiceProviderController@adminviewemployeerequest');
     Route::post('leave-type', 'ServiceProviderController@adminleavetype');
     Route::post('update-leave-type/{id}', 'ServiceProviderController@adminupdateleavetype');
