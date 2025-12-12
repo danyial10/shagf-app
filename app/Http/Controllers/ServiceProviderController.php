@@ -31,6 +31,10 @@ use App\Order;
 use App\Order_item;
 use App\LeaveRequest;
 use App\ServiceProviderGoal;
+use App\Teacher;
+use App\TeacherGoal;
+use App\AssigncityTeacher;
+use App\AssignzoneTeacher;
 use App\Cake;
 use App\ServiceProviderSlot;
 use App\ServiceProviderProfile;
@@ -6144,8 +6148,386 @@ class ServiceProviderController extends ApiBaseController
         ], 200);
     }
 
-    
+    public function adminAddteacher(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required',
+            'name_ar' => 'required',
+            'email' => [
+                'required',
+                Rule::unique("teacherprofile", 'email')
+            ],
+            'mobileno' => [
+                'required',
+                'digits_between:8,10',
+                Rule::unique('users')->where(function ($query) {
+                    return $query->where('type', 25);
+                }),
+            ],
+            'country_code_id' => 'required',
+            'city_id' => 'nullable',
+            'category' => 'required',
+            'nationality_id' => 'required',
+            'image' => 'required',
+            'gender' => 'required',
+            'min_age' => 'required',
+            'max_age' => 'required',
+            'capacity' => 'integer|min:1|max:1000',
+            'goals'   => 'required|array|min:1', // Validate goals as an optional array
+            'zone'   => 'required|array|min:1', // Validate goals as an optional array
+        ]);
 
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+
+            $teacher = new User();
+            $teacher->mobileno = $request->get('mobileno');
+            $teacher->email = $request->get('email');
+            $teacher->country_code_id = $request->get('country_code_id');
+            $teacher->type = 25;
+            $teacher->password = bcrypt(md5($request->password));
+            $teacher->status = 'active';
+            $teacher->save();
+
+            $teacher->Teacher()->create([
+                'name' => $request->get('name'),
+                'name_ar' => $request->get('name_ar'),
+                'email' => $request->get('email'),
+                'designation' => '',
+                'description' => $request->get('description'),
+                'gender' => $request->get('gender'),
+                'photo' => $request->get('image'),
+                'govt_id' => $request->get('govt_id'),
+                'dob' => $request->get('dob'),
+                'country_code_id' => $request->get('nationality_id'),
+                'address' => $request->get('address'),
+                'latitude' => $request->get('latitude'),
+                'longitude' => $request->get('longitude'),
+                'capacity' => $request->get('capacity'),
+                'radius' => $request->get('radius'),
+                'min_age' => $request->get('min_age'),
+                'max_age' => $request->get('max_age'),
+                'allow_free_session' => "active",
+            ]);
+
+            $quickBloxActive = SettingsModule::query()
+                ->where('name', 'quickblox')
+                ->where('status', 'active')->first();
+
+            if ($quickBloxActive) {
+                try {
+                    $data = (new QuickBlox())->createUser($service_provider);
+                    $qbloxId = $data['user_response']['user']['id'] ?? null;
+
+                    $teacher->userExternals()->create([
+                        "uuid" => $qbloxId,
+                        "vendor" => "qblox",
+                    ]);
+
+                } catch (\Exception $e) {
+                    Log::info("quickblox error" . $e->getMessage(), [$e]);
+                    logger()->error($e->getMessage(), ["exception" => $e]);
+                }
+            }
+
+            // Add goals for the Teacher Goals
+            $goals = $request->get('goals'); // Get goals from request
+            if (is_array($goals)) {
+                foreach ($goals as $goal) {
+                    $userGoal = new TeacherGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->teacher_id = $teacher->id; // Link to service_provider_id
+                    $userGoal->save();
+                }
+            }
+
+            if (!$teacher) {
+                return $this->sendNotOk('Teacher not stored', '305');
+            }
+        $zones = $request->get('zone'); 
+        if (is_array($zones)) {
+            foreach ($zones as $zone) {
+                $assignzone = new AssignzoneTeacher();
+                $assignzone->zone_id = $zone;
+                $assignzone->teacher_id = $teacher->id; 
+                $assignzone->save();
+            }
+        }
+
+        $cities = $request->get('city'); 
+        if (is_array($cities)) {
+            foreach ($cities as $city) {
+                $assigcity = new AssigncityTeacher();
+                $assigcity->city_id = $city;
+                $assigcity->teacher_id = $teacher->id; 
+                $assigcity->save();
+            }
+        }
+
+        if (!$teacher) {
+            return $this->sendNotOk('Service Provider not stored', '305');
+        }
+
+            return $this->sendOk($teacher, 'Teacher stored successfully', '304');
+        
+    }
+
+    public function adminUpdateteacher($id, Request $request)
+    {
+
+        $validator = Validator::make($request->all(), [
+            'name' => 'required',
+            'name_ar' => 'required',
+            'email' => ['required'],
+            'mobileno' => ['required', 'digits_between:8,10'],
+            'country_code_id' => 'required',
+            'nationality_id' => 'required',
+            'image' => 'required',
+            'gender' => 'required',
+            'min_age' => 'required',
+            'max_age' => 'required',
+            'city_id' => 'nullable',
+            'goals' => 'required|array|min:1',
+            'zone' => 'required|array|min:1',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // if ($request->status == 'inactive') {
+        //     $session_count = ServiceProviderSlot::where('service_provider_id', $id)
+        //         ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+        //         ->count();
+        //     $sales_count = Order::where('service_provider_id', $id)
+        //         ->where('order_status_id', 1)
+        //         ->count();
+
+        //     if ($session_count > 0) {
+        //         return $this->sendNotOk('Trainer is inactive', '305');
+        //     }
+        //     if ($sales_count > 0) {
+        //         return $this->sendNotOk('Trainer has assigned packages', '305');
+        //     }
+        // }
+
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+            $teacher = User::findOrFail($id);
+            $teacher->mobileno = $request->get('mobileno');
+            $teacher->email = $request->get('email');
+            $teacher->country_code_id = $request->get('country_code_id');
+            $teacher->type = $teacher->type;
+            $teacher->password = bcrypt($request->password);
+            $teacher->status = $request->status;
+            $teacher->save();
+
+            $teacher->Teacher()->update([
+                'name' => $request->get('name'),
+                'name_ar' => $request->get('name_ar'),
+                'email' => $request->get('email'),
+                'designation' => '',
+                'description' => $request->get('description'),
+                'gender' => $request->get('gender'),
+                'photo' => $request->get('image'),
+                'govt_id' => $request->get('govt_id'),
+                'dob' => $request->get('dob'),
+                'country_code_id' => $request->get('nationality_id'),
+                'address' => $request->get('address'),
+                'latitude' => $request->get('latitude'),
+                'longitude' => $request->get('longitude'),
+                'capacity' => $request->get('capacity'),
+                'radius' => $request->get('radius'),
+                'min_age' => $request->get('min_age'),
+                'max_age' => $request->get('max_age'),
+                'allow_free_session' => "active",
+            ]);
+
+            // Update goals
+            $goals = $request->get('goals'); // Get goals from request
+            if (is_array($goals)) {
+                // Remove existing goals
+                TeacherGoal::where('teacher_id', $teacher->id)->delete();
+
+                // Add new goals
+                foreach ($goals as $goal) {
+                    $userGoal = new TeacherGoal();
+                    $userGoal->goal_id = $goal;
+                    $userGoal->teacher_id = $teacher->id; // Link to service_provider_id
+                    $userGoal->save();
+                }
+            }
+
+
+        $zones = $request->get('zone'); // Get goals from request
+         if (is_array($zones)) {
+            // Remove existing goals
+            AssignzoneTeacher::where('teacher_id', $teacher->id)->delete();
+
+            // Add new goals
+            foreach ($zones as $zone) {
+                $assignzone = new AssignzoneTeacher();
+                $assignzone->zone_id = $zone;
+                $assignzone->teacher_id = $teacher->id; 
+                
+                $assignzone->save();
+            }
+        }
+
+        $cities = $request->get('city'); 
+        if (is_array($cities)) {
+            // Remove existing goals
+            AssigncityTeacher::where('teacher_id', $teacher->id)->delete();
+
+            // Add new goals
+            foreach ($cities as $city) {
+                $assigncity = new AssigncityTeacher();
+                $assigncity->city_id = $city;
+                $assigncity->teacher_id = $teacher->id; 
+                $assigncity->save();
+            }
+        }
+
+        if (!$teacher) {
+            return $this->sendNotOk('Teacher not updated', '305');
+        }
+        return $this->sendOk($teacher, 'Teacher updated successfully', '304');
+    }
+
+    public function adminviewteacher()
+    {
+        $teacher = User::with('Teacher')->where('type', 25)->get();
+        return $this->sendOk($teacher, 'Teacher view successfully', '304');
+    }
+
+    public function allowfreesessionteacher(Request $request, $teacher_id)
+    {
+        $validator = Validator::make($request->all(), [
+            'allow_free_session' => 'in:active,inactive',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        $teacher = Teacher::where('teacher_id',$teacher_id)->first();
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+            $teacher->allow_free_session = $request->allow_free_session;
+     
+            if ($teacher->save()) {
+                return $this->sendOk($teacher, 'Allow Free Session Updated Successfully', '309');
+            }
+
+            return $this->sendNotOk('We Cannot Process Your Request', '308');
+    }
+
+    public function teacherStatusUpdate(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'status' => 'in:active,inactive',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Find the user
+        $user = User::findOrFail($id);
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+            // Ensure the service provider profile exists
+            $user->status = $user->status === 'active' ? 'inactive' : 'active';
+
+            // Save the updated user status
+            if ($user->save()) {
+                return $this->sendOk($user, 'Status Updated Successfully', '309');
+            }
+
+            return $this->sendNotOk('We Cannot Process Your Request', '308');
+    }
+    public function adminsingleteacherview($id)
+    {
+        $teacher = User::with('Teacher')
+        ->where('type', 25)
+        ->whereHas('Teacher', function ($q) use ($id) {
+            $q->where('teacher_id', $id);   // teacherprofile.id
+        })
+        ->first();
+        return $this->sendOk($teacher, 'Teacher view successfully', '304');
+    }
 
 }
 
