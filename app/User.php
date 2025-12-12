@@ -54,6 +54,10 @@ class User extends Authenticatable
     {
         return $this->hasOne('App\ServiceProviderProfile', 'service_provider_id');
     }
+    public function Teacher()
+    {
+        return $this->hasOne(Teacher::class, 'teacher_id');
+    }
 
     public function user_address()
     {
