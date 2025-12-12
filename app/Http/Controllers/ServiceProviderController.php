@@ -6166,7 +6166,6 @@ class ServiceProviderController extends ApiBaseController
             ],
             'country_code_id' => 'required',
             'city_id' => 'nullable',
-            'category' => 'required',
             'nationality_id' => 'required',
             'image' => 'required',
             'gender' => 'required',
