@@ -6522,7 +6522,7 @@ class ServiceProviderController extends ApiBaseController
         }
         return $this->sendOk($teacher, 'Teacher view successfully', '304');
     }
-    public function adminviewteacher(Request $request)
+    public function adminviewteacher1(Request $request)
     {
         // Base query
         $query = User::with('teacher')
@@ -6639,6 +6639,70 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk($teachers, 'Teacher view successfully', '304');
     }
+    public function adminviewteacher(Request $request)
+{
+    // Base query
+    $query = User::with('teacher')
+        ->where('type', 25);
+
+    /* ===================== FILTERS ===================== */
+    if ($request->filled('s_gender')) {
+        $query->whereHas('teacher', function ($q) use ($request) {
+            $q->where('gender', $request->s_gender);
+        });
+    }
+
+    if ($request->filled('s_trainer_name')) {
+        $query->whereHas('teacher', function ($q) use ($request) {
+            $q->where('name', 'LIKE', '%' . $request->s_trainer_name . '%');
+        });
+    }
+
+    if ($request->filled('s_trainer_country_code_id')) {
+        $query->where('country_code_id', $request->s_trainer_country_code_id);
+    }
+
+    if ($request->filled('s_trainer_mobile')) {
+        $query->where('mobileno', $request->s_trainer_mobile);
+    }
+
+    if ($request->filled('s_trainer_email')) {
+        $query->where('email', $request->s_trainer_email);
+    }
+
+    // Sorting example
+    if (in_array($request->s_sort_by_name, ['sort_asc', 'sort_dsc'])) {
+        $query->join('teachers', 'users.id', '=', 'teachers.teacher_id')
+            ->orderBy('teachers.name', $request->s_sort_by_name === 'sort_asc' ? 'ASC' : 'DESC')
+            ->select('users.*');
+    }
+
+    /* ===================== FINAL RESULT ===================== */
+
+    // Paginate
+    $teachers = $query->latest()->paginate(15);
+
+    // Transform response to only return the "data" array
+    $response = [
+        'status' => 'ok',
+        'statuscode' => '304',
+        'message' => 'Teacher view successfully',
+        'data' => $teachers->items(), // only the array of teacher objects
+        'pagination' => [
+            'current_page' => $teachers->currentPage(),
+            'per_page' => $teachers->perPage(),
+            'total' => $teachers->total(),
+            'last_page' => $teachers->lastPage(),
+            'first_page_url' => $teachers->url(1),
+            'last_page_url' => $teachers->url($teachers->lastPage()),
+            'next_page_url' => $teachers->nextPageUrl(),
+            'prev_page_url' => $teachers->previousPageUrl(),
+        ]
+    ];
+
+    return response()->json($response);
+}
+
 
     public function allowfreesessionteacher(Request $request, $teacher_id)
     {
