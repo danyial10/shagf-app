@@ -8857,4 +8857,41 @@ public function getRecipientDetails(Request $request, $phone_number)
         $data = TeacherSlot::whereIn('id',$ids)->delete();
         return $this->sendOk([], 'Selected Slots deleted successfully', '200');
     }
+
+    public function adminteacherSlots(Request $request, $teacher_id) {
+        $today = Carbon::today()->format('Y-m-d');
+        $query = TeacherSlot::where('teacher_id', $teacher_id)
+            ->whereIn('status', ['free', 'scheduled'])
+            ->orderBy('date')
+            ->orderBy('time');
+
+
+
+        if ($request->date_from && $request->date_to) {
+            $query->whereBetween('date', [
+                Carbon::parse($request->date_from)->format('Y-m-d'),
+                Carbon::parse($request->date_to)->format('Y-m-d')
+            ]);
+        }
+
+        if ($request->type == "active") {
+            $query->where('date', '>=', $today); // Active slots (today and future)
+             $data = $query->get();
+        } elseif ($request->type == "inactive") {
+            $query->where('date', '<', $today); // Inactive slots (past only)
+             $data = $query->get();
+        }
+        else
+        {
+             $data = $query->get();
+        }
+
+       
+
+        if (!$data->isEmpty()) {
+            return $this->sendOk($data, 'Slots fetched successfully', '302');
+        } else {
+            return $this->sendNotOk('No slots available', '302');
+        }
+    }
 }

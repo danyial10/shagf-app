@@ -735,6 +735,7 @@ Route::prefix('admin')->group( function () {
     Route::post('update-slot-teacher', 'ServiceProviderSlotController@adminupdateSlotteacher');
     Route::get('delete-slot-teacher/{slot_id}', 'ServiceProviderSlotController@adminDeleteSlotteacher');
     Route::post('bulkdeleteslotsteacher/{teacher_id}', 'ServiceProviderSlotController@bulkdeleteslotsteacher');
+    Route::get('teacherslots/{teacher_id}', 'ServiceProviderSlotController@adminteacherSlots');
 
     Route::get('view-employee-request', 'ServiceProviderController@adminviewemployeerequest');
     Route::post('leave-type', 'ServiceProviderController@adminleavetype');
