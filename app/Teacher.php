@@ -38,6 +38,26 @@ class Teacher extends Model
     {
         return $this->belongsTo(User::class, 'user_id');
     }
+    public function teachergoal()
+    {
+        return $this->hasMany(TeacherGoal::class, 'teacher_id','teacher_id');
+    }
+    public function nationality()
+    {
+        return $this->belongsTo('App\Country_code','country_code_id');
+    }
+    public function teacherzone()
+    {
+        return $this->hasMany(AssignzoneTeacher::class, 'teacher_id','teacher_id');
+    }
+    public function goal()
+    {
+        return $this->belongsTo(Goal::class, 'goal_id', 'id');
+    }
+    public function teachercity()
+    {
+        return $this->hasMany(AssigncityTeacher::class, 'teacher_id', 'teacher_id');
+    }
 
 }
 
