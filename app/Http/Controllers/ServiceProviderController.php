@@ -1903,10 +1903,7 @@ class ServiceProviderController extends ApiBaseController
     {
         $service_provider = User::with([
             'serviceProviderProfile',
-            'serviceProviderProfile.nationality',
-            'serviceProviderProfile.trainergoal.goal',
-            'serviceProviderProfile.trainerzone.zone',
-            'serviceProviderProfile.trainercity.cities',
+           
             'serviceProviderfollowers.teamleader.serviceProviderProfile' => function ($q) {
                 $q->select('id', 'service_provider_id', 'name'); 
             },
@@ -6726,10 +6723,16 @@ class ServiceProviderController extends ApiBaseController
     }
     public function adminsingleteacherview($id)
     {
-        $teacher = User::with('Teacher')
+        $teacher = User::with([
+            'teacher.nationality',
+            'teacher.teachergoal.goal',
+            'teacher.teacherzone.zone',
+            'teacher.teachercity.cities',
+
+        ])
         ->where('type', 25)
-        ->whereHas('Teacher', function ($q) use ($id) {
-            $q->where('teacher_id', $id);   // teacherprofile.id
+        ->whereHas('teacher', function ($q) use ($id) {
+            $q->where('teacher_id', $id); // teacherprofile.id
         })
         ->first();
         return $this->sendOk($teacher, 'Teacher view successfully', '304');
