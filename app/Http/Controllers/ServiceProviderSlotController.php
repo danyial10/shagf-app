@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Order;
 use App\ServiceProviderSlot;
+use App\TeacherSlot;
 use App\ServiceProviderProfile;
 use App\Subscription;
 use App\Settings;
@@ -8613,5 +8614,247 @@ public function getRecipientDetails(Request $request, $phone_number)
         ];
 
         return response()->json($response, 200);
+    }
+
+    public function adminAddSlotteacher(Request $request) 
+    {
+        // Validate input
+        $validator = Validator::make($request->all(), [
+            'teacher_id' => 'required|integer',
+            // 'date_from' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            // 'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
+            'working_days' => 'required|array',
+            'first_shift_start_time' => ['required', 'date_format:H:i'],
+            'first_shift_end_time' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
+                if (!empty($request->first_shift_start_time)) {
+                    $start = Carbon::createFromFormat('H:i', $request->first_shift_start_time);
+                    $end = Carbon::createFromFormat('H:i', $value);
+                    if ($end->lessThanOrEqualTo($start)) {
+                        $fail('The first shift end time must be after first shift start time.');
+                    }
+                }
+            }],
+            'second_shift_start_time' => ['nullable', 'date_format:H:i'],
+            'second_shift_end_time' => ['nullable', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
+                if (!empty($request->second_shift_start_time)) {
+                    $start = Carbon::createFromFormat('H:i', $request->second_shift_start_time);
+                    $end = Carbon::createFromFormat('H:i', $value);
+                    if ($end->lessThanOrEqualTo($start)) {
+                        $fail('The second shift end time must be after second shift start time.');
+                    }
+                }
+            }],
+            'slot_gap' => 'nullable|integer|min:0',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+        // Convert shift times to array
+        $shifts = [];
+        if (!empty($request->first_shift_start_time) && !empty($request->first_shift_end_time)) {
+            $shifts[] = [
+                'start_time' => $request->first_shift_start_time,
+                'end_time' => $request->first_shift_end_time
+            ];
+        }
+
+        if (!empty($request->second_shift_start_time) && !empty($request->second_shift_end_time)) {
+            $shifts[] = [
+                'start_time' => $request->second_shift_start_time,
+                'end_time' => $request->second_shift_end_time
+            ];
+        }
+
+        // If no valid shifts are provided, return an error
+        if (empty($shifts)) {
+            return $this->sendNotOk('No shift times provided', '400');
+        }
+
+        // Default slot duration and gap
+        $slotDuration = 60; // Default slot duration (can be modified)
+        $slotGap = $request->slot_gap ?? 0;
+        $workingDays = $request->working_days;
+        $period = CarbonPeriod::create($request->date_from, $request->date_to);
+
+        // Check if at least one working day is available in the date range
+        $validDaysExist = false;
+        foreach ($period as $date) {
+            if (in_array($date->format('l'), $workingDays)) {
+                $validDaysExist = true;
+                break;
+            }
+        }
+
+        if (!$validDaysExist) {
+            return $this->sendNotOk('Your Selected working days are not available in your selected dates', '400');
+        }
+
+        $slotsAdded = false;
+
+        // Iterate through the selected date range
+        foreach ($period as $date) {
+            if (in_array($date->format('l'), $workingDays)) {
+                foreach ($shifts as $shift) {
+                    $time = Carbon::parse($shift['start_time']);
+                    $endTime = Carbon::parse($shift['end_time']);
+
+                    while ($time->lessThan($endTime)) {
+                        // Check if slot already exists
+                        $slotExist = TeacherSlot::where([
+                            ['teacher_id', '=', $request->teacher_id],
+                            ['date', '=', $date->format('Y-m-d')],
+                            ['time', '=', $time->format('H:i')]
+                        ])->exists();
+
+                        if ($slotExist) {
+                            return $this->sendNotOk("Slot already exists for date " . $date->format('Y-m-d'), '400');
+                        }
+
+                        // Add new slot
+                        $data = new TeacherSlot;
+                        $data->teacher_id = $request->teacher_id;
+                        $data->date = $date->format('Y-m-d');
+                        $data->time = $time->format('H:i');
+                        $data->status = "free";
+                        $data->save();
+                        $slotsAdded = true;
+
+                        // Move to the next slot, considering the gap time
+                        $time->addMinutes($slotDuration + $slotGap);
+                    }
+                }
+            }
+        }
+
+        return $slotsAdded 
+            ? $this->sendOk('true', 'Slots added successfully', '302') 
+            : $this->sendNotOk('Slots already exists', '302');
+    }
+
+    public function adminupdateSlotteacher(Request $request) {
+        $validator = Validator::make($request->all(), [
+            'slot_id' => 'required|integer',
+            'time' => 'required'
+        ]);
+ 
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+        
+        $data = TeacherSlot::where('id', $request->slot_id)->first();
+        if($data->status != 'free') {
+            return  $this->sendError('Slot already boooked',$validator->messages());
+        }
+        $data->time = $request->time;
+        
+        if($data->save()) {
+            return $this->sendOk($data, 'Sessions updated Successfully', '302');
+        } else {
+            return $this->sendNotOk('Failed', '302');
+        }
+        
+    }
+
+    public function adminDeleteSlotteacher($slot_id) { 
+        $data = TeacherSlot::where('id',$slot_id)->first();
+        
+        if($data->status != 'free') {
+            return  $this->sendError('Slot already boooked');
+        }
+
+         $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+        
+        $data->delete();
+        
+        return $this->sendOk([], 'Session deleted Successfully', '302');
+    }
+
+    public function bulkdeleteslotsteacher(Request $request,$teacher_id)
+    {
+        if ($request->input('select_all')) {
+            $today = Carbon::today();
+            $data =  ServiceProviderSlot::where('teacher_id',$teacher_id)->whereDate('date', '>=', $today)->delete();
+            return $this->sendOk([], 'ALL Slots deleted successfully', '200');
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+        $ids = $request->input('ids');
+        $data = TeacherSlot::whereIn('id',$ids)->delete();
+        return $this->sendOk([], 'Selected Slots deleted successfully', '200');
     }
 }
