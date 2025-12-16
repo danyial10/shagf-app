@@ -6676,6 +6676,15 @@ class ServiceProviderController extends ApiBaseController
                 ->orderBy('teachers.name', $request->s_sort_by_name === 'sort_asc' ? 'ASC' : 'DESC')
                 ->select('users.*');
         }
+        if ($request->filled('s_teacher_id')) {
+            if (is_numeric($request->s_teacher_id)) {
+                $query->where('id', $request->s_teacher_id);
+            } elseif ($request->s_teacher_id === 'sort_asc') {
+                $query->orderBy('id', 'ASC');
+            } elseif ($request->s_teacher_id === 'sort_dsc') {
+                $query->orderBy('id', 'DESC');
+            }
+        }
 
         /* ===================== FINAL RESULT ===================== */
 
