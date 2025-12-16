@@ -1719,7 +1719,7 @@ class OrderController extends ApiBaseController
      * @return \Illuminate\Http\Response
      */
 
-    public function listOnGoingOrders()
+    public function listOnGoingOrders(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -1741,7 +1741,9 @@ class OrderController extends ApiBaseController
             ->whereNull('refund_status')
             ->where('expiry_date', '>=', Carbon::today())
             ->orderBy('id', 'DESC')
+            ->where('app_type',$request->app_type)
             ->get();
+
         if ($user_orders->isEmpty()) {
             $berror1 = $this->getTranslations($page_id = 'page16', $label = 'berror1', $lang);
             return $this->sendOk([],$berror1, '200');
