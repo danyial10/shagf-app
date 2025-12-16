@@ -107,25 +107,28 @@ class CakeCategoryController extends ApiBaseController
         $countryId = $branch->city->country_id;
         if ($id == "home") {
             $cake_category = Cake_category::doesnthave('category')
-                ->select('id', 'branch_id', 'title', 'title_ar', 'image')->orderBy('sorting_order', 'ASC')
+                ->select('id', 'branch_id', 'title', 'title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
                 ->with('branch')
                 ->where('status', 'active')
                 ->where('country_code_id', $countryId)
+                ->where('app_type',$request->app_type)
                 ->take(9)
                 ->get();
         } elseif ($id == "all") {
             $cake_category = Cake_category::doesnthave('category')
-                ->select('id', 'branch_id',  'title','title_ar', 'image')->orderBy('sorting_order', 'ASC')
+                ->select('id', 'branch_id',  'title','title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
                 ->with('branch')
                 ->where('country_code_id', $countryId)
                 ->where('status', 'active')
+                ->where('app_type',$request->app_type)
                 ->get();
         } else {
             $cake_category = Cake_category::doesnthave('category')
-                ->select('id', 'branch_id',  'title','title_ar', 'image')->orderBy('sorting_order', 'ASC')
+                ->select('id', 'branch_id',  'title','title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
                 ->with('branch')
                 ->where('country_code_id', $countryId)
                 ->where('status', 'active')
+                ->where('app_type',$request->app_type)
                 ->get();
         }
 
