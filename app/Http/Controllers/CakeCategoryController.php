@@ -53,10 +53,11 @@ class CakeCategoryController extends ApiBaseController
         $branch = Branch::query()->with('city')->findOrFail($store_id);
         $countryId = $branch->city->country_id;
         
-        $cake_category = Cake_category::select('id', 'branch_id', 'title','title_ar', 'image')->orderBy('sorting_order', 'ASC')
+        $cake_category = Cake_category::select('id', 'branch_id', 'title','title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
             ->with('branch')
             ->where('country_code_id', $countryId)
             ->where('status', 'active')
+            ->where('app_type',$request->app_type)
             ->get();
         if ($cake_category->isEmpty()) {
 
@@ -1741,11 +1742,13 @@ class CakeCategoryController extends ApiBaseController
                 "user_id"=> $cake->user_id,
                 'vat' => $cake->vat,
                 'mrp' => $cake->mrp,
+                'app_type' => $cake->app_type,
                 'categories' => $cake->categories->map(function ($category) {
                     return [
                         'id' => $category->id ?? null,
                         'title' => $category->title ?? null,
                         'title_ar' => $category->title_ar ?? null,
+                        'app_type' => $category->app_type ?? null,
                         'sorting_order' => $category->sorting_order ?? null,
                     ];
                 }),

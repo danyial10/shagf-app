@@ -92,6 +92,7 @@ class GoalController extends CommonController
         $goals = Goal::where('status', 'active')
                  ->where('app_type', $request->app_type)
                  ->get();
+       
         
         return  $this->sendOk($goals,'Goals fetched Successfully', '200');
     }
