@@ -6567,34 +6567,34 @@ class ServiceProviderController extends ApiBaseController
         }
 
         // Trainer name search
-        if ($request->filled('s_trainer_name')) {
+        if ($request->filled('s_teacher_name')) {
             $query->whereHas('teacher', function ($q) use ($request) {
-                $q->where('name', 'LIKE', '%' . $request->s_trainer_name . '%');
+                $q->where('name', 'LIKE', '%' . $request->s_teacher_name . '%');
             });
         }
 
         // Country code
-        if ($request->filled('s_trainer_country_code_id')) {
-            $query->where('country_code_id', $request->s_trainer_country_code_id);
+        if ($request->filled('s_teacher_country_code_id')) {
+            $query->where('country_code_id', $request->s_teacher_country_code_id);
         }
 
         // Mobile
-        if ($request->filled('s_trainer_mobile')) {
-            $query->where('mobileno', $request->s_trainer_mobile);
+        if ($request->filled('s_teacher_mobile')) {
+            $query->where('mobileno', $request->s_teacher_mobile);
         }
 
         // Email
-        if ($request->filled('s_trainer_email')) {
-            $query->where('email', $request->s_trainer_email);
+        if ($request->filled('s_teacher_email')) {
+            $query->where('email', $request->s_teacher_email);
         }
 
         // Trainer ID filter / sort
-        if ($request->filled('s_trainer_id')) {
-            if (is_numeric($request->s_trainer_id)) {
-                $query->where('id', $request->s_trainer_id);
-            } elseif ($request->s_trainer_id === 'sort_asc') {
+        if ($request->filled('s_teacher_id')) {
+            if (is_numeric($request->s_teacher_id)) {
+                $query->where('id', $request->s_teacher_id);
+            } elseif ($request->s_teacher_id === 'sort_asc') {
                 $query->orderBy('id', 'ASC');
-            } elseif ($request->s_trainer_id === 'sort_dsc') {
+            } elseif ($request->s_teacher_id === 'sort_dsc') {
                 $query->orderBy('id', 'DESC');
             }
         }
@@ -6652,22 +6652,22 @@ class ServiceProviderController extends ApiBaseController
             });
         }
 
-        if ($request->filled('s_trainer_name')) {
+        if ($request->filled('s_teacher_name')) {
             $query->whereHas('teacher', function ($q) use ($request) {
-                $q->where('name', 'LIKE', '%' . $request->s_trainer_name . '%');
+                $q->where('name', 'LIKE', '%' . $request->s_teacher_name . '%');
             });
         }
 
-        if ($request->filled('s_trainer_country_code_id')) {
-            $query->where('country_code_id', $request->s_trainer_country_code_id);
+        if ($request->filled('s_teacher_country_code_id')) {
+            $query->where('country_code_id', $request->s_teacher_country_code_id);
         }
 
-        if ($request->filled('s_trainer_mobile')) {
-            $query->where('mobileno', $request->s_trainer_mobile);
+        if ($request->filled('s_teacher_mobile')) {
+            $query->where('mobileno', $request->s_teacher_mobile);
         }
 
-        if ($request->filled('s_trainer_email')) {
-            $query->where('email', $request->s_trainer_email);
+        if ($request->filled('s_teacher_email')) {
+            $query->where('email', $request->s_teacher_email);
         }
 
         // Sorting example
