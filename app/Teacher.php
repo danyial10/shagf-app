@@ -34,6 +34,7 @@ class Teacher extends Model
         'user_id'
     ];
 
+
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -56,7 +57,9 @@ class Teacher extends Model
     }
     public function teachercity()
     {
-        return $this->hasMany(AssigncityTeacher::class, 'teacher_id', 'teacher_id');
+        
+        return $this->hasMany(AssigncityTeacher::class, 'teacher_id', 'teacher_id')
+                ->setTable('assigncity_teacher');
     }
 
 }

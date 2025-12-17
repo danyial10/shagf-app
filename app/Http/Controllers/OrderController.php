@@ -5400,6 +5400,125 @@ class OrderController extends ApiBaseController
         return $this->sendOK($data, "Package starting date and expiry date updated successfully", 200);
     }
 
+    public function adminUpdateTeacher(Request $request) {
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|exists:orders,id',
+            'teacher_id' => 'required'
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+    
+        $order = Order::with('orderitems', 'user.userprofile', 'Teacher')->where('id', $request->order_id)->first();
+    
+        $trainer_sessions = TeacherSlot::whereIn('status', array('scheduled', 'enroute', 'completed', 'confirmed'))
+            ->where('teacher_id', $order->teacher_id)->first();
+            
+        // If trainer already has sessions, handle the case
+        // Uncomment and modify if needed
+        // if($trainer_sessions)
+        // return  $this->sendNotOk('Trainer already has sessions. Try rescheduling from sessions page','309');
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+         $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','sales')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+        
+            $order->teacher_id = $request->teacher_id;
+            $order->save();
+
+        $ticket = Ticket::where('order_id', $order->id)
+            ->where('status', 'pending')
+            ->latest()
+            ->first();
+
+        if ($ticket) {
+            $ticket->status = 'resolved';
+            $ticket->save();
+        }
+            
+            // Fetch user data
+            $user = $order->user;
+            $userName = $user->userprofile->name;
+            
+            // Prepare subscription data
+            $itemNames = $order->orderitems->pluck('item_name')->toArray();
+            
+            $subscriptionData = [
+                'user_id' => $user->id,
+                'name' => $userName,  
+                'email' => $user->email, 
+                'package_name' => implode(', ', $itemNames),
+                'expiry_date' => $order->expiry_date, // Use expiry date from the Order table
+                'date_of_purchase' => $order->date_of_purchase,
+                'order_id'=>$order->id
+            ];
+
+   
+
+            
+
+            // Send notifications (keep this as it is)
+            $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+            
+            $orderNew = Order::with('user.userprofile', 'Teacher')->where('id', $request->order_id)->first();
+            $customer_name = $orderNew->user->userprofile->name;
+            $trainer_name = $orderNew->Teacher->name;
+            $customer_care_email = "customercare@shagfapp.com";
+            $package_name = $order->orderitems[0]->item_name;
+            
+            $sendData['subject'] = "Shagf - Teacher Assigned";
+            $sendData['subject_ar'] = "شغف - مدرب مُعيَّن";
+
+              $message_ar = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+          
+                $message_en = "Hello $customer_name, We have assigned $trainer_name as a trainer for your package. For any further assistance, please contact us at $customer_care_email";
+            if ($order->user->userprofile->language == 'ar') {
+                $message = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+            } else {
+                $message = "Hello $customer_name, We have assigned $trainer_name as a trainer for your package. For any further assistance, please contact us at $customer_care_email";
+            }
+
+            if (isset($message)) {
+                $sendData['sms'] = true;
+                $sendData['email'] = true;
+                $sendData['push'] = true;
+                $sendData['customer'] = $order->user;
+                $sendData['message_en'] = $message_en;
+                $sendData['message_ar'] = $message_ar;
+                $sendData['message'] = ($order->user->userprofile->language == 'ar') ? $message_ar : $message_en;
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+                $sendDataTrainer['mobile'] = $orderNew->Teacher->mobileno;
+                $sendDataTrainer['sms'] = true;
+                $sendDataTrainer['email'] = false;
+                $sendDataTrainer['push'] = true;
+                $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $request->trainer_id)->pluck('token')->toArray();
+                $messageTrainer = "Hello $trainer_name, Client $customer_name has been assigned to you for the Package $package_name. Please contact Customer Care for any Further Assistance.";
+                $sendDataTrainer['message'] = $messageTrainer;
+                $sendDataTrainer['subject'] = "Shagf - Package Assigned";
+                (new CommonController())->SendTrainerNotification($sendDataTrainer);
+            }
+            
+            return $this->sendOk($order, 'Trainer updated Successfully', '304');
+
+    }
+
 
 
 
