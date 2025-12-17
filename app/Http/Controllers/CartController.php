@@ -131,13 +131,19 @@ class CartController extends ApiBaseController
             foreach ($request->products as $product) {
 
                 $cake = Cake::where('id', $product['product_id'])->first();
+
+
                 // if($cake->gender != $user_gender)
                 //     return $this->sendNotOk('Package is for ' . $cake->gender . ' only!', '500');
                     
                 if(isset($product['cart_id'])) {
+                    
                     $cart = CartNew::where('id', $product['cart_id'])->first();
+                    
                 } else {
                     $cart = CartNew::where('user_id', $userId)->where('cake_id', $product['product_id'])->first();
+                    
+
                 }
                 
                 
@@ -153,6 +159,7 @@ class CartController extends ApiBaseController
                     }
                     
                     if (isset($product['repeat']) && $product['repeat'] == "false") {
+
                         $cart = CartNew::create([
                             'user_id' => $userId,
                             'cake_id' => $cart->cake_id,
@@ -194,12 +201,80 @@ class CartController extends ApiBaseController
                         ]);
                     }
 
+
+                   
+                    // $cart = CartNew::create([
+                    //     'user_id' => $userId,
+                    //     'cake_id' => $product['product_id'],
+                    //     'qty' => isset($product['qty']) ? $product['qty'] : 1,
+                    //     'cart_group_id' => $cartGroup->id,
+                    //     'app_type' => $cake->app_type,
+                    // ]);
+
+                    // // Get existing cart for this user
+                    
+                    // $existingCart = CartNew::where('user_id', $userId)->first();
+
+                    // $newcart = $product;
+                    
+
+                    // $newcake = Cake::withTrashed()->where('id', $newcart['product_id'])->first();
+
+                   
+                    // // If cart exists & app_type is different → delete
+                    // if ($existingCart->app_type !== $newcake->app_type) {
+                    //     CartNew::where('user_id', $userId)->delete();
+
+                    //     // Insert cart item
+                    //     $cart = CartNew::create([
+                    //         'user_id'       => $userId,
+                    //         'cake_id'       => $product['product_id'],
+                    //         'qty'           => $product['qty'] ?? 1,
+                    //         'cart_group_id' => $cartGroup->id,
+                    //         'app_type'      => $newcake->app_type,
+                    //     ]);
+                        
+                    // }
+                    // else
+                    // {
+
+                    //      $cart = CartNew::create([
+                    //         'user_id'       => $userId,
+                    //         'cake_id'       => $product['product_id'],
+                    //         'qty'           => $product['qty'] ?? 1,
+                    //         'cart_group_id' => $cartGroup->id,
+                    //         'app_type'      => $cake->app_type,
+                    //     ]);
+                    // }
+
+                    // 1️⃣ Get cake safely
+                    $newcake = Cake::withTrashed()->find($product['product_id']);
+
+                    if (!$newcake) {
+                        return response()->json([
+                            'status' => false,
+                            'message' => 'Product not found'
+                        ], 404);
+                    }
+
+                    // 2️⃣ Get existing cart BEFORE creating anything
+                    $existingCart = CartNew::where('user_id', $userId)->first();
+
+                    // 3️⃣ If cart exists & app_type is different → delete old cart
+                    if ($existingCart && $existingCart->app_type !== $newcake->app_type) {
+                        CartNew::where('user_id', $userId)->delete();
+                    }
+
+                    // 4️⃣ Create (or update) cart — SINGLE PLACE
                     $cart = CartNew::create([
-                        'user_id' => $userId,
-                        'cake_id' => $product['product_id'],
-                        'qty' => isset($product['qty']) ? $product['qty'] : 1,
-                        'cart_group_id' => $cartGroup->id
+                        'user_id'       => $userId,
+                        'cake_id'       => $product['product_id'],
+                        'qty'           => $product['qty'] ?? 1,
+                        'cart_group_id' => $cartGroup->id,
+                        'app_type'      => $newcake->app_type,
                     ]);
+
+
 
                 }
 
