@@ -5322,7 +5322,7 @@ if($country_codes_details->sms_provider_id ===8){
         // 🔹 Find credential
         $credential = DB::table('user_credentials')
             ->where('public_key', $request->public_key)
-            // ->where('user_id',$request->user_id)
+            ->where('user_id',$request->user_id)
             ->first();
 
         if (!$credential) {
