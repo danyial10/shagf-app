@@ -106,6 +106,7 @@ Route::prefix('customer')->group(function() {
         Route::get('cart-count', 'CartController@cartCount');
         Route::post('place-order', 'OrderStoreController@placeOrder');
         Route::post('custom-place-order', 'OrderStoreController@customplaceOrder');
+        Route::post('teacher-place-order', 'OrderStoreController@placeOrderteacher');
         Route::get('edit-customer-starting-days/{id}', 'OrderStoreController@editCustomerStartingDays');
 
         Route::get('remove-product/{id}', 'CartController@removeProduct');
@@ -736,6 +737,8 @@ Route::prefix('admin')->group( function () {
     Route::get('delete-slot-teacher/{slot_id}', 'ServiceProviderSlotController@adminDeleteSlotteacher');
     Route::post('bulkdeleteslotsteacher/{teacher_id}', 'ServiceProviderSlotController@bulkdeleteslotsteacher');
     Route::get('teacherslots/{teacher_id}', 'ServiceProviderSlotController@adminteacherSlots');
+    Route::post('update-teacher', 'OrderController@adminUpdateTeacher');
+
 
     Route::get('view-employee-request', 'ServiceProviderController@adminviewemployeerequest');
     Route::post('leave-type', 'ServiceProviderController@adminleavetype');
