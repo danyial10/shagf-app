@@ -1741,7 +1741,6 @@ class OrderController extends ApiBaseController
             ->whereNull('refund_status')
             ->where('expiry_date', '>=', Carbon::today())
             ->orderBy('id', 'DESC')
-            ->where('app_type',$request->app_type)
             ->get();
 
         if ($user_orders->isEmpty()) {
