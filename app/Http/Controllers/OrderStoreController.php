@@ -518,13 +518,28 @@ class OrderStoreController extends ApiBaseController
                 $order->instant_delivery_charge = $instant_delivery_charge;
                 $order->transaction_type = $request->transaction_type;
 
+                // if ($payment_option == "cod") {
+                //     $order->order_status_id = 1;
+                //     $order->payment_status_id = "7";
+                // } elseif ($payment_option == "online-payment") {
+                //     $order->order_status_id = 0;
+                //     $order->payment_status_id = "1";
+                // }
+
                 if ($payment_option == "cod") {
                     $order->order_status_id = 1;
                     $order->payment_status_id = "7";
-                } elseif ($payment_option == "online-payment") {
+                    $order->payment_option = "COD"; // explicitly store COD
+                } elseif ($payment_option == "tamara") {
+                    $order->order_status_id = 0;  // pending until paid
+                    $order->payment_status_id = "1"; // pending
+                    $order->payment_option = "Tamara"; // store the payment gateway
+                } else { // online payment other than Tamara
                     $order->order_status_id = 0;
                     $order->payment_status_id = "1";
+                    $order->payment_option = "online-payment"; // generic online payment
                 }
+
 
                 $order->order_id = $generated_order_id;
                 $order->total_price = $calculated_amount;
