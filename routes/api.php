@@ -294,6 +294,62 @@ Route::prefix('service-provider')->group(function() {
 
 });
 
+Route::prefix('teacher')->group(function() {
+    Route::post('get-started', 'ServiceProviderController@getStarted');
+    Route::post('verify-otp-teacher', 'ServiceProviderController@verifyOtpteacher');
+    Route::post('teacher-login', 'ServiceProviderController@teacherlogin');
+    Route::post('register-teacher', 'ServiceProviderController@teacherRegister');
+    Route::post('register-teacher-1', 'ServiceProviderController@teacherregisterStep1');
+    Route::post('register-teacher-2', 'ServiceProviderController@teacherregisterStep2');
+    Route::post('register-teacher-3', 'ServiceProviderController@teacherregisterStep3');
+    Route::post('register-teacher-resend', 'ServiceProviderController@teacherregisterResendOtp');
+    Route::post('login-teacher-resend-otp', 'ServiceProviderController@teacherresendotp');
+    Route::get('languages', 'LanguagesTranslationController@spDownloadLanguages');
+    Route::post('forgot-password', 'ServiceProviderController@forgotPassword');
+    Route::post('update-password', 'ServiceProviderController@updatePassword');
+    Route::post('employee-request', 'ServiceProviderController@employeerequest');
+    Route::get('employee-viewrequest', 'ServiceProviderController@employeeviewrequest');
+    Route::get('viewleavetype', 'ServiceProviderController@viewleavetype');
+
+    Route::group(['middleware' => ['jwt.auth']], function() {
+        Route::post('update-expo-token', 'ServiceProviderController@updateExpoToken');
+        Route::get('/next-session', 'ServiceProviderSlotController@spNextSession');
+        Route::get('/sessions', 'ServiceProviderSlotController@spSessions');
+        Route::get('/slots', 'ServiceProviderSlotController@spGetSlots');
+        Route::post('/update-session-status', 'ServiceProviderSlotController@spUpdateSessionStatus');
+        Route::post('/spUpdateSessionnotes', 'ServiceProviderSlotController@spUpdateSessionnotes');
+        Route::get('/summary', 'ServiceProviderSlotController@spSummary');
+        Route::get('/slots-detail', 'ServiceProviderSlotController@getSpSlotsByStatus');
+        Route::get('/session-detail', 'ServiceProviderSlotController@getSpSlotsByStatusDetail');
+        Route::get('/membership-detail', 'ServiceProviderSlotController@getSpSlotsBymembershipDetail');
+        Route::get('/client-detail', 'ServiceProviderSlotController@coachClientDetail');
+        Route::get('/team-member', 'ServiceProviderSlotController@spteammember');
+        Route::get('/singlereportview/{id}', 'ServiceProviderSlotController@singlereportview');
+        Route::get('/team-lead-report', 'ServiceProviderSlotController@teamleadreport');
+        Route::get('/refresh-qblox', 'RefreshQbloxController@refresh');
+        Route::get('booking', 'ServiceBookingController@index');
+        Route::get('booking-details/{id}', 'ServiceBookingController@show');
+        Route::post('confirm-booking', 'ServiceBookingController@confirmBooking');
+        Route::post('cancel-booking/{booking_id}', 'ServiceBookingController@cancelBooking');
+        Route::post('search-doctors', 'DoctorController@search');
+        Route::get('profile', 'ServiceProviderController@spProfile');
+        Route::post('update-language', 'ServiceProviderController@updateLanguage');
+        Route::post('/create-meeting', 'MeetingController@create'); // meeting link by moeed
+        Route::post('book-demo-session', 'MeetingController@bookDemoSession');
+        Route::get('demo-session-details', 'MeetingController@sessionDetail');
+        Route::post('change-new-freelance-status', 'ServiceProviderController@changeNewFreelanceStatus');
+        Route::post('customer/health-profile', 'ServiceProviderController@createHealthProfile');
+        Route::get('get-health-profile', 'ServiceProviderController@getHealthProfile');
+        Route::get('health-profile/pdf', 'ServiceProviderController@getHealthProfilePdf');
+
+        Route::get('delete','UserAccountController@trainerDelete');
+
+
+
+    });
+
+});
+
 // old apis
 Route::group(['middleware' => ['jwt.auth']], function() {
     Route::get('viewDefaultAddress', 'UserAddressController@viewDefaultAddress');
