@@ -6633,28 +6633,30 @@ class ServiceProviderController extends ApiBaseController
         }
         
 
-        $existingUser = User::where('mobileno', $request->mobileno)->where('type', 7)->first();
+        $existingUser = User::where('mobileno', $request->mobileno)->where('type', 25)->first();
 
         if ($existingUser) {
             if ($existingUser->status === 'active' || $existingUser->status === 'verified') {
                 $trainerAlreayExistMessage = $this->getTranslations($page_id = 'page2', $label = 'trainerAlreayExist', $lang);
+                
                 return  $this->sendNotOk($trainerAlreayExistMessage, '302');
             }
             else if ($existingUser->status === 'deleted') {
-                $trainerDeleteMessage = $this->getTranslations($page_id = 'page2', $label = 'trainerDelete', $lang);
+                $trainerDeleteMessage = $this->getTranslations($page_id = 'page2', $label = 'teacherDelete', $lang);
                 return  $this->sendNotOk($trainerDeleteMessage, '302');
             } 
              else if ($existingUser->status === 'unverified') {
+                dd("h1");
                 $error8 = $this->getTranslations($page_id = 'page3', $label = 'error8', $lang);
                 return  $this->sendNotOk($error8, '302');
             }
              else if ($existingUser->status === 'inactive') {
-                 $trainerAlreayExistInactive = $this->getTranslations($page_id = 'page2', $label = 'trainerAlreayExistInactive', $lang);
+                 $trainerAlreayExistInactive = $this->getTranslations($page_id = 'page2', $label = 'teacherAlreayExistInactive', $lang);
                  return  $this->sendNotOk($trainerAlreayExistInactive, '302');
              }
              else
             {
-                $trainerAlreayExistMessage = $this->getTranslations($page_id = 'page2', $label = 'trainerAlreayExist', $lang);
+                $trainerAlreayExistMessage = $this->getTranslations($page_id = 'page2', $label = 'teacherAlreayExist', $lang);
                 return  $this->sendNotOk($trainerAlreayExistMessage, '302');
             }
         }
