@@ -105,7 +105,7 @@ class MyFatoorahController extends Controller {
         //}
     }
     
-    public function handle($data) {
+    public function handle1($data) {
         
             if($data){
                 
@@ -254,6 +254,124 @@ class MyFatoorahController extends Controller {
             Log::info('myfatoorah no response ');
             return redirect(URL::secure('fatoorah/cancelled'));
     }
+    
+    public function handle($data) 
+    {
+        if (!$data) {
+            Log::info('myfatoorah no response');
+            return redirect(URL::secure('fatoorah/cancelled'));
+        }
+
+        Log::info('myfatoorah response for order_id ' . $data->CustomerReference, [$data]);
+
+        $order = Order::with('orderitems')->where('order_id', $data->CustomerReference)->first();
+        if (!$order) {
+            Log::info('myfatoorah no order ' . $data->CustomerReference);
+            return redirect(URL::secure('fatoorah/cancelled'));
+        }
+
+        $customer = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
+
+        // Avoid duplicate payment processing
+        if ($order->payment_status_id == 2) {
+            Log::info('Order already paid: ' . $data->CustomerReference);
+            return redirect(URL::secure('fatoorah/success'));
+        }
+
+        // Save payment details
+        PaymentsDetail::create([
+            'order_id' => $order->id,
+            'tracking_id' => $data->InvoiceId,
+            'bank_ref_no' => $data->InvoiceReference,
+            'amount' => $data->InvoiceValue,
+            'order_status' => $data->InvoiceStatus == "Paid" ? "success" : $data->InvoiceStatus,
+            'status_message' => json_encode($data)
+        ]);
+
+        // Update order status based on invoice status
+        switch ($data->InvoiceStatus) {
+            case 'Paid':
+                $order->payment_status_id = 2; // Completed
+                $order->order_status_id = 1;   // Active
+                $order->payment_option = $data->PaymentGateway ?? $order->payment_option; // Store actual gateway (Tamara, MyFatoorah, etc.)
+                $order->save();
+
+                // Update any other pending orders with same order_id
+                try {
+                    $orderOthers = Order::where('order_id', $data->CustomerReference)->where('order_status_id', 0)->get();
+                    foreach ($orderOthers as $orderOther) {
+                        $orderOther->payment_status_id = 2;
+                        $orderOther->order_status_id = 1;
+                        $orderOther->save();
+                    }
+                } catch (\Exception $e) {
+                    Log::error('Error updating order status: ' . $data->CustomerReference . ' -- ' . $e->getMessage());
+                }
+
+                // Clear cart
+                CartGroup::where('user_id', $order->user_id)->delete();
+
+                // Send notifications
+                $package_name = $order->orderitems[0]['item_name'] ?? 'Package';
+                $customer_name = $customer['userprofile']['name'];
+                $invoice_no = $data->CustomerReference;
+                $invoice_url = env('APP_URL') . (new OrderController())->downloadOrderPdf($order->order_id, true);
+                $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
+                $customer_care_email = "customercare@shagfapp.com";
+
+                $message = getTranslation(
+                    'messages.purchase_message',
+                    $customer['userprofile']['language'] ?? 'en',
+                    [
+                        'customer_name' => $customer_name,
+                        'package_name' => $package_name,
+                        'invoice_no' => $invoice_no,
+                        'invoice_url_short' => $invoice_url_short,
+                        'customer_care_email' => $customer_care_email,
+                    ]
+                );
+
+                $sendData = [
+                    'sms' => true,
+                    'email' => true,
+                    'push' => true,
+                    'customer' => $customer,
+                    'message' => $message,
+                    'subject' => "Shagf - Package purchased",
+                    'customer_tokens' => Device_token::where('user_id', $order->user_id)->pluck('token')->toArray()
+                ];
+                (new CommonController())->SendNotification($sendData);
+
+                // Notify admin
+                try {
+                    $messageAdmin = "New package ($package_name) purchased by user ({$order->user_id}, $customer_name, {$customer['email']}, {$customer['mobileno']}).";
+                    $sendDataAdmin = [
+                        'email' => true,
+                        'message' => $messageAdmin,
+                        'subject' => "New Order"
+                    ];
+                    (new CommonController())->SendNotificationAdmin($sendDataAdmin);
+                } catch (\Exception $e) {
+                    Log::error('Error sending notification to admin: ' . $e->getMessage());
+                }
+
+                return redirect(URL::secure('fatoorah/success'));
+
+            case 'Failed':
+                $order->payment_status_id = 3;
+                break;
+            case 'Expired':
+                $order->payment_status_id = 5;
+                break;
+            default:
+                $order->payment_status_id = 6;
+                break;
+        }
+
+        $order->save();
+        return redirect(URL::secure('fatoorah/cancelled'));
+    }
+
     
     public function refund1($order) {
         $url = "https://api-sa.myfatoorah.com/v2/MakeRefund";
