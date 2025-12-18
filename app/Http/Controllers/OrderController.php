@@ -5321,9 +5321,9 @@ class OrderController extends ApiBaseController
         return $this->sendOk($data, 'parq fetched Successfully', '304');
     }
     
-   public function adminOrderRefund($order_id) {
+    public function adminOrderRefund($order_id) {
 
-     $loginuser = JWTAuth::parseToken()->authenticate();
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
         $usertype = UserType::where('id', $loginuser->type)->first();
         $name = $usertype->name;
@@ -5335,24 +5335,24 @@ class OrderController extends ApiBaseController
              return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
-    $order = Order::with('paymentDetails')->find($order_id);
+        $order = Order::with('paymentDetails')->find($order_id);
 
-    if (!$order) {
-        return $this->sendNotOk('Order not found', '404');
+        if (!$order) {
+            return $this->sendNotOk('Order not found', '404');
+        }
+
+        $myFatoorahController = new MyFatoorahController();
+        $init = $myFatoorahController->refund($order);
+
+        if (!$init) {
+            return $this->sendNotOk('Refund failed or returned invalid response.', '400');
+        }
+
+        $order->refund_status = "pending";
+        $order->save();
+
+        return $this->sendOk($init, 'Refund initiated successfully', '304');
     }
-
-    $myFatoorahController = new MyFatoorahController();
-    $init = $myFatoorahController->refund($order);
-
-    if (!$init) {
-        return $this->sendNotOk('Refund failed or returned invalid response.', '400');
-    }
-
-    $order->refund_status = "pending";
-    $order->save();
-
-    return $this->sendOk($init, 'Refund initiated successfully', '304');
-}
     public function changePackageStartingDate(Request $request)
     {
         $validator = Validator::make($request->all(), [
