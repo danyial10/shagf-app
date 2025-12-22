@@ -171,6 +171,14 @@ Route::prefix('customer')->group(function() {
         Route::get('getcustomerprices', 'ServiceProviderController@getcustomerprices');
         Route::post('getpricessessions', 'ServiceProviderController@getpricessessions');
 
+        Route::get('sessions-teacher/{order_id}', 'ServiceProviderSlotController@getSessionsteacher');
+        Route::get('session-teacher/{session_id}', 'ServiceProviderSlotController@getSessionDetailsteacher');
+        Route::get('slots-teacher/{order_id}', 'ServiceProviderSlotController@getSlotsteacher');
+        Route::post('schedule-session-teacher', 'ServiceProviderSlotController@scheduleSessionteacher');
+        Route::post('reschedule-session-teacher', 'ServiceProviderSlotController@rescheduleSessionteacher');
+        Route::post('cancel-session-teacher', 'ServiceProviderSlotController@cancelSessionteacher');
+
+
          //Transfer session
 
         Route::post('session-transfer', 'ServiceProviderSlotController@sessiontransfer');
