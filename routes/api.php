@@ -322,8 +322,8 @@ Route::prefix('teacher')->group(function() {
         Route::get('/slots-detail-teacher', 'ServiceProviderSlotController@getSpSlotsByStatusteacher');
         Route::get('/session-detail-teacher', 'ServiceProviderSlotController@getSpSlotsByStatusDetailteacher');
         Route::get('/membership-detail-teacher', 'ServiceProviderSlotController@getSpSlotsBymembershipDetailteacher');
-        Route::get('/client-detail', 'ServiceProviderSlotController@coachClientDetail');
-        Route::get('/team-member', 'ServiceProviderSlotController@spteammember');
+        Route::get('/client-detail-teacher', 'ServiceProviderSlotController@coachClientDetailteacher');
+        Route::get('/team-member-teacher', 'ServiceProviderSlotController@spteammemberteacher');
         Route::get('/singlereportview/{id}', 'ServiceProviderSlotController@singlereportview');
         Route::get('/team-lead-report', 'ServiceProviderSlotController@teamleadreport');
         Route::get('/refresh-qblox', 'RefreshQbloxController@refresh');

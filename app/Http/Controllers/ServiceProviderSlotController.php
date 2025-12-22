@@ -22,6 +22,7 @@ use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
 use App\Gymdetail;
 use App\TrainerTeam;
+use App\TeacherTeam;
 use App\SessionStatus;
 use Illuminate\Http\Request;
 use Validator;
@@ -9115,5 +9116,227 @@ public function getRecipientDetails(Request $request, $phone_number)
         ];
 
         return response()->json($response, 200);
+    }
+    public function coachClientDetailteacher(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Base query
+        $query = TeacherSlot::with([
+            'customer.userprofile',
+            'Teacher',
+            'order.orderitems.product'
+        ])
+            ->where('teacher_id', $user->id)
+            ->orderBy('date', 'desc');
+
+        // Date filters
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            // Both start and end dates provided
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        } elseif (
+            $request->filled('date') &&
+            (empty($request->end_date) || strtolower($request->end_date) === 'null') &&
+            strtolower($request->date) !== 'null'
+        ) {
+            // Only date provided → from that date onward
+            $query->whereDate('date', '>=', $request->date);
+        } elseif (
+            $request->filled('end_date') &&
+            (empty($request->date) || strtolower($request->date) === 'null') &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            // Only end_date provided → up to that date
+            $query->whereDate('date', '<=', $request->end_date);
+        } else {
+        }
+        $slots = $query->get();
+
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No membership sessions found", 204);
+        }
+
+        $uniqueCustomerIds = $slots->pluck('user_id')->filter()->unique();
+        $uniqueOrderIds = $slots->pluck('order_id')->filter()->unique();
+
+        // Load orders with user and userprofile
+        $orders = \App\Order::with([
+            'orderitems.product',
+            'TeacherSlot',
+            'user.userprofile'
+        ])
+            ->whereIn('id', $uniqueOrderIds)
+            ->get();
+
+        // Count unique orders
+        $uniqueOrders = $orders->unique('id');
+        $totalPackages    = $uniqueOrders->count();
+        $activePackages   = $uniqueOrders->where('expiry_date', '>=', now())->count();
+        $inactivePackages = $uniqueOrders->where('expiry_date', '<', now())->count();
+
+        $allCustomerIds = $uniqueCustomerIds->toArray();
+
+        // Get all unique customers from orders
+        $allCustomersWithOrders = \App\Order::whereIn('id', $uniqueOrderIds)
+            ->pluck('user_id')
+            ->unique()
+            ->toArray();
+
+        // Combine both sources and get unique customers
+        $allUniqueCustomerIds = array_unique(array_merge($allCustomerIds, $allCustomersWithOrders));
+
+        $activeCustomers = collect();
+        $inactiveCustomers = collect();
+
+        foreach ($allUniqueCustomerIds as $customerId) {
+            $hasActiveOrder = \App\Order::where('user_id', $customerId)
+                ->whereIn('id', $uniqueOrderIds)
+                ->where('expiry_date', '>=', now())
+                ->exists();
+
+            if ($hasActiveOrder) {
+                $activeCustomers->push($customerId);
+            } else {
+                $inactiveCustomers->push($customerId);
+            }
+        }
+
+        $activeCustomers = $activeCustomers->filter()->unique();
+        $inactiveCustomers = $inactiveCustomers->filter()->unique();
+
+        // Free vs Paid Packages
+        $freePackages = 0;
+        $paidPackages = 0;
+
+        foreach ($uniqueOrders as $order) {
+            foreach ($order->orderitems as $item) {
+                if ($item->product_id == 384) {
+                    $freePackages++;
+                } else {
+                    $paidPackages++;
+                }
+            }
+        }
+
+        // Session status counts
+        $scheduledSessions = $slots->whereIn('status', ['scheduled', 'enroute', 'arrived'])->count();
+        $completedSessions = $slots->where('status', 'completed')->count();
+        $confirmedSessions = $slots->where('status', 'confirmed')->count();
+        $cancelledSessions = $slots->where('status', 'cancelled')->count();
+        $rejectedSessions = $slots->where('status', 'rejected')->count();
+
+        // Calculate total sessions across all orders
+        $totalAllSessions = 0;
+        $totalTakenSessions = 0;
+        $totalRemainingSessions = 0;
+
+        $ordersWithSessionAndUserData = $orders->map(function ($order) use (&$totalAllSessions, &$totalRemainingSessions, $slots) {
+            $totalSessions = 0;
+            foreach ($order->orderitems as $item) {
+                if ($item->product) {
+                    if (isset($item->product->session)) {
+                        $totalSessions += $item->product->session;
+                    } elseif (isset($item->product->sessions)) {
+                        $totalSessions += $item->product->sessions;
+                    } elseif (isset($item->product->session_count)) {
+                        $totalSessions += $item->product->session_count;
+                    } elseif (isset($item->product->total_sessions)) {
+                        $totalSessions += $item->product->total_sessions;
+                    }
+                }
+            }
+
+            $takenSessions = $slots->where('order_id', $order->id)
+                ->whereIn('status', ['completed', 'confirmed', 'cancelled'])
+                ->count();
+
+            $remainingSessions = max($totalSessions - $takenSessions, 0);
+
+            $totalAllSessions += $totalSessions;
+            $totalRemainingSessions += $remainingSessions;
+
+            $order->taken_sessions = $takenSessions;
+            $order->remaining_sessions = $remainingSessions;
+            $order->total_sessions = $totalSessions;
+
+            // keep user and userprofile only inside order_data
+            $user = $order->user;
+            $userprofile = $order->user && $order->user->userprofile ? $order->user->userprofile : null;
+
+            // Remove relations to avoid nesting duplication
+            unset($order->user);
+            unset($order->service_provider_slots);
+
+            return [
+                'order_id'   => $order->id,
+                'order_data' => array_merge(
+                    $order->toArray(),
+                    [
+                        'user' => $user ? [
+                            'id' => $user->id,
+                            'mobileno' => $user->mobileno,
+                            'status' => $user->status,
+                        ] : null,
+                        'userprofile' => $userprofile ? [
+                            'name' => $userprofile->name,
+                            'email' => $userprofile->email,
+                            'dob' => $userprofile->dob,
+                            'city' => $userprofile->city,
+                            'nationality' => $userprofile->nationality,
+                        ] : null,
+                    ]
+                ),
+            ];
+        })->filter(function ($item) {
+            return $item['order_data']['user'] !== null;
+        });
+
+
+        $totalTakenSessions = $slots->whereIn('status', ['completed', 'confirmed', 'cancelled'])->count();
+
+        $response = [
+            'status'             => 'ok',
+            'statuscode'         => 200,
+            'message'            => 'Coach Client information fetched successfully',
+            'total_customers'    => count($allUniqueCustomerIds),
+            'total_orders'       => $uniqueOrderIds->count(),
+            'total_packages'     => $totalPackages,
+            'active_packages'    => $activePackages,
+            'inactive_packages'  => $inactivePackages,
+            'free_packages'      => $freePackages,
+            'paid_packages'      => $paidPackages,
+            'active_customers'   => $activeCustomers->count(),
+            'inactive_customers' => $inactiveCustomers->count(),
+            'total_sessions'     => $totalAllSessions,
+            'taken_sessions'     => $totalTakenSessions,
+            'remaining_sessions' => $totalRemainingSessions,
+            'scheduled_sessions' => $scheduledSessions,
+            'completed_sessions' => $completedSessions,
+            'confirmed_sessions' => $confirmedSessions,
+            'cancelled_sessions' => $cancelledSessions,
+            'rejected_sessions' => $rejectedSessions,
+            'orders'             => $ordersWithSessionAndUserData,
+        ];
+
+        return response()->json($response, 200);
+    }
+
+    public function spteammemberteacher()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        if ($user->type != 24) {
+            return $this->sendNotOk("Access denied. Only trainers can access this report.", 403);
+        }
+
+        $teammember = TeacherTeam::with('follower.Teacher')->where('leader_id',$user->id)->get();
+
+       return $this->sendOk($teammember, 'Team Member fetched successfully', '200');
     }
 }
