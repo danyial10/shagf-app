@@ -2389,13 +2389,13 @@ class OrderController extends ApiBaseController
             $query->whereBetween('date_of_purchase', [$startDate, $endDate]);
         }
         
-        if (isset($request->s_sales_type) && $request->s_sales_type == 'wallet') {
-            $query->where('wallet', "YES");
-        }
+        // if (isset($request->s_sales_type) && $request->s_sales_type == 'wallet') {
+        //     $query->where('wallet', "YES");
+        // }
         
-        if (isset($request->s_payment_mode) && $request->s_payment_mode <> 'gateway') {
-            $query->where('wallet', "YES");
-        }
+        // if (isset($request->s_payment_mode) && $request->s_payment_mode <> 'gateway') {
+        //     $query->where('wallet', "YES");
+        // }
         
         if (isset($request->s_coupon_applied)) {
             if($request->s_coupon_applied == 'yes') {
@@ -2405,9 +2405,9 @@ class OrderController extends ApiBaseController
             }
         }
         
-        if (isset($request->s_refund_status)) {
-            $query->where('refund_status', $request->s_refund_status);
-        }
+        // if (isset($request->s_refund_status)) {
+        //     $query->where('refund_status', $request->s_refund_status);
+        // }
 
         if (!empty($request->s_expiry_date_from) && !empty($request->s_expiry_date_to)) {
             if ($request->s_sort === 'sort_3') {
