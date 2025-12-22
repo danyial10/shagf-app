@@ -319,9 +319,9 @@ Route::prefix('teacher')->group(function() {
         Route::post('/update-session-status-teacher', 'ServiceProviderSlotController@spUpdateSessionStatusteacher');
         Route::post('/spUpdateSessionnotesteacher', 'ServiceProviderSlotController@spUpdateSessionnotesteacher');
         Route::get('/summaryteacher', 'ServiceProviderSlotController@spSummaryteacher');
-        Route::get('/slots-detail-teacher', 'ServiceProviderSlotController@getSpSlotsByStatus');
-        Route::get('/session-detail', 'ServiceProviderSlotController@getSpSlotsByStatusDetail');
-        Route::get('/membership-detail', 'ServiceProviderSlotController@getSpSlotsBymembershipDetail');
+        Route::get('/slots-detail-teacher', 'ServiceProviderSlotController@getSpSlotsByStatusteacher');
+        Route::get('/session-detail-teacher', 'ServiceProviderSlotController@getSpSlotsByStatusDetailteacher');
+        Route::get('/membership-detail-teacher', 'ServiceProviderSlotController@getSpSlotsBymembershipDetailteacher');
         Route::get('/client-detail', 'ServiceProviderSlotController@coachClientDetail');
         Route::get('/team-member', 'ServiceProviderSlotController@spteammember');
         Route::get('/singlereportview/{id}', 'ServiceProviderSlotController@singlereportview');
