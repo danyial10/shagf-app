@@ -1,0 +1,39 @@
+<?php
+
+namespace App;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Bookteacher extends Model
+{
+    protected $table = 'book_teacher_slot';
+
+    // Mass assignable attributes
+    protected $fillable = [
+        'teacher_id',
+        'user_id',
+        'order_id',
+        'address_id',
+    ];
+
+    // Relationships
+    public function teacherSlot()
+    {
+        return $this->belongsTo(TeacherSLot::class, 'teacher_slot_id');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function order()
+    {
+        return $this->belongsTo(Order::class, 'order_id');
+    }
+
+    public function address()
+    {
+        return $this->belongsTo(Address::class, 'address_id');
+    }
+}
