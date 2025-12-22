@@ -305,21 +305,21 @@ Route::prefix('teacher')->group(function() {
     Route::post('register-teacher-resend', 'ServiceProviderController@teacherregisterResendOtp');
     Route::post('login-teacher-resend-otp', 'ServiceProviderController@teacherresendotp');
     Route::get('languages', 'LanguagesTranslationController@spDownloadLanguages');
-    Route::post('forgot-password', 'ServiceProviderController@forgotPassword');
-    Route::post('update-password', 'ServiceProviderController@updatePassword');
-    Route::post('employee-request', 'ServiceProviderController@employeerequest');
-    Route::get('employee-viewrequest', 'ServiceProviderController@employeeviewrequest');
-    Route::get('viewleavetype', 'ServiceProviderController@viewleavetype');
+    Route::post('forgot-password-teacher', 'ServiceProviderController@forgotPasswordteacher');
+    Route::post('update-password-teacher', 'ServiceProviderController@updatePasswordteacher');
+    Route::post('employee-request-teacher', 'ServiceProviderController@employeerequestteacher');
+    Route::get('employee-viewrequest-teacher', 'ServiceProviderController@employeeviewrequestteacher');
+    Route::get('viewleavetypeteacher', 'ServiceProviderController@viewleavetypeteacher');
 
     Route::group(['middleware' => ['jwt.auth']], function() {
-        Route::post('update-expo-token', 'ServiceProviderController@updateExpoToken');
-        Route::get('/next-session', 'ServiceProviderSlotController@spNextSession');
-        Route::get('/sessions', 'ServiceProviderSlotController@spSessions');
-        Route::get('/slots', 'ServiceProviderSlotController@spGetSlots');
-        Route::post('/update-session-status', 'ServiceProviderSlotController@spUpdateSessionStatus');
-        Route::post('/spUpdateSessionnotes', 'ServiceProviderSlotController@spUpdateSessionnotes');
-        Route::get('/summary', 'ServiceProviderSlotController@spSummary');
-        Route::get('/slots-detail', 'ServiceProviderSlotController@getSpSlotsByStatus');
+        Route::post('update-expo-token-teacher', 'ServiceProviderController@updateExpoTokenteacher');
+        Route::get('/next-session-teacher', 'ServiceProviderSlotController@spNextSessionteacher');
+        Route::get('/sessions-teacher', 'ServiceProviderSlotController@spSessionsteacher');
+        Route::get('/slots-teacher', 'ServiceProviderSlotController@spGetSlotsteacher');
+        Route::post('/update-session-status-teacher', 'ServiceProviderSlotController@spUpdateSessionStatusteacher');
+        Route::post('/spUpdateSessionnotesteacher', 'ServiceProviderSlotController@spUpdateSessionnotesteacher');
+        Route::get('/summaryteacher', 'ServiceProviderSlotController@spSummaryteacher');
+        Route::get('/slots-detail-teacher', 'ServiceProviderSlotController@getSpSlotsByStatus');
         Route::get('/session-detail', 'ServiceProviderSlotController@getSpSlotsByStatusDetail');
         Route::get('/membership-detail', 'ServiceProviderSlotController@getSpSlotsBymembershipDetail');
         Route::get('/client-detail', 'ServiceProviderSlotController@coachClientDetail');
@@ -332,8 +332,8 @@ Route::prefix('teacher')->group(function() {
         Route::post('confirm-booking', 'ServiceBookingController@confirmBooking');
         Route::post('cancel-booking/{booking_id}', 'ServiceBookingController@cancelBooking');
         Route::post('search-doctors', 'DoctorController@search');
-        Route::get('profile', 'ServiceProviderController@spProfile');
-        Route::post('update-language', 'ServiceProviderController@updateLanguage');
+        Route::get('teacherprofile', 'ServiceProviderController@teacherProfile');
+        Route::post('update-language-teacher', 'ServiceProviderController@updateLanguageteacher');
         Route::post('/create-meeting', 'MeetingController@create'); // meeting link by moeed
         Route::post('book-demo-session', 'MeetingController@bookDemoSession');
         Route::get('demo-session-details', 'MeetingController@sessionDetail');

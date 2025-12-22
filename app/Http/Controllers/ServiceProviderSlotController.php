@@ -8894,4 +8894,44 @@ public function getRecipientDetails(Request $request, $phone_number)
             return $this->sendNotOk('No slots available', '302');
         }
     }
+
+    public function spNextSessionteacher() {
+        // Log::info('next session trainers');
+        $user = JWTAuth::parseToken()->toUser();
+        
+        $data = ServiceProviderSlot::with('order.user.userprofile','userAddress',  'order.orderitems', 'order.orderitems.product','serviceProvider.countryCode', 'order.parq', 'order.user.userGoals.goal')
+            ->where('service_provider_id', $user->id)
+            ->where('status', '<>', 'free')
+            ->where('status', '<>', 'cancelled')
+            ->where('status', '<>', 'confirmed')
+            ->where('status', '<>', 'completed')
+            ->where('status', '<>', 'rejected')
+            ->where('date', '>=', Carbon::today())
+            ->orderBy('date')
+            ->orderBy('time')
+            ->first();
+
+        if($data) {
+            $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
+            $data['limit'] = $contact_trainer_restriction->attribute_value;
+
+
+            if (isset($data->order) && isset($data->order->user) && isset($data->order->user->userprofile)) {
+
+        
+
+            if (empty($data->order->name)) {
+                $data->order->name = $data->order->user->userprofile->name;
+            }
+            if (empty($data->order->mobile)) {
+                $data->order->mobile = $data->order->user->mobileno;
+            }
+        }
+
+
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No sessions', '302');
+        }
+    }
 }
