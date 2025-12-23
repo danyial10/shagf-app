@@ -8962,7 +8962,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         }
     }
 
-    public function getSlotsteacher($order_id, Request $request) {
+    public function getSlotsteacher1($order_id, Request $request) {
         Log::info('sessions request', [$request->all(), $order_id]);
 
         $user = JWTAuth::parseToken()->authenticate(); 
@@ -8979,6 +8979,8 @@ public function getRecipientDetails(Request $request, $phone_number)
             ->where('teacher_id', $order->teacher_id)
             ->where('date', '>', Carbon::today())
             ->whereIn('status', ['free', 'scheduled']);
+
+        
 
         if ($request->date) {
             $query->where('date', $request->date);
@@ -9016,6 +9018,68 @@ public function getRecipientDetails(Request $request, $phone_number)
             }
         }
     }
+    public function getSlotsteacher($order_id, Request $request)
+    {
+        $user = JWTAuth::parseToken()->authenticate(); 
+
+        $order = Order::find($order_id);
+        if (!$order) {
+            return $this->sendNotOk('Order not found', '404');
+        }
+
+        // Base query
+        $query = TeacherSlot::with(['customerslotteacher' => function ($q) use ($user) {
+                $q->where('user_id', $user->id);
+            }])
+            ->where('teacher_id', $order->teacher_id)
+            ->where('date', '>=', Carbon::today())
+            ->whereIn('status', ['free', 'scheduled']);
+
+        // If specific date requested
+            if ($request->date) {
+
+                $futureTimeLimit = Carbon::now()->addHours(12);
+
+                $slots = $query
+                    ->where('date', $request->date)
+                    ->orderBy('time')
+                    ->take(15)
+                    ->get()
+                    ->filter(function ($slot) use ($request, $futureTimeLimit) {
+
+                        $slotDateTime = Carbon::parse($request->date . ' ' . $slot->time);
+
+                        // Only show slots after 12 hours from now
+                        return $slotDateTime->greaterThan($futureTimeLimit);
+                    })
+                    ->values();
+
+                if ($slots->isEmpty()) {
+                    return $this->sendNotOk('No Slots available', '302');
+                }
+
+                return $this->sendOk($slots, 'Sessions fetched Successfully', '302');
+            }
+
+            else {
+            
+                $slots = $query->orderBy('date')->get();
+
+                $slots = $slots->filter(function ($slot) {
+                    return $slot->customerslot !== null;
+                });
+            }
+
+        // No date filter → return all upcoming slots
+        $slots = $query
+            ->orderBy('date')
+            ->orderBy('time')
+            ->get();
+
+        return $this->sendOk($slots, 'Sessions fetched Successfully', '302');
+    }
+
+
 
     public function scheduleSessionteacher(Request $request)
     {
@@ -11864,4 +11928,152 @@ public function getRecipientDetails(Request $request, $phone_number)
         return response()->json($response, 200);
 
     }
+
+     public function spSessionsteacher(Request $request) {
+        Log::info('sessions trainers', [$request->all()]);
+        $user = JWTAuth::parseToken()->toUser();
+       
+        $query = TeacherSlot::with('order.user.userprofile','userAddress',  'order.orderitems', 'order.orderitems.product','serviceProvider.countryCode', 'order.parq', 'order.user.userGoals.goal')
+            ->where('teacher_id', $user->id)
+            ->where('status', '<>', 'free')
+            ->where('status', '<>', 'cancelled')
+            ->where('status', '<>', 'confirmed')
+            ->where('status', '<>', 'completed')
+            ->where('status', '<>', 'rejected')
+            ->where('date', '>=', Carbon::today());
+            
+        if($request->date && $request->end_date) {
+            // Given date string
+            // $dateString = $request->date;
+            
+            // // Regular expression pattern to match the timezone offset
+            // $pattern = '/GMT\s(\d{4})$/';
+            
+            // // Perform the regular expression match
+            // preg_match($pattern, $dateString, $matches);
+            
+            // // Extract the timezone offset
+            // $timezoneOffset = isset($matches[1]) ? $matches[1] : '0300';
+            
+            // // Parse the date string into a Carbon instance
+            // $carbonDate = Carbon::createFromFormat('D M d Y H:i:s e ' . $timezoneOffset, $dateString);
+            
+            // // Format the Carbon instance as required
+            // $formattedDate = $carbonDate->format('Y-m-d');
+            // Log::info('trainer session date', [$formattedDate]);
+            
+            // $dateString2 = $request->end_date;
+            
+            // // Regular expression pattern to match the timezone offset
+            // $pattern = '/GMT\s(\d{4})$/';
+            
+            // // Perform the regular expression match
+            // preg_match($pattern, $dateString2, $matches2);
+            
+            // // Extract the timezone offset
+            // $timezoneOffset2 = isset($matches2[1]) ? $matches2[1] : '0300';
+            
+            // // Parse the date string into a Carbon instance
+            // $carbonDate2 = Carbon::createFromFormat('D M d Y H:i:s e ' . $timezoneOffset2, $dateString2);
+            
+            // // Format the Carbon instance as required
+            // $formattedDate2 = $carbonDate->format('Y-m-d');
+            // Log::info('trainer session date2', [$formattedDate2]);
+            
+            // $inputDate = Carbon::parse($formattedDate);
+            // if ($inputDate->isToday()) {
+            //     Log::info('today ' . Carbon::now()->format('Y-m-d'));
+            //     $query->where('date', '>=', Carbon::now()->format('Y-m-d'));
+            // } else {
+            //     Log::info('not today ' . $inputDate->isToday());
+            //     $query->whereBetween('date', [$dateString, $dateString2]);
+            // }
+            $inputDate1 = Carbon::parse($request->date);
+            $inputDate2 = Carbon::parse($request->end_date);
+            if($inputDate1->isToday() && $inputDate2->isToday()) {
+                Log::info('today ' . Carbon::now()->format('Y-m-d'));
+                $query->where('date', '>=', Carbon::now()->format('Y-m-d'));
+            } else {
+                Log::info('not today ' . $inputDate1->isToday() . ' to ' . $inputDate1->isToday());
+                $query->whereBetween('date', [$request->date, $request->end_date]);
+            }
+            
+        }
+        $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
+        $data = $query->take(15)->orderBy('date')->orderBy('time')->get()->map(function ($item) use($contact_trainer_restriction) {
+            $item['limit'] = $contact_trainer_restriction->attribute_value;
+
+            if (isset($item->order) && isset($item->order->user) && isset($item->order->user->userprofile)) {
+                if (empty($item->order->name)) {
+                    $item->order->name = $item->order->user->userprofile->name;
+                }
+                if (empty($item->order->mobile)) {
+                    $item->order->mobile = $item->order->user->mobileno;
+                }
+            }
+            return $item;
+        });
+
+        if($data) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No sessions', '302');
+        }
+    }
+    
+    public function spGetSlotsteacher(Request $request) {
+        Log::info('trainer slots request', [$request->all()]);
+        $user = JWTAuth::parseToken()->toUser();
+
+        $query = TeacherSlot::where('teacher_id', $user->id);
+        
+        if($request->date && $request->end_date) {
+            // Given date string
+            // $dateString = $request->date;
+            
+            // // Regular expression pattern to match the timezone offset
+            // $pattern = '/GMT\s(\d{4})$/';
+            
+            // // Perform the regular expression match
+            // preg_match($pattern, $dateString, $matches);
+            
+            // // Extract the timezone offset
+            // $timezoneOffset = isset($matches[1]) ? $matches[1] : '0300';
+            
+            // // Parse the date string into a Carbon instance
+            // $carbonDate = Carbon::createFromFormat('D M d Y H:i:s e ' . $timezoneOffset, $dateString);
+            
+            // // Format the Carbon instance as required
+            // $formattedDate = $carbonDate->format('Y-m-d');
+            // Log::info('trainer session date', [$formattedDate]);
+            
+            // $formattedDate = $carbonDate->format('Y-m-d');
+            // Log::info('trainer session date', [$formattedDate]);
+            
+            // $inputDate = Carbon::parse($formattedDate);
+            
+            $inputDate1 = Carbon::parse($request->date);
+            $inputDate2 = Carbon::parse($request->end_date);
+            if($inputDate1->isToday() && $inputDate2->isToday()) {
+                Log::info('today ' . Carbon::now()->format('Y-m-d'));
+                $query->whereBetween('date', [Carbon::now()->toDateString(), Carbon::now()->addDays(30)->toDateString()]);
+            } else {
+                Log::info('not today ' . $inputDate1->isToday());
+                $query->whereBetween('date', [$request->date, $request->end_date]);
+            }
+            
+            $data = $query
+              ->orderBy('date')
+              ->orderBy('time')
+              ->get();
+
+            if($data) {
+                return $this->sendOk($data, 'slots fetched Successfully', '302');
+            } else {
+                return $this->sendNotOk('No slots available', '302');
+            }
+            
+        }
+    }
+    
 }
