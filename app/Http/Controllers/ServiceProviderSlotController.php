@@ -8904,6 +8904,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         $alert = $request->input('alert', 'inactive'); 
 
         $order = Order::where('id', $order_id)->first();
+        dd($order);
 
         if (!$order) {
             $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
@@ -8911,7 +8912,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         }
 
         
-        if ($alert === "active" && empty($order->service_provider_id)) {
+        if ($alert === "active" && empty($order->teacher_id)) {
             $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
             return $this->sendNotOk($trainerNotAssignedMsg, '204');
         }
@@ -8940,7 +8941,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
 
     public function getSessionDetailsteacher($session_id) {
-        $data = TeacherSlot::with('Teacher', 'userAddress',  'order.orderitems.product','teacher.nationality' )
+        $data = TeacherSlot::with('teacher.Teacher', 'userAddress',  'order.orderitems.product','teacher.nationality' )
             ->where('id', $session_id)
             ->first();
 
