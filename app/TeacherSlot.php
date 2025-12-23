@@ -10,6 +10,10 @@ class TeacherSlot extends Model
 {
     protected $table = "teacher_slot";
 
+    public function customerslotteacher()
+    {
+        return $this->hasMany(QueueBookedTeacher::class, 'teacher_slot_id', 'id');
+    }
 }
 
 ?>

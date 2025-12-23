@@ -58,11 +58,5 @@ class ServiceProviderSlot extends Model
     {
         return $this->hasMany(QueueBookedCustomer::class, 'service_provider_slot_id', 'id');
     }
-    public function customerslotteacher()
-    {
-        return $this->hasMany(QueueBookedTeacher::class, 'teacher_slot_id', 'id');
-    }
-
-
 
 }
