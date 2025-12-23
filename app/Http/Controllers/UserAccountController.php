@@ -5499,5 +5499,24 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendOk($data, 'Latest key fetched successfully', 200);
     }
 
+    public function teacherDelete(Request $request){
+        $user = JWTAuth::parseToken()->toUser();
+
+        $service_provider_profile=$user->id;
+
+        $user_data=User::where('type', 25)->where('id',$user->id)->first();
+        if(!$user_data){
+            return  $this->sendNotOk('User not found','309');
+        }
+        $user_data->status='deleted';
+        $user_data->save();
+        return response()->json([
+            'status' => 'ok',
+            'statuscode'    => '302',
+            'message' => 'your account deleted Successfully',
+
+        ]);
+    }
+
 }
 
