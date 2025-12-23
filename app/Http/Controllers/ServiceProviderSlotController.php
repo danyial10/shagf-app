@@ -11696,7 +11696,7 @@ public function getRecipientDetails(Request $request, $phone_number)
     }
 
 
-    public function teamleadreport(Request $request)
+    public function teamleadreportteacher(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
