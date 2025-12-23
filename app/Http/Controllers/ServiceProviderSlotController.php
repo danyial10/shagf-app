@@ -9032,7 +9032,7 @@ public function getRecipientDetails(Request $request, $phone_number)
                 $q->where('user_id', $user->id);
             }])
             ->where('teacher_id', $order->teacher_id)
-            ->where('date', '>=', Carbon::today())
+            ->where('date', '>', Carbon::today())
             ->whereIn('status', ['free', 'scheduled']);
 
         // If specific date requested
