@@ -14,6 +14,18 @@ class TeacherSlot extends Model
     {
         return $this->hasMany(QueueBookedTeacher::class, 'teacher_slot_id', 'id');
     }
+    public function Teacher()
+    {
+        return $this->belongsTo(Teacher::class, 'teacher_id', 'id');
+    }
+    public function userAddress()
+    {
+        return $this->belongsTo(User_address::class, 'address_id', 'id');
+    }
+    public function order()
+    {
+        return $this->belongsTo(Order::class, 'order_id', 'id');
+    }
 }
 
 ?>
