@@ -8904,7 +8904,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         $alert = $request->input('alert', 'inactive'); 
 
         $order = Order::where('id', $order_id)->first();
-        dd($order);
+        
 
         if (!$order) {
             $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
