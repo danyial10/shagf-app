@@ -58,8 +58,7 @@ class Teacher extends Model
     public function teachercity()
     {
         
-        return $this->hasMany(AssigncityTeacher::class, 'teacher_id', 'teacher_id')
-                ->setTable('assigncity_teacher');
+        return $this->hasMany(AssigncityTeacher::class, 'teacher_id', 'teacher_id');
     }
 
 }
