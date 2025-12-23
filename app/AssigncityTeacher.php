@@ -13,7 +13,7 @@ class AssigncityTeacher extends Model
 
     public function cities()
     {
-        return $this->belongsTo(City::class, 'city_id');
+        return $this->belongsTo(City::class, 'city_id', 'id');
     }
 }
 
