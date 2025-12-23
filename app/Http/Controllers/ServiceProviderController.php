@@ -30,6 +30,7 @@ use Carbon\Carbon;
 use App\Order;
 use App\Order_item;
 use App\LeaveRequest;
+use App\LeaveRequestTeacher;
 use App\ServiceProviderGoal;
 use App\Teacher;
 use App\TeacherGoal;
@@ -44,6 +45,7 @@ use App\Assignzone;
 use App\Assigncity;
 use App\DemoSession;
 use App\CustomerHealthProfile;
+use App\CustomerHealthProfileTeacher;
 use App\ClickEvent;
 use App\Device_token;
 use App\Ticket;
@@ -5367,7 +5369,7 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    public function getHealthProfile(Request $request)
+    public function getHealthProfileteacher(Request $request)
     {
         $validatedData = $request->validate([
             'user_id' => 'required|integer|exists:users,id',
@@ -5381,7 +5383,7 @@ class ServiceProviderController extends ApiBaseController
             return $this->sendNotOk('User not found', '302');
         }
 
-        $profile = CustomerHealthProfile::where('user_id', $request->user_id)->latest()->first();
+        $profile = CustomerHealthProfileTeacher::where('user_id', $request->user_id)->latest()->first();
 
         if (!$profile) {
             return $this->sendNotOk('Health profile not found', '404');
@@ -7758,7 +7760,7 @@ class ServiceProviderController extends ApiBaseController
         
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        $pendingCount = LeaveRequest::where('teacher_id', $loginuser->id)
+        $pendingCount = LeaveRequestTeacher::where('teacher_id', $loginuser->id)
                                 ->where('status', 'Pending')
                                 ->count();
 
@@ -7770,7 +7772,7 @@ class ServiceProviderController extends ApiBaseController
         $end = Carbon::parse($request->end_date);
         $days = $start->diffInDays($end) + 1; 
         
-        $employee = new LeaveRequest();
+        $employee = new LeaveRequestTeacher();
         $employee->service_provider_id = $loginuser->id;
         $employee->type = $request->type;
         $employee->start_date = $request->start_date;
@@ -7786,7 +7788,7 @@ class ServiceProviderController extends ApiBaseController
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
 
-        $employee = LeaveRequest::where('teacher_id',$loginuser->id)->get();
+        $employee = LeaveRequestTeacher::where('teacher_id',$loginuser->id)->get();
 
         return $this->sendOk($employee,'Employee Request View Successfully','200');  
 
@@ -7854,6 +7856,112 @@ class ServiceProviderController extends ApiBaseController
             return $this->sendResponse('Token updated successfully',302);
         }
     }
+    public function changeNewFreelanceStatusteacher(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|exists:users,id',
+            'status' => 'required|in:accepted-for-demo,active,inactive',
+        ]);
+
+        $user = User::findOrFail($request->user_id);
+        $user->status = $request->status;
+        $user->save();
+
+        // Set string values instead of boolean
+        $isNew = $request->status === 'active' ? 'false' : 'true';
+
+        $profile = Teacher::where('user_id', $user->id)->first();
+
+        if ($profile) {
+            $profile->is_new = $isNew; // string 'true' or 'false'
+            $profile->save();
+        }
+
+        $data = [
+            'user_status' => $user->status,
+            'is_new' => $isNew,
+        ];
+
+        return $this->sendOk($data, 'Status updated successfully', 200);
+    }
+
+    public function createHealthProfileteacher(Request $request)
+    {
+        $validatedData = $request->validate([
+            'right_arm_circumference' => 'required|numeric',
+            'left_arm_circumference' => 'required|numeric',
+            'chest_circumference' => 'required|numeric',
+            'waistline' => 'required|numeric',
+            'abdominal_circumference' => 'required|numeric',
+            'hip_or_pelvis_circumference' => 'required|numeric',
+            'left_thigh_circumference' => 'required|numeric',
+            'right_thigh_circumference' => 'required|numeric',
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $user = User::with('userprofile')
+            ->where('id', $request->user_id)
+            ->where('type', 6)
+            ->first();
+
+        if (!$user) {
+            return $this->sendNotOk('User not found', '302');
+        }
+
+        $validatedData['teacher_id'] = auth()->id();
+        $validatedData['user_id'] = $request->user_id;
+        $profile = CustomerHealthProfileTeacher::create($validatedData);
+
+        // Calculate age
+        $age = null;
+        if ($user->userprofile && $user->userprofile->dob) {
+            $dob = \Carbon\Carbon::parse($user->userprofile->dob);
+            $now = \Carbon\Carbon::now();
+
+            $years = $dob->diffInYears($now);
+            $months = $dob->copy()->addYears($years)->diffInMonths($now);
+
+            $age = "{$years} y, {$months} m";
+        }
+
+        // Pass same variables as get API
+        $pdf = \PDF::loadView('pdf.customer_health_profile', [
+            'user' => $user,
+            'age' => $age,
+            'healthProfile' => $profile
+        ]);
+
+        $directoryPath = 'customers/';
+        $pdfFileName = 'health_profile_' . $profile->id . '.pdf';
+
+        \Storage::disk('public')->put($directoryPath . $pdfFileName, $pdf->output());
+        $profile->pdf_path = asset('storage/' . $directoryPath . $pdfFileName);
+        $profile->save();
+
+        return $this->sendResponse('Health profile saved successfully', '200');
+    }
+    public function getHealthProfilePdfteacher(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $profile = CustomerHealthProfileTeacher::where('teacher_id', auth()->id())
+            ->where('user_id', $request->user_id)
+            ->latest()
+            ->first();
+
+        if (!$profile || !$profile->pdf_path) {
+            return $this->sendNotOk('PDF not found for this user', '404');
+        }
+
+        return $this->sendOk(
+            asset('storage/' . $profile->pdf_path),
+            'Successful PDF fetched',
+            200
+        );
+    }
+
 
 }
 

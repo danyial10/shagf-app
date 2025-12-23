@@ -324,25 +324,19 @@ Route::prefix('teacher')->group(function() {
         Route::get('/membership-detail-teacher', 'ServiceProviderSlotController@getSpSlotsBymembershipDetailteacher');
         Route::get('/client-detail-teacher', 'ServiceProviderSlotController@coachClientDetailteacher');
         Route::get('/team-member-teacher', 'ServiceProviderSlotController@spteammemberteacher');
-        Route::get('/singlereportview/{id}', 'ServiceProviderSlotController@singlereportview');
-        Route::get('/team-lead-report', 'ServiceProviderSlotController@teamleadreport');
-        Route::get('/refresh-qblox', 'RefreshQbloxController@refresh');
-        Route::get('booking', 'ServiceBookingController@index');
-        Route::get('booking-details/{id}', 'ServiceBookingController@show');
-        Route::post('confirm-booking', 'ServiceBookingController@confirmBooking');
-        Route::post('cancel-booking/{booking_id}', 'ServiceBookingController@cancelBooking');
-        Route::post('search-doctors', 'DoctorController@search');
+        Route::get('/singlereportviewteacher/{id}', 'ServiceProviderSlotController@singlereportviewteacher');
+        Route::get('/team-lead-report-teacher', 'ServiceProviderSlotController@teamleadreportteacher');
         Route::get('teacherprofile', 'ServiceProviderController@teacherProfile');
         Route::post('update-language-teacher', 'ServiceProviderController@updateLanguageteacher');
-        Route::post('/create-meeting', 'MeetingController@create'); // meeting link by moeed
-        Route::post('book-demo-session', 'MeetingController@bookDemoSession');
-        Route::get('demo-session-details', 'MeetingController@sessionDetail');
-        Route::post('change-new-freelance-status', 'ServiceProviderController@changeNewFreelanceStatus');
-        Route::post('customer/health-profile', 'ServiceProviderController@createHealthProfile');
-        Route::get('get-health-profile', 'ServiceProviderController@getHealthProfile');
-        Route::get('health-profile/pdf', 'ServiceProviderController@getHealthProfilePdf');
+        Route::post('/create-meeting-teacher', 'MeetingController@createteacher'); // meeting link by moeed
+        Route::post('book-demo-session-teacher', 'MeetingController@bookDemoSessionteacher');
+        Route::get('demo-session-details-teacher', 'MeetingController@sessionDetailteacher');
+        Route::post('change-new-freelance-status-teacher', 'ServiceProviderController@changeNewFreelanceStatusteacher');
+        Route::post('customer/health-profile-teacher', 'ServiceProviderController@createHealthProfileteacher');
+        Route::get('get-health-profile-teacher', 'ServiceProviderController@getHealthProfileteacher');
+        Route::get('health-profile-teacher/pdf', 'ServiceProviderController@getHealthProfilePdfteacher');
 
-        Route::get('delete','UserAccountController@trainerDelete');
+        Route::get('delete-teacher','UserAccountController@teacherDelete');
 
 
 

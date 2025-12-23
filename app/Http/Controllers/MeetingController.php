@@ -179,9 +179,9 @@ class MeetingController extends Controller
         $trainerName = optional($trainer->userprofile)->name ?? 'Trainer';
         // $smsMessage = "Dear {$trainerName}, your google meet link is : {$google_meet_link}. Date: {$startDate} Time: {$startTime}";
         $smsMessage = "Dear {$trainerName}, your Google Meet session has been scheduled. 
-Meeting Link: {$google_meet_link} 
-Date: {$startDate} 
-Time: {$startTime}.";
+        Meeting Link: {$google_meet_link} 
+        Date: {$startDate} 
+        Time: {$startTime}.";
 
         $countryCode = optional($trainer->countrycode)->country_code ?? '';
         $mobile = $trainer->mobileno ?? '';
@@ -206,9 +206,9 @@ Time: {$startTime}.";
 
         $Subject = "Google Meet Link";
         $message = "Dear {$trainerName}, your Google Meet session has been scheduled. 
-Meeting Link: {$google_meet_link} 
-Date: {$startDate} 
-Time: {$startTime}.";
+        Meeting Link: {$google_meet_link} 
+        Date: {$startDate} 
+        Time: {$startTime}.";
 
 
         Log::info('Sending email to trainer', ['email' => $trainerEmail, 'trainerName' => $trainerName]);
@@ -335,5 +335,159 @@ Time: {$startTime}.";
                 'end' => $end,
             ]
         ];
+    }
+
+    public function createteacher(Request $request)
+    {
+        // Validate input
+        $request->validate([
+            'start_time' => 'required|date',
+            'end_time' => 'required|date|after:start_time',
+            'title' => 'nullable|string'
+        ]);
+
+        $user = auth()->user(); // Safe to use if route has auth middleware
+        $client = $this->getClient();
+        $service = new Google_Service_Calendar($client);
+
+        $event = new Google_Service_Calendar_Event([
+            'summary' => $request->title ?? 'Meeting',
+            'start' => [
+                'dateTime' => date(DATE_RFC3339, strtotime($request->start_time)),
+                'timeZone' => 'Asia/Karachi',
+            ],
+            'end' => [
+                'dateTime' => date(DATE_RFC3339, strtotime($request->end_time)),
+                'timeZone' => 'Asia/Karachi',
+            ],
+            'conferenceData' => [
+                'createRequest' => [
+                    'conferenceSolutionKey' => ['type' => 'hangoutsMeet'],
+                    'requestId' => uniqid(),
+                ],
+            ],
+        ]);
+
+        $createdEvent = $service->events->insert('primary', $event, ['conferenceDataVersion' => 1]);
+
+        $meetLink = optional($createdEvent->getConferenceData()->getEntryPoints()[0])->getUri();
+        $eventId = $createdEvent->getId();
+        $start = $createdEvent->getStart()->getDateTime();
+        $end = $createdEvent->getEnd()->getDateTime();
+
+        return [
+            'status' => 'success',
+            'data' => [
+                'meet_link' => $meetLink,
+                'event_id' => $eventId,
+                'start' => $start,
+                'end' => $end,
+            ]
+        ];
+    }
+
+    public function bookDemoSessionteacher(Request $request)
+    {
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $validator = Validator::make($request->all(), [
+            'start_date' => 'required|date_format:Y-m-d',
+            'start_time' => 'required|date_format:H:i:s',
+        ]);
+
+        $startDateTime = Carbon::parse($request->start_date . ' ' . $request->start_time);
+        $tomorrow = Carbon::tomorrow();
+        $oneMonthLater = Carbon::now()->addMonth();
+
+        // Custom validation for range
+        if ($startDateTime->lt($tomorrow)) {
+            return response()->json([
+                'message' => 'The start date must be from tomorrow onwards.'
+            ], 422);
+        }
+
+        if ($startDateTime->gt($oneMonthLater)) {
+            return response()->json([
+                'message' => 'The start date must be within one month from today.'
+            ], 422);
+        }
+
+
+        $demosession = DemoSessionTeacher::where('teacher_id', $loginuser->id)->first();
+        if ($demosession) {
+
+            if ($demosession->attempt == 3) {
+                return response()->json([
+                    'message' => 'You’ve reached the update limit for this session.',
+                ], 403);
+            }
+        }
+        if (!$demosession) {
+            $demosession = new DemoSessionTeacher(); // No existing session, create a new one
+            $demosession->teacher_id = $loginuser->id;
+        }
+
+        // Either way, update the values (whether new or existing)
+
+        $demosession->start_date_time = $startDateTime;
+        $demosession->end_date_time = $startDateTime->copy()->addDays(2);
+        $demosession->duration = 45;
+        $demosession->trainer_phone = $loginuser->mobileno;
+        if ($demosession->attempt) {
+            $demosession->attempt += 1;
+        }
+        $demosession->created_by = 'trainer';
+        $demosession->status = "scheduled";
+        $demosession->timezone = 'Asia/Riyadh';
+
+        try {
+            $meetData = $this->create(new Request([
+                'start_time' => $startDateTime,
+                'end_time' => $startDateTime->copy()->addDays(2),
+                'title' => 'Demo Session',
+            ]));
+            $demosession->meet_link = $meetData['data']['meet_link'];
+            $demosession->save();
+            $startDate = $request->start_date;
+            $startTime = $request->start_time;
+            $this->sendMeetLinkViaSms($loginuser, $meetData['data']['meet_link'], $startDate, $startTime);
+            $this->sendMeetLinkViaEmail($loginuser, $meetData['data']['meet_link'], $startDate, $startTime);
+            return response()->json([
+                'status' => 200,
+                'message' => 'DemoSession Scheduled successfully with Google Meet link',
+                'data' => $demosession,
+                'meet_link' => $meetData['data']['meet_link'],
+            ], 200);
+        } catch (\Exception $e) {
+            // Log the error but don't fail the booking
+            \Log::error('Failed to create Google Meet link for DemoSession ID ' . $demosession->id . ': ' . $e->getMessage());
+            return response()->json([
+                'status' => 200,
+                'message' => 'DemoSession Scheduled successfully (Google Meet link creation failed)',
+                'data' => $demosession,
+                'meet_link' => null,
+            ], 200);
+        }
+    }
+    public function sessionDetailteacher()
+    {
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        // Fetch the current user's session
+        $session = DemoSessionTeacher::where('teacher_id', $loginuser->id)->first();
+
+        if (!$session) {
+            return response()->json([
+                'status' => 404,
+                'message' => 'No demo session found for the current user.',
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Demo session retrieved successfully.',
+            'data' => $session,
+        ]);
     }
 }
