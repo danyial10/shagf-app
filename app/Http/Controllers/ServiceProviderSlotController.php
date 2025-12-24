@@ -10590,7 +10590,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
                 // }
 
-                if($data['teacherdetail']['teacher']['language'] == 'ar') {
+              if (($data->teacherdetail->teacher->language ?? null) == 'ar')
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
                     $expiry_date = $data['order']['expiry_date'];
                     $purchase_date = $data['order']['date_of_purchase'];
