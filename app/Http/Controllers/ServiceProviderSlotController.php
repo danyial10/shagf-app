@@ -10570,7 +10570,7 @@ public function getRecipientDetails(Request $request, $phone_number)
                 //     $data['notifications'] = (new CommonController())->SendNotification($sendData);
                 // }
 
-                $sendDataTrainer['mobile'] = $data['teacherdetail']['mobileno'];
+                $sendDataTrainer['mobile'] = $data->teacherdetail->mobileno ?? null;;
                 $sendDataTrainer['sms'] = true;
                 $sendDataTrainer['email'] = false;
                 $sendDataTrainer['push'] = true;
