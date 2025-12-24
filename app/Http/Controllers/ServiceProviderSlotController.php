@@ -8946,16 +8946,16 @@ public function getRecipientDetails(Request $request, $phone_number)
 
 
     public function getSessionDetailsteacher($session_id) {
-        $data = TeacherSlot::with('teacher.Teacher', 'userAddress',  'order.orderitems.product','teacher.nationality' )
+        $data = TeacherSlot::with('teacherdetail.teacher', 'userAddress',  'order.orderitems.product' )
             ->where('id', $session_id)
             ->first();
 
         if($data) {
-            if($data->status == 'enroute') {
-                $data->Teacher->name = $data->Teacher->name . ' (ETA : ' . $data->eta . ')';
-                $data->Teacher->name_ar = $data->Teacher->name_ar . ' (' . $data->eta . ' : إيتا)';
+            if ($data->status === 'enroute' && $data->teacherdetail && $data->teacherdetail->teacher) {
+                $data->teacherdetail->teacher->name .= ' (ETA : ' . $data->eta . ')';
+                $data->teacherdetail->teacher->name_ar .= ' (' . $data->eta . ' : إيتا)';
             }
-                
+               
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');
@@ -9123,7 +9123,8 @@ public function getRecipientDetails(Request $request, $phone_number)
             return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
         }
 
-        $data = TeacherSlot::with('Teacher', 'order', 'order.orderitems')->findOrFail($request->slot_id);
+        $data = TeacherSlot::with('teacherdetail.teacher','customer', 'order', 'order.orderitems')->findOrFail($request->slot_id);
+
         if ($session_status->starting_date) {
             $slotDate = Carbon::parse($data->date);
             $startingDate = Carbon::parse($session_status->starting_date);
@@ -9340,6 +9341,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             }
         }
 
+       
         $data->status = "scheduled";
         $data->order_id = $request->order_id;
         $data->address_id = $request->address_id;
@@ -9347,6 +9349,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         $saved = $data->save();
         //return $data['order']['orderitems'][0]['item_name'];
         if ($saved) {
+
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
 
             $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
@@ -9354,14 +9357,14 @@ public function getRecipientDetails(Request $request, $phone_number)
 
             if (empty($sendData['customer_tokens'])) {
                 // If customer tokens are not found, log the message and skip sending notification
-                Log::warning('Customer tokens not found for user ID ' . $data['customer']['id']);
+                Log::warning('Customer tokens not found for user ID ' . $data['teacherdetail']['id']);
                 return $this->sendOk($data, 'Session scheduled, but no customer tokens found for notification.', '302');
             }
 
-            $slot = TeacherSlot::with('Teacher', 'order.orderitems')->where('id', $request->slot_id)->first();
+            $slot = TeacherSlot::with('teacherdetail.teacher', 'order.orderitems')->where('id', $request->slot_id)->first();
 
 
-            $trainer_name =  $slot['teacher']['name'];
+            $trainer_name =  $slot['teacherdetail']['teacher']['name'];
 
             $customer_name = $customer['userprofile']['name'];
             $dob = $customer['userprofile']['dob'];
@@ -9617,7 +9620,7 @@ public function getRecipientDetails(Request $request, $phone_number)
                 $data['notifications'] = (new CommonController())->SendNotification($sendData);
             }
 
-            $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
+            $sendDataTrainer['mobile'] = $data['teacherdetail']['mobileno'];
             $sendDataTrainer['sms'] = true;
             $sendDataTrainer['email'] = false;
             $sendDataTrainer['push'] = true;
@@ -9637,7 +9640,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
             // }
 
-            if ($slot['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
+            if ($slot['teacherdetail']['teacher']['language'] == 'ar') {
                 $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
                 $expiry_date = $slot['order']['expiry_date'];
                 $purchase_date = $slot['order']['date_of_purchase'];
@@ -9772,7 +9775,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             return  $this->sendError('Validation Failed',$validator->messages());
         }
         $logged_in_user_id = auth()->id();
-        $data_old = TeacherSlot::with('Teacher', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
+        $data_old = TeacherSlot::with('teacherdetail.teacher', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->first();
         if ($data_old->order->starting_date) {
             $slotDate = Carbon::parse($request->date);
             $startingDate = Carbon::parse($data_old->order->starting_date);
@@ -9896,7 +9899,7 @@ public function getRecipientDetails(Request $request, $phone_number)
                         $sendDataWaiting['customer_tokens'] = Device_token::where('user_id', $waitingCustomer->id)
                             ->pluck('token')->toArray();
 
-                        $trainer_name = $data_old->teacher->name;
+                        $trainer_name = $data_old->teacherdetail->teacher->name;
                         $customer_name = $waitingCustomer->userprofile->name;
                         $date = $data_old->date;
                         $time = $data_old->time;
@@ -9962,7 +9965,9 @@ public function getRecipientDetails(Request $request, $phone_number)
                 $order->save(); // Save the order with the updated trainer ID
             }
 
-            $data = TeacherSlot::with('Teacher', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
+
+            $data = TeacherSlot::with('teacherdetail.teacher', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
+           
 
             Log::info('reschedule data new updated', [$data]);
 
@@ -9979,7 +9984,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
             $customer_name = $data['customer']['userprofile']['name'];
             $dob = $data['customer']['userprofile']['dob'];
-            $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
+            $trainer_name = $data['teacherdetail']['teacher']['name'];
             $date = $data->date;
             $time = $data->time;
             $old_date_time = $old_date . '/' . $old_time;
@@ -10016,7 +10021,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
             //  }
 
-            if ($current_trainer_id == $request->trainer_id) {
+            if ($current_trainer_id == $request->teacher_id) {
                 // Set subject for the email
                 $sendData['subject'] = "Shagf - Rescheduled";
                 $sendData['subject_ar'] = "شغف - تم إعادة جدولته";
