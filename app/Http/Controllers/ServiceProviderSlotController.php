@@ -9212,7 +9212,7 @@ public function getRecipientDetails(Request $request, $phone_number)
                         return $this->sendOk([], 'Added to waiting list, but no customer tokens found for notification.', '302');
                     }
 
-                    $trainer_name = $data['teacher']['name'];
+                    $trainer_name = $data['teacherdetail']['teacher']['name'];
                     $customer_name = $customer['userprofile']['name'];
                     $date = $data->date;
                     $time = $data->time;
