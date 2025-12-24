@@ -9968,12 +9968,13 @@ public function getRecipientDetails(Request $request, $phone_number)
 
             $data = TeacherSlot::with('teacherdetail.teacher', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->time)->first();
            
+           
 
             Log::info('reschedule data new updated', [$data]);
 
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
 
-            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+            $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
 
 
             if (empty($sendData['customer_tokens'])) {
@@ -9982,8 +9983,8 @@ public function getRecipientDetails(Request $request, $phone_number)
                 return $this->sendOk($data, 'Session rescheduled, but no customer tokens found for notification.', '302');
             }
 
-            $customer_name = $data['customer']['userprofile']['name'];
-            $dob = $data['customer']['userprofile']['dob'];
+            $customer_name = $data->customer->userprofile->name ?? null;
+            $dob = $data->customer->userprofile->dob ?? null;
             $trainer_name = $data['teacherdetail']['teacher']['name'];
             $date = $data->date;
             $time = $data->time;
@@ -10569,11 +10570,11 @@ public function getRecipientDetails(Request $request, $phone_number)
                 //     $data['notifications'] = (new CommonController())->SendNotification($sendData);
                 // }
 
-                $sendDataTrainer['mobile'] = $data['teacher']['mobileno'];
+                $sendDataTrainer['mobile'] = $data['teacherdetail']['mobileno'];
                 $sendDataTrainer['sms'] = true;
                 $sendDataTrainer['email'] = false;
                 $sendDataTrainer['push'] = true;
-                $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
+                $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $data['teacher_id'])->pluck('token')->toArray();
 
                 // if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
                 //     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
@@ -10589,7 +10590,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
                 // }
 
-                if($data['teacher']['language'] == 'ar') {
+                if($data['teacherdetail']['teacher']['language'] == 'ar') {
                     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
                     $expiry_date = $data['order']['expiry_date'];
                     $purchase_date = $data['order']['date_of_purchase'];
