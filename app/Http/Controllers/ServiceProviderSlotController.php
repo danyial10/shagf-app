@@ -9352,7 +9352,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
 
-            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+            $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
 
 
             if (empty($sendData['customer_tokens'])) {
