@@ -9601,13 +9601,13 @@ public function getRecipientDetails(Request $request, $phone_number)
             // $sendData['subject'] = "Shagf - New session scheduled";
             // (new CommonController())->SendNotification($sendData);
 
-            $customerProfile = $data['customer']['userprofile'];
+            $customerProfile = $customer['userprofile'];
 
             $sendData['sms'] = $customerProfile['sms_notify'];
             $sendData['email'] = $customerProfile['email_notify'];
             $sendData['push'] = true;
 
-            $sendData['customer'] = $data['customer'];
+            $sendData['customer'] = $customer;
             $sendData['message_en'] = $message_en;
             $sendData['message_ar'] = $message_ar;
             $sendData['message'] = ($customer['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
