@@ -9985,7 +9985,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
             $customer_name = $data->customer->userprofile->name ?? null;
             $dob = $data->customer->userprofile->dob ?? null;
-            $trainer_name = $data['teacherdetail']['teacher']['name'];
+            $trainer_name = $data->teacherdetail->teacher->name ?? null;
             $date = $data->date;
             $time = $data->time;
             $old_date_time = $old_date . '/' . $old_time;
