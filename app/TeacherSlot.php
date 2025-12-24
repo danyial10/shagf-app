@@ -26,6 +26,14 @@ class TeacherSlot extends Model
     {
         return $this->belongsTo(Order::class, 'order_id', 'id');
     }
+    public function teacherdetail()
+    {
+        return $this->belongsTo(User::class, 'teacher_id', 'id');
+    }
+    public function customer()
+    {
+        return $this->belongsTo(User::class, 'user_id', 'id');
+    }
 }
 
 ?>
