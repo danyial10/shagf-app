@@ -334,7 +334,7 @@ Route::prefix('teacher')->group(function() {
         Route::get('/team-member-teacher', 'ServiceProviderSlotController@spteammemberteacher');
         Route::get('/singlereportviewteacher/{id}', 'ServiceProviderSlotController@singlereportviewteacher');
         Route::get('/team-lead-report-teacher', 'ServiceProviderSlotController@teamleadreportteacher');
-        Route::get('teacherprofile', 'ServiceProviderController@teacherProfile');
+        Route::get('teacherprofile', 'ServiceProviderController@teacherprofile');
         Route::post('update-language-teacher', 'ServiceProviderController@updateLanguageteacher');
         Route::post('/create-meeting-teacher', 'MeetingController@createteacher'); // meeting link by moeed
         Route::post('book-demo-session-teacher', 'MeetingController@bookDemoSessionteacher');
