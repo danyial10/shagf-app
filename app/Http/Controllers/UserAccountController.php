@@ -5518,5 +5518,43 @@ if($country_codes_details->sms_provider_id ===8){
         ]);
     }
 
+    public function supersearch(Request $request)
+    {
+        dd("hello");
+        $search = $request->search;
+
+        $users = User::with([
+                'orders',
+                'sessions',
+                
+                'profile'
+            ])
+            ->where(function ($query) use ($search) {
+
+                $query->where('name', 'LIKE', "%{$search}%")
+                    ->orWhere('email', 'LIKE', "%{$search}%")
+                    ->orWhere('phone', 'LIKE', "%{$search}%")
+
+                    ->orWhereHas('orders', function ($q) use ($search) {
+                        $q->where('id', 'LIKE', "%{$search}%");
+                    })
+
+                    ->orWhereHas('serviceProvider', function ($q) use ($search) {
+                        $q->whereHas('serviceProviderProfile', function ($qq) use ($search) {
+                            $qq->where('name', 'LIKE', "%{$search}%");
+                        });
+                    })
+
+                    ->orWhereHas('profile', function ($q) use ($search) {
+                        $q->where('name', 'LIKE', "%{$search}%")
+                          ->orWhere('last_name', 'LIKE', "%{$search}%");
+                    });
+            })
+            ->get();
+
+        return $users;
+    }
+
+
 }
 

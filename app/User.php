@@ -202,4 +202,8 @@ class User extends Authenticatable
         return $this->hasOne(Wallet::class);
     }
     
+    public function serviceProviderdata()
+    {
+        return $this->belongsTo('App\User','service_provider_id');
+    }
 }
