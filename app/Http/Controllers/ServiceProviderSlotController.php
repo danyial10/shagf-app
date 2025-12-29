@@ -1995,6 +1995,30 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Session available', '302');
         }
     }
+
+    public function nextSessionteacher() {
+        $user = JWTAuth::parseToken()->toUser();
+        
+        $data = TeacherSlot::with('teacherdetail.teacher', 'userAddress',  'order.orderitems', 'order.orderitems.product')
+            ->where('user_id', $user->id)
+            ->where('status', '<>', 'free')
+            ->where('status', '<>', 'cancelled')
+            ->where('status', '<>', 'confirmed')
+            ->where('status', '<>', 'rejected')
+            ->where('date', '>=', Carbon::today())
+            ->orderBy('date')
+            ->orderBy('time')
+            ->first();
+
+        if($data) {
+            if($data->status == 'enroute') {
+                $data->teacherdetail->teacher->name = $data->teacherdetail->teacher->name . ' (ETA : ' . $data->eta . ')';
+                $data->teacherdetail->teacher->name_ar = $data->teacherdetail->teacher->name_ar . ' (' . $data->eta . ' : إيتا)';
+            }
+                
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        }
+    }
     
     public function cancelSession(Request $request) {
         $validator = Validator::make($request->all(), [
