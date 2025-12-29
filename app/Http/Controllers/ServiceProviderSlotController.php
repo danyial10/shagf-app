@@ -92,12 +92,28 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk($trainerNotAssignedMsg, '204');
         }
 
-       $data = ServiceProviderSlot::where('order_id', $order_id)
+        if($order->app_type=="Fitness")
+
+        {
+            $data = ServiceProviderSlot::where('order_id', $order_id)
                 ->whereNotIn('status', ['free', 'cancelled'])
                 ->orderByRaw("CASE WHEN status = 'scheduled' THEN 1 ELSE 2 END") // scheduled first
                 ->orderByRaw("CASE WHEN status = 'scheduled' THEN date END DESC") // latest scheduled first
                 ->orderBy('id', 'asc') // fallback ordering
                 ->get();
+            
+        }
+        if($order->app_type=="Education")
+        {
+             $data = TeacherSlot::where('order_id', $order_id)
+                ->whereNotIn('status', ['free', 'cancelled'])
+                ->orderByRaw("CASE WHEN status = 'scheduled' THEN 1 ELSE 2 END") // scheduled first
+                ->orderByRaw("CASE WHEN status = 'scheduled' THEN date END DESC") // latest scheduled first
+                ->orderBy('id', 'asc') // fallback ordering
+                ->get();
+        }
+
+       
 
         
         if ($alert === "inactive") {
@@ -8910,6 +8926,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
         $order = Order::where('id', $order_id)->first();
         
+
 
         if (!$order) {
             $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
