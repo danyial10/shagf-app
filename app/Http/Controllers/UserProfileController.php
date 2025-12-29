@@ -11,6 +11,7 @@ use JWTAuth;
 use Auth;
 use App\User;
 use App\Country_code;
+use App\Question;
 use App\UserReferral;
 use App\LoyaltyPointsLog;
 use Validator;
@@ -351,5 +352,88 @@ class UserProfileController extends OtpLogController
         return Storage::download("public/$file");
     }
 
+    public function addquestion1(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $questionsData = $request->input('questions'); // array of questions
+        $insertedQuestions = [];
+
+        foreach ($questionsData as $q) {
+            // Create a new Question model
+            $question = Question::create([
+                'title' => $q['title'],
+                'description' => $q['description'],
+                'user_id' => $user->id,
+            ]);
+
+            $insertedQuestions[] = $question; // store created question
+        }
+
+        return $this->sendOk($insertedQuestions, 'Questions added successfully', 200);
+    }
+
+    public function addquestion(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $questionsData = $request->input('questions'); // array of questions
+        $processedQuestions = [];
+
+        foreach ($questionsData as $q) {
+            if (isset($q['id'])) {
+                // Update by ID if provided and belongs to this user
+                $question = Question::where('id', $q['id'])
+                                    ->where('user_id', $user->id)
+                                    ->first();
+
+                if ($question) {
+                    $question->update([
+                        'title' => $q['title'],
+                        'description' => $q['description'],
+                    ]);
+                } else {
+                    // ID not found, create new
+                    $question = Question::create([
+                        'title' => $q['title'],
+                        'description' => $q['description'],
+                        'user_id' => $user->id,
+                    ]);
+                }
+            } else {
+                // Check if a question with the same title exists for this user
+                $question = Question::where('user_id', $user->id)
+                                    ->where('title', $q['title'])
+                                    ->first();
+
+                if ($question) {
+                    // Update title and description
+                    $question->update([
+                        'title' => $q['title'],
+                        'description' => $q['description'],
+                    ]);
+                } else {
+                    // Create new question
+                    $question = Question::create([
+                        'title' => $q['title'],
+                        'description' => $q['description'],
+                        'user_id' => $user->id,
+                    ]);
+                }
+            }
+
+            $processedQuestions[] = $question; // store created/updated question
+        }
+
+        return $this->sendOk($processedQuestions, 'Questions added/updated successfully', 200);
+    }
+    public function viewquestion()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $question = Question::where('user_id',$user->id)->get();
+
+        return $this->sendOk($question, 'Questions added successfully', 200);
+
+    }
 
 }
