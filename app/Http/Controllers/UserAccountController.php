@@ -5520,40 +5520,33 @@ if($country_codes_details->sms_provider_id ===8){
 
     public function supersearch(Request $request)
     {
-        dd("hello");
         $search = $request->search;
 
-        $users = User::with([
-                'orders',
-                'sessions',
-                
-                'profile'
-            ])
-            ->where(function ($query) use ($search) {
-
-                $query->where('name', 'LIKE', "%{$search}%")
-                    ->orWhere('email', 'LIKE', "%{$search}%")
-                    ->orWhere('phone', 'LIKE', "%{$search}%")
-
-                    ->orWhereHas('orders', function ($q) use ($search) {
-                        $q->where('id', 'LIKE', "%{$search}%");
-                    })
-
-                    ->orWhereHas('serviceProvider', function ($q) use ($search) {
-                        $q->whereHas('serviceProviderProfile', function ($qq) use ($search) {
-                            $qq->where('name', 'LIKE', "%{$search}%");
-                        });
-                    })
-
-                    ->orWhereHas('profile', function ($q) use ($search) {
-                        $q->where('name', 'LIKE', "%{$search}%")
-                          ->orWhere('last_name', 'LIKE', "%{$search}%");
-                    });
+        $results = DB::table('users')
+            ->leftJoin('orders', 'orders.user_id', '=', 'users.id')
+            ->leftJoin('service_provider_slots', 'service_provider_slots.user_id', '=', 'users.id')
+            ->leftJoin('service_provider_profiles', 'service_provider_profiles.service_provider_id', '=', 'users.id')
+            ->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+            ->select(
+                'users.*',
+                'orders.*',
+                'service_provider_slots.*',
+                'service_provider_profiles.*',
+                'user_profiles.*',
+            )
+            ->where(function ($q) use ($search) {
+                $q->where('users.mobileno', 'LIKE', "%{$search}%")
+                  ->orWhere('users.email', 'LIKE', "%{$search}%")
+                  ->orWhere('orders.id', 'LIKE', "%{$search}%")
+                  ->orWhere('service_provider_profiles.name', 'LIKE', "%{$search}%")
+                  ->orWhere('user_profiles.name', 'LIKE', "%{$search}%");
             })
             ->get();
 
-        return $users;
+        return $this->sendOk($results, 'Data Fetched successfully', 200);
     }
+
+
 
 
 }
