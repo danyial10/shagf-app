@@ -200,7 +200,9 @@ class OrderController extends ApiBaseController
                 $order->payment_option = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount === 0)
                 ? "Free" : "online-payment";
             }
-            $order->total_price = $product_addon->price;
+            $order->total_price = ($discount_value > 0)
+                ? ($product_addon->price - $discount_value)
+                : $product_addon->price;
             $order->actual_total =(isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
                 ? $price_after_discount :$original_amount;
             $order->discount_price = $discount_value;
