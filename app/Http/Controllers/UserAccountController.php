@@ -5522,29 +5522,38 @@ if($country_codes_details->sms_provider_id ===8){
     {
         $search = $request->search;
 
-        $results = DB::table('users')
-            ->leftJoin('orders', 'orders.user_id', '=', 'users.id')
-            ->leftJoin('service_provider_slots', 'service_provider_slots.user_id', '=', 'users.id')
-            ->leftJoin('service_provider_profiles', 'service_provider_profiles.service_provider_id', '=', 'users.id')
-            ->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'users.id')
-            ->select(
-                'users.*',
-                'orders.*',
-                'service_provider_slots.*',
-                'service_provider_profiles.*',
-                'user_profiles.*',
-            )
-            ->where(function ($q) use ($search) {
-                $q->where('users.mobileno', 'LIKE', "%{$search}%")
-                  ->orWhere('users.email', 'LIKE', "%{$search}%")
-                  ->orWhere('orders.id', 'LIKE', "%{$search}%")
-                  ->orWhere('service_provider_profiles.name', 'LIKE', "%{$search}%")
-                  ->orWhere('user_profiles.name', 'LIKE', "%{$search}%");
-            })
-            ->get();
+        $users = User::with([
+            'orders.orderItems.product.categories',
+            'orders.orderItems.product.addons',
+            'orders.orderStatus',
+            'orders.paymentStatus',
+            'orders.sessions',
+            'sessions',
+            'userprofile',
+            'serviceProviderProfile'
+        ])
+        ->where(function ($query) use ($search) {
+            $query->where('email', $search)          // exact match for email
+                  ->orWhere('mobileno', $search)    // exact match for mobile number
+                  ->orWhereHas('userprofile', function ($q) use ($search) {
+                      $q->where('name', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('orders', function ($q) use ($search) {
+                      $q->where('id', 'LIKE', "%{$search}%")
+                        ->orWhere('total_price', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('sessions', function ($q) use ($search) {
+                      $q->where('status', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('serviceProviderProfile', function ($q) use ($search) {
+                      $q->where('name', 'LIKE', "%{$search}%");
+                  });
+        })
+        ->get();
 
-        return $this->sendOk($results, 'Data Fetched successfully', 200);
+        return $this->sendOk($users, 'Data Fetched successfully', 200);
     }
+
 
 
 
