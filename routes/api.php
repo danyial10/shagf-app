@@ -228,7 +228,10 @@ Route::prefix('customer')->group(function() {
         Route::get('walletbalance', 'WalletController@showwallet');
         Route::post('credit', 'WalletController@credit');
         Route::post('debit', 'WalletController@debit');
-        Route::get('transactions', 'WalletController@transactions');        
+        Route::get('transactions', 'WalletController@transactions');  
+
+        Route::post('add-question','UserProfileController@addquestion');      
+        Route::get('view-question','UserProfileController@viewquestion');      
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
     Route::post('search-product', 'CakeCategoryController@searchProduct');
