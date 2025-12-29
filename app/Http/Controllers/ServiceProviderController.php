@@ -4646,16 +4646,16 @@ class ServiceProviderController extends ApiBaseController
     public function createHealthProfile(Request $request)
     {
         $validatedData = $request->validate([
-            'right_arm_circumference' => 'required|numeric',
-            'left_arm_circumference' => 'required|numeric',
-            'chest_circumference' => 'required|numeric',
-            'waistline' => 'required|numeric',
-            'abdominal_circumference' => 'required|numeric',
-            'hip_or_pelvis_circumference' => 'required|numeric',
-            'left_thigh_circumference' => 'required|numeric',
-            'right_thigh_circumference' => 'required|numeric',
-            'user_id' => 'required|integer|exists:users,id',
-        ]);
+        'right_arm_circumference' => 'nullable|numeric',
+        'left_arm_circumference' => 'nullable|numeric',
+        'chest_circumference' => 'nullable|numeric',
+        'waistline' => 'nullable|numeric',
+        'abdominal_circumference' => 'nullable|numeric',
+        'hip_or_pelvis_circumference' => 'nullable|numeric',
+        'left_thigh_circumference' => 'nullable|numeric',
+        'right_thigh_circumference' => 'nullable|numeric',
+        'user_id' => 'required|integer|exists:users,id',
+    ]);
 
         $user = User::with('userprofile')
             ->where('id', $request->user_id)
