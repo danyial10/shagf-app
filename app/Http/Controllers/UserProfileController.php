@@ -352,127 +352,6 @@ class UserProfileController extends OtpLogController
         return Storage::download("public/$file");
     }
 
-    public function addquestion1(Request $request)
-    {
-        $user = JWTAuth::parseToken()->toUser();
-
-        $questionsData = $request->input('questions'); // array of questions
-        $insertedQuestions = [];
-
-        foreach ($questionsData as $q) {
-            // Create a new Question model
-            $question = Question::create([
-                'title' => $q['title'],
-                'description' => $q['description'],
-                'user_id' => $user->id,
-            ]);
-
-            $insertedQuestions[] = $question; // store created question
-        }
-
-        return $this->sendOk($insertedQuestions, 'Questions added successfully', 200);
-    }
-
-    public function addquestion2(Request $request)
-    {
-        $user = JWTAuth::parseToken()->toUser();
-        $questionsData = $request->input('questions'); // array of questions
-        $processedQuestions = [];
-
-        foreach ($questionsData as $q) {
-            if (isset($q['id'])) {
-                // Update by ID if provided and belongs to this user
-                $question = Question::where('id', $q['id'])
-                                    ->where('user_id', $user->id)
-                                    ->first();
-
-                if ($question) {
-                    $question->update([
-                        'title' => $q['title'],
-                        'description' => $q['description'],
-                    ]);
-                } else {
-                    // ID not found, create new
-                    $question = Question::create([
-                        'title' => $q['title'],
-                        'description' => $q['description'],
-                        'user_id' => $user->id,
-                    ]);
-                }
-            } else {
-                // Check if a question with the same title exists for this user
-                $question = Question::where('user_id', $user->id)
-                                    ->where('title', $q['title'])
-                                    ->first();
-
-                if ($question) {
-                    // Update title and description
-                    $question->update([
-                        'title' => $q['title'],
-                        'description' => $q['description'],
-                    ]);
-                } else {
-                    // Create new question
-                    $question = Question::create([
-                        'title' => $q['title'],
-                        'description' => $q['description'],
-                        'user_id' => $user->id,
-                    ]);
-                }
-            }
-
-            $processedQuestions[] = $question; // store created/updated question
-        }
-
-        return $this->sendOk($processedQuestions, 'Questions added/updated successfully', 200);
-    }
-    
-    public function addQuestion3(Request $request)
-    {
-        $user = JWTAuth::parseToken()->toUser();
-        $questions = $request->input('questions'); // array of questions
-
-        $result = [];
-
-        foreach ($questions as $q) {
-            // Ensure 'options' exists and is an array
-            $options = isset($q['options']) && is_array($q['options']) ? $q['options'] : [];
-
-            // Convert all option values to boolean
-            foreach ($options as $key => $value) {
-                $options[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
-            }
-
-            // Check if question exists for this user
-            $question = Question::where('user_id', $user->id)
-                                ->where('title', $q['title'])
-                                ->first();
-
-            if ($question) {
-                // UPDATE existing question
-                $question->update([
-                    'description' => $q['description'] ?? null,
-                    'options' => json_encode($options), // Save as JSON
-                ]);
-            } else {
-                // CREATE new question
-                $question = Question::create([
-                    'title' => $q['title'],
-                    'description' => $q['description'] ?? null,
-                    'options' => json_encode($options),
-                    'user_id' => $user->id,
-                ]);
-            }
-
-            // Decode JSON back to array for response
-            $question->options = $options;
-
-            $result[] = $question;
-        }
-
-        return $this->sendOk($result, 'Questions added/updated successfully', 200);
-    }
-
     public function addQuestion(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
@@ -501,7 +380,7 @@ class UserProfileController extends OtpLogController
             $result[] = $question;
         }
 
-        return $this->sendOk($result, 'Questions added/updated successfully', 200);
+        return $this->sendOk($result, 'Questions Saved successfully', 200);
     }
 
     public function viewquestion()
