@@ -352,36 +352,6 @@ class UserProfileController extends OtpLogController
         return Storage::download("public/$file");
     }
 
-    public function addQuestion1(Request $request)
-    {
-        $user = JWTAuth::parseToken()->toUser();
-        $questions = $request->input('questions', []); // default to empty array
-
-        $result = [];
-
-        foreach ($questions as $q) {
-            // Ensure 'options' exists and is an array
-            $options = isset($q['options']) && is_array($q['options']) ? $q['options'] : [];
-
-            // Convert all option values to boolean
-            foreach ($options as $key => $value) {
-                $options[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
-            }
-
-            // Create or update the question
-            $question = Question::updateOrCreate(
-                ['user_id' => $user->id, 'title' => $q['title']],
-                [
-                    'description' => $q['description'] ?? null,
-                    'options' => $options, // save as array, Laravel handles JSON automatically
-                ]
-            );
-
-            $result[] = $question;
-        }
-
-        return $this->sendOk($result, 'Questions Saved successfully', 200);
-    }
 
     public function addQuestion(Request $request)
     {
