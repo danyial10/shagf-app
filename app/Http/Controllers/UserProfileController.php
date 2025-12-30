@@ -352,6 +352,7 @@ class UserProfileController extends OtpLogController
         return Storage::download("public/$file");
     }
 
+
     public function addQuestion(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
@@ -360,7 +361,6 @@ class UserProfileController extends OtpLogController
         $result = [];
 
         foreach ($questions as $q) {
-            // Ensure 'options' exists and is an array
             $options = isset($q['options']) && is_array($q['options']) ? $q['options'] : [];
 
             // Convert all option values to boolean
@@ -368,12 +368,17 @@ class UserProfileController extends OtpLogController
                 $options[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
             }
 
-            // Create or update the question
+            // Create or update the question with user_type
             $question = Question::updateOrCreate(
-                ['user_id' => $user->id, 'title' => $q['title']],
+                [
+                    'user_id' => $user->id,
+                    'title' => $q['title']
+                ],
                 [
                     'description' => $q['description'] ?? null,
-                    'options' => $options, // save as array, Laravel handles JSON automatically
+                    'options' => $options,
+                    'user_type' => $q['user_type'], // default to student if not provided
+                    'gender' => $q['gender'], // default to student if not provided
                 ]
             );
 
@@ -383,31 +388,34 @@ class UserProfileController extends OtpLogController
         return $this->sendOk($result, 'Questions Saved successfully', 200);
     }
 
-    public function viewquestion()
-{
-    $user = JWTAuth::parseToken()->toUser();
 
-    $questions = Question::where('user_id', $user->id)->get();
+    public function viewquestion(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
 
-    $formattedQuestions = $questions->map(function ($q) {
-        return [
-            'id' => $q->id,
-            'title' => $q->title,
-            'description' => $q->description,
-            'options' => $q->options, // now a proper array
-            'user_id' => $q->user_id,
-            'created_at' => $q->created_at->toDateTimeString(),
-            'updated_at' => $q->updated_at->toDateTimeString(),
-        ];
-    });
+        $questions = Question::where('user_id', $user->id)->where('user_type',$request->user_type)->get();
 
-    return response()->json([
-        "status" => "ok",
-        "statuscode" => 200,
-        "message" => "Questions fetched successfully",
-        "data" => $formattedQuestions
-    ]);
-}
+        $formattedQuestions = $questions->map(function ($q) {
+            return [
+                'id' => $q->id,
+                'title' => $q->title,
+                'description' => $q->description,
+                'options' => $q->options, // now a proper array
+                'user_id' => $q->user_id,
+                'user_type' => $q->user_type,
+                'gender' => $q->gender,
+                'created_at' => $q->created_at->toDateTimeString(),
+                'updated_at' => $q->updated_at->toDateTimeString(),
+            ];
+        });
+
+        return response()->json([
+            "status" => "ok",
+            "statuscode" => 200,
+            "message" => "Questions fetched successfully",
+            "data" => $formattedQuestions
+        ]);
+    }
 
 
 
