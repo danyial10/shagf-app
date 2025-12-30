@@ -389,11 +389,11 @@ class UserProfileController extends OtpLogController
     }
 
 
-    public function viewquestion(Request $request)
+    public function viewquestion()
     {
         $user = JWTAuth::parseToken()->toUser();
 
-        $questions = Question::where('user_id', $user->id)->where('user_type',$request->user_type)->get();
+        $questions = Question::where('user_id', $user->id)->get();
 
         $formattedQuestions = $questions->map(function ($q) {
             return [
