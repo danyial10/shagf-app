@@ -373,7 +373,7 @@ class UserProfileController extends OtpLogController
         return $this->sendOk($insertedQuestions, 'Questions added successfully', 200);
     }
 
-    public function addquestion(Request $request)
+    public function addquestion2(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
         $questionsData = $request->input('questions'); // array of questions
@@ -426,14 +426,111 @@ class UserProfileController extends OtpLogController
 
         return $this->sendOk($processedQuestions, 'Questions added/updated successfully', 200);
     }
-    public function viewquestion()
+    
+    public function addQuestion3(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
+        $questions = $request->input('questions'); // array of questions
 
-        $question = Question::where('user_id',$user->id)->get();
+        $result = [];
 
-        return $this->sendOk($question, 'Questions added successfully', 200);
+        foreach ($questions as $q) {
+            // Ensure 'options' exists and is an array
+            $options = isset($q['options']) && is_array($q['options']) ? $q['options'] : [];
 
+            // Convert all option values to boolean
+            foreach ($options as $key => $value) {
+                $options[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+            }
+
+            // Check if question exists for this user
+            $question = Question::where('user_id', $user->id)
+                                ->where('title', $q['title'])
+                                ->first();
+
+            if ($question) {
+                // UPDATE existing question
+                $question->update([
+                    'description' => $q['description'] ?? null,
+                    'options' => json_encode($options), // Save as JSON
+                ]);
+            } else {
+                // CREATE new question
+                $question = Question::create([
+                    'title' => $q['title'],
+                    'description' => $q['description'] ?? null,
+                    'options' => json_encode($options),
+                    'user_id' => $user->id,
+                ]);
+            }
+
+            // Decode JSON back to array for response
+            $question->options = $options;
+
+            $result[] = $question;
+        }
+
+        return $this->sendOk($result, 'Questions added/updated successfully', 200);
     }
+
+    public function addQuestion(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $questions = $request->input('questions', []); // default to empty array
+
+        $result = [];
+
+        foreach ($questions as $q) {
+            // Ensure 'options' exists and is an array
+            $options = isset($q['options']) && is_array($q['options']) ? $q['options'] : [];
+
+            // Convert all option values to boolean
+            foreach ($options as $key => $value) {
+                $options[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+            }
+
+            // Create or update the question
+            $question = Question::updateOrCreate(
+                ['user_id' => $user->id, 'title' => $q['title']],
+                [
+                    'description' => $q['description'] ?? null,
+                    'options' => $options, // save as array, Laravel handles JSON automatically
+                ]
+            );
+
+            $result[] = $question;
+        }
+
+        return $this->sendOk($result, 'Questions added/updated successfully', 200);
+    }
+
+    public function viewquestion()
+{
+    $user = JWTAuth::parseToken()->toUser();
+
+    $questions = Question::where('user_id', $user->id)->get();
+
+    $formattedQuestions = $questions->map(function ($q) {
+        return [
+            'id' => $q->id,
+            'title' => $q->title,
+            'description' => $q->description,
+            'options' => $q->options, // now a proper array
+            'user_id' => $q->user_id,
+            'created_at' => $q->created_at->toDateTimeString(),
+            'updated_at' => $q->updated_at->toDateTimeString(),
+        ];
+    });
+
+    return response()->json([
+        "status" => "ok",
+        "statuscode" => 200,
+        "message" => "Questions fetched successfully",
+        "data" => $formattedQuestions
+    ]);
+}
+
+
+
 
 }
