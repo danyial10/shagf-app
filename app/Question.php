@@ -10,7 +10,7 @@ class Question extends Model
 {
     protected $table = "question_table";
 
-    protected $fillable = ['title', 'description', 'user_id','options','user_type','gender'];
+    protected $fillable = ['title', 'answer', 'user_id','user_type','gender'];
 
     protected $casts = [
         'options' => 'array',
