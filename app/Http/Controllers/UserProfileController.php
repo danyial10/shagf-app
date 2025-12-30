@@ -353,7 +353,7 @@ class UserProfileController extends OtpLogController
     }
 
 
-    public function addQuestion(Request $request)
+    public function addQuestion1(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
         $questions = $request->input('questions', []); // default to empty array
@@ -361,12 +361,12 @@ class UserProfileController extends OtpLogController
         $result = [];
 
         foreach ($questions as $q) {
-            $options = isset($q['options']) && is_array($q['options']) ? $q['options'] : [];
+            // $options = isset($q['options']) && is_array($q['options']) ? $q['options'] : [];
 
-            // Convert all option values to boolean
-            foreach ($options as $key => $value) {
-                $options[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
-            }
+            // // Convert all option values to boolean
+            // foreach ($options as $key => $value) {
+            //     $options[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+            // }
 
             // Create or update the question with user_type
             $question = Question::updateOrCreate(
@@ -375,10 +375,10 @@ class UserProfileController extends OtpLogController
                     'title' => $q['title']
                 ],
                 [
-                    'description' => $q['description'] ?? null,
-                    'options' => $options,
+                    'answer' => $q['answer'] ?? null,
+                    // 'options' => $options,
                     'user_type' => $q['user_type'], // default to student if not provided
-                    'gender' => $q['gender'], // default to student if not provided
+                    'gender' => $q->gender, // default to student if not provided
                 ]
             );
 
@@ -387,6 +387,36 @@ class UserProfileController extends OtpLogController
 
         return $this->sendOk($result, 'Questions Saved successfully', 200);
     }
+
+    public function addQuestion(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $questions = $request->input('questions', []);
+        $gender = $request->input('gender'); 
+        $user_type = $request->input('user_type'); 
+
+        $result = [];
+
+        foreach ($questions as $q) {
+
+            $question = Question::updateOrCreate(
+                [
+                    'user_id' => $user->id,
+                    'title' => $q['title']
+                ],
+                [
+                    'answer' => $q['answer'] ?? null,
+                    'user_type' => $user_type ?? null,
+                    'gender' => $gender, 
+                ]
+            );
+
+            $result[] = $question;
+        }
+
+        return $this->sendOk($result, 'Questions Saved successfully', 200);
+    }
+
 
 
     public function viewquestion()
@@ -399,8 +429,8 @@ class UserProfileController extends OtpLogController
             return [
                 'id' => $q->id,
                 'title' => $q->title,
-                'description' => $q->description,
-                'options' => $q->options, // now a proper array
+                'answer' => $q->answer,
+                // 'options' => $q->options, // now a proper array
                 'user_id' => $q->user_id,
                 'user_type' => $q->user_type,
                 'gender' => $q->gender,
