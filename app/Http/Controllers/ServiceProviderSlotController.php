@@ -87,9 +87,14 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         
-        if ($alert === "active" && empty($order->service_provider_id)) {
-            $trainerNotAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
-            return $this->sendNotOk($trainerNotAssignedMsg, '204');
+       if ($alert === "active") {
+            if ($order->app_type == "Fitness" && empty($order->service_provider_id)) {
+                $notAssignedMsg = $this->getTranslations('page43', 'trainer_not_assigned', $lang);
+                return $this->sendNotOk($notAssignedMsg, '204');
+            } elseif ($order->app_type == "Education" && empty($order->teacher_id)) {
+                $notAssignedMsg = $this->getTranslations('page43', 'teacher_not_assigned', $lang);
+                return $this->sendNotOk($notAssignedMsg, '204');
+            }
         }
 
         if($order->app_type=="Fitness")
