@@ -41,6 +41,7 @@ use App\Userpermission;
 use App\DriverProfile;
 use App\User_profile;
 use App\UserGoal;
+use App\TeacherSlot;
 use App\Assignzone;
 use App\Trainerzone;
 use App\ServiceProviderProfile;

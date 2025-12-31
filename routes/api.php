@@ -597,6 +597,7 @@ Route::prefix('admin')->group( function () {
     // sales
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
     Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive')->middleware('jwt.auth');
+    Route::get('active-teacher', 'ServiceProviderController@adminactiveteacher')->middleware('jwt.auth');
     Route::get('active-trainers-zone/{id}', 'ServiceProviderController@adminServiceProvidersActivezone')->middleware('jwt.auth');
     Route::post('getaddresstrainermatch', 'ServiceProviderController@getaddresstrainermatch')->middleware('jwt.auth');
     Route::post('update-trainer', 'OrderController@adminUpdateTrainer');
