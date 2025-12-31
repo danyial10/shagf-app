@@ -5515,7 +5515,7 @@ class OrderController extends ApiBaseController
                 (new CommonController())->SendTrainerNotification($sendDataTrainer);
             }
             
-            return $this->sendOk($order, 'Trainer updated Successfully', '304');
+            return $this->sendOk($order, 'Teacher updated Successfully', '304');
 
     }
 
