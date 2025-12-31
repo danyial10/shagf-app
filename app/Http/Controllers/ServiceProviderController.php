@@ -1039,6 +1039,30 @@ class ServiceProviderController extends ApiBaseController
         return  $this->sendOk($data, 'Service Providers fetched successfully', '304');
     }
 
+    public function adminactiveteacher(Request $request)
+    {
+        $leader = auth()->user();
+
+        $query = User::with('Teacher')
+            ->where('type', 25)
+            ->where('status', 'active')
+            ->latest();
+
+        if ($leader->type == 25) {
+            $followerIds = TeacherTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            $ids = array_merge([$leader->id], $followerIds);
+
+            $query->whereIn('id', $ids);
+        }
+
+        $data = $query->get();
+        
+        return  $this->sendOk($data, 'Teacher fetched successfully', '304');
+    }
+
 
     public function adminServiceProvidersActivezone1(Request $request, $id)
     {
