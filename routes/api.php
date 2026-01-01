@@ -603,6 +603,7 @@ Route::prefix('admin')->group( function () {
     Route::post('update-trainer', 'OrderController@adminUpdateTrainer');
     Route::post('update-expiry', 'OrderController@adminUpdateExpiry');
     Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
+    Route::post('update-session-status-teacher', 'ServiceProviderSlotController@adminUpdateSessionStatusteacher');
     Route::get('order-refund/{order_id}', 'OrderController@adminOrderRefund');
     Route::post('update-demo-session', 'MeetingController@updateDemoSession');
     Route::post('freeze-package','CustomerController@adminFreezePackage');
@@ -627,6 +628,7 @@ Route::prefix('admin')->group( function () {
     Route::get('custompackages/{user_id}', 'OrderController@custompackages');
     Route::get('slots/{trainer_id}', 'ServiceProviderSlotController@adminTrainerSlots');
     Route::post('reschedule-session', 'ServiceProviderSlotController@adminRescheduleSession');
+    Route::post('reschedule-session-teacher', 'ServiceProviderSlotController@adminRescheduleSessionteacher');
     Route::get('session-status', 'ServiceProviderSlotController@session_status');
     Route::get('view-parq/{order_id}', 'OrderController@adminOrderParq');
     Route::post('new-session', 'ServiceProviderSlotController@adminAddSession');
@@ -642,7 +644,6 @@ Route::prefix('admin')->group( function () {
     Route::get('delete-translations-page/{id}', 'LanguagesTranslationController@admindeleteTranslationsPage');
     Route::get('componentshow', 'LanguagesTranslationController@admincomponentshowpage');
     Route::post('add-translations-page', 'LanguagesTranslationController@adminAddTranslationsPage');
-    Route::get('viewPermission', 'UserAccountController@viewPermission');
     Route::get('viewPermission', 'UserAccountController@viewPermission');
     Route::get('FullProductList', 'CakeController@FullProductList');
     Route::get('BannersList', 'BannerController@BannersList');
