@@ -607,6 +607,7 @@ Route::prefix('admin')->group( function () {
     Route::get('order-refund/{order_id}', 'OrderController@adminOrderRefund');
     Route::post('update-demo-session', 'MeetingController@updateDemoSession');
     Route::post('freeze-package','CustomerController@adminFreezePackage');
+    Route::post('freeze-package-teacher','CustomerController@adminFreezePackageteacher');
 
     Route::get('showanalytics','ServiceProviderController@showanalytics');
 
