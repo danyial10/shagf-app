@@ -2262,13 +2262,36 @@ class CustomerController extends ApiBaseController
         $remainingFreezeDays = $totalFreezeDays - $usedFreezeDays; // Calculate remaining freeze days
 
         // Check for pending sessions (scheduled, arrived, enroute)
+        // $pendingSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+        //     ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+        //     ->exists();
+        // if ($pendingSessions) {
+        //     $needToCompletePendingSessionMessage = "Please complete all pending sessions before proceeding";
+        //     return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
+        // }
+
+        
+        $freezeFrom = Carbon::parse($request->freeze_session_from_date)->startOfDay();
+        $sevenDaysLater = $freezeFrom->copy()->addDays(6)->endOfDay();
+
+        // Check if any session exists in the next 7 days
         $pendingSessions = ServiceProviderSlot::where('order_id', $request->order_id)
             ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+            ->whereBetween('date', [$freezeFrom, $sevenDaysLater])
             ->exists();
+
         if ($pendingSessions) {
-            $needToCompletePendingSessionMessage = "Please complete all pending sessions before proceeding";
-            return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
+            return $this->sendNotOk(
+                "You cannot freeze the package because a session is already scheduled within the 7 days.",
+                302
+            );
         }
+
+        // If no conflicting session, freeze is allowed
+
+        // If code reaches here, no sessions exist in next 7 days → freeze allowed
+
+
 
         // Check for complete sessions
         $completeSessions = ServiceProviderSlot::where('order_id', $request->order_id)
