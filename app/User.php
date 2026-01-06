@@ -211,4 +211,8 @@ class User extends Authenticatable
     {
        return $this->hasOne('App\ServiceProviderProfile', 'service_provider_id');
     }
+    public function orderssearch()
+    {
+        return $this->hasMany(Order::class, 'user_id', 'id');
+    }
 }
