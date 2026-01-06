@@ -5530,11 +5530,14 @@ if($country_codes_details->sms_provider_id ===8){
             'orders.sessions',
             'sessions',
             'userprofile',
-            'serviceProviderProfile'
+            'serviceProviderProfile',
+            'teacher'
         ])
         ->where(function ($query) use ($search) {
+
             $query->where('email', $search)          // exact match for email
                   ->orWhere('mobileno', $search)    // exact match for mobile number
+                  ->orWhere('id', $search)    // exact match for mobile number
                   ->orWhereHas('userprofile', function ($q) use ($search) {
                       $q->where('name', 'LIKE', "%{$search}%");
                   })
@@ -5544,6 +5547,9 @@ if($country_codes_details->sms_provider_id ===8){
                   })
                   ->orWhereHas('sessions', function ($q) use ($search) {
                       $q->where('status', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('teacher', function ($q) use ($search) {
+                      $q->where('name', 'LIKE', "%{$search}%");
                   })
                   ->orWhereHas('serviceProviderProfile', function ($q) use ($search) {
                       $q->where('name', 'LIKE', "%{$search}%");
