@@ -5518,5 +5518,45 @@ if($country_codes_details->sms_provider_id ===8){
         ]);
     }
 
+    public function supersearch(Request $request)
+    {
+        $search = $request->search;
+
+        $users = User::with([
+            'orders.orderItems.product.categories',
+            'orders.orderItems.product.addons',
+            'orders.orderStatus',
+            'orders.paymentStatus',
+            'orders.sessions',
+            'sessions',
+            'userprofile',
+            'serviceProviderProfile'
+        ])
+        ->where(function ($query) use ($search) {
+            $query->where('email', $search)          // exact match for email
+                  ->orWhere('mobileno', $search)    // exact match for mobile number
+                  ->orWhereHas('userprofile', function ($q) use ($search) {
+                      $q->where('name', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('orders', function ($q) use ($search) {
+                      $q->where('id', 'LIKE', "%{$search}%")
+                        ->orWhere('total_price', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('sessions', function ($q) use ($search) {
+                      $q->where('status', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('serviceProviderProfile', function ($q) use ($search) {
+                      $q->where('name', 'LIKE', "%{$search}%");
+                  });
+        })
+        ->get();
+
+        return $this->sendOk($users, 'Data Fetched successfully', 200);
+    }
+
+
+
+
+
 }
 

@@ -856,6 +856,7 @@ Route::prefix('admin')->group( function () {
     
     Route::post('products/store/bulk', 'ProductStoreController@bulkSaveProductsToStore');
 
+    Route::post('supersearch','UserAccountController@supersearch');
 
 
 
