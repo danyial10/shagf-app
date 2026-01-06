@@ -202,4 +202,13 @@ class User extends Authenticatable
         return $this->hasOne(Wallet::class);
     }
     
+    public function serviceProviderProfiledata()
+    {
+        return $this->hasOne(ServiceProviderProfile::class, 'service_provider_id'); 
+        // assuming service_provider_profiles has a user_id column
+    }
+    public function serviceProviderdata()
+    {
+       return $this->hasOne('App\ServiceProviderProfile', 'service_provider_id');
+    }
 }
