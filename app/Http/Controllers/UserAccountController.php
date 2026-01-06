@@ -5523,11 +5523,11 @@ if($country_codes_details->sms_provider_id ===8){
         $search = $request->search;
 
         $users = User::with([
-            'orders.orderItems.product.categories',
-            'orders.orderItems.product.addons',
-            'orders.orderStatus',
-            'orders.paymentStatus',
-            'orders.sessions',
+            'orderssearch.orderItems.product.categories',
+            'orderssearch.orderItems.product.addons',
+            'orderssearch.orderStatus',
+            'orderssearch.paymentStatus',
+            'orderssearch.sessions',
             'sessions',
             'userprofile',
             'serviceProviderProfile',
@@ -5541,7 +5541,7 @@ if($country_codes_details->sms_provider_id ===8){
                   ->orWhereHas('userprofile', function ($q) use ($search) {
                       $q->where('name', 'LIKE', "%{$search}%");
                   })
-                  ->orWhereHas('orders', function ($q) use ($search) {
+                  ->orWhereHas('orderssearch', function ($q) use ($search) {
                       $q->where('id', 'LIKE', "%{$search}%")
                         ->orWhere('total_price', 'LIKE', "%{$search}%");
                   })
