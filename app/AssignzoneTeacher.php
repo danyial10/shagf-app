@@ -14,6 +14,10 @@ class AssignzoneTeacher extends Model
     {
         return $this->belongsTo(Trainerzone::class, 'zone_id');
     }
+    public function teacherdetail()
+    {
+        return $this->belongsTo(Teacher::class, 'teacher_id', 'teacher_id');
+    }
 }
 
 ?>
