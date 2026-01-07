@@ -1064,172 +1064,6 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    public function adminServiceProvidersActivezone1(Request $request, $id)
-    {
-        // Get user with profile and address
-        $leader = auth()->user();
-
-        $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
-
-        // Get latest order (if exists)
-        $order = Order::where('user_id', $id)
-                      ->latest('created_at')
-                      ->first();
-
-        // Default lat/lng to null
-        $userLat = null;
-        $userLng = null;
-
-        // If order found, try to get user address from that order
-        if ($order) {
-            $user_address = User_address::where('user_id', $id)
-                                        ->where('id', $order->address_id)
-                                        ->first();
-
-            if ($user_address) {
-                $userLat = $user_address->latitude;
-                $userLng = $user_address->longitude;
-            }
-        }
-
-        // Get all trainer zones
-        $zones = Trainerzone::all();
-
-        $nearestZone = null;
-        $minDistance = PHP_FLOAT_MAX;
-
-        if ($userLat && $userLng) {
-            // If we have coordinates, calculate nearest zone
-            foreach ($zones as $zone) {
-                $distance = $this->getGoogleMapsDistance(
-                    $userLat,
-                    $userLng,
-                    $zone->latitude,
-                    $zone->longitude
-                );
-
-                if ($distance !== null && $distance < $minDistance) {
-                    $minDistance = $distance;
-                    $nearestZone = $zone;
-                    $nearestZone->distance = $distance;
-                }
-            }
-        }
-
-        // If no location found, just pick first active zone (fallback)
-        if (!$nearestZone && !$zones->isEmpty()) {
-            $nearestZone = $zones->first();
-            $nearestZone->distance = null;
-        }
-
-        // Get assign zones with service provider profile
-
-        $followerIds = [];
-
-        if ($leader->type == 24) {
-            $followerIds = TrainerTeam::where('leader_id', $leader->id)
-                ->pluck('follower_id')
-                ->toArray();
-        }
-
-        $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
-            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
-                if (!empty($followerIds)) {
-                    $q->whereIn('service_provider_id', $followerIds);
-                }
-            })
-            ->with('serviceprovider')
-            ->get();
-
-
-
-        return $this->sendOk([
-            'user' => $user,
-            'matching_zone' => $nearestZone,
-            'assign_zone' => $trainer,
-        ], 'User fetched successfully', '309');
-    }
-
-
-    public function adminServiceProvidersActivezone2(Request $request, $id)
-    {
-        // Get user with profile and address
-        $leader = auth()->user();
-
-        $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
-
-        // Get latest order (if exists)
-        $order = Order::where('user_id', $id)
-                      ->latest('created_at')
-                      ->first();
-
-        $userLat = null;
-        $userLng = null;
-
-        if ($order) {
-            $user_address = User_address::where('user_id', $id)
-                                        ->where('id', $order->address_id)
-                                        ->first();
-
-            if ($user_address) {
-                $userLat = $user_address->latitude;
-                $userLng = $user_address->longitude;
-            }
-        }
-
-        // Get all trainer zones
-        $zones = Trainerzone::all();
-
-        $nearestZone = null;
-        $minDistance = PHP_FLOAT_MAX;
-
-        if ($userLat && $userLng && !$zones->isEmpty()) {
-            // ✅ Batch Google API request instead of looping
-            $distances = $this->getGoogleMapsBatchDistance($userLat, $userLng, $zones);
-
-            foreach ($zones as $index => $zone) {
-                if (isset($distances[$index]) && $distances[$index] !== null) {
-                    $distance = $distances[$index];
-                    if ($distance < $minDistance) {
-                        $minDistance = $distance;
-                        $nearestZone = $zone;
-                        $nearestZone->distance = $distance;
-                    }
-                }
-            }
-        }
-
-        // Fallback: pick first active zone
-        if (!$nearestZone && !$zones->isEmpty()) {
-            $nearestZone = $zones->first();
-            $nearestZone->distance = null;
-        }
-
-        // Get assign zones with service provider profile
-        $followerIds = [];
-
-        if ($leader->type == 24) {
-            $followerIds = TrainerTeam::where('leader_id', $leader->id)
-                ->pluck('follower_id')
-                ->toArray();
-        }
-
-        $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
-            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
-                if (!empty($followerIds)) {
-                    $q->whereIn('service_provider_id', $followerIds);
-                }
-            })
-            ->with('serviceprovider')
-            ->get();
-
-        return $this->sendOk([
-            'user' => $user,
-            'matching_zone' => $nearestZone,
-            'assign_zone' => $trainer,
-        ], 'User fetched successfully', '309');
-    }
-
     public function adminServiceProvidersActivezone(Request $request, $id)
     {
         $leader = auth()->user();
@@ -1328,6 +1162,105 @@ class ServiceProviderController extends ApiBaseController
         ], 'User fetched successfully', '309');
     }
 
+    public function adminServiceProvidersActivezoneteacher(Request $request, $id)
+    {
+        $leader = auth()->user();
+
+        // Get user with profile and address
+        $user = User::with('userprofile', 'user_address.areaDetails')->find($id);
+
+        if (!$user) {
+            return $this->sendNotOk('User not found', '404');
+        }
+
+        $nearestZone = null;
+
+        if ($user->userprofile && $user->userprofile->zone_id) {
+            $nearestZone = AssignzoneTeacher::find($user->userprofile->zone_id);
+            if ($nearestZone) {
+                $nearestZone->distance = null; // no recalculation
+            }
+        }
+
+        if (!$nearestZone) {
+            $order = Order::where('user_id', $id)->latest('created_at')->first();
+
+            $userLat = null;
+            $userLng = null;
+
+            if ($order) {
+                $user_address = User_address::where('user_id', $id)
+                                            ->where('id', $order->address_id)
+                                            ->first();
+
+                if ($user_address) {
+                    $userLat = $user_address->latitude;
+                    $userLng = $user_address->longitude;
+                }
+            }
+
+            $zones = Trainerzone::all();
+            $minDistance = PHP_FLOAT_MAX;
+
+            if ($userLat && $userLng && !$zones->isEmpty()) {
+                $distances = $this->getGoogleMapsBatchDistance($userLat, $userLng, $zones);
+
+                foreach ($zones as $index => $zone) {
+                    if (isset($distances[$index]) && $distances[$index] !== null) {
+                        if ($distances[$index] < $minDistance) {
+                            $minDistance = $distances[$index];
+                            $nearestZone = $zone;
+                            $nearestZone->distance = $distances[$index];
+                        }
+                    }
+                }
+
+                // ✅ Save this calculated zone in user profile for next time
+                if ($nearestZone) {
+                    if ($user->userprofile) {
+                        $user->userprofile->zone_id = $nearestZone->id;
+                        $user->userprofile->save();
+                    } else {
+                        User_profile::create([
+                            'user_id' => $user->id,
+                            'zone_id' => $nearestZone->id,
+                        ]);
+                    }
+                }
+            }
+
+            // Fallback: pick first zone
+            if (!$nearestZone && !$zones->isEmpty()) {
+                $nearestZone = $zones->first();
+                $nearestZone->distance = null;
+            }
+        }
+
+        // ✅ Step 3: Fetch trainers for the zone
+        $followerIds = [];
+        if ($leader->type == 25) {
+            $followerIds = TeacherTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainer = AssignzoneTeacher::where('zone_id', $nearestZone->id ?? null)
+            ->whereHas('teacherdetail', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('teacher_id', $followerIds);
+                }
+            })
+            ->with('teacherdetail')
+            ->get();
+
+
+        return $this->sendOk([
+            'user' => $user,
+            'matching_zone' => $nearestZone,
+            'assign_zone' => $trainer,
+        ], 'User fetched successfully', '309');
+    }
+
 
     private function getGoogleMapsBatchDistance($originLat, $originLng, $zones)
     {
@@ -1374,108 +1307,6 @@ class ServiceProviderController extends ApiBaseController
     }
 
     
-    public function getaddresstrainermatch1(Request $request)
-    {
-        $leader = auth()->user();
-
-        // Get user
-        $user = User::with('userprofile')->find($request->user_id);
-
-        // Get specific user address
-        $user_address = User_address::where('user_id', $request->user_id)
-            ->where('id', $request->address_id)
-            ->with('areaDetails')
-            ->first();
-
-        if (!$user_address) {
-            return $this->sendNotOk('Address not found for this user', '404');
-        }
-
-        $userLat = $user_address->latitude;
-        $userLng = $user_address->longitude;
-
-        if (!$userLat || !$userLng) {
-            return $this->sendNotOk('Selected address does not have valid coordinates', '400');
-        }
-
-        // ✅ Step 1: Use Haversine to narrow down nearest 10 zones
-        $zones = Trainerzone::selectRaw("
-                id, name, latitude, longitude, radius, status,
-                (6371 * acos(cos(radians(?)) * cos(radians(latitude)) 
-                * cos(radians(longitude) - radians(?)) 
-                + sin(radians(?)) * sin(radians(latitude)))) AS haversine_distance
-            ", [$userLat, $userLng, $userLat])
-            ->orderBy("haversine_distance", "asc")
-            ->limit(10)
-            ->get();
-
-        if ($zones->isEmpty()) {
-            return $this->sendNotOk('No trainer zones available', '404');
-        }
-
-        // ✅ Step 2: Call Google API once for those 10 zones
-        $zoneDistances = $this->getGoogleMapsDistances($userLat, $userLng, $zones);
-
-        if (empty($zoneDistances)) {
-            return $this->sendNotOk('Could not calculate distances from Google API', '500');
-        }
-
-        // ✅ Step 3: Find nearest zone
-        $nearestZoneId = array_key_first(
-            collect($zoneDistances)->sort()->toArray()
-        );
-
-        $nearestZone = $zones->firstWhere('id', $nearestZoneId);
-        $nearestZone->distance = $zoneDistances[$nearestZoneId] ?? null;
-
-        // Transform nearest zone into clean structure
-        $nearestZoneData = [
-            'id'        => $nearestZone->id,
-            'name'      => $nearestZone->name,
-            'latitude'  => $nearestZone->latitude,
-            'longitude' => $nearestZone->longitude,
-            'radius'    => $nearestZone->radius,
-            'status'    => $nearestZone->status,
-            'distance'  => $nearestZone->distance,
-        ];
-
-        // ✅ Step 4: Fetch trainers
-        $followerIds = [];
-        if ($leader->type == 24) {
-            $followerIds = TrainerTeam::where('leader_id', $leader->id)
-                ->pluck('follower_id')
-                ->toArray();
-        }
-
-        $trainers = Assignzone::where('zone_id', $nearestZone->id)
-            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
-                if (!empty($followerIds)) {
-                    $q->whereIn('service_provider_id', $followerIds);
-                }
-            })
-            ->with(['serviceprovider:id,service_provider_id,name'])
-            ->get(['id', 'service_provider_id', 'zone_id']);
-
-        $trainers = $trainers->map(function ($trainer) {
-            return [
-                'id' => $trainer->id,
-                'service_provider_id' => $trainer->service_provider_id,
-                'serviceprovider' => [
-                    'id' => optional($trainer->serviceprovider)->id,
-                    'service_provider_id' => optional($trainer->serviceprovider)->service_provider_id,
-                    'name' => optional($trainer->serviceprovider)->name,
-                ]
-            ];
-        });
-
-        // ✅ Return clean response
-        return $this->sendOk([
-            'matching_zones' => [$nearestZoneData],
-            'trainers'       => $trainers,
-        ], 'Matching trainers fetched successfully', '309');
-    }
-
-
     public function getaddresstrainermatch(Request $request)
     {
         $leader = auth()->user();
@@ -1544,6 +1375,168 @@ class ServiceProviderController extends ApiBaseController
                             'id' => optional($trainer->serviceprovider)->id,
                             'service_provider_id' => optional($trainer->serviceprovider)->service_provider_id,
                             'name' => optional($trainer->serviceprovider)->name,
+                        ]
+                    ];
+                });
+
+                return $this->sendOk([
+                    'matching_zones' => [$nearestZoneData],
+                    'trainers'       => $trainers,
+                    'from_profile'   => true,
+                ], 'Matching trainers fetched successfully (from profile)', '309');
+            }
+        }
+
+        // ✅ Step 2: Otherwise → calculate nearest zone (Haversine + Google API)
+        $zones = Trainerzone::selectRaw("
+                id, name, latitude, longitude, radius, status,
+                (6371 * acos(cos(radians(?)) * cos(radians(latitude)) 
+                * cos(radians(longitude) - radians(?)) 
+                + sin(radians(?)) * sin(radians(latitude)))) AS haversine_distance
+            ", [$userLat, $userLng, $userLat])
+            ->orderBy("haversine_distance", "asc")
+            ->limit(10)
+            ->get();
+
+        if ($zones->isEmpty()) {
+            return $this->sendNotOk('No trainer zones available', '404');
+        }
+
+        $zoneDistances = $this->getGoogleMapsDistances($userLat, $userLng, $zones);
+
+        if (empty($zoneDistances)) {
+            return $this->sendNotOk('Could not calculate distances from Google API', '500');
+        }
+
+        $nearestZoneId = array_key_first(collect($zoneDistances)->sort()->toArray());
+        $nearestZone = $zones->firstWhere('id', $nearestZoneId);
+        $nearestZone->distance = $zoneDistances[$nearestZoneId] ?? null;
+
+        $nearestZoneData = [
+            'id'        => $nearestZone->id,
+            'name'      => $nearestZone->name,
+            'latitude'  => $nearestZone->latitude,
+            'longitude' => $nearestZone->longitude,
+            'radius'    => $nearestZone->radius,
+            'status'    => $nearestZone->status,
+            'distance'  => $nearestZone->distance,
+        ];
+
+        // ✅ Save zone to profile for future direct fetch
+        if ($user->userprofile) {
+            $user->userprofile->zone_id = $nearestZone->id;
+            $user->userprofile->save();
+        } else {
+            User_profile::create([
+                'user_id' => $user->id,
+                'zone_id' => $nearestZone->id,
+            ]);
+        }
+
+        // Fetch trainers for nearest zone
+        $followerIds = [];
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+        }
+
+        $trainers = Assignzone::where('zone_id', $nearestZone->id)
+            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+                if (!empty($followerIds)) {
+                    $q->whereIn('service_provider_id', $followerIds);
+                }
+            })
+            ->with(['serviceprovider:id,service_provider_id,name'])
+            ->get(['id', 'service_provider_id', 'zone_id']);
+
+        $trainers = $trainers->map(function ($trainer) {
+            return [
+                'id' => $trainer->id,
+                'service_provider_id' => $trainer->service_provider_id,
+                'serviceprovider' => [
+                    'id' => optional($trainer->serviceprovider)->id,
+                    'service_provider_id' => optional($trainer->serviceprovider)->service_provider_id,
+                    'name' => optional($trainer->serviceprovider)->name,
+                ]
+            ];
+        });
+
+        return $this->sendOk([
+            'matching_zones' => [$nearestZoneData],
+            'trainers'       => $trainers,
+            'from_profile'   => false,
+        ], 'Matching trainers fetched successfully', '309');
+    }
+
+    public function getaddressteachermatch(Request $request)
+    {
+        $leader = auth()->user();
+
+        // Get user with profile
+        $user = User::with('userprofile')->find($request->user_id);
+
+        if (!$user) {
+            return $this->sendNotOk('User not found', '404');
+        }
+
+        // Get specific user address
+        $user_address = User_address::where('user_id', $request->user_id)
+            ->where('id', $request->address_id)
+            ->with('areaDetails')
+            ->first();
+
+        if (!$user_address) {
+            return $this->sendNotOk('Address not found for this user', '404');
+        }
+
+        $userLat = $user_address->latitude;
+        $userLng = $user_address->longitude;
+
+        if (!$userLat || !$userLng) {
+            return $this->sendNotOk('Selected address does not have valid coordinates', '400');
+        }
+
+        // ✅ Step 1: If user already has a zone in profile, return it directly (skip Google API)
+        if ($user->userprofile && $user->userprofile->zone_id) {
+            $zone = Trainerzone::find($user->userprofile->zone_id);
+
+            if ($zone) {
+                $nearestZoneData = [
+                    'id'        => $zone->id,
+                    'name'      => $zone->name,
+                    'latitude'  => $zone->latitude,
+                    'longitude' => $zone->longitude,
+                    'radius'    => $zone->radius,
+                    'status'    => $zone->status,
+                    'distance'  => null, // not recalculated
+                ];
+
+                // ✅ Fetch trainers for this zone
+                $followerIds = [];
+                if ($leader->type == 25) {
+                    $followerIds = TeacherTeam::where('leader_id', $leader->id)
+                        ->pluck('follower_id')
+                        ->toArray();
+                }
+
+                $trainers = AssignzoneTeacher::where('zone_id', $zone->id)
+                    ->whereHas('', function ($q) use ($followerIds) {
+                        if (!empty($followerIds)) {
+                            $q->whereIn('teacher_id', $followerIds);
+                        }
+                    })
+                    ->with(['teacherdetail:id,teacher_id,name'])
+                    ->get(['id', 'teacher_id', 'zone_id']);
+
+                $trainers = $trainers->map(function ($trainer) {
+                    return [
+                        'id' => $trainer->id,
+                        'teacher_id' => $trainer->teacher_id,
+                        'teacherdetail' => [
+                            'id' => optional($trainer->teacherdetail)->id,
+                            'teacher_id' => optional($trainer->teacherdetail)->teacher_id,
+                            'name' => optional($trainer->teacherdetail)->name,
                         ]
                     ];
                 });
