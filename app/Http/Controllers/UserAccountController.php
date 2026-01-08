@@ -5542,7 +5542,7 @@ if($country_codes_details->sms_provider_id ===8){
                       $q->where('name', 'LIKE', "%{$search}%");
                   })
                   ->orWhereHas('orderssearch', function ($q) use ($search) {
-                      $q->where('id', 'LIKE', "%{$search}%")
+                      $q->where('order_id', $search)
                         ->orWhere('total_price', 'LIKE', "%{$search}%");
                   })
                   ->orWhereHas('sessions', function ($q) use ($search) {
