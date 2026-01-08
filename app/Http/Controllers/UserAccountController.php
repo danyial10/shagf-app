@@ -1146,6 +1146,8 @@ class UserAccountController extends ApiBaseController
         $query = User::with('userprofile', 'countrycode','userprofile.badge', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct','wallet')
               ->where('type', '6');
 
+        $perPage = (int) $request->get('per_page', 20);
+
         
         if (isset($request->s_customer_name)) {
             $query->whereHas('userprofile', function ($q) use ($request) {
@@ -1168,14 +1170,14 @@ class UserAccountController extends ApiBaseController
             });
         }
 
-//        if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
-//
-//            $query->whereHas('orders', function ($q) {
-//                $q->where('order_status_id', 1)
-//                    ->whereDate('expiry_date', '>=', now()->toDateString())
-//                    ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString());
-//            });
-//        }
+        //  if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
+        //
+        //      $query->whereHas('orders', function ($q) {
+        //      $q->where('order_status_id', 1)
+        //      ->whereDate('expiry_date', '>=', now()->toDateString())
+        //      ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString());
+        //      });
+        //   }
 
         if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
             $userIds = Order::where('order_status_id', 1)
@@ -1308,10 +1310,10 @@ class UserAccountController extends ApiBaseController
             $query->where('mobileno', $request->s_customer_mobile);
         }
 
-//        if (isset($request->s_status)) {
-//
-//            $query->where('status', $request->s_status);
-//        }
+        //  if (isset($request->s_status)) {
+        //
+        //      $query->where('status', $request->s_status);
+        //   }
 
         if (!empty($request->s_status)) {
             $status = $request->s_status;
@@ -1404,23 +1406,23 @@ class UserAccountController extends ApiBaseController
         }
 
        
-if (isset($request->expired_amount) && in_array($request->expired_amount, ['sort_asc', 'sort_dsc'])) {
-    $sortDirection = $request->expired_amount === 'sort_asc' ? 'ASC' : 'DESC';
-    
-    // We'll need to get all users first to calculate and then sort
-    // This will be handled after the query execution
-    $shouldSortByExpiredAmount = true;
-    $expiredAmountSortDirection = $sortDirection;
-}
+        if (isset($request->expired_amount) && in_array($request->expired_amount, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->expired_amount === 'sort_asc' ? 'ASC' : 'DESC';
+            
+            // We'll need to get all users first to calculate and then sort
+            // This will be handled after the query execution
+            $shouldSortByExpiredAmount = true;
+            $expiredAmountSortDirection = $sortDirection;
+        }
 
-if (isset($request->expired_package_amount) && in_array($request->expired_package_amount, ['sort_asc', 'sort_dsc'])) {
-    $sortDirection = $request->expired_package_amount === 'sort_asc' ? 'ASC' : 'DESC';
-    
-    // We'll need to get all users first to calculate and then sort
-    // This will be handled after the query execution
-    $shouldSortByExpiredPackageAmount = true;
-    $expiredPackageAmountSortDirection = $sortDirection;
-}
+        if (isset($request->expired_package_amount) && in_array($request->expired_package_amount, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->expired_package_amount === 'sort_asc' ? 'ASC' : 'DESC';
+            
+            // We'll need to get all users first to calculate and then sort
+            // This will be handled after the query execution
+            $shouldSortByExpiredPackageAmount = true;
+            $expiredPackageAmountSortDirection = $sortDirection;
+        }
 
 
         
@@ -1439,9 +1441,9 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
         }
 
         
-//        $data = $query
-//            ->orderBy('id', 'DESC')
-//            ->paginate(20);
+        //  $data = $query
+        //  ->orderBy('id', 'DESC')
+        //  ->paginate(20);
         if (
             ($request->has('s_fs_type') && $request->s_fs_type === 'true') ||
             ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') ||
@@ -1454,9 +1456,9 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 
             $data = $query->whereIn('id', $latestIds)
                 ->orderBy('id', 'DESC')
-                ->paginate(20);
+                ->paginate($perPage);
         } else {
-            $data = $query->orderBy('id', 'DESC')->paginate(20);
+            $data = $query->orderBy('id', 'DESC')->paginate($perPage);
         }
 
 
@@ -1538,28 +1540,28 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
             });
 
                            
-        // Handle sorting by expired amounts if requested
+            // Handle sorting by expired amounts if requested
 
-if (isset($shouldSortByExpiredAmount)) {
-    $sorted = $data->getCollection()->sortBy('expired_amount', SORT_REGULAR, $expiredAmountSortDirection === 'DESC');
-    $data->setCollection($sorted);
-}
+            if (isset($shouldSortByExpiredAmount)) {
+                $sorted = $data->getCollection()->sortBy('expired_amount', SORT_REGULAR, $expiredAmountSortDirection === 'DESC');
+                $data->setCollection($sorted);
+            }
 
-if (isset($shouldSortByExpiredPackageAmount)) {
-    $sorted = $data->getCollection()->sortBy('expired_package_amount', SORT_REGULAR, $expiredPackageAmountSortDirection === 'DESC');
-    $data->setCollection($sorted);
-}
-  // Calculate totalAmountSpent and totalFreePackages for each user
-//   $data->each(function ($data) {
-//     $data->totalAmountSpent = $data->calculateTotalAmountSpent();
-// });     
-        return  $this->sendOk($data,'users fetched Successfully','304');                              
+            if (isset($shouldSortByExpiredPackageAmount)) {
+                $sorted = $data->getCollection()->sortBy('expired_package_amount', SORT_REGULAR, $expiredPackageAmountSortDirection === 'DESC');
+                $data->setCollection($sorted);
+            }
+              // Calculate totalAmountSpent and totalFreePackages for each user
+            //   $data->each(function ($data) {
+            //     $data->totalAmountSpent = $data->calculateTotalAmountSpent();
+            // });     
+            return  $this->sendOk($data,'users fetched Successfully','304');                              
 
       
-        $data->each(function ($data) {
-            $data->totalAmountSpent = $data->calculateTotalAmountSpent();
-        });
-        return  $this->sendOk($data,'users fetched Successfully','304');  
+            $data->each(function ($data) {
+                $data->totalAmountSpent = $data->calculateTotalAmountSpent();
+            });
+            return  $this->sendOk($data,'users fetched Successfully','304');  
 
 
     }
