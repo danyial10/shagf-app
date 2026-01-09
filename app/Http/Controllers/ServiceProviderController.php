@@ -1922,15 +1922,15 @@ class ServiceProviderController extends ApiBaseController
     {
         $service_provider = User::with([
             'serviceProviderProfile',
-           
+            'serviceProviderProfile.nationality',
+            'serviceProviderProfile.trainergoal.goal',
+            'serviceProviderProfile.trainerzone.zone',
+            'serviceProviderProfile.trainercity.cities',
             'serviceProviderfollowers.teamleader.serviceProviderProfile' => function ($q) {
                 $q->select('id', 'service_provider_id', 'name'); 
             },
             'countrycode'
             ])->find($id);
-
-    
-
 
         $startDate = $request->input('date_from', now()->subDays(15)->toDateString());
         $endDate = $request->input('date_to', now()->addDays(15)->toDateString());
