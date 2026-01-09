@@ -1206,6 +1206,7 @@ class OrderStoreController extends ApiBaseController
                 ->get();
             // END CHANGE
 
+
             // CHANGE: Remove fallback to trainers from any city; return null if no trainers found
             if ($trainers->isEmpty()) {
                 Log::info("No trainers found in customer city {$customerCity} for outside zone assignment");
@@ -1259,11 +1260,13 @@ class OrderStoreController extends ApiBaseController
                     ];
                 }
             }
+
+
             
             return $bestTrainer;
     }
              
-    private function assignTrainerToOrder($orderId, $bestTrainer, $user)
+    private function assignTrainerToOrder1($orderId, $bestTrainer, $user)
     {
                  $order = Order::findOrFail($orderId);
                  $order->service_provider_id = $bestTrainer['trainer']->service_provider_id;
@@ -1292,6 +1295,52 @@ class OrderStoreController extends ApiBaseController
                      'match_percentage' => $bestTrainer['total_percentage'],
                  ], 200);
     }
+    private function assignTrainerToOrder($orderId, $bestTrainer, $user)
+    {
+        // ❌ Do not assign trainer if zone is null
+        if (empty($bestTrainer['zone'])) {
+            Log::info('Trainer assignment skipped: zone is null', [
+                'order_id' => $orderId,
+                'trainer_id' => $bestTrainer['trainer']->service_provider_id ?? null,
+            ]);
+
+            return response()->json([
+                'message' => 'Trainer not assigned because trainer is outside the zone.',
+            ], 200);
+        }
+
+        $order = Order::findOrFail($orderId);
+
+        $order->service_provider_id = $bestTrainer['trainer']->service_provider_id;
+        $order->location_percentage = $bestTrainer['location_percentage'];
+        $order->goal_percentage = $bestTrainer['goal_percentage'];
+        $order->age_percentage = $bestTrainer['age_percentage'];
+        $order->capacity_percentage = $bestTrainer['capacity_percentage'];
+        $order->remaining_capacity = $bestTrainer['remaining_capacity'];
+        $order->distance = $bestTrainer['distance'];
+        $order->zone_id = $bestTrainer['zone']->id;
+
+       
+        $order->save();
+
+        if ($bestTrainer['trainer']->take_free_session_user_id != $user->id) {
+            ServiceProviderProfile::where('service_provider_id', $bestTrainer['trainer']->service_provider_id)
+                ->update(['take_free_session_user_id' => $user->id]);
+        }
+
+        $this->recordAssignment(
+            $bestTrainer['trainer']->service_provider_id,
+            $bestTrainer['zone']->id
+        );
+
+        return response()->json([
+            'message' => 'Trainer assigned successfully!',
+            'order' => $order,
+            'trainer' => $bestTrainer,
+            'match_percentage' => $bestTrainer['total_percentage'],
+        ], 200);
+    }
+
 
     protected function getAssignmentCount($trainerId, $zoneId)
     {
