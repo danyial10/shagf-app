@@ -4533,10 +4533,10 @@ if($country_codes_details->sms_provider_id ===8){
 
         $profile->dob=$request->dob;
         $profile->gender=$request->gender;
-        // $profile->longitude = $request->longitude;
-        // $profile->latitude = $request->latitude;
-        // $profile->address=$request->address;
-        // $profile->map_link=$request->map_link;
+        $profile->longitude = $request->longitude;
+        $profile->latitude = $request->latitude;
+        $profile->address=$request->address;
+        $profile->map_link=$request->map_link;
         $profile->city_id=$request->city_id;
         $profile->country_code_id= $request->country_code_id;
         $profile->govt_id= $request->govt_id;
