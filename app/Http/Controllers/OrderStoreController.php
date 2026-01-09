@@ -1266,7 +1266,7 @@ class OrderStoreController extends ApiBaseController
             return $bestTrainer;
     }
              
-    private function assignTrainerToOrder1($orderId, $bestTrainer, $user)
+    private function assignTrainerToOrder($orderId, $bestTrainer, $user)
     {
                  $order = Order::findOrFail($orderId);
                  $order->service_provider_id = $bestTrainer['trainer']->service_provider_id;
@@ -1295,7 +1295,7 @@ class OrderStoreController extends ApiBaseController
                      'match_percentage' => $bestTrainer['total_percentage'],
                  ], 200);
     }
-    private function assignTrainerToOrder($orderId, $bestTrainer, $user)
+    private function assignTrainerToOrder1($orderId, $bestTrainer, $user)
     {
         // ❌ Do not assign trainer if zone is null
         if (empty($bestTrainer['zone'])) {
