@@ -1012,7 +1012,7 @@ class OrderStoreController extends ApiBaseController
                 $minDistance = PHP_FLOAT_MAX;
 
                 foreach ($assignedZones as $zone) {
-                    $distance = $this->getGoogleMapsDistance(
+                    $distance = $this->getOsrmDistance(
                         $zone->latitude,
                         $zone->longitude,
                         $userLat,
@@ -2260,7 +2260,7 @@ class OrderStoreController extends ApiBaseController
                 $minDistance = PHP_FLOAT_MAX;
 
                 foreach ($assignedZones as $zone) {
-                    $distance = $this->getGoogleMapsDistance(
+                    $distance = $this->getOsrmDistance(
                         $zone->latitude,
                         $zone->longitude,
                         $userLat,
@@ -3456,7 +3456,7 @@ class OrderStoreController extends ApiBaseController
                 $minDistance = PHP_FLOAT_MAX;
 
                 foreach ($assignedZones as $zone) {
-                    $distance = $this->getGoogleMapsDistance(
+                    $distance = $this->getOsrmDistance(
                         $zone->latitude,
                         $zone->longitude,
                         $userLat,
@@ -3768,7 +3768,36 @@ class OrderStoreController extends ApiBaseController
     }
 
 
+    private function getOsrmDistance($originLat, $originLng, $destLat, $destLng)
+    {
+        $cacheKey = 'osrm_distance_' . md5("$originLat,$originLng|$destLat,$destLng");
+        log::info("osrm key",[$cacheKey]);
 
+        if (cache()->has($cacheKey)) {
+            return cache()->get($cacheKey);
+        }
+
+        $distance = null;
+        $client = new \GuzzleHttp\Client(['timeout' => 5, 'connect_timeout' => 2]);
+
+        $url = "https://router.project-osrm.org/route/v1/driving/{$originLng},{$originLat};{$destLng},{$destLat}?overview=false";
+//        log::info("osrm url",[$url]);
+        try {
+            $response = $client->get($url);
+            $data = json_decode($response->getBody(), true);
+
+            if (!empty($data['routes'][0]['distance'])) {
+                $distance = round($data['routes'][0]['distance'] / 1000, 2); // KM
+            }
+
+        } catch (\Exception $e) {
+            \Log::error('OSRM Distance API error: ' . $e->getMessage());
+        }
+
+        cache()->put($cacheKey, $distance, now()->addMinutes(60));
+
+        return $distance;
+    }
 
     private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
     {
