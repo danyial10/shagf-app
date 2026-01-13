@@ -13,6 +13,7 @@ use App\ServiceProviderGoal;
 use App\User_profile;
 use App\UserType;
 use App\Userpermission;
+use App\Userpermissionspecific;
 use App\Admin;
 use App\Http\Requests;
 use App\User;
@@ -2989,6 +2990,7 @@ public function matchingZoneByAddressGoogle($id)
                 $user->mobileno = $request->mobileno;
                 $user->registration_step = 4;
                 $user->type = 6;
+                $user->user_type = $request->user_type;
                 $user->password = bcrypt(md5($request->password));
 
                 $country_code = $request->country_code_id;
@@ -3104,6 +3106,10 @@ public function matchingZoneByAddressGoogle($id)
              }
              if (isset($request->address)) {
                  $userprofile->address = $request->address;
+             }
+
+             if (isset($request->user_type)) {
+                 $user->user_type = $request->user_type;
              }
          
              // Notification Settings
@@ -5096,9 +5102,7 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendResponse('User added successfully', 200);
     }
 
-
-
-   public function viewuser(Request $request)
+    public function viewuser(Request $request)
     {
         $query = User::where('role','role')->whereNotIn('type', [1, 7])
             ->select('id', 'email', 'mobileno', 'type', 'status', 'role','created_at')
