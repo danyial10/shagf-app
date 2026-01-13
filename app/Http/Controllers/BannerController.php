@@ -517,16 +517,12 @@ class BannerController extends ApiBaseController
     public function banners(Request $request ,$type, $layout)
     {
 
-        $user = JWTAuth::parseToken()->toUser();
 
-        if($user->usertype== 'test')
-        {
             $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always','app_type','user_type')
             ->where('type', $type)
             ->where('layout', $layout)
             ->where('app_type',$request->app_type)
             ->where('status', 'active')
-            ->where('user_type','test')
             ->where(function ($query) {
                 $query->where('always', 'inactive_time') // Show all banners when always is inactive
                       ->orWhere(function ($q) {
@@ -536,25 +532,8 @@ class BannerController extends ApiBaseController
                       });
             })
             ->get();
-        }
-        else
-        {
-            $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always','app_type','user_type')
-            ->where('type', $type)
-            ->where('layout', $layout)
-            ->where('app_type',$request->app_type)
-            ->where('status', 'active')
-            ->where('user_type','real')
-            ->where(function ($query) {
-                $query->where('always', 'inactive_time') // Show all banners when always is inactive
-                      ->orWhere(function ($q) {
-                          $q->where('always', 'active_time')
-                            ->where('from_date', '<=', now()) 
-                            ->whereRaw("DATE(to_date) >= ?", [now()->format('Y-m-d')]); // Compare only date, ignoring time
-                      });
-            })
-            ->get();
-        }
+       
+           
         
 
         if ($banners->isEmpty()) {
