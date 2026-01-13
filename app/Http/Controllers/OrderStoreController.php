@@ -1012,14 +1012,20 @@ class OrderStoreController extends ApiBaseController
                 $minDistance = PHP_FLOAT_MAX;
 
                 foreach ($assignedZones as $zone) {
+                    // Pre-check with Haversine to reduce unnecessary OSRM calls
+                    $haversineDistance = $this->getHaversineDistance($userLat, $userLng, $zone->latitude, $zone->longitude);
+                    if ($haversineDistance > $zone->radius) {
+                        Log::info("Skipping zone {$zone->id}, outside Haversine radius", ['haversine' => $haversineDistance, 'zoneRadius' => $zone->radius]);
+                        continue; // Skip zones too far
+                    }
+
+                    // Only call OSRM for candidates within radius
                     $distance = $this->getOsrmDistance(
                         $zone->latitude,
                         $zone->longitude,
                         $userLat,
                         $userLng
                     );
-                    Log::info("Distance to zone {$zone->id}", ['distance' => $distance, 'minDistance' => $minDistance]);
-
                     if ($distance !== null && $distance < $minDistance) {
                         $minDistance = $distance;
                         $closestZone = $zone;
@@ -3470,6 +3476,7 @@ class OrderStoreController extends ApiBaseController
                     }
                 }
 
+
                 if (!$closestZone || $minDistance > $closestZone->radius) {
                     Log::info("Trainer {$trainer->service_provider_id} not in valid zone or out of radius");
                     continue;
@@ -3615,6 +3622,23 @@ class OrderStoreController extends ApiBaseController
             }
 
             return $bestTrainer;
+    }
+
+    private function getHaversineDistance($lat1, $lng1, $lat2, $lng2)
+    {
+        log::info("haver dis");
+        $earthRadius = 6371; // km
+
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+
+        $a = sin($dLat / 2) * sin($dLat / 2) +
+            cos(deg2rad($lat1)) * cos(deg2rad($lat2)) *
+            sin($dLng / 2) * sin($dLng / 2);
+
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
+        return $earthRadius * $c; // km
     }
         
     private function autoAsignTeacherOutSideZone($user, $customerGender, $userGoals, $userAge, $customerCity,  $orderId = null)
