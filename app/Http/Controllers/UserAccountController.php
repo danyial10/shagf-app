@@ -2839,6 +2839,7 @@ public function matchingZoneByAddress($id)
                 $user->mobileno = $request->mobileno;
                 $user->registration_step = 4;
                 $user->type = 6;
+                $user->user_type = $request->user_type;
                 $user->password = bcrypt(md5($request->password));
 
                 $country_code = $request->country_code_id;
@@ -2954,6 +2955,10 @@ public function matchingZoneByAddress($id)
              }
              if (isset($request->address)) {
                  $userprofile->address = $request->address;
+             }
+
+             if (isset($request->user_type)) {
+                 $user->user_type = $request->user_type;
              }
          
              // Notification Settings
@@ -4945,83 +4950,6 @@ if($country_codes_details->sms_provider_id ===8){
 
         return $this->sendResponse('User added successfully', 200);
     }
-
-
-    public function savePermissionspecific(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'section'   => 'required|array', 
-            'edit'      => 'required|array', 
-            'view'      => 'required|array', 
-            'export'      => 'required|array', 
-            'user_type' => 'required|string', 
-        ]);
-
-        if ($validator->fails()) {
-            return $this->sendError('Validation Failed', $validator->messages());
-        }
-
-        foreach ($request->section as $index => $sectionName) {
-            $permissionData = json_encode([
-                'view' => $request->view[$index] ?? false, 
-                'edit' => $request->edit[$index] ?? false,
-                'export' => $request->export[$index] ?? false
-            ]);
-
-            // Check if the record exists
-            $userPermission = Userpermissionspecific::where('section', $sectionName)
-                                            ->where('user_type', $request->user_type)
-                                            ->first();
-
-            if ($userPermission) {
-                // Update existing record
-                $userPermission->permission = $permissionData;
-                $userPermission->save();
-            } else {
-                // Create a new record
-                $userPermission = new Userpermissionspecific();
-                $userPermission->section = $sectionName;
-                $userPermission->user_type = $request->user_type;
-                $userPermission->permission = $permissionData;
-                $userPermission->save();
-            }
-        }
-
-        return $this->sendResponse('Permissions updated successfully', 200);
-    }
-
-    public function viewPermissionspecific(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'user_type' => 'required|string'
-        ]);
-
-        if ($validator->fails()) {
-            return $this->sendError('Validation Failed', $validator->messages());
-        }
-
-        $permissions = Userpermissionspecific::where('user_type', $request->user_type)->get();
-
-        $formattedPermissions = [];
-        foreach ($permissions as $permission) {
-            $formattedPermissions[$permission->id] = [
-                'section' => $permission->section,
-                'permission' => json_decode($permission->permission, true)
-            ];
-        }
-
-        return response()->json([
-            "status" => "ok",
-            "statuscode" => 200,
-            "message" => "Permissions fetched Successfully",
-            "data" => [
-                "user_type" => $request->user_type,
-                "permissions" => $formattedPermissions
-            ]
-        ]);
-    }
-
-
 
     public function viewuser(Request $request)
     {

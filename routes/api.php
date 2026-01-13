@@ -648,7 +648,6 @@ Route::prefix('admin')->group( function () {
     Route::get('componentshow', 'LanguagesTranslationController@admincomponentshowpage');
     Route::post('add-translations-page', 'LanguagesTranslationController@adminAddTranslationsPage');
     Route::get('viewPermission', 'UserAccountController@viewPermission');
-    Route::get('viewPermissionspecific', 'UserAccountController@viewPermissionspecific');
     Route::get('FullProductList', 'CakeController@FullProductList');
     Route::get('BannersList', 'BannerController@BannersList');
     Route::get('usersLists', 'UserAccountController@usersLists')->middleware('jwt.auth');
@@ -1024,7 +1023,6 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('userdetail/{id}', 'UserAccountController@userdetail');
     Route::post('statusUpdateuser/{id}', 'UserAccountController@statusUpdateuser');
     Route::post('deleteuser/{id}', 'UserAccountController@deleteuser');
-    Route::post('savePermissionspecific', 'UserAccountController@savePermissionspecific');
 
 
     Route::get('userAddressView/{id}', 'UserAccountController@userAddressView');
