@@ -2664,7 +2664,7 @@ public function matchingZoneByAddressGoogle($id)
                 'name'    => 'required|max:255|string', // Name is required
                 'email'   => 'required|email',          // Email must be valid
                 'dob'     => 'required|date',           // DOB must be a valid date
-                'status'  => 'in:active,inactive',
+                'status'  => 'in:active,inactive,test',
                 'mobileno' => 'required',      // Mobile number is required
                 'country_code_id' => 'required', 
                 'goals'   => 'required|array|min:1',    // Goals must be an array with at least one element
@@ -2773,7 +2773,7 @@ public function matchingZoneByAddressGoogle($id)
              $validator = Validator::make($request->all(), [
                  'name'   => 'max:255|string',
                  'email'  => 'email',
-                 'status' => 'in:active,inactive',
+                 'status' => 'in:active,inactive,test',
                  'dob'    => 'date',
              ]);
          
