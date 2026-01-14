@@ -176,6 +176,13 @@ class OrderStoreController extends ApiBaseController
 
             $cart_product_ids = array();
             foreach ($cart as $cartItem) {
+                $product_item = Cake::find($cartItem->cake_id);
+
+                // Check if the product is active
+                if (!$product_item || $product_item->status != 'active') {
+                    $cakeName = $product_item->title ?? 'Unknown Product';
+                    return $this->sendNotOk("The product '{$cakeName}' is inactive.", '400');
+                }
                 $cart_product_ids[] = $cartItem->cake_id;
                 $cartIndividualTotal = 0;
                 $cartIndividualTotal += $cartItem->cake->price;
