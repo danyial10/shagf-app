@@ -601,6 +601,51 @@ class CakeController extends ApiBaseController
             return $this->sendNotOk('We Cannot Process Your Request', '308');
        
     }
+    public function cakeStatusUpdatetest(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+
+            'status' => 'in:test,inactive',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        $cake = Cake::find($id);
+        if (!$cake) {
+            return $this->sendNotOk('Invalid ID', '304');
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','packages')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+
+            $cake->status = $cake->status === 'test' ? 'inactive' : 'test';
+            $saved = $cake->save();
+
+            if ($saved) {
+                return $this->sendOk($cake, 'Cake  status Updated Successfully', '309');
+            }
+
+            return $this->sendNotOk('We Cannot Process Your Request', '308');
+       
+    }
     public function addonStatusUpdate(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [

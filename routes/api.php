@@ -699,6 +699,7 @@ Route::prefix('admin')->group( function () {
     Route::get('cakeDestroy/{id}', 'CakeController@cakeDestroy');
     Route::get('cakeShow/{id}', 'CakeController@cakeShow');
     Route::post('cakeStatusUpdate/{id}', 'CakeController@cakeStatusUpdate');
+    Route::post('cakeStatusUpdatetest/{id}', 'CakeController@cakeStatusUpdatetest');
     Route::post('cakeCategoriesStore', 'CakeCategoryController@cakeCategoriesStore');
     Route::post('cakeCategoriesUpdate/{id}', 'CakeCategoryController@cakeCategoriesUpdate');
     Route::post('cakeCategoriesStatusUpdate/{id}', 'CakeCategoryController@cakeCategoriesStatusUpdate');
