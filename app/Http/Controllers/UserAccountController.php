@@ -1794,7 +1794,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
        $validator = Validator::make($request->all(), [
           
            
-           'status'        => 'in:test,inactive',
+           'status'        => 'in:test,active',
           
            
        ]);
