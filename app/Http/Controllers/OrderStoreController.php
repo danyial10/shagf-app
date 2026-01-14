@@ -2506,6 +2506,51 @@ class OrderStoreController extends ApiBaseController
 
              return $lastAssignment ? $lastAssignment->assigned_at : 0;
     }
+    private function getOsrmDistance($originLat, $originLng, $destLat, $destLng)
+    {
+        $cacheKey = 'osrm_distance_' . md5("$originLat,$originLng|$destLat,$destLng");
+        Log::info("osrm cache key", [$cacheKey]);
+
+        // Return cached result if exists
+        if (cache()->has($cacheKey)) {
+            return cache()->get($cacheKey);
+        }
+
+        // Haversine pre-filter: skip OSRM if distance > 200km
+        $haversine = $this->getHaversineDistance($originLat, $originLng, $destLat, $destLng);
+        if ($haversine > 200) {
+            cache()->put($cacheKey, null, now()->addMinutes(60));
+            return null;
+        }
+
+        $distance = null;
+
+        // Guzzle client with higher timeout
+        $client = new \GuzzleHttp\Client([
+            'timeout' => 10,
+            'connect_timeout' => 5
+        ]);
+
+        $url = "https://router.project-osrm.org/route/v1/driving/{$originLng},{$originLat};{$destLng},{$destLat}?overview=false";
+
+        try {
+            $response = $client->get($url);
+            $data = json_decode($response->getBody(), true);
+
+            if (!empty($data['routes'][0]['distance'])) {
+                $distance = round($data['routes'][0]['distance'] / 1000, 2); // KM
+            }
+
+        } catch (\Exception $e) {
+            \Log::error('OSRM Distance API error: ' . $e->getMessage());
+            $distance = null;
+        }
+
+        // Cache result (even null) for 60 minutes
+        cache()->put($cacheKey, $distance, now()->addMinutes(60));
+
+        return $distance;
+    }
 
     private function getHaversineDistance($lat1, $lng1, $lat2, $lng2)
     {
@@ -2524,38 +2569,6 @@ class OrderStoreController extends ApiBaseController
         return $earthRadius * $c; // km
     }
 
-
-
-    private function getOsrmDistance($originLat, $originLng, $destLat, $destLng)
-    {
-        $cacheKey = 'osrm_distance_' . md5("$originLat,$originLng|$destLat,$destLng");
-        log::info("osrm key",[$cacheKey]);
-
-        if (cache()->has($cacheKey)) {
-            return cache()->get($cacheKey);
-        }
-
-        $distance = null;
-        $client = new \GuzzleHttp\Client(['timeout' => 5, 'connect_timeout' => 2]);
-
-        $url = "https://router.project-osrm.org/route/v1/driving/{$originLng},{$originLat};{$destLng},{$destLat}?overview=false";
-//        log::info("osrm url",[$url]);
-        try {
-            $response = $client->get($url);
-            $data = json_decode($response->getBody(), true);
-
-            if (!empty($data['routes'][0]['distance'])) {
-                $distance = round($data['routes'][0]['distance'] / 1000, 2); // KM
-            }
-
-        } catch (\Exception $e) {
-            \Log::error('OSRM Distance API error: ' . $e->getMessage());
-        }
-
-        cache()->put($cacheKey, $distance, now()->addMinutes(60));
-
-        return $distance;
-    }
 
 
     private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)

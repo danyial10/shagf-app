@@ -468,7 +468,7 @@ class OrderController extends ApiBaseController
         }
 
         $distance = null;
-        $client = new \GuzzleHttp\Client(['timeout' => 5, 'connect_timeout' => 2]);
+        $client = new \GuzzleHttp\Client(['timeout' => 10, 'connect_timeout' => 5]);
 
         $url = "https://router.project-osrm.org/route/v1/driving/{$originLng},{$originLat};{$destLng},{$destLat}?overview=false";
 //        log::info("osrm url",[$url]);
