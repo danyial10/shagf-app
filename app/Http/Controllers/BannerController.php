@@ -522,6 +522,7 @@ class BannerController extends ApiBaseController
             ->where('type', $type)
             ->where('layout', $layout)
             ->where('app_type',$request->app_type)
+            ->where('user_type',$request->user_type)
             ->where('status', 'active')
             ->where(function ($query) {
                 $query->where('always', 'inactive_time') // Show all banners when always is inactive
