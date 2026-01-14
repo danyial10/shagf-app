@@ -681,6 +681,7 @@ Route::prefix('admin')->group( function () {
     Route::post('customeradd', 'UserAccountController@customeradd');
     Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
     Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
+    Route::post('usersStatusUpdatetest/{id}', 'UserAccountController@usersStatusUpdatetest');
     Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
     Route::post('freelance-update-status/{id}', 'UserAccountController@freelanceUpdateStatus');
     Route::post('change-pkg-starting-date','OrderController@changePackageStartingDate');
