@@ -1399,7 +1399,7 @@ class CakeController extends ApiBaseController
             'description' => 'required',
             'is_popular' => 'required|in:yes,no',
             'status' => 'required|in:active,inactive',
-            'coupon_code_status' => 'nullable|in:active,inactive',
+            'coupon_code_status' => 'nullable|in:active,inactive,test',
             //  'price'        => 'required',
 
             //  'code'        => 'required',
@@ -1650,7 +1650,7 @@ class CakeController extends ApiBaseController
             'description' => 'required',
             'description_ar' => 'required',
             'is_popular' => 'required|in:yes,no',
-            'status' => 'required|in:active,inactive',
+            'status' => 'required|in:active,inactive,test',
             'coupon_code_status' => 'nullable|in:active,inactive',
             'product_addons.*.price' => 'required',
             'product_items.*.qty' => 'required',
