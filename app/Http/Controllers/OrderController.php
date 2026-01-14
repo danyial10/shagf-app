@@ -2154,6 +2154,8 @@ class OrderController extends ApiBaseController
             $query->whereIn('service_provider_id', $ids);
         }
 
+        $perPage = (int) $request->get('per_page', 20);
+
 
 
         if (isset($request->s_customer_name)) {
@@ -2444,9 +2446,11 @@ class OrderController extends ApiBaseController
             return $this->downloadOrderList($orders);
         }
 
-
+        $orders = $query
+                ->orderBy('id', 'DESC')
+                ->paginate($perPage);
        
-       $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+       // $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
         // dd($orders);
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');

@@ -3150,6 +3150,8 @@ class ServiceProviderSlotController extends ApiBaseController
         ])
         
         ->where('service_provider_slots.status', '<>', 'free');
+
+        $perPage = (int) $request->get('per_page', 20);
         // ->orderBy('id', 'DESC');  // Apply ordering at query level
         if ($leader->type == 24) {
             // dd($leader->type);
@@ -3618,7 +3620,10 @@ class ServiceProviderSlotController extends ApiBaseController
 }
         
         // First get paginated results
-        $paginatedSlots = $query->paginate(50);
+
+        $paginatedSlots = $query->paginate($perPage);
+       
+        // $paginatedSlots = $query->paginate(50);
 
         // Then transform the collection
         $paginatedSlots->getCollection()->transform(function ($slot) {
