@@ -1789,6 +1789,58 @@ if (isset($shouldSortByExpiredPackageAmount)) {
 
     }
 
+     public function usersStatusUpdatetest(Request $request, $id)
+    {   
+       $validator = Validator::make($request->all(), [
+          
+           
+           'status'        => 'in:test,inactive',
+          
+           
+       ]);
+
+        if($validator->fails())
+        {
+           return  $this->sendError('Validation Failed',$validator->messages());
+        }  
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $user = User::find($id);
+        if(!$user){
+            return  $this->sendNotOk('Invalid ID','304');
+        }
+
+         $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+
+            $user->status = $request->status;
+            $saved = $user->save();
+
+            if ($saved) {
+               return  $this->sendOk($user,'user status Updated Successfully','309');  
+            }
+
+            return  $this->sendNotOk('We Cannot Process Your Request','308');
+        
+
+    }
+
     public function statusUpdateuser(Request $request, $id)
     {   
        $validator = Validator::make($request->all(), [
