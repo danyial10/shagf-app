@@ -331,7 +331,7 @@ class OrderController extends ApiBaseController
                     $assignedZone = $allZones->firstWhere('id', $zoneId);
                     if ($assignedZone) {
                         // Calculate distance between user and the zone
-                        $distance = $this->getGoogleMapsDistance($assignedZone->latitude, $assignedZone->longitude, $userLat, $userLng);
+                        $distance = $this->getOsrmDistance($assignedZone->latitude, $assignedZone->longitude, $userLat, $userLng);
 
                         // Select the closest assigned zone
                         if ($distance !== null && ($shortestDistance === null || $distance < $shortestDistance)) {
@@ -458,6 +458,36 @@ class OrderController extends ApiBaseController
         return response()->json(['message' => 'No suitable trainers found.'], 404);
     }
 
+    private function getOsrmDistance($originLat, $originLng, $destLat, $destLng)
+    {
+        $cacheKey = 'osrm_distance_' . md5("$originLat,$originLng|$destLat,$destLng");
+        log::info("admin osrm key",[$cacheKey]);
+
+        if (cache()->has($cacheKey)) {
+            return cache()->get($cacheKey);
+        }
+
+        $distance = null;
+        $client = new \GuzzleHttp\Client(['timeout' => 5, 'connect_timeout' => 2]);
+
+        $url = "https://router.project-osrm.org/route/v1/driving/{$originLng},{$originLat};{$destLng},{$destLat}?overview=false";
+//        log::info("osrm url",[$url]);
+        try {
+            $response = $client->get($url);
+            $data = json_decode($response->getBody(), true);
+
+            if (!empty($data['routes'][0]['distance'])) {
+                $distance = round($data['routes'][0]['distance'] / 1000, 2); // KM
+            }
+
+        } catch (\Exception $e) {
+            \Log::error('OSRM Distance API error: ' . $e->getMessage());
+        }
+
+        cache()->put($cacheKey, $distance, now()->addMinutes(60));
+
+        return $distance;
+    }
     private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
     {
         $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s"; // Keep your key secure
