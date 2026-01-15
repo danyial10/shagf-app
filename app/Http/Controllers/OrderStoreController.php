@@ -98,7 +98,7 @@ class OrderStoreController extends ApiBaseController
                     return $this->sendNotOk($canotOrderPlaceFreeSesionAfterThreeDaysMessage, 204);
                 }
             }
-            $lang = $user->userprofile->language;
+//            $lang = $user->userprofile->language;
             if ($user->status != "active") {
                 return $this->sendNotOk('Please logout and login again', '500');
             }
