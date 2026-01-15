@@ -85,6 +85,20 @@ class OrderStoreController extends ApiBaseController
         try {
             $user = JWTAuth::parseToken()->toUser();
             $lang = $user->userprofile->language;
+            $registeredAt = \Carbon\Carbon::parse($user->created_at);
+            $daysSinceRegister = $registeredAt->diffInDays(\Carbon\Carbon::now());
+
+            if ($daysSinceRegister > 3) {
+                $hasFreeSessionInCart =CartNew::where('user_id', $user->id)
+                    ->where('cake_id', 384)
+                    ->exists();
+
+                if ($hasFreeSessionInCart) {
+                    $canotOrderPlaceFreeSesionAfterThreeDaysMessage = $this->getTranslations('page16', 'canotOrderPlaceFreeSesionAfterThreeDays', $lang);
+                    return $this->sendNotOk($canotOrderPlaceFreeSesionAfterThreeDaysMessage, 204);
+                }
+            }
+            $lang = $user->userprofile->language;
             if ($user->status != "active") {
                 return $this->sendNotOk('Please logout and login again', '500');
             }
