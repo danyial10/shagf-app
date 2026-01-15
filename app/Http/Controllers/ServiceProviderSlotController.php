@@ -1935,6 +1935,13 @@ class ServiceProviderSlotController extends ApiBaseController
     
     public function freeSession() {
         $user = JWTAuth::parseToken()->toUser();
+
+        $registeredAt = \Carbon\Carbon::parse($user->created_at);
+        $daysSinceRegister = $registeredAt->diffInDays(\Carbon\Carbon::now());
+
+        if ($daysSinceRegister > 3) {
+            return $this->sendNotOk([], 'No Session available', '302');
+        }
         
         $order = Order::where('user_id', $user->id)->whereIn('order_status_id', [1,3, 4,5, 2])->count();
         
