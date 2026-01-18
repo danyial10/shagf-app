@@ -881,7 +881,10 @@ class OrderStoreController extends ApiBaseController
     {
         Log::info("auto assign start");
         $user = JWTAuth::parseToken()->toUser();
-        $userprofile = User_profile::where("user_id", $user->id)->first();
+//        $userprofile = User_profile::where("user_id", $user->id)->first();
+        $userprofile = User_profile::select('id','gender','dob','zone_id','city_id')
+            ->where('user_id', $user->id)
+            ->first();
 
         // Validate user data
         if (!$userprofile) {
@@ -894,7 +897,11 @@ class OrderStoreController extends ApiBaseController
         $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
 
         // Get user address
-        $selectedAddress = User_address::where('user_id', $user->id)->find($address_id);
+//        $selectedAddress = User_address::where('user_id', $user->id)->find($address_id);
+        $selectedAddress = User_address::select('id','latitude','longitude')
+            ->where('user_id', $user->id)
+            ->where('id', $address_id)
+            ->first();
         if (!$selectedAddress) {
             return response()->json(['message' => 'Invalid address selected.'], 400);
         }
@@ -968,7 +975,7 @@ class OrderStoreController extends ApiBaseController
             ->join('assign_zone', 'assign_zone.service_provider_id', '=', 'service_provider_profiles.service_provider_id')
             ->select('service_provider_profiles.*')
             ->where('users.status', 'active')
-            ->where('users.type', 7)
+            ->whereIn('users.type', [7, 24])
             ->where('service_provider_profiles.gender', $customerGender)
             ->where('service_provider_profiles.allow_free_session', 'active')
             ->where('assign_zone.zone_id', $customerZone->id)
@@ -1021,13 +1028,24 @@ class OrderStoreController extends ApiBaseController
             $goalPercentage = count($userGoals) > 0 ? ($matchedGoals / count($userGoals)) * 20 : 0;
             $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
 
-            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+//            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+//                ->whereBetween('created_at', [$past7Days, $next30days])
+//                ->count();
+//            $remainingCapacity = $totalSlots - ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+//                    ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+//                    ->whereBetween('created_at', [$past7Days, $next30days])
+//                    ->count();
+
+            $slots = ServiceProviderSlot::selectRaw("
+                COUNT(*) as total,
+                SUM(CASE WHEN status IN ('scheduled','enroute','arrived') THEN 1 ELSE 0 END) as booked
+                 ")
+                ->where('service_provider_id', $trainer->service_provider_id)
                 ->whereBetween('created_at', [$past7Days, $next30days])
-                ->count();
-            $remainingCapacity = $totalSlots - ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
-                    ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-                    ->whereBetween('created_at', [$past7Days, $next30days])
-                    ->count();
+                ->first();
+
+            $totalSlots = $slots->total;
+            $remainingCapacity = $totalSlots - $slots->booked;
             $capacityPercentage = ($totalSlots > 0) ? ($remainingCapacity / $totalSlots) * 15 : 0;
 
             $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
@@ -1037,9 +1055,16 @@ class OrderStoreController extends ApiBaseController
                 $zoneTrainers[$zoneId] = [];
             }
 
-            $sevenDayAssignmentCount = TrainerAssignmentLog::where('service_provider_id', $trainer->service_provider_id)
+//            $sevenDayAssignmentCount = TrainerAssignmentLog::where('service_provider_id', $trainer->service_provider_id)
+//                ->where('created_at', '>=', Carbon::now()->subDays(7))
+//                ->count();
+            $sevenDayAssignments = TrainerAssignmentLog::select('service_provider_id', DB::raw('COUNT(*) as count'))
+                ->whereIn('service_provider_id', $trainers->pluck('service_provider_id'))
                 ->where('created_at', '>=', Carbon::now()->subDays(7))
-                ->count();
+                ->groupBy('service_provider_id')
+                ->pluck('count','service_provider_id'); // associative array trainer_id => count
+            $sevenDayAssignmentCount = $sevenDayAssignments[$trainer->service_provider_id] ?? 0;
+
 
             $trainerData = [
                 'trainer' => $trainer,
@@ -1177,8 +1202,20 @@ class OrderStoreController extends ApiBaseController
 
     private function detectCustomerZone($userLat, $userLng)
     {
-        $zones = Trainerzone::where('status', 'active')->get();
-
+        $latRange = 0.1;
+        $lngRange = 0.1;
+        $zones = Cache::remember('active_zones', 3600, function () use ($userLat, $userLng, $latRange, $lngRange) {
+            return Trainerzone::where('status', 'active')
+                ->whereBetween('latitude', [
+                    $userLat - $latRange,
+                    $userLat + $latRange
+                ])
+                ->whereBetween('longitude', [
+                    $userLng - $lngRange,
+                    $userLng + $lngRange
+                ])
+                ->get();
+        });
         $bestZone = null;
         $minDistance = PHP_FLOAT_MAX;
 
@@ -1198,6 +1235,7 @@ class OrderStoreController extends ApiBaseController
 
         return $bestZone;   // null if outside all zones
     }
+
     public function customplaceOrder(Request $request)
     {
         $validator = Validator::make($request->all(), [
