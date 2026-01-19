@@ -6216,42 +6216,51 @@ class ServiceProviderSlotController extends ApiBaseController
             'slot_id' => 'required|integer',
             'time' => 'required'
         ]);
- 
+
         if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
+            return $this->sendError('Validation Failed', $validator->messages());
         }
 
-         $loginuser = JWTAuth::parseToken()->authenticate();
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
-        $usertype = UserType::where('id',$loginuser->type)->first();
-        
+        $usertype = UserType::where('id', $loginuser->type)->first();
         $name = $usertype->name;
 
-        // Retrieve user permissions (assuming $permission is assigned somewhere)
-        $permission = Userpermission::where('user_type', $name)->where('section','trainers')->first();
+        $permission = Userpermission::where('user_type', $name)
+                        ->where('section','trainers')->first();
 
-  
-       if ($permission) {
-            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
-        } else {
-            $permissionsArray = [];
-        }
+        $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+            return $this->sendNotOk("You don't have permission to access this module.", '302');
         }
-        
-        $data = ServiceProviderSlot::where('id', $request->slot_id)->first();
-        if($data->status != 'free') {
-            return  $this->sendError('Slot already boooked',$validator->messages());
+
+        // Find the slot to update
+        $slot = ServiceProviderSlot::where('id', $request->slot_id)->first();
+        if (!$slot) {
+            return $this->sendNotOk('Slot not found', '302');
         }
-        $data->time = $request->time;
-        
-        if($data->save()) {
-            return $this->sendOk($data, 'Sessions updated Successfully', '302');
+
+        if ($slot->status != 'free') {
+            return $this->sendError('Slot already booked', []);
+        }
+
+        // Check if the new time already exists in **another slot**
+        $existingTimeSlot = ServiceProviderSlot::where('time', $request->time)
+                            ->where('id', '!=', $request->slot_id) // exclude current slot
+                            ->first();
+
+        if ($existingTimeSlot) {
+            return $this->sendNotOk('This time is already in use', '302');
+        }
+
+        // Update slot time
+        $slot->time = $request->time;
+        if ($slot->save()) {
+            return $this->sendOk($slot, 'Session updated successfully', '302');
         } else {
-            return $this->sendNotOk('Failed', '302');
+            return $this->sendNotOk('Failed to update slot', '302');
         }
-        
     }
     
     public function adminServiceProviderDeleteSlot($slot_id) { 
