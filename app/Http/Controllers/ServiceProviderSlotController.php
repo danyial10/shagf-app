@@ -7747,6 +7747,7 @@ class ServiceProviderSlotController extends ApiBaseController
     public function adminServiceProviderUpdateSlot(Request $request) {
         $validator = Validator::make($request->all(), [
             'slot_id' => 'required|integer',
+            'trainer_id' => 'required|integer',
             'time' => 'required'
         ]);
 
@@ -7769,7 +7770,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         // Find the slot to update
-        $slot = ServiceProviderSlot::where('id', $request->slot_id)->first();
+        $slot = ServiceProviderSlot::where('id', $request->slot_id)->where('trainer_id',$request->trainer_id)->first();
         if (!$slot) {
             return $this->sendNotOk('Slot not found', '302');
         }
@@ -7779,9 +7780,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         // Check if the new time already exists in **another slot**
-        $existingTimeSlot = ServiceProviderSlot::where('time', $request->time)
-                            ->where('id', '!=', $request->slot_id) // exclude current slot
-                            ->first();
+        $existingTimeSlot = ServiceProviderSlot::where('time', $request->time)->where('trainer_id',$request->trainer_id)->where('id', '!=', $request->slot_id)->first();
 
         if ($existingTimeSlot) {
             return $this->sendNotOk('This time is already in use', '302');
