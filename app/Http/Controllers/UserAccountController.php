@@ -2260,7 +2260,20 @@ class UserAccountController extends ApiBaseController
 
     public function matchingZone($id)
     {
-        $userAddress = User_address::where('user_id', $id)->firstOrFail();
+        $userAddress = User_address::where('user_id', $id)->first();
+
+
+        if (!$userAddress) {
+        // Return "ok" style response instead of error
+            return response()->json([
+                'status' => 'ok',
+                'statuscode' => 200,
+                'message' => 'User address not found, please add an address',
+                'data' => [
+                    'address' => null,
+                ]
+            ], 200);
+        }
 
         $userLat = round($userAddress->latitude, 5);
         $userLng = round($userAddress->longitude, 5);
