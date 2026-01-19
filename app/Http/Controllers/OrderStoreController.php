@@ -54,6 +54,8 @@ use Tymon\JWTAuth\Facades\JWTAuth;
 use PDF;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Cache;
+
 
 class OrderStoreController extends ApiBaseController
 {
@@ -895,6 +897,7 @@ class OrderStoreController extends ApiBaseController
         $customerCity = $userprofile->city_id;
         log::info("city customer", [$customerCity]);
         $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
+        log::info(" customer goal ", [$userGoals,$address_id]);
 
         // Get user address
 //        $selectedAddress = User_address::where('user_id', $user->id)->find($address_id);
@@ -902,20 +905,26 @@ class OrderStoreController extends ApiBaseController
             ->where('user_id', $user->id)
             ->where('id', $address_id)
             ->first();
+        log::info(" customer add ", [$selectedAddress]);
         if (!$selectedAddress) {
             return response()->json(['message' => 'Invalid address selected.'], 400);
         }
 
         $userLat = $selectedAddress->latitude;
         $userLng = $selectedAddress->longitude;
+        log::info("customer zone", [$userprofile->zone_id]);
         $userAge = \Carbon\Carbon::parse($userprofile->dob)->age;
+        log::info("customer zone",[$userprofile->zone_id]);
         if ($userprofile->zone_id) {
+            log::info("if inside customer zone");
             $customerZone = Trainerzone::where('id', $userprofile->zone_id)
                 ->where('status', 'active')
                 ->first();
         } else {
+            log::info("inside customer zone");
             $customerZone = $this->detectCustomerZone($userLat, $userLng);
         }
+        log::info("customer zone", [$customerZone]);
 
         // Step 2: If no zone found → stop assignment
         if (!$customerZone) {
@@ -958,7 +967,7 @@ class OrderStoreController extends ApiBaseController
 
     private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge, $customerCity, $excludeAssigned = true, $customerZone)
     {
-        Log::info("findBestTrainer start", ['excludeAssigned' => $excludeAssigned]);
+        Log::info("findBestTrainer start");
 
         $past7Days = Carbon::now()->subDays(7)->toDateString();
         $next30days = Carbon::now()->addDays(30)->toDateString();
@@ -1010,17 +1019,6 @@ class OrderStoreController extends ApiBaseController
         $zoneTrainers = [];
 
         foreach ($trainers as $trainer) {
-            $distance = $this->getHaversineDistance(
-                $userLat,
-                $userLng,
-                $customerZone->latitude,
-                $customerZone->longitude
-            );
-
-            if ($distance > $customerZone->radius) {
-                continue; // skip if user is technically outside zone radius
-            }
-
             // Calculate percentages
             $locationPercentage = 50;
             $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray() ?? [];
@@ -1069,7 +1067,7 @@ class OrderStoreController extends ApiBaseController
             $trainerData = [
                 'trainer' => $trainer,
                 'total_percentage' => $totalPercentage,
-                'distance' => $distance,
+                'distance' => null,
                 'location_percentage' => $locationPercentage,
                 'goal_percentage' => $goalPercentage,
                 'age_percentage' => $agePercentage,
@@ -2473,7 +2471,7 @@ class OrderStoreController extends ApiBaseController
 
     private function getHaversineDistance($lat1, $lng1, $lat2, $lng2)
     {
-        log::info("haver dis");
+        log::info("haver disvvv");
         $earthRadius = 6371; // km
 
         $dLat = deg2rad($lat2 - $lat1);

@@ -77,6 +77,7 @@ use Illuminate\Support\Facades\Mail;
 use App\Helpers\TinyUrlHelper;
 use App\TrainerTeam;
 use App\Ticket;
+use Illuminate\Support\Facades\Cache;
 
 class OrderController extends ApiBaseController
 {
@@ -410,16 +411,16 @@ class OrderController extends ApiBaseController
         $zoneTrainers = [];
 
         foreach ($trainers as $trainer) {
-            $distance = $this->getHaversineDistance(
-                $userLat,
-                $userLng,
-                $customerZone->latitude,
-                $customerZone->longitude
-            );
-
-            if ($distance > $customerZone->radius) {
-                continue; // skip if user is technically outside zone radius
-            }
+//            $distance = $this->getHaversineDistance(
+//                $userLat,
+//                $userLng,
+//                $customerZone->latitude,
+//                $customerZone->longitude
+//            );
+//
+//            if ($distance > $customerZone->radius) {
+//                continue; // skip if user is technically outside zone radius
+//            }
 
             // Calculate percentages
             $locationPercentage = 50;
@@ -469,7 +470,7 @@ class OrderController extends ApiBaseController
             $trainerData = [
                 'trainer' => $trainer,
                 'total_percentage' => $totalPercentage,
-                'distance' => $distance,
+                'distance' => null,
                 'location_percentage' => $locationPercentage,
                 'goal_percentage' => $goalPercentage,
                 'age_percentage' => $agePercentage,
