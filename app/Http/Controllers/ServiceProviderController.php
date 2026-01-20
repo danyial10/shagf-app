@@ -3786,6 +3786,7 @@ class ServiceProviderController extends ApiBaseController
                 'name' => $request->get('name'),
                 'email' => $request->get('email'),
                 'dob' => $request->get('dob'),
+                'gender' => $request->get('gender'),
                 'type' => $request->get('type'),
                 'work_type' => $request->get('work_type'),
                 'working_hour_from' => $request->get('working_hour_from'),
