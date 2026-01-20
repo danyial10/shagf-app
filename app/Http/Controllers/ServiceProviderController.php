@@ -3811,6 +3811,35 @@ class ServiceProviderController extends ApiBaseController
                     $userGoal->save();
                 }
             }
+
+        $zones = $request->get('zone'); // Get goals from request
+         if (is_array($zones)) {
+            // Remove existing goals
+            Assignzone::where('service_provider_id', $service_provider->id)->delete();
+
+            // Add new goals
+            foreach ($zones as $zone) {
+                $assignzone = new Assignzone();
+                $assignzone->zone_id = $zone;
+                $assignzone->service_provider_id = $service_provider->id; // Link to service_provider_id
+                
+                $assignzone->save();
+            }
+        }
+
+        $cities = $request->get('city'); // Get goals from request
+        if (is_array($cities)) {
+            // Remove existing goals
+            Assigncity::where('service_provider_id', $service_provider->id)->delete();
+
+            // Add new goals
+            foreach ($cities as $city) {
+                $assigncity = new Assigncity();
+                $assigncity->city_id = $city;
+                $assigncity->service_provider_id = $service_provider->id; // Link to service_provider_id
+                $assigncity->save();
+            }
+        }
             
         $demoSession = $service_provider->serviceProviderDemoSession;
         if ($demoSession) {
