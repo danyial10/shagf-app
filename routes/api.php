@@ -747,6 +747,8 @@ Route::prefix('admin')->group( function () {
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');
     Route::post('adminUpdatesmsPage', 'SMSCustomizationController@adminUpdatesmsPage');
     Route::get('adminsms', 'SMSCustomizationController@adminsms');
+    Route::post('adminUpdatecustomsms', 'SMSCustomizationController@adminUpdatecustomsms');
+    Route::get('admincustomsmsList', 'SMSCustomizationController@admincustomsmsList');
     
     // goals
     Route::get('goals', 'GoalController@adminGoalsList');
