@@ -315,7 +315,11 @@ class OrderController extends ApiBaseController
                 ->first();
         } else {
             $customerZone = $this->detectCustomerZone($userLat, $userLng);
-            log::info("cal customer zone", [$customerZone]);
+            if ($customerZone) {
+                User_profile::where('id', $userprofile->id)
+                    ->update(['zone_id' => $customerZone->id]);
+                $userprofile->zone_id = $customerZone->id;
+            }
         }
 
         // Step 2: If no zone found → stop assignment

@@ -895,10 +895,7 @@ class OrderStoreController extends ApiBaseController
 
         $customerGender = $userprofile->gender;
         $customerCity = $userprofile->city_id;
-        log::info("city customer", [$customerCity]);
         $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
-        log::info(" customer goal ", [$userGoals,$address_id]);
-
         // Get user address
 //        $selectedAddress = User_address::where('user_id', $user->id)->find($address_id);
         $selectedAddress = User_address::select('id','latitude','longitude')
@@ -912,20 +909,19 @@ class OrderStoreController extends ApiBaseController
 
         $userLat = $selectedAddress->latitude;
         $userLng = $selectedAddress->longitude;
-        log::info("customer zone", [$userprofile->zone_id]);
         $userAge = \Carbon\Carbon::parse($userprofile->dob)->age;
-        log::info("customer zone",[$userprofile->zone_id]);
         if ($userprofile->zone_id) {
-            log::info("if inside customer zone");
             $customerZone = Trainerzone::where('id', $userprofile->zone_id)
                 ->where('status', 'active')
                 ->first();
         } else {
-            log::info("inside customer zone");
             $customerZone = $this->detectCustomerZone($userLat, $userLng);
+            if ($customerZone) {
+                User_profile::where('id', $userprofile->id)
+                    ->update(['zone_id' => $customerZone->id]);
+                $userprofile->zone_id = $customerZone->id;
+            }
         }
-        log::info("customer zone", [$customerZone]);
-
         // Step 2: If no zone found → stop assignment
         if (!$customerZone) {
             Log::info("Customer outside all zones, cannot assign trainer");
