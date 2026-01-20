@@ -5,6 +5,7 @@ namespace App\Console;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 use App\Jobs\CheckUserLocation;
+use App\Jobs\SendEventnotification;
 
 class Kernel extends ConsoleKernel
 {
@@ -39,6 +40,7 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         $schedule->command('emails:send-expiry-alerts')->everyMinute();
+        $schedule->job(new SendEventnotification)->everyMinute();
         $schedule->command('trainer:send-report')->hourly();
     }
 
