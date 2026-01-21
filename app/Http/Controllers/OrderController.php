@@ -2139,6 +2139,7 @@ class OrderController extends ApiBaseController
             'orderitems.product.categories',
             'serviceProvider',
             'serviceProvider.serviceProviderProfile',
+            'teacherdetail',
             'paymentDetails',
             'sessions'
         )
@@ -5091,6 +5092,7 @@ class OrderController extends ApiBaseController
         }
         
             $order->service_provider_id = $request->trainer_id;
+            $order->teacher_id = "";
             $order->save();
 
         $ticket = Ticket::where('order_id', $order->id)
@@ -5444,6 +5446,7 @@ class OrderController extends ApiBaseController
         }
         
             $order->teacher_id = $request->teacher_id;
+            $order->service_provider_id = "";
             $order->save();
 
         $ticket = Ticket::where('order_id', $order->id)
