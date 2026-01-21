@@ -92,6 +92,10 @@ class Order extends Model
     {
         return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
+    public function sessionstotalteacher()
+    {
+        return $this->hasMany('App\TeacherSlot', 'order_id')->where('status', '!=', 'cancelled');
+    }
     
     public function parq()
     {
