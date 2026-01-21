@@ -230,7 +230,7 @@ Route::prefix('customer')->group(function() {
         Route::post('debit', 'WalletController@debit');
         Route::get('transactions', 'WalletController@transactions');  
 
-        Route::post('add-question','UserProfileController@addquestion');      
+        Route::post('add-question','UserProfileController@addQuestion');      
         Route::get('view-question','UserProfileController@viewquestion');      
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
