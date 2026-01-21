@@ -4915,7 +4915,7 @@ class OrderController extends ApiBaseController
     }
     
     public function adminPackagesCustomer($user_id) {
-        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions', 'orderitems.product','zone')
+        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions', 'orderitems.product','zone','sessionsteacher','teacherdetail')
             ->where('user_id', $user_id)
             ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
             ->orderBy('id', 'DESC');
