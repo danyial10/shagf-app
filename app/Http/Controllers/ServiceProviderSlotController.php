@@ -44,6 +44,7 @@ use App\Ticket;
 use App\QueueBookedCustomer;
 
 use Illuminate\Support\Facades\Storage;
+use App\Events\TrainerLocationUpdated;
 
 class ServiceProviderSlotController extends ApiBaseController
 {
@@ -8128,7 +8129,41 @@ class ServiceProviderSlotController extends ApiBaseController
             
         }
     }
-    
+
+    public function trainerLiveLocation(Request $request)
+    {
+        Log::info('Trainer live location payload', [$request->all()]);
+
+        // Trainer from JWT
+        $trainer = JWTAuth::parseToken()->toUser();
+        Log::info('Trainer info', [$trainer]);
+
+        // Validation
+        $validator = Validator::make($request->all(), [
+            'session_id' => 'required|integer',
+            'latitude'   => 'required|numeric',
+            'longitude'  => 'required|numeric',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status'  => false,
+                'message' => $validator->errors()->first()
+            ], 422);
+        }
+        // Broadcast live location
+        broadcast(new TrainerLocationUpdated(
+            $trainer->id,
+            $request->latitude,
+            $request->longitude,
+            $request->session_id
+        ))->toOthers();
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'Live location broadcasted successfully'
+        ]);
+    }
     
     public function spUpdateSessionStatus(Request $request) {
         Log::info('update status', [$request->all()]);
