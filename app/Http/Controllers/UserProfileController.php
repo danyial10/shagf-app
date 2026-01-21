@@ -354,42 +354,42 @@ class UserProfileController extends OtpLogController
 
 
     public function addQuestion(Request $request)
-{
-    $user = JWTAuth::parseToken()->toUser();
-    $questions = $request->input('questions', []);
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $questions = $request->input('questions', []);
 
-    $result = [];
+        $result = [];
 
-    foreach ($questions as $q) {
+        foreach ($questions as $q) {
 
-        $options = isset($q['options']) && is_array($q['options'])
-            ? $q['options']
-            : [];
+            $options = isset($q['options']) && is_array($q['options'])
+                ? $q['options']
+                : [];
 
-        // Convert all option values to boolean
-        foreach ($options as $key => $value) {
-            $options[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+            // Convert all option values to boolean
+            foreach ($options as $key => $value) {
+                $options[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+            }
+
+            $question = Question::updateOrCreate(
+                [
+                    'user_id' => $user->id,
+                    'title'   => $q['title'],
+                ],
+                [
+                    'description' => $q['description'] ?? null,
+                    'answer'      => $q['answer'] ?? null,
+                    'options'     => $options,
+                    'user_type'   => $q['user_type'] ?? null, // ✅ FIX
+                    'gender'      => $q['gender'] ?? null,    // ✅ FIX
+                ]
+            );
+
+            $result[] = $question;
         }
 
-        $question = Question::updateOrCreate(
-            [
-                'user_id' => $user->id,
-                'title'   => $q['title'],
-            ],
-            [
-                'description' => $q['description'] ?? null,
-                'answer'      => $q['answer'] ?? null,
-                'options'     => $options,
-                'user_type'   => $q['user_type'] ?? null, // ✅ FIX
-                'gender'      => $q['gender'] ?? null,    // ✅ FIX
-            ]
-        );
-
-        $result[] = $question;
+        return $this->sendOk($result, 'Questions saved successfully', 200);
     }
-
-    return $this->sendOk($result, 'Questions saved successfully', 200);
-}
 
     public function addQuestion1(Request $request)
     {
