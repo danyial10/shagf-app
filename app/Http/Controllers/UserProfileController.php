@@ -62,7 +62,7 @@ class UserProfileController extends OtpLogController
             }
         ])
         ->where('id', $userid)
-        ->where('status', 'active')
+        ->whereIn('status', ['active','test'])
         ->get(); // Using `first()` to return a single user instead of a collection
 
         if (!$userdetails) {
