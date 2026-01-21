@@ -1521,7 +1521,7 @@ class ServiceProviderController extends ApiBaseController
                 }
 
                 $trainers = AssignzoneTeacher::where('zone_id', $zone->id)
-                    ->whereHas('', function ($q) use ($followerIds) {
+                    ->whereHas('teacherdetail', function ($q) use ($followerIds) {
                         if (!empty($followerIds)) {
                             $q->whereIn('teacher_id', $followerIds);
                         }
@@ -1597,29 +1597,29 @@ class ServiceProviderController extends ApiBaseController
 
         // Fetch trainers for nearest zone
         $followerIds = [];
-        if ($leader->type == 24) {
-            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+        if ($leader->type == 25) {
+            $followerIds = TeacherTeam::where('leader_id', $leader->id)
                 ->pluck('follower_id')
                 ->toArray();
         }
 
         $trainers = Assignzone::where('zone_id', $nearestZone->id)
-            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+            ->whereHas('teacherdetail', function ($q) use ($followerIds) {
                 if (!empty($followerIds)) {
-                    $q->whereIn('service_provider_id', $followerIds);
+                    $q->whereIn('teacher_id', $followerIds);
                 }
             })
-            ->with(['serviceprovider:id,service_provider_id,name'])
-            ->get(['id', 'service_provider_id', 'zone_id']);
+            ->with(['teacherdetail:id,teacher_id,name'])
+            ->get(['id', 'teacher_id', 'zone_id']);
 
         $trainers = $trainers->map(function ($trainer) {
             return [
                 'id' => $trainer->id,
-                'service_provider_id' => $trainer->service_provider_id,
-                'serviceprovider' => [
-                    'id' => optional($trainer->serviceprovider)->id,
-                    'service_provider_id' => optional($trainer->serviceprovider)->service_provider_id,
-                    'name' => optional($trainer->serviceprovider)->name,
+                'teacher_id' => $trainer->teacher_id,
+                'teacherdetail' => [
+                    'id' => optional($trainer->teacherdetail)->id,
+                    'teacher_id' => optional($trainer->teacherdetail)->teacher_id,
+                    'name' => optional($trainer->teacherdetail)->name,
                 ]
             ];
         });
