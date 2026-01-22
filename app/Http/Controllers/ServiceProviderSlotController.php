@@ -7960,7 +7960,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $data = TeacherSlot::where('id', $request->slot_id)->first();
         $order = Order::where('id', $request->order_id)->first();
        
-        $data->teacher_idh = $data->teacher_id;
+        $data->teacher_id = $data->teacher_id;
         $data->order_id = $request->order_id;
         $data->user_id = $request->customer_id;
         $data->address_id = $request->address_id;
