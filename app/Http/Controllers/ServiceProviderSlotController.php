@@ -3859,7 +3859,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $educationData = $educationQuery->get();
 
     // Merge and sort
-    $data = $fitnessData->merge($educationData)->sortByDesc('id')->values();
+    $data = $fitnessData->merge($educationData)->sortByDesc('created_at')->values();
             // First get paginated results
 
             // $paginatedSlots = $fitnessQuery->paginate($perPage);
