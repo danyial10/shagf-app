@@ -42,6 +42,7 @@ use Illuminate\Support\Facades\DB;
 use App\User_address;
 use App\Ticket;
 use App\QueueBookedCustomer;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 use Illuminate\Support\Facades\Storage;
 
@@ -3133,153 +3134,6 @@ class ServiceProviderSlotController extends ApiBaseController
     public function adminBookingsList(Request $request) {
         $leader = auth()->user();
 
-        $invoice_no = $request->s_invoice_no;
-
-        $order = Order::where('order_id',$invoice_no)->first();
-
-        $appType = $order->app_type ?? 'default';
-
-        // // if(($appType=="Fitness"))
-
-        // // {
-            
-        // //     $query = ServiceProviderSlot::with([
-        // //         'order', 
-        // //         'order.orderitems', 
-        // //         'order.orderstatus', 
-        // //         'order.user.userprofile', 
-        // //         'order.user.countrycode', 
-        // //         'order.paymentStatus', 
-        // //         'order.orderitems.product', 
-        // //         'order.orderitems.product.categories', 
-        // //         'order.orderitems.product.addons',
-        // //         'serviceProvider', 
-        // //         'serviceProvider.serviceProviderProfile',
-        // //         'order.sessions',
-        // //         'userAddress'
-        // //     ])
-            
-        // //     ->where('service_provider_slots.status', '<>', 'free');
-
-        // //     $perPage = (int) $request->get('per_page', 20);
-        // //     // ->orderBy('id', 'DESC');  // Apply ordering at query level
-        // //     if ($leader->type == 24) {
-        // //         // dd($leader->type);
-        // //         $followerIds = TrainerTeam::where('leader_id', $leader->id)
-        // //             ->pluck('follower_id')
-        // //             ->toArray();
-
-        // //         $ids = array_merge([$leader->id], $followerIds);
-        // //         // dd($ids);
-
-        // //         $query->whereIn('service_provider_id', $ids);
-        // //     }
-
-        // //     if (!empty($request->s_status)) {
-        // //         $status = $request->s_status;
-
-
-        // //         if (!is_array($status)) {
-        // //             $status = explode(',', $status);
-        // //         }
-
-        // //         $query->whereIn('service_provider_slots.status', $status);
-        // //     }
-        // // }
-        // // elseif($appType=="Education")
-        // // {
-
-        // //      $query = TeacherSlot::with([
-        // //         'order', 
-        // //         'order.orderitems', 
-        // //         'order.orderstatus', 
-        // //         'order.user.userprofile', 
-        // //         'order.user.countrycode', 
-        // //         'order.paymentStatus', 
-        // //         'order.orderitems.product', 
-        // //         'order.orderitems.product.categories', 
-        // //         'order.orderitems.product.addons',
-        // //         'teacherdetail.teacher',
-        // //         'order.sessionsteacher',
-        // //         'userAddress'
-        // //     ])
-            
-        // //     ->where('teacher_slot.status', '<>', 'free');
-
-        // //     $perPage = (int) $request->get('per_page', 20);
-        // //     // ->orderBy('id', 'DESC');  // Apply ordering at query level
-        // //     if ($leader->type == 25) {
-        // //         // dd($leader->type);
-        // //         $followerIds = TeacherTeam::where('leader_id', $leader->id)
-        // //             ->pluck('follower_id')
-        // //             ->toArray();
-
-        // //         $ids = array_merge([$leader->id], $followerIds);
-        // //         // dd($ids);
-
-        // //         $query->whereIn('teacher_id', $ids);
-        // //     }
-
-        // //     if (!empty($request->s_status)) {
-        // //         $status = $request->s_status;
-
-
-        // //         if (!is_array($status)) {
-        // //             $status = explode(',', $status);
-        // //         }
-
-        // //         $query->whereIn('teacher_slot.status', $status);
-        // //     }
-        // // }
-
-        // // else
-
-        // // {
-        // //         $query = ServiceProviderSlot::with([
-        // //             'order', 
-        // //             'order.orderitems', 
-        // //             'order.orderstatus', 
-        // //             'order.user.userprofile', 
-        // //             'order.user.countrycode', 
-        // //             'order.paymentStatus', 
-        // //             'order.orderitems.product', 
-        // //             'order.orderitems.product.categories', 
-        // //             'order.orderitems.product.addons',
-        // //             'serviceProvider', 
-        // //             'serviceProvider.serviceProviderProfile',
-        // //             'order.sessions',
-        // //             'userAddress'
-        // //         ])
-                
-        // //         ->where('service_provider_slots.status', '<>', 'free');
-
-        // //         $perPage = (int) $request->get('per_page', 20);
-        // //         // ->orderBy('id', 'DESC');  // Apply ordering at query level
-        // //         if ($leader->type == 24) {
-        // //             // dd($leader->type);
-        // //             $followerIds = TrainerTeam::where('leader_id', $leader->id)
-        // //                 ->pluck('follower_id')
-        // //                 ->toArray();
-
-        // //             $ids = array_merge([$leader->id], $followerIds);
-        // //             // dd($ids);
-
-        // //             $query->whereIn('service_provider_id', $ids);
-        // //         }
-
-        // //         if (!empty($request->s_status)) {
-        // //             $status = $request->s_status;
-
-
-        // //             if (!is_array($status)) {
-        // //                 $status = explode(',', $status);
-        // //             }
-
-        // //             $query->whereIn('service_provider_slots.status', $status);
-        // //         }
-        // }
-
-
 
         $perPage = (int) $request->get('per_page', 20);
 
@@ -3393,12 +3247,20 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         
         if (isset($request->s_trainer_name)) {
-            $query->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+            $fitnessQuery->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
+            });
+            $educationQuery->whereHas('teacherdetail.teacher', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
             });
         }
         if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
-            $query->whereHas('serviceProvider', function ($q) use ($request) {
+            $fitnessQuery->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+
+            $educationQuery->whereHas('teacherdetail', function ($q) use ($request) {
                 $q->where('country_code_id', $request->s_trainer_country_code_id);
                 $q->where('mobileno', $request->s_trainer_mobile);
             });
@@ -3406,18 +3268,31 @@ class ServiceProviderSlotController extends ApiBaseController
 
         if (isset($request->s_package_type)) {
             // filter by customer name
-            $query->whereHas('order.user.userprofile', function ($q) use ($request) {
+            $fitnessQuery->whereHas('order.user.userprofile', function ($q) use ($request) {
+                if (!empty($request->s_customer_name)) {
+                    $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+                }
+            });
+
+            $educationQuery->whereHas('order.user.userprofile', function ($q) use ($request) {
                 if (!empty($request->s_customer_name)) {
                     $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
                 }
             });
 
             if ($request->s_package_type === 'free') {
-                $query->whereHas('order.orderitems.product', function ($q) {
+                $fitnessQuery->whereHas('order.orderitems.product', function ($q) {
+                    $q->whereIn('title', ['Free', 'Free trial (one session)']);
+                });
+
+                $educationQuery->whereHas('order.orderitems.product', function ($q) {
                     $q->whereIn('title', ['Free', 'Free trial (one session)']);
                 });
             } elseif ($request->s_package_type === 'paid') {
-                $query->whereHas('order.orderitems.product', function ($q) {
+                $fitnessQuery->whereHas('order.orderitems.product', function ($q) {
+                    $q->whereNotIn('title', ['Free', 'Free trial (one session)']);
+                });
+                $educationQuery->whereHas('order.orderitems.product', function ($q) {
                     $q->whereNotIn('title', ['Free', 'Free trial (one session)']);
                 });
             }
@@ -3428,49 +3303,74 @@ class ServiceProviderSlotController extends ApiBaseController
 
 
         if (isset($request->s_trainer_country_code_id)) {
-            $query->whereHas('serviceProvider', function ($q) use ($request) {
+            $fitnessQuery->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+            });
+            $educationQuery->whereHas('teacherdetail', function ($q) use ($request) {
                 $q->where('country_code_id', $request->s_trainer_country_code_id);
             });
         }
         if (isset($request->s_trainer_mobile)) {
-            $query->whereHas('serviceProvider', function ($q) use ($request) {
+            $fitnessQuery->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+            $educationQuery->whereHas('teacherdetail', function ($q) use ($request) {
                 $q->where('mobileno', $request->s_trainer_mobile);
             });
         }
         
         if (isset($request->s_trainer_email)) {
-            $query->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+            $fitnessQuery->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('email', 'LIKE', "%{$request->s_trainer_email}%");
+            });
+
+            $educationQuery->whereHas('teacherdetail.teacher', function ($q) use ($request) {
                 $q->where('email', 'LIKE', "%{$request->s_trainer_email}%");
             });
         }
         if (isset($request->s_trainer_id)) {
-            $query->where('service_provider_id', $request->s_trainer_id);
+            $fitnessQuery->where('service_provider_id', $request->s_trainer_id);
+            $educationQuery->where('teacher_id', $request->s_trainer_id);
         }
+
+
         
         if (isset($request->s_invoice_no)) {
-            $query->whereHas('order', function ($q) use ($request) {
+            $fitnessQuery->whereHas('order', function ($q) use ($request) {
+                $q->where('order_id', $request->s_invoice_no);
+            });
+
+             $educationQuery->whereHas('order', function ($q) use ($request) {
                 $q->where('order_id', $request->s_invoice_no);
             });
         }
         if (isset($request->sort_by_invoice_no) && in_array($request->sort_by_invoice_no, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_invoice_no === 'sort_asc') ? 'ASC' : 'DESC';
         
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                 ->orderByRaw("CASE WHEN orders.order_id IS NULL THEN 1 ELSE 0 END, orders.order_id $sortDirection")
                 ->select('service_provider_slots.*');
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->orderByRaw("CASE WHEN orders.order_id IS NULL THEN 1 ELSE 0 END, orders.order_id $sortDirection")
+                ->select('teacher_slot.*');
         }
         
         
         if (isset($request->sort_by_invoice_date) && in_array($request->sort_by_invoice_date, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_invoice_date === 'sort_asc') ? 'ASC' : 'DESC';
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                 ->orderBy('orders.created_at', $sortDirection)
                 ->select('service_provider_slots.*');
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->orderBy('orders.created_at', $sortDirection)
+                ->select('teacher_slot.*');
         }
         if (isset($request->sort_by_created_date) && in_array($request->sort_by_created_date, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_created_date === 'sort_asc') ? 'ASC' : 'DESC';
         
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                   ->orderByRaw("
                       CASE 
                           WHEN orders.updated_at IS NULL THEN 2 
@@ -3479,76 +3379,119 @@ class ServiceProviderSlotController extends ApiBaseController
                       DATE(orders.updated_at) $sortDirection
                   ")
                   ->select('service_provider_slots.*'); // Ensure correct selection
+             $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                  ->orderByRaw("
+                      CASE 
+                          WHEN orders.updated_at IS NULL THEN 2 
+                          ELSE 1 
+                      END, 
+                      DATE(orders.updated_at) $sortDirection
+                  ")
+                  ->select('teacher_slot.*');
         }
 
         if (isset($request->single_session_without_vat) && in_array($request->single_session_without_vat, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->single_session_without_vat === 'sort_asc') ? 'ASC' : 'DESC';
             
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                   ->join('order_items', 'order_items.order_id', '=', 'orders.id')
                   ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
                   ->orderByRaw("(orders.actual_total - orders.discount_price) / NULLIF(cakes.sessions, 0) $sortDirection")
                   ->select('service_provider_slots.*');
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                  ->orderByRaw("(orders.actual_total - orders.discount_price) / NULLIF(cakes.sessions, 0) $sortDirection")
+                  ->select('teacher_slot.*');
         }
         if (isset($request->single_vat) && in_array($request->single_vat, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->single_vat === 'sort_asc') ? 'ASC' : 'DESC';
             
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                   ->join('order_items', 'order_items.order_id', '=', 'orders.id')
                   ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
                   ->orderByRaw("orders.tax / NULLIF(cakes.sessions, 0) $sortDirection")
                   ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                  ->orderByRaw("orders.tax / NULLIF(cakes.sessions, 0) $sortDirection")
+                  ->select('teacher_slot.*');
         }
         if (isset($request->single_session) && in_array($request->single_session, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->single_session === 'sort_asc') ? 'ASC' : 'DESC';
             
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                   ->orderByRaw("(orders.actual_total - orders.discount_price) $sortDirection")
                   ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                  ->orderByRaw("(orders.actual_total - orders.discount_price) $sortDirection")
+                  ->select('teacher_slot.*');
         }
         
         
         if (isset($request->sort_by_address) && in_array($request->sort_by_address, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_address === 'sort_asc') ? 'ASC' : 'DESC';
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                 ->orderBy('orders.address_other_details', $sortDirection)
                 ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->orderBy('orders.address_other_details', $sortDirection)
+                ->select('teacher_slot.*');
         }
         if (isset($request->sort_by_expiry_date) && in_array($request->sort_by_expiry_date, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_expiry_date === 'sort_asc') ? 'ASC' : 'DESC';
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                 ->orderBy('orders.expiry_date', $sortDirection)
                 ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->orderBy('orders.expiry_date', $sortDirection)
+                ->select('teacher_slot.*');
         }
         if (isset($request->sort_by_customer) && in_array($request->sort_by_customer, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_customer === 'sort_asc') ? 'ASC' : 'DESC';
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                 ->join('users', 'users.id', '=', 'orders.user_id')
                 ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
                 ->orderBy('user_profiles.name', $sortDirection)
                 ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('users', 'users.id', '=', 'orders.user_id')
+                ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('teacher_slot.*');
         }
         if (isset($request->sort_by_trainee) && in_array($request->sort_by_trainee, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_trainee === 'sort_asc') ? 'ASC' : 'DESC';
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                 ->join('users', 'users.id', '=', 'orders.user_id')
                 ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
                 ->orderBy('user_profiles.name', $sortDirection)
                 ->select('service_provider_slots.*');
+             $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('users', 'users.id', '=', 'orders.user_id')
+                ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('teacher_slot.*');
         }
         if (isset($request->sort_by_trainer) && in_array($request->sort_by_trainer, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_trainer === 'sort_asc') ? 'ASC' : 'DESC';
 
-            $query->join('users', 'users.id', '=', 'service_provider_slots.service_provider_id')
+            $fitnessQuery->join('users', 'users.id', '=', 'service_provider_slots.service_provider_id')
                 ->join('service_provider_profiles', 'service_provider_profiles.service_provider_id', '=', 'users.id')
                 ->orderBy('service_provider_profiles.name', $sortDirection)
                 ->select('service_provider_slots.*');
+            $educationQuery->join('users', 'users.id', '=', 'teacher_slot.teacher_id')
+                ->join('teacherdetail', 'teacherdetail.teacher_id', '=', 'users.id')
+                ->orderBy('teacherdetail.name', $sortDirection)
+                ->select('teacher_slot.*');
         }
 
         if (isset($request->sort_by_category) && in_array($request->sort_by_category, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_category === 'sort_asc') ? 'ASC' : 'DESC';
         
-            $query->join('order_items', 'order_items.order_id', '=', 'service_provider_slots.order_id') // Correcting join reference
+            $fitnessQuery->join('order_items', 'order_items.order_id', '=', 'service_provider_slots.order_id') // Correcting join reference
                 ->join('cakes', 'order_items.product_id', '=', 'cakes.id') 
                 ->join('product_product_categories', 'cakes.id', '=', 'product_product_categories.cake_id') 
                 ->join('cake_categories', 'product_product_categories.cake_category_id', '=', 'cake_categories.id') 
@@ -3560,22 +3503,44 @@ class ServiceProviderSlotController extends ApiBaseController
                     cake_categories.title $sortDirection
                 ")
                 ->select('service_provider_slots.*');
+
+            $educationQuery->join('order_items', 'order_items.order_id', '=', 'teacher_slot.order_id') // Correcting join reference
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id') 
+                ->join('product_product_categories', 'cakes.id', '=', 'product_product_categories.cake_id') 
+                ->join('cake_categories', 'product_product_categories.cake_category_id', '=', 'cake_categories.id') 
+                ->orderByRaw("
+                    CASE 
+                        WHEN cake_categories.title IS NULL THEN 1 
+                        ELSE 0 
+                    END, 
+                    cake_categories.title $sortDirection
+                ")
+                ->select('teacher_slot.*');
         }
         
         
 
         if (isset($request->sort_by_session_id)) {
             if ($request->sort_by_session_id == 'sort_asc') {
-                $query->orderBy('id', 'asc');
+                $fitnessQuery->orderBy('id', 'asc');
+                $educationQuery->orderBy('id', 'asc');
             } elseif ($request->sort_by_session_id == 'sort_dsc') {
-                $query->orderBy('id', 'desc');
+                $fitnessQuery->orderBy('id', 'desc');
+                $educationQuery->orderBy('id', 'desc');
             }
         }
       
         if (isset($request->sort_by_eta)) {
             $sortDirection = $request->sort_by_eta == 'sort_asc' ? 'ASC' : 'DESC';
         
-            $query->orderByRaw("
+            $fitnessQuery->orderByRaw("
+                CASE 
+                    WHEN eta IS NULL OR TRIM(eta) = '' THEN 2 
+                    ELSE 1 
+                END, 
+                STR_TO_DATE(eta, '%h:%i %p') $sortDirection
+            ");
+            $educationQuery->orderByRaw("
                 CASE 
                     WHEN eta IS NULL OR TRIM(eta) = '' THEN 2 
                     ELSE 1 
@@ -3587,13 +3552,14 @@ class ServiceProviderSlotController extends ApiBaseController
     
         if (isset($request->sort_by_scheduled_date)) {
             $sortDirection = $request->sort_by_scheduled_date == 'sort_asc' ? 'ASC' : 'DESC';
-            $query->orderByRaw("date IS NULL, date $sortDirection");
+            $fitnessQuery->orderByRaw("date IS NULL, date $sortDirection");
+            $educationQuery->orderByRaw("date IS NULL, date $sortDirection");
         }
        
         if (isset($request->sort_by_comments)) {
             $sortDirection = $request->sort_by_comments == 'sort_asc' ? 'ASC' : 'DESC';
         
-            $query->orderByRaw("
+            $fitnessQuery->orderByRaw("
                 CASE 
                     WHEN TRIM(comments) = '' OR comments IS NULL THEN 2 
                     ELSE 1 
@@ -3601,12 +3567,29 @@ class ServiceProviderSlotController extends ApiBaseController
                 comments $sortDirection
             ")
             ->select('service_provider_slots.*');
+
+            $educationQuery->orderByRaw("
+                CASE 
+                    WHEN TRIM(comments) = '' OR comments IS NULL THEN 2 
+                    ELSE 1 
+                END, 
+                comments $sortDirection
+            ")
+            ->select('teacher_slot.*');
         }
         
         if (isset($request->sort_by_rating)) {
             $sortDirection = $request->sort_by_rating == 'sort_asc' ? 'ASC' : 'DESC';
         
-            $query->orderByRaw("
+            $fitnessQuery->orderByRaw("
+                CASE 
+                    WHEN TRIM(rating) = '' OR rating IS NULL THEN 2 
+                    ELSE 1 
+                END, 
+                rating $sortDirection
+            ");
+
+            $educationQuery->orderByRaw("
                 CASE 
                     WHEN TRIM(rating) = '' OR rating IS NULL THEN 2 
                     ELSE 1 
@@ -3619,31 +3602,42 @@ class ServiceProviderSlotController extends ApiBaseController
         
         if (isset($request->sort_by_note)) {
             $sortDirection = $request->sort_by_note == 'sort_asc' ? 'ASC' : 'DESC';
-            $query->orderByRaw("note IS NULL, note $sortDirection");
+            $fitnessQuery->orderByRaw("note IS NULL, note $sortDirection");
+            $educationQuery->orderByRaw("note IS NULL, note $sortDirection");
         }
         
         if (isset($request->sort_by_package_name) && in_array($request->sort_by_package_name, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_package_name === 'sort_asc') ? 'ASC' : 'DESC';
 
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                 ->join('order_items', 'order_items.order_id', '=', 'orders.id')
                 ->orderBy('order_items.item_name', $sortDirection)
                 ->select('service_provider_slots.*');
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->orderBy('order_items.item_name', $sortDirection)
+                ->select('teacher_slot.*');
         }
         if (isset($request->sort_by_sessions) && in_array($request->sort_by_sessions, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_sessions === 'sort_asc') ? 'ASC' : 'DESC';
 
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                 ->join('order_items', 'order_items.order_id', '=', 'orders.id')
                 ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
                 ->orderBy('cakes.sessions', $sortDirection)
                 ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->orderBy('cakes.sessionsteacher', $sortDirection)
+                ->select('teacher_slot.*');
         }
 
         if (isset($request->sort_by_se) && in_array($request->sort_by_se, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_se === 'sort_asc') ? 'ASC' : 'DESC';
         
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                 ->join('order_items', 'order_items.order_id', '=', 'orders.id')
                 ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
                 ->select(
@@ -3659,11 +3653,28 @@ class ServiceProviderSlotController extends ApiBaseController
                     'cakes.id'
                 ) // Ensure all non-aggregated columns are grouped
                 ->orderBy('remaining_sessions', $sortDirection);
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->select(
+                    'teacher_slot.*',
+                    'cakes.sessions',
+                    DB::raw('SUM(CASE WHEN teacher_slot.status IN ("enroute", "arrived", "scheduled") THEN 1 ELSE 0 END) as active_order_count'),
+                    DB::raw('(cakes.sessionsteacher - SUM(CASE WHEN orders.status IN ("enroute", "arrived", "scheduled") THEN 1 ELSE 0 END)) as remaining_sessions')
+                )
+                ->groupBy(
+                    'teacher_slot.id', 
+                    'cakes.sessions', 
+                    'teacher_slot.order_id', 
+                    'cakes.id'
+                ) // Ensure all non-aggregated columns are grouped
+                ->orderBy('remaining_sessions', $sortDirection);
         }
         if (isset($request->sort_by_remaning_session) && in_array($request->sort_by_remaning_session, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->sort_by_remaning_session === 'sort_asc') ? 'ASC' : 'DESC';
         
-            $query->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
                 ->join('order_items', 'order_items.order_id', '=', 'orders.id')
                 ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
                 ->leftJoin('service_provider_slots as filtered_slots', function ($join) {
@@ -3673,25 +3684,43 @@ class ServiceProviderSlotController extends ApiBaseController
                 ->selectRaw('service_provider_slots.*, cakes.sessions - COUNT(filtered_slots.id) AS remaining_sessions')
                 ->groupBy('service_provider_slots.id', 'cakes.sessions')
                 ->orderByRaw('remaining_sessions ' . $sortDirection);
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->leftJoin('teacher_slot as filtered_slots', function ($join) {
+                    $join->on('filtered_slots.order_id', '=', 'orders.id')
+                        ->whereIn('filtered_slots.status', ['enroute', 'arrived', 'scheduled']);
+                })
+                ->selectRaw('teacher_slot.*, cakes.sessionsteacher - COUNT(filtered_slots.id) AS remaining_sessions')
+                ->groupBy('teacher_slot.id', 'cakes.sessions')
+                ->orderByRaw('remaining_sessions ' . $sortDirection);
         }
 
         if (isset($request->sort_by_status)) {
             $sortDirection = $request->sort_by_status == 'sort_asc' ? 'asc' : 'desc';
-            $query->orderBy('service_provider_slots.status', $sortDirection);
+            $fitnessQuery->orderBy('service_provider_slots.status', $sortDirection);
+            $educationQuery->orderBy('teacher_slot.status', $sortDirection);
         }
 
         if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
-            $query->whereHas('order', function ($q) use ($request) {
+            $fitnessQuery->whereHas('order', function ($q) use ($request) {
+                $q->whereBetween('date_of_purchase', [$request->s_invoice_date_from, $request->s_invoice_date_to]);
+            });
+
+             $educationQuery->whereHas('order', function ($q) use ($request) {
                 $q->whereBetween('date_of_purchase', [$request->s_invoice_date_from, $request->s_invoice_date_to]);
             });
         }
         
         if (isset($request->s_created_date_from) && isset($request->s_created_date_to)) {
-            $query->whereBetween('updated_at', [$request->s_created_date_from, $request->s_created_date_to]);
+            $fitnessQuery->whereBetween('updated_at', [$request->s_created_date_from, $request->s_created_date_to]);
+            $educationQuery->whereBetween('updated_at', [$request->s_created_date_from, $request->s_created_date_to]);
         }
         
         if (isset($request->s_scheduled_date_from) && isset($request->s_scheduled_date_to)) {
-            $query->whereBetween('date', [$request->s_scheduled_date_from, $request->s_scheduled_date_to]);
+            $fitnessQuery->whereBetween('date', [$request->s_scheduled_date_from, $request->s_scheduled_date_to]);
+            $educationQuery->whereBetween('date', [$request->s_scheduled_date_from, $request->s_scheduled_date_to]);
         }
         
         if (isset($request->s_slot_id)) {
@@ -3706,70 +3735,99 @@ class ServiceProviderSlotController extends ApiBaseController
         
         if (isset($request->s_sort)) {
             if($request->s_sort == 'sort_1') {
-                $query->whereHas('order', function ($q) {
+                $fitnessQuery->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'ASC');
+                });
+                $educationQuery->whereHas('order', function ($q) {
                     $q->orderBy('date_of_purchase', 'ASC');
                 });
             } else if($request->s_sort == 'sort_2') {
-                 $query->whereHas('order', function ($q) {
+                 $fitnessQuery->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'DESC');
+                });
+                 $educationQuery->whereHas('order', function ($q) {
                     $q->orderBy('date_of_purchase', 'DESC');
                 });
             } else if($request->s_sort == 'sort_3') {
-                $query->whereHas('order', function ($q) {
+                $fitnessQuery->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'ASC');
+                });
+
+                $educationQuery->whereHas('order', function ($q) {
                     $q->orderBy('expiry_date', 'ASC');
                 });
             } else if($request->s_sort == 'sort_4') {
-               $query->whereHas('order', function ($q) {
+               $fitnessQuery->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'DESC');
+                });
+               $educationQuery->whereHas('order', function ($q) {
                     $q->orderBy('expiry_date', 'DESC');
                 });
             } else if($request->s_sort == 'sort_5') {
-                $query->orderBy('rating', 'ASC');
+                $fitnessQuery->orderBy('rating', 'ASC');
+                $educationQuery->orderBy('rating', 'ASC');
             } else if($request->s_sort == 'sort_6') {
-                $query->orderBy('rating', 'DESC');
+                $fitnessQuery->orderBy('rating', 'DESC');
+                $educationQuery->orderBy('rating', 'DESC');
             } else if($request->s_sort == 'sort_7') {
-                $query->orderBy('date', 'ASC')->orderBy('time', 'ASC');
+                $fitnessQuery->orderBy('date', 'ASC')->orderBy('time', 'ASC');
+                $educationQuery->orderBy('date', 'ASC')->orderBy('time', 'ASC');
             } else if($request->s_sort == 'sort_8') {
-                $query->orderBy('date', 'DESC')->orderBy('time', 'DESC');
+                $fitnessQuery->orderBy('date', 'DESC')->orderBy('time', 'DESC');
+                $educationQuery->orderBy('date', 'DESC')->orderBy('time', 'DESC');
             } 
             
         }
 
         if (isset($request->s_invoice_no)) {
             if($request->s_invoice_no == 'sort_asc') {
-                $query->orderBy('order_id', 'ASC');
+                $fitnessQuery->orderBy('order_id', 'ASC');
+                $educationQuery->orderBy('order_id', 'ASC');
             }
             else if($request->s_invoice_no == 'sort_dsc') {
-                $query->orderBy('order_id', 'DESC');
+                $fitnessQuery->orderBy('order_id', 'DESC');
+                $educationQuery->orderBy('order_id', 'DESC');
             }
         }
 
         if (isset($request->expiry_date)) {
             if($request->expiry_date == 'sort_asc') {
-                $query->orderBy('expiry_date', 'ASC');
+                $fitnessQuery->orderBy('expiry_date', 'ASC');
+                $educationQuery->orderBy('expiry_date', 'ASC');
             }
             else if($request->expiry_date == 'sort_dsc') {
-                $query->orderBy('expiry_date', 'DESC');
+                $fitnessQuery->orderBy('expiry_date', 'DESC');
+                $educationQuery->orderBy('expiry_date', 'DESC');
             }
         }
 
         if (isset($request->trainee_name)) {
             if($request->trainee_name == 'sort_asc') {
-                $query->orderBy('name', 'ASC');
+                $fitnessQuery->orderBy('name', 'ASC');
+                $educationQuery->orderBy('name', 'ASC');
             }
             else if($request->trainee_name == 'sort_dsc') {
-                $query->orderBy('name', 'DESC');
+                $fitnessQuery->orderBy('name', 'DESC');
+                $educationQuery->orderBy('name', 'DESC');
             }
         }
         if (isset($request->address)) {
             if($request->address == 'sort_asc') {
-                $query->orderBy('address_other_details', 'ASC');
+                $fitnessQuery->orderBy('address_other_details', 'ASC');
+                $educationQuery->orderBy('address_other_details', 'ASC');
             }
             else if($request->address == 'sort_dsc') {
-                $query->orderBy('address_other_details', 'DESC');
+                $fitnessQuery->orderBy('address_other_details', 'DESC');
+                $educationQuery->orderBy('address_other_details', 'DESC');
             }
         }
 
          if($request->export == 'yes') {
-            $orders = $query->get();
+            $fitnessData   = $fitnessQuery->get();
+            $educationData = $educationQuery->get();
+            $orders = $fitnessData->merge($educationData)->sortByDesc('id')->values();
+
+            // Export
             return $this->downloadSessionsList($orders);
         }
 
@@ -3794,17 +3852,36 @@ class ServiceProviderSlotController extends ApiBaseController
     !isset($request->sort_by_remaning_session) &&
     !isset($request->sort_by_status)
 ) {
-    $query->orderBy('id', 'DESC');
+    $fitnessQuery->orderBy('id', 'DESC');
+    $educationQuery->orderBy('id', 'DESC');
 }
         $fitnessData = $fitnessQuery->get();
-$educationData = $educationQuery->get();
+        $educationData = $educationQuery->get();
 
-// Merge and sort
-$data = $fitnessData->merge($educationData)->sortByDesc('id')->values();
-        // First get paginated results
+    // Merge and sort
+    $data = $fitnessData->merge($educationData)->sortByDesc('id')->values();
+            // First get paginated results
 
-        $paginatedSlots = $data->paginate($perPage);
-       
+            // $paginatedSlots = $fitnessQuery->paginate($perPage);
+            // $paginatedSlots = $educationQuery->paginate($perPage);
+           
+
+           $page = LengthAwarePaginator::resolveCurrentPage();
+
+    // Slice the merged collection for the current page
+    $currentPageItems = $data->slice(($page - 1) * $perPage, $perPage)->values();
+
+    // Create paginator
+    $paginatedSlots = new LengthAwarePaginator(
+        $currentPageItems,       // items for current page
+        $data->count(),          // total items
+        $perPage,                // per page
+        $page,                   // current page
+        [
+            'path' => request()->url(),
+            'query' => request()->query() // preserve query params
+        ]
+    );
         // $paginatedSlots = $query->paginate(50);
 
         // Then transform the collection
