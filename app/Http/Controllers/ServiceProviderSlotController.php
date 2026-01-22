@@ -7943,6 +7943,43 @@ class ServiceProviderSlotController extends ApiBaseController
 
     }
 
+    public function adminAddSessionteacher(Request $request) {
+        $validator = Validator::make($request->all(), [
+            'customer_id' => 'required|integer',
+            'address_id' =>'required|integer',
+            'slot_id' => 'required|integer',
+            'order_id' => 'required|integer',
+            // 'service_provider_id' => 'required|integer'
+        ]);
+ 
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+        $user = User_profile::where('user_id', $request->customer_id)->first();
+
+        $data = TeacherSlot::where('id', $request->slot_id)->first();
+        $order = Order::where('id', $request->order_id)->first();
+       
+        $data->teacher_id = $data->teacher_id;
+        $data->order_id = $request->order_id;
+        $data->user_id = $request->customer_id;
+        $data->address_id = $request->address_id;
+        // $data->subscription = $user->id;
+
+        $data->status = "scheduled";
+
+        $order->teacher_id = $data->teacher_id; 
+        $order->save();
+
+        if ($data->save()) {
+            return $this->sendOk($data, 'Sessions added successfully', '302');
+        }
+        else {
+            return $this->sendNotOk('Failed to save', '302');
+        }
+
+    }
+
     public function bulkdeleteslots(Request $request,$service_provider_id)
     {
         if ($request->input('select_all')) {
