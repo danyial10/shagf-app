@@ -8136,7 +8136,6 @@ class ServiceProviderSlotController extends ApiBaseController
 
         // Trainer from JWT
         $trainer = JWTAuth::parseToken()->toUser();
-        Log::info('Trainer info', [$trainer]);
 
         // Validation
         $validator = Validator::make($request->all(), [
@@ -8150,6 +8149,25 @@ class ServiceProviderSlotController extends ApiBaseController
                 'status'  => false,
                 'message' => $validator->errors()->first()
             ], 422);
+        }
+
+        $session = ServiceProviderSlot::find($request->session_id);
+        $session->latitude  = $request->latitude;
+        $session->longitude = $request->longitude;
+        $session->save();
+
+        if (
+            !$session ||
+            (int) $session->is_customer_connected !== 1
+        ) {
+            Log::info('Skipping broadcast: customer not connected', [
+                'session_id' => $request->session_id
+            ]);
+
+            return response()->json([
+                'status'  => true,
+                'message' => 'Customer not connected. Broadcast skipped.'
+            ]);
         }
         // Broadcast live location
         broadcast(new TrainerLocationUpdated(

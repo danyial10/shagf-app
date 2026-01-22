@@ -27,6 +27,9 @@ Route::post('/broadcasting/auth', function (Request $request) {
     }
 });
 
+Route::post('/api/pusher/webhook', 'PusherWebhookController@handle');
+
+
 
 // Chicking open Routes
 
