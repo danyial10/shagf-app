@@ -808,6 +808,7 @@ Route::prefix('admin')->group( function () {
     Route::post('update-slot-teacher', 'ServiceProviderSlotController@adminupdateSlotteacher');
     Route::get('delete-slot-teacher/{slot_id}', 'ServiceProviderSlotController@adminDeleteSlotteacher');
     Route::post('bulkdeleteslotsteacher/{teacher_id}', 'ServiceProviderSlotController@bulkdeleteslotsteacher');
+    Route::get('slotsteacher/{teacher_id}', 'ServiceProviderSlotController@adminslotsteacher');
     Route::get('teacherslots/{teacher_id}', 'ServiceProviderSlotController@adminteacherSlots');
     Route::post('update-teacher', 'OrderController@adminUpdateTeacher');
 
