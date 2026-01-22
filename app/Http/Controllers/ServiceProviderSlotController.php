@@ -3133,85 +3133,263 @@ class ServiceProviderSlotController extends ApiBaseController
     public function adminBookingsList(Request $request) {
         $leader = auth()->user();
 
-        $query = ServiceProviderSlot::with([
-            'order', 
-            'order.orderitems', 
-            'order.orderstatus', 
-            'order.user.userprofile', 
-            'order.user.countrycode', 
-            'order.paymentStatus', 
-            'order.orderitems.product', 
-            'order.orderitems.product.categories', 
+        $invoice_no = $request->s_invoice_no;
+
+        $order = Order::where('order_id',$invoice_no)->first();
+
+        $appType = $order->app_type ?? 'default';
+
+        // // if(($appType=="Fitness"))
+
+        // // {
+            
+        // //     $query = ServiceProviderSlot::with([
+        // //         'order', 
+        // //         'order.orderitems', 
+        // //         'order.orderstatus', 
+        // //         'order.user.userprofile', 
+        // //         'order.user.countrycode', 
+        // //         'order.paymentStatus', 
+        // //         'order.orderitems.product', 
+        // //         'order.orderitems.product.categories', 
+        // //         'order.orderitems.product.addons',
+        // //         'serviceProvider', 
+        // //         'serviceProvider.serviceProviderProfile',
+        // //         'order.sessions',
+        // //         'userAddress'
+        // //     ])
+            
+        // //     ->where('service_provider_slots.status', '<>', 'free');
+
+        // //     $perPage = (int) $request->get('per_page', 20);
+        // //     // ->orderBy('id', 'DESC');  // Apply ordering at query level
+        // //     if ($leader->type == 24) {
+        // //         // dd($leader->type);
+        // //         $followerIds = TrainerTeam::where('leader_id', $leader->id)
+        // //             ->pluck('follower_id')
+        // //             ->toArray();
+
+        // //         $ids = array_merge([$leader->id], $followerIds);
+        // //         // dd($ids);
+
+        // //         $query->whereIn('service_provider_id', $ids);
+        // //     }
+
+        // //     if (!empty($request->s_status)) {
+        // //         $status = $request->s_status;
+
+
+        // //         if (!is_array($status)) {
+        // //             $status = explode(',', $status);
+        // //         }
+
+        // //         $query->whereIn('service_provider_slots.status', $status);
+        // //     }
+        // // }
+        // // elseif($appType=="Education")
+        // // {
+
+        // //      $query = TeacherSlot::with([
+        // //         'order', 
+        // //         'order.orderitems', 
+        // //         'order.orderstatus', 
+        // //         'order.user.userprofile', 
+        // //         'order.user.countrycode', 
+        // //         'order.paymentStatus', 
+        // //         'order.orderitems.product', 
+        // //         'order.orderitems.product.categories', 
+        // //         'order.orderitems.product.addons',
+        // //         'teacherdetail.teacher',
+        // //         'order.sessionsteacher',
+        // //         'userAddress'
+        // //     ])
+            
+        // //     ->where('teacher_slot.status', '<>', 'free');
+
+        // //     $perPage = (int) $request->get('per_page', 20);
+        // //     // ->orderBy('id', 'DESC');  // Apply ordering at query level
+        // //     if ($leader->type == 25) {
+        // //         // dd($leader->type);
+        // //         $followerIds = TeacherTeam::where('leader_id', $leader->id)
+        // //             ->pluck('follower_id')
+        // //             ->toArray();
+
+        // //         $ids = array_merge([$leader->id], $followerIds);
+        // //         // dd($ids);
+
+        // //         $query->whereIn('teacher_id', $ids);
+        // //     }
+
+        // //     if (!empty($request->s_status)) {
+        // //         $status = $request->s_status;
+
+
+        // //         if (!is_array($status)) {
+        // //             $status = explode(',', $status);
+        // //         }
+
+        // //         $query->whereIn('teacher_slot.status', $status);
+        // //     }
+        // // }
+
+        // // else
+
+        // // {
+        // //         $query = ServiceProviderSlot::with([
+        // //             'order', 
+        // //             'order.orderitems', 
+        // //             'order.orderstatus', 
+        // //             'order.user.userprofile', 
+        // //             'order.user.countrycode', 
+        // //             'order.paymentStatus', 
+        // //             'order.orderitems.product', 
+        // //             'order.orderitems.product.categories', 
+        // //             'order.orderitems.product.addons',
+        // //             'serviceProvider', 
+        // //             'serviceProvider.serviceProviderProfile',
+        // //             'order.sessions',
+        // //             'userAddress'
+        // //         ])
+                
+        // //         ->where('service_provider_slots.status', '<>', 'free');
+
+        // //         $perPage = (int) $request->get('per_page', 20);
+        // //         // ->orderBy('id', 'DESC');  // Apply ordering at query level
+        // //         if ($leader->type == 24) {
+        // //             // dd($leader->type);
+        // //             $followerIds = TrainerTeam::where('leader_id', $leader->id)
+        // //                 ->pluck('follower_id')
+        // //                 ->toArray();
+
+        // //             $ids = array_merge([$leader->id], $followerIds);
+        // //             // dd($ids);
+
+        // //             $query->whereIn('service_provider_id', $ids);
+        // //         }
+
+        // //         if (!empty($request->s_status)) {
+        // //             $status = $request->s_status;
+
+
+        // //             if (!is_array($status)) {
+        // //                 $status = explode(',', $status);
+        // //             }
+
+        // //             $query->whereIn('service_provider_slots.status', $status);
+        // //         }
+        // }
+
+
+
+        $perPage = (int) $request->get('per_page', 20);
+
+        // Fitness Query
+        $fitnessQuery = ServiceProviderSlot::with([
+            'order',
+            'order.orderitems',
+            'order.orderstatus',
+            'order.user.userprofile',
+            'order.user.countrycode',
+            'order.paymentStatus',
+            'order.orderitems.product',
+            'order.orderitems.product.categories',
             'order.orderitems.product.addons',
-            'serviceProvider', 
+            'serviceProvider',
             'serviceProvider.serviceProviderProfile',
             'order.sessions',
             'userAddress'
         ])
-        
         ->where('service_provider_slots.status', '<>', 'free');
 
-        $perPage = (int) $request->get('per_page', 20);
-        // ->orderBy('id', 'DESC');  // Apply ordering at query level
         if ($leader->type == 24) {
-            // dd($leader->type);
-            $followerIds = TrainerTeam::where('leader_id', $leader->id)
-                ->pluck('follower_id')
-                ->toArray();
-
-            $ids = array_merge([$leader->id], $followerIds);
-            // dd($ids);
-
-            $query->whereIn('service_provider_id', $ids);
+            $ids = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
+            $fitnessQuery->whereIn('service_provider_id', $ids);
         }
-
-//        if (isset($request->s_status)) {
-//          $query->where('service_provider_slots.status', $request->s_status);
-//          }
 
         if (!empty($request->s_status)) {
-            $status = $request->s_status;
-
-
-            if (!is_array($status)) {
-                $status = explode(',', $status);
-            }
-
-            $query->whereIn('service_provider_slots.status', $status);
+            $fitnessQuery->whereIn('service_provider_slots.status', explode(',', $request->s_status));
         }
 
+        // Education Query
+        $educationQuery = TeacherSlot::with([
+            'order',
+            'order.orderitems',
+            'order.orderstatus',
+            'order.user.userprofile',
+            'order.user.countrycode',
+            'order.paymentStatus',
+            'order.orderitems.product',
+            'order.orderitems.product.categories',
+            'order.orderitems.product.addons',
+            'teacherdetail.teacher',
+            'order.sessionsteacher',
+            'userAddress'
+        ])
+        ->where('teacher_slot.status', '<>', 'free');
+
+        if ($leader->type == 25) {
+            $ids = TeacherTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
+            $educationQuery->whereIn('teacher_id', $ids);
+        }
+
+        if (!empty($request->s_status)) {
+            $educationQuery->whereIn('teacher_slot.status', explode(',', $request->s_status));
+        }
+        
+
         if (isset($request->s_customer_name)) {
-            $query->whereHas('order.user.userprofile', function ($q) use ($request) {
+            $fitnessQuery->whereHas('order.user.userprofile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+            });
+            $educationQuery->whereHas('order.user.userprofile', function ($q) use ($request) {
                 $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
             });
         }
         
         if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
-           $query->whereHas('order.user', function ($q) use ($request) {
+           $fitnessQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+
+           $educationQuery->whereHas('order.user', function ($q) use ($request) {
                 $q->where('country_code_id', $request->s_customer_country_code_id);
                 $q->where('mobileno', $request->s_customer_mobile);
             });
         }
 
         if (isset($request->s_customer_country_code_id)) {
-            $query->whereHas('order.user', function ($q) use ($request) {
+            $fitnessQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+            });
+
+            $educationQuery->whereHas('order.user', function ($q) use ($request) {
                 $q->where('country_code_id', $request->s_customer_country_code_id);
             });
         }
 
         if (isset($request->s_customer_mobile)) {
-            $query->whereHas('order.user', function ($q) use ($request) {
+            $fitnessQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+
+            $educationQuery->whereHas('order.user', function ($q) use ($request) {
                 $q->where('mobileno', $request->s_customer_mobile);
             });
         }
         
         if (isset($request->s_customer_email)) {
-            $query->whereHas('order.user', function ($q) use ($request) {
+            $fitnessQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('email', $request->s_customer_email);
+            });
+
+            $educationQuery->whereHas('order.user', function ($q) use ($request) {
                 $q->where('email', $request->s_customer_email);
             });
         }
         if (isset($request->s_customer_id)) {
-            $query->where('user_id', $request->s_customer_id);
+            $fitnessQuery->where('user_id', $request->s_customer_id);
+            $educationQuery->where('user_id', $request->s_customer_id);
         }
         
         if (isset($request->s_trainer_name)) {
@@ -3618,10 +3796,14 @@ class ServiceProviderSlotController extends ApiBaseController
 ) {
     $query->orderBy('id', 'DESC');
 }
-        
+        $fitnessData = $fitnessQuery->get();
+$educationData = $educationQuery->get();
+
+// Merge and sort
+$data = $fitnessData->merge($educationData)->sortByDesc('id')->values();
         // First get paginated results
 
-        $paginatedSlots = $query->paginate($perPage);
+        $paginatedSlots = $data->paginate($perPage);
        
         // $paginatedSlots = $query->paginate(50);
 
