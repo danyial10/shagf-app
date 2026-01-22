@@ -635,6 +635,7 @@ Route::prefix('admin')->group( function () {
     Route::get('session-status', 'ServiceProviderSlotController@session_status');
     Route::get('view-parq/{order_id}', 'OrderController@adminOrderParq');
     Route::post('new-session', 'ServiceProviderSlotController@adminAddSession');
+    Route::post('new-session-teacher', 'ServiceProviderSlotController@adminAddSessionteacher');
     
     // countries
     Route::get('countries', 'CountryCodeController@adminCountriesList');
