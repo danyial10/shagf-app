@@ -2140,6 +2140,7 @@ class OrderController extends ApiBaseController
             'serviceProvider',
             'serviceProvider.serviceProviderProfile',
             'teacherdetail',
+            'teacher',
             'paymentDetails',
             'sessions'
         )
