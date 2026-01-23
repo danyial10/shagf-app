@@ -604,6 +604,7 @@ Route::prefix('admin')->group( function () {
     Route::post('getaddressteachermatch', 'ServiceProviderController@getaddressteachermatch')->middleware('jwt.auth');
     Route::post('update-trainer', 'OrderController@adminUpdateTrainer');
     Route::post('update-expiry', 'OrderController@adminUpdateExpiry');
+    Route::post('update-expiry-teacher', 'OrderController@adminUpdateExpiryteacher');
     Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
     Route::post('update-session-status-teacher', 'ServiceProviderSlotController@adminUpdateSessionStatusteacher');
     Route::get('order-refund/{order_id}', 'OrderController@adminOrderRefund');
