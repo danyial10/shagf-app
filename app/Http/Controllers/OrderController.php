@@ -5289,7 +5289,8 @@ class OrderController extends ApiBaseController
             return $this->sendError('Validation Failed', $validator->messages());
         }
         
-        $order = Order::with('user.userprofile', 'teacherdetail.teacher', 'orderitems')->where('id', $request->order_id)->first();
+        $order = Order::with('user.userprofile', 'teacherdetail', 'orderitems')->where('id', $request->order_id)->first();
+       
         // if($order->expiry_date > $request->expiry_date)
         //     return  $this->sendNotOk('New expiry date should be greater than current expiry date','309');
 
@@ -5325,7 +5326,7 @@ class OrderController extends ApiBaseController
                 $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
                 
                 $customer_name = $order->user->userprofile->name;
-                $trainer_name =$order->teacherdetail->teacher->name;
+                $trainer_name =$order->teacherdetail->name;
                 $customer_care_email = "customercare@shagfapp.com";
                 $package_name = $order->orderitems[0]->item_name;
                 $invoice_date = $order->date_of_purchase;
