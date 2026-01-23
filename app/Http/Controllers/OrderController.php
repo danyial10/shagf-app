@@ -5278,6 +5278,85 @@ class OrderController extends ApiBaseController
             return $this->sendOk($order, 'Expiry updated Successfully', '304');
        
     }
+
+    public function adminUpdateExpiryteacher(Request $request) {
+        $validator = Validator::make($request->all(), [
+           'order_id' => 'required|exists:orders,id',
+           'expiry_date' => 'required'
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        
+        $order = Order::with('user.userprofile', 'teacherdetail.teacher', 'orderitems')->where('id', $request->order_id)->first();
+        // if($order->expiry_date > $request->expiry_date)
+        //     return  $this->sendNotOk('New expiry date should be greater than current expiry date','309');
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+         $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $salesPermission = Userpermission::where('user_type', $name)->where('section', 'sales')->first();
+        $sessionPermission = Userpermission::where('user_type', $name)->where('section', 'session')->first();
+
+        $salesPermissionsArray = $salesPermission ? json_decode($salesPermission->permission, true) : [];
+        $sessionPermissionsArray = $sessionPermission ? json_decode($sessionPermission->permission, true) : [];
+
+        // Check if edit is true in either section
+        $canEdit = (!empty($salesPermissionsArray['edit']) && $salesPermissionsArray['edit']) ||
+                   (!empty($sessionPermissionsArray['edit']) && $sessionPermissionsArray['edit']);
+
+        if (!$canEdit) {
+            return  $this->sendNotOk("You don't have permission to access this module.",'309');  
+        }
+            if($request->expiry_date < Carbon::today()) {
+                $order->order_status_id = 3;
+            } else {
+                $order->order_status_id = 1;
+            }
+            
+            $order->expiry_date = $request->expiry_date;
+            $order->save();
+            // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+                $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+                
+                $customer_name = $order->user->userprofile->name;
+                $trainer_name =$order->teacherdetail->teacher->name;
+                $customer_care_email = "customercare@shagfapp.com";
+                $package_name = $order->orderitems[0]->item_name;
+                $invoice_date = $order->date_of_purchase;
+                $new_end_date = $request->expiry_date;
+                
+                $sendData['subject'] = "Shagf - Expiry Updated";
+                $sendData['subject_ar'] = "شغف - تاريخ انتهاء الصلاحية المحدث";
+
+                  $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
+                   $message_ar = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                    // if($order->user->userprofile->language == 'ar') {
+                    //     $message = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                    // } else {
+                    //     $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
+                    // }
+            
+                if(isset($message)) {
+                    $sendData['sms'] = true;
+                    $sendData['email'] = true;
+                    $sendData['push'] = true;
+                    $sendData['customer'] = $order->user;
+                    $sendData['message'] = $message;
+                    $sendData['message_en'] = $message;
+                    $sendData['message_ar'] = $message_ar;
+                    $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                }
+                
+                // send notification end
+            return $this->sendOk($order, 'Expiry updated Successfully', '304');
+       
+    }
     
     public function generateZATCAQRCode($orders)
     {
