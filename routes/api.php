@@ -27,7 +27,7 @@ Route::post('/broadcasting/auth', function (Request $request) {
     }
 });
 
-Route::post('/api/pusher/webhook', 'PusherWebhookController@handle');
+Route::post('/pusher/webhook', 'PusherWebhookController@handle');
 
 
 
@@ -528,7 +528,7 @@ Route::get('page/global-order', 'SettingsController@globalOrderPage');
     
     Route::post('userProfileUpdate/{id}', 'UserProfileController@userProfileUpdate');
     
-    
+
     
     
     Route::post('changeAddress/{id}', 'UserAddressController@changeAddress');

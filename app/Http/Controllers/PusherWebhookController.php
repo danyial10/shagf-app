@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 use App\ServiceProviderSlot;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
+use App\Events\TrainerLocationUpdated;
 
 class PusherWebhookController extends Controller
 {
@@ -39,6 +40,7 @@ class PusherWebhookController extends Controller
 
                         // Send last known trainer location immediately
                         if (!is_null($session->latitude) && !is_null($session->longitude)) {
+                            log::info("first time connected",[$session]);
                             broadcast(new TrainerLocationUpdated(
                                 $session->trainer_id,
                                 $session->last_latitude,
