@@ -36,15 +36,12 @@ class PusherWebhookController extends Controller
                         $session->is_customer_connected = 1;
                         $session->save();
 
-                        Log::info("Customer connected to session {$sessionId}");
-
                         // Send last known trainer location immediately
                         if (!is_null($session->latitude) && !is_null($session->longitude)) {
-                            log::info("first time connected",[$session]);
                             broadcast(new TrainerLocationUpdated(
                                 $session->trainer_id,
-                                $session->last_latitude,
-                                $session->last_longitude,
+                                $session->latitude,
+                                $session->longitude,
                                 $session->id
                             ));
                         }
@@ -53,12 +50,9 @@ class PusherWebhookController extends Controller
                     case 'channel_vacated':
                         $session->is_customer_connected = 0;
                         $session->save();
-
-                        Log::info("Customer disconnected from session {$sessionId}");
                         break;
 
                     default:
-                        Log::info("Webhook event ignored", ['event' => $event['name']]);
                         break;
                 }
             }

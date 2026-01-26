@@ -8132,9 +8132,6 @@ class ServiceProviderSlotController extends ApiBaseController
 
     public function trainerLiveLocation(Request $request)
     {
-        Log::info('Trainer live location payload', [$request->all()]);
-
-        // Trainer from JWT
         $trainer = JWTAuth::parseToken()->toUser();
 
         // Validation
@@ -8160,10 +8157,6 @@ class ServiceProviderSlotController extends ApiBaseController
             !$session ||
             (int) $session->is_customer_connected !== 1
         ) {
-            Log::info('Skipping broadcast: customer not connected', [
-                'session_id' => $request->session_id
-            ]);
-
             return response()->json([
                 'status'  => true,
                 'message' => 'Customer not connected. Broadcast skipped.'

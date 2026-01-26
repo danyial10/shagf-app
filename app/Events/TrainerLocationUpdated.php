@@ -40,8 +40,6 @@ class TrainerLocationUpdated implements ShouldBroadcastNow
      */
     public function broadcastOn()
     {
-//        log::info("broadcast",[$this->userId]);
-//        return new PrivateChannel('trainer.session');
 //        return new Channel('trainer-location.' . $this->userId);
         return new PrivateChannel('trainer.session.' . $this->sessionId);
 
@@ -49,7 +47,6 @@ class TrainerLocationUpdated implements ShouldBroadcastNow
 
     public function broadcastAs()
     {
-        log::info("broadcastAs");
         return 'location.updated';
     }
 
