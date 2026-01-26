@@ -76,6 +76,7 @@ class SMSCustomizationController extends ApiBaseController
         return $this->sendOk($data, 'SMS Data is Updated','301');
     }
 
+
     public function adminUpdatecustomsms(Request $request) {
         $validator = Validator::make($request->all(), [
             'id'  => 'required',
@@ -112,6 +113,7 @@ class SMSCustomizationController extends ApiBaseController
         $data->title = $request->title;
         $data->start_date = $request->start_date;
         $data->end_date = $request->end_date;
+        $data->is_active = 1;
         $data->save();
              
         return $this->sendOk($data, 'Custom Message Updated','301');
