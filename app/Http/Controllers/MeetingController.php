@@ -423,7 +423,7 @@ class MeetingController extends Controller
     }
 
 
-    public function bookDemoSession(Request $request)
+    public function bookDemoSessionteacher(Request $request)
     {
 
         $loginuser = JWTAuth::parseToken()->authenticate();
@@ -470,7 +470,7 @@ class MeetingController extends Controller
         $demosession->start_date_time = $startDateTime;
         $demosession->end_date_time = $startDateTime->copy()->addDays(2);
         $demosession->duration = 45;
-        $demosession->trainer_phone = $loginuser->mobileno;
+        $demosession->teacher_phone = $loginuser->mobileno;
         if ($demosession->attempt) {
             $demosession->attempt += 1;
         }
