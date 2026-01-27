@@ -18,7 +18,7 @@ class DemoSessionTeacher extends Model
         'start_date_time',
         'end_date_time',
         'duration',
-        'trainer_phone',
+        'teacher_phone',
         'attempt',
         'created_by',
         'status',
