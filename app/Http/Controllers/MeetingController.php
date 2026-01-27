@@ -340,27 +340,30 @@ class MeetingController extends Controller
 
     public function createteacher(Request $request)
     {
-        // ✅ Normalize input (Carbon or string)
+        
         try {
             $startTime = Carbon::parse($request->start_time)->setTimezone('Asia/Riyadh');
             $endTime   = Carbon::parse($request->end_time)->setTimezone('Asia/Riyadh');
         } catch (\Exception $e) {
-            return [
+            return response()->json([
                 'status' => 'error',
                 'message' => 'Invalid date/time format'
-            ];
+            ], 422);
         }
 
+        
         if ($endTime->lte($startTime)) {
-            return [
+            return response()->json([
                 'status' => 'error',
                 'message' => 'End time must be after start time'
-            ];
+            ], 422);
         }
 
+        
         $client = $this->getClient();
         $service = new \Google_Service_Calendar($client);
 
+        
         $event = new \Google_Service_Calendar_Event([
             'summary' => $request->title ?? 'Demo Session',
             'start' => [
@@ -373,22 +376,21 @@ class MeetingController extends Controller
             ],
             'conferenceData' => [
                 'createRequest' => [
-                    'conferenceSolutionKey' => [
-                        'type' => 'hangoutsMeet'
-                    ],
-                    'requestId' => (string) Str::uuid(),
+                    'conferenceSolutionKey' => ['type' => 'hangoutsMeet'],
+                    'requestId' => uniqid(), // unique ID for Google Meet
                 ],
             ],
         ]);
 
         try {
+           
             $createdEvent = $service->events->insert(
                 'primary',
                 $event,
                 ['conferenceDataVersion' => 1]
             );
 
-            // ✅ Safe Meet link retrieval
+           
             $meetLink = null;
             if ($createdEvent->getConferenceData()) {
                 foreach ($createdEvent->getConferenceData()->getEntryPoints() as $entry) {
@@ -399,7 +401,8 @@ class MeetingController extends Controller
                 }
             }
 
-            return [
+            
+            return response()->json([
                 'status' => 'success',
                 'data' => [
                     'meet_link' => $meetLink,
@@ -407,17 +410,18 @@ class MeetingController extends Controller
                     'start'     => $startTime->toDateTimeString(),
                     'end'       => $endTime->toDateTimeString(),
                 ],
-            ];
+            ], 200);
 
         } catch (\Exception $e) {
             \Log::error('Google Meet creation failed: ' . $e->getMessage());
 
-            return [
+            return response()->json([
                 'status' => 'error',
                 'message' => 'Google Meet creation failed',
-            ];
+            ], 500);
         }
     }
+
 
     public function bookDemoSessionteacher(Request $request)
     {
