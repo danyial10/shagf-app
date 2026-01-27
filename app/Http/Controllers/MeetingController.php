@@ -442,7 +442,7 @@ class MeetingController extends Controller
         $demosession->start_date_time = $startDateTime;
         $demosession->end_date_time   = $startDateTime->copy()->addMinutes(45);
         $demosession->duration        = 45;
-        $demosession->trainer_phone   = $loginuser->mobileno;
+        $demosession->teacher_phone   = $loginuser->mobileno;
         $demosession->attempt         = ($demosession->attempt ?? 0) + 1;
         $demosession->created_by      = 'trainer';
         $demosession->status          = 'scheduled';
