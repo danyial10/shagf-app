@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\DemoSession;
+use App\DemoSessionTeacher;
 use Illuminate\Http\Request;
 use Google_Client;
 use Google_Service_Calendar;
@@ -339,6 +340,7 @@ class MeetingController extends Controller
 
     public function createteacher(Request $request)
     {
+
         // Validate input
         $request->validate([
             'start_time' => 'required|date',
@@ -349,7 +351,6 @@ class MeetingController extends Controller
         $user = auth()->user(); // Safe to use if route has auth middleware
         $client = $this->getClient();
         $service = new Google_Service_Calendar($client);
-
         $event = new Google_Service_Calendar_Event([
             'summary' => $request->title ?? 'Meeting',
             'start' => [
