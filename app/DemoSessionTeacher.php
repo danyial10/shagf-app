@@ -12,6 +12,20 @@ class DemoSessionTeacher extends Model
       'start_date_time' => 'datetime',
       'end_date_time' => 'datetime', // ✅ This fixes the issue
    ];
+
+   protected $fillable = [
+        'teacher_id',
+        'start_date_time',
+        'end_date_time',
+        'duration',
+        'trainer_phone',
+        'attempt',
+        'created_by',
+        'status',
+        'timezone',
+        'meet_link',
+    ];
+
    protected $appends = ['start_date', 'start_time']; // 👈 Add this
    public function getStartDateAttribute()
    {
