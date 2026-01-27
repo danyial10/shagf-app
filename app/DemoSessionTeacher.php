@@ -5,7 +5,7 @@ namespace App;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
-class DemoSession extends Model
+class DemoSessionTeacher extends Model
 {
    protected $table = "demo_sessions_teacher";
    protected $casts = [
