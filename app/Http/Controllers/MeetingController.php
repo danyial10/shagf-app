@@ -340,51 +340,83 @@ class MeetingController extends Controller
 
     public function createteacher(Request $request)
     {
+        // ✅ Normalize input (Carbon or string)
+        try {
+            $startTime = Carbon::parse($request->start_time)->setTimezone('Asia/Riyadh');
+            $endTime   = Carbon::parse($request->end_time)->setTimezone('Asia/Riyadh');
+        } catch (\Exception $e) {
+            return [
+                'status' => 'error',
+                'message' => 'Invalid date/time format'
+            ];
+        }
 
-        // Validate input
-        $request->validate([
-            'start_time' => 'required|date',
-            'end_time' => 'required|date|after:start_time',
-            'title' => 'nullable|string'
-        ]);
+        if ($endTime->lte($startTime)) {
+            return [
+                'status' => 'error',
+                'message' => 'End time must be after start time'
+            ];
+        }
 
-        $user = auth()->user(); // Safe to use if route has auth middleware
         $client = $this->getClient();
-        $service = new Google_Service_Calendar($client);
-        $event = new Google_Service_Calendar_Event([
-            'summary' => $request->title ?? 'Meeting',
+        $service = new \Google_Service_Calendar($client);
+
+        $event = new \Google_Service_Calendar_Event([
+            'summary' => $request->title ?? 'Demo Session',
             'start' => [
-                'dateTime' => date(DATE_RFC3339, strtotime($request->start_time)),
-                'timeZone' => 'Asia/Karachi',
+                'dateTime' => $startTime->toRfc3339String(),
+                'timeZone' => 'Asia/Riyadh',
             ],
             'end' => [
-                'dateTime' => date(DATE_RFC3339, strtotime($request->end_time)),
-                'timeZone' => 'Asia/Karachi',
+                'dateTime' => $endTime->toRfc3339String(),
+                'timeZone' => 'Asia/Riyadh',
             ],
             'conferenceData' => [
                 'createRequest' => [
-                    'conferenceSolutionKey' => ['type' => 'hangoutsMeet'],
-                    'requestId' => uniqid(),
+                    'conferenceSolutionKey' => [
+                        'type' => 'hangoutsMeet'
+                    ],
+                    'requestId' => (string) Str::uuid(),
                 ],
             ],
         ]);
 
-        $createdEvent = $service->events->insert('primary', $event, ['conferenceDataVersion' => 1]);
+        try {
+            $createdEvent = $service->events->insert(
+                'primary',
+                $event,
+                ['conferenceDataVersion' => 1]
+            );
 
-        $meetLink = optional($createdEvent->getConferenceData()->getEntryPoints()[0])->getUri();
-        $eventId = $createdEvent->getId();
-        $start = $createdEvent->getStart()->getDateTime();
-        $end = $createdEvent->getEnd()->getDateTime();
+            // ✅ Safe Meet link retrieval
+            $meetLink = null;
+            if ($createdEvent->getConferenceData()) {
+                foreach ($createdEvent->getConferenceData()->getEntryPoints() as $entry) {
+                    if ($entry->getEntryPointType() === 'video') {
+                        $meetLink = $entry->getUri();
+                        break;
+                    }
+                }
+            }
 
-        return [
-            'status' => 'success',
-            'data' => [
-                'meet_link' => $meetLink,
-                'event_id' => $eventId,
-                'start' => $start,
-                'end' => $end,
-            ]
-        ];
+            return [
+                'status' => 'success',
+                'data' => [
+                    'meet_link' => $meetLink,
+                    'event_id'  => $createdEvent->getId(),
+                    'start'     => $startTime->toDateTimeString(),
+                    'end'       => $endTime->toDateTimeString(),
+                ],
+            ];
+
+        } catch (\Exception $e) {
+            \Log::error('Google Meet creation failed: ' . $e->getMessage());
+
+            return [
+                'status' => 'error',
+                'message' => 'Google Meet creation failed',
+            ];
+        }
     }
 
     public function bookDemoSessionteacher(Request $request)
