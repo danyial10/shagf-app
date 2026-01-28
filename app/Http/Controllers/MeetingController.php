@@ -241,9 +241,9 @@ class MeetingController extends Controller
         $client = new Google_Client();
         $client->setAuthConfig(storage_path('app/google-credentials.json'));
         $client->addScope(Google_Service_Calendar::CALENDAR);
-        // $redirectUri = rtrim(config('app.url'), '/') . '/oauth2callback';
-        // $client->setRedirectUri($redirectUri);
-        $client->setRedirectUri('https://bc22febe527f.ngrok-free.app/oauth2callback');
+        $redirectUri = rtrim(config('app.url'), '/') . '/oauth2callback';
+        $client->setRedirectUri($redirectUri);
+        // $client->setRedirectUri('https://bc22febe527f.ngrok-free.app/oauth2callback');
         $client->setAccessType('offline');
         $client->setPrompt('consent'); // Ensures we get refresh_token the first time
 
