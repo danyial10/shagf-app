@@ -34,6 +34,10 @@ class TeacherSlot extends Model
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
     }
+
+    public function demoSessionteacher() {
+        return $this->hasOne(DemoSessionTeacher::class, 'teacher_id', 'id');
+    }
 }
 
 ?>
