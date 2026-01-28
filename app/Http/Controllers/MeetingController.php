@@ -241,8 +241,9 @@ class MeetingController extends Controller
         $client = new Google_Client();
         $client->setAuthConfig(storage_path('app/google-credentials.json'));
         $client->addScope(Google_Service_Calendar::CALENDAR);
-        $redirectUri = rtrim(config('app.url'), '/') . '/oauth2callback';
-        $client->setRedirectUri($redirectUri);
+        // $redirectUri = rtrim(config('app.url'), '/') . '/oauth2callback';
+        // $client->setRedirectUri($redirectUri);
+        $client->setRedirectUri('https://bc22febe527f.ngrok-free.app/oauth2callback');
         $client->setAccessType('offline');
         $client->setPrompt('consent'); // Ensures we get refresh_token the first time
 
@@ -430,6 +431,7 @@ class MeetingController extends Controller
     {
         $loginuser = JWTAuth::parseToken()->authenticate();
 
+        // Validate input
         $validator = Validator::make($request->all(), [
             'start_date' => 'required|date_format:Y-m-d',
             'start_time' => 'required|date_format:H:i:s',
@@ -451,12 +453,14 @@ class MeetingController extends Controller
             return response()->json(['message' => 'The start date must be within one month from today.'], 422);
         }
 
+        // Get or create DemoSession for this teacher
         $demosession = DemoSessionTeacher::firstOrNew(['teacher_id' => $loginuser->id]);
 
         if ($demosession->exists && $demosession->attempt >= 3) {
             return response()->json(['message' => 'You’ve reached the update limit for this session.'], 403);
         }
 
+        // Set session data
         $demosession->start_date_time = $startDateTime;
         $demosession->end_date_time = $startDateTime->copy()->addDays(2);
         $demosession->duration = 45;
@@ -494,25 +498,29 @@ class MeetingController extends Controller
                 ['conferenceDataVersion' => 1]
             );
 
+            // Save the meet link
             $demosession->meet_link = $createdEvent->getHangoutLink();
             $demosession->save();
 
+            // Use the meet link for notifications
+            $meetLink = $demosession->meet_link;
             $startDate = $request->start_date;
             $startTime = $request->start_time;
-            $this->sendMeetLinkViaSms($loginuser, $meetData['data']['meet_link'], $startDate, $startTime);
-            $this->sendMeetLinkViaEmail($loginuser, $meetData['data']['meet_link'], $startDate, $startTime);
+
+            $this->sendMeetLinkViaSms($loginuser, $meetLink, $startDate, $startTime);
+            $this->sendMeetLinkViaEmail($loginuser, $meetLink, $startDate, $startTime);
 
             return response()->json([
                 'status' => 200,
                 'message' => 'DemoSession Scheduled successfully with Google Meet link',
                 'data' => $demosession,
-                'meet_link' => $demosession->meet_link,
+                'meet_link' => $meetLink,
             ], 200);
 
         } catch (\Exception $e) {
             \Log::error('Failed to create Google Meet link for DemoSession ID ' . $demosession->id . ': ' . $e->getMessage());
 
-            // Save session anyway, but meet_link remains null
+            // Save session anyway, meet_link remains null
             $demosession->save();
 
             return response()->json([
@@ -523,6 +531,7 @@ class MeetingController extends Controller
             ], 200);
         }
     }
+
 
 
 
