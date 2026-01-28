@@ -59,6 +59,10 @@ class User extends Authenticatable
         return $this->hasOne(Teacher::class, 'teacher_id');
     }
 
+    public function demoSessionteacher() {
+        return $this->hasOne(DemoSessionTeacher::class, 'teacher_id', 'id');
+    }
+
     public function user_address()
     {
         return $this->hasMany('App\User_address', 'user_id');
