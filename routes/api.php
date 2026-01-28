@@ -3,6 +3,23 @@
     use Illuminate\Support\Facades\Route;
     use App\Http\Controllers\RazorpayPaymentController;
 
+Route::get('/generate-google-token', function () {
+    $client = new \Google_Client();
+     $client->setAuthConfig(storage_path('app/google-credentials.json'));
+        $client->addScope(Google_Service_Calendar::CALENDAR);
+    $client->setAccessType('offline');
+    $client->setPrompt('consent');
+
+    $authUrl = $client->createAuthUrl();
+
+    return response()->json([
+        'status' => 200,
+        'message' => 'Open this URL in your browser to authorize Google API',
+        'auth_url' => $authUrl
+    ]);
+});
+
+
 Route::middleware('auth:api')->get('/user', function (Request $request) {
     return $request->user();
 });
