@@ -3177,10 +3177,13 @@ class ServiceProviderSlotController extends ApiBaseController
             'order.orderitems.product.categories',
             'order.orderitems.product.addons',
             'teacherdetail.teacher',
+            'teacherdetail.demoSessionteacher',
             'order.sessionsteacher',
-            'userAddress'
+            'userAddress',
+
         ])
         ->where('teacher_slot.status', '<>', 'free');
+
 
         if ($leader->type == 25) {
             $ids = TeacherTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
