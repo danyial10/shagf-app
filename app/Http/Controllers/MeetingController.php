@@ -499,8 +499,8 @@ class MeetingController extends Controller
 
             $startDate = $request->start_date;
             $startTime = $request->start_time;
-            $this->sendMeetLinkViaSmsteacher($loginuser, $meetData['data']['meet_link'], $startDate, $startTime);
-            $this->sendMeetLinkViaEmailteacher($loginuser, $meetData['data']['meet_link'], $startDate, $startTime);
+            $this->sendMeetLinkViaSms($loginuser, $meetData['data']['meet_link'], $startDate, $startTime);
+            $this->sendMeetLinkViaEmail($loginuser, $meetData['data']['meet_link'], $startDate, $startTime);
 
             return response()->json([
                 'status' => 200,
@@ -525,61 +525,6 @@ class MeetingController extends Controller
     }
 
 
-    private function sendMeetLinkViaSmsteacher($trainer, $google_meet_link, $startDate, $startTime)
-    {
-        $id = $trainer->id;
-        $teacher = Teacher::where('teacher_id',$trainer->id)->first();
-       
-        $trainerName = $teacher->name ?? 'Teacher';
-
-        // $smsMessage = "Dear {$trainerName}, your google meet link is : {$google_meet_link}. Date: {$startDate} Time: {$startTime}";
-        $smsMessage = "Dear {$trainerName}, your Google Meet session has been scheduled. 
-        Meeting Link: {$google_meet_link} 
-        Date: {$startDate} 
-        Time: {$startTime}.";
-
-        $countryCode = optional($trainer->countrycode)->country_code ?? '';
-        $mobile = $trainer->mobileno ?? '';
-
-        Log::info('Sending SMS to trainer', ['mobile' => $mobile, 'countryCode' => $countryCode, 'trainerName' => $trainerName]);
-        Log::info('SMS Message', ['message' => $smsMessage]);
-
-        $mshastra = new MShastra();
-        $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $smsMessage, 0);
-
-        $this->logSmsResponse($smsResponse, $mobile);
-    }
-    private function sendMeetLinkViaEmailteacher($trainer, $google_meet_link, $startDate, $startTime)
-    {
-        $trainerEmail = $trainer->email ?? '';
-        $id = $trainer->id;
-        $teacher = Teacher::where('teacher_id',$trainer->id)->first();
-       
-        $trainerName = $teacher->name ?? 'Teacher';
-
-        if (empty($trainerEmail)) {
-            Log::error("Trainer email is missing. Cannot send payment link via email.");
-            throw new \Exception("Trainer email is missing.");
-        }
-
-        $Subject = "Google Meet Link";
-        $message = "Dear {$trainerName}, your Google Meet session has been scheduled. 
-        Meeting Link: {$google_meet_link} 
-        Date: {$startDate} 
-        Time: {$startTime}.";
-
-
-        Log::info('Sending email to trainer', ['email' => $trainerEmail, 'trainerName' => $trainerName]);
-        Log::info('Email Body', ['body' => $message]);
-
-        // Use your email service to send the email
-        try {
-            Mail::to($trainerEmail)->send(new GoogleLinkMail($trainerEmail, $message, $google_meet_link, $startDate, $startTime));
-            Log::info("Email sent successfully to {$trainerEmail}");
-        } catch (\Exception $e) {
-            Log::error("Failed to send email to {$trainerEmail}: " . $e->getMessage());
-        }
-    }
 
     public function sessionDetailteacher()
     {
