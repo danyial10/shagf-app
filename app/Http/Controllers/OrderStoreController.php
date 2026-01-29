@@ -3240,6 +3240,8 @@ class OrderStoreController extends ApiBaseController
                             'q4_text' => $cartParq['q4_text'],
                             'q5' => $cartParq['q5'],
                             'q5_text' => $cartParq['q5_text'],
+                            'q6' => $cartParq['q6'],
+                            'q6_text' => $cartParq['q6_text'],
                         ]);
                     }
                 }
