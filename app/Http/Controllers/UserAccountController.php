@@ -2258,7 +2258,7 @@ class UserAccountController extends ApiBaseController
 
    
 
-    public function matchingZone($id)
+    public function matchingZone1($id)
     {
         $userAddress = User_address::where('user_id', $id)->first();
 
@@ -2322,6 +2322,81 @@ class UserAccountController extends ApiBaseController
             ]
         ], 200);
     }
+
+    public function matchingZone($id)
+    {
+        $userAddresses = User_address::where('user_id', $id)->get();
+
+        if ($userAddresses->isEmpty()) {
+            return response()->json([
+                'status' => 'ok',
+                'statuscode' => 200,
+                'message' => 'User address not found, please add an address',
+                'data' => [
+                    'address' => null,
+                ]
+            ], 200);
+        }
+
+        $nearestZone = null;
+        $nearestDistance = null;
+        $nearestAddress = null;
+
+        foreach ($userAddresses as $address) {
+
+            $userLat = round($address->latitude, 5);
+            $userLng = round($address->longitude, 5);
+
+            $zone = Trainerzone::selectRaw("
+                    id, name, latitude, longitude, radius, status,
+                    (
+                        6371 * acos(
+                            cos(radians(?)) 
+                            * cos(radians(latitude)) 
+                            * cos(radians(longitude) - radians(?)) 
+                            + sin(radians(?)) 
+                            * sin(radians(latitude))
+                        )
+                    ) AS distance
+                ", [$userLat, $userLng, $userLat])
+                ->orderBy('distance', 'asc')
+                ->first();
+
+            if ($zone && ($nearestDistance === null || $zone->distance < $nearestDistance)) {
+                $nearestZone = $zone;
+                $nearestDistance = $zone->distance;
+                $nearestAddress = $address;
+            }
+        }
+
+        if (!$nearestZone) {
+            return response()->json([
+                'status' => 'error',
+                'statuscode' => 404,
+                'message' => 'No zone found',
+                'data' => null
+            ], 404);
+        }
+
+        // ✅ Update user profile with nearest zone
+        $userProfile = User_profile::where('user_id', $id)->first();
+        if ($userProfile) {
+            $userProfile->zone_id = $nearestZone->id;
+            $userProfile->save();
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => 200,
+            'message' => 'Nearest matching zone fetched successfully',
+            'data' => [
+                'matching_zone' => $nearestZone,
+                'address' => $nearestAddress,
+                'from_profile' => true
+            ]
+        ], 200);
+    }
+
 
     public function matchingZoneByAddress($id)
     {
