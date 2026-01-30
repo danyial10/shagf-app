@@ -34,6 +34,7 @@ use App\Usermanagment;
 use App\Trainerzone;
 use App\CustomerBadge;
 use App\Wallet;
+use App\Cake;
 use DB;
 use Auth;
 use Illuminate\Http\Request;
@@ -5321,6 +5322,34 @@ if($country_codes_details->sms_provider_id ===8){
     }
 
 
+    public function dashboard()
+    {
+
+        $user = User::where('status','active')->where('type',6)->count();
+        $pendinguser = User::where('status','verified')->where('type',6)->count();
+        $trainer = User::where('status','active')->where('type',7)->count();
+        $sales = Order::whereIn('payment_status_id',[2,7])->count();
+        $sessions = ServiceProviderSlot::whereIn('status',['completed','confirmed'])->count();
+
+        $totalpayment = Order::whereIn('payment_status_id', [2, 7])->sum('actual_total');
+        $totalpackages = Cake::where('status','active')->count();
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Dashboard data fetched successfully',
+            'data' => [
+                'active_users' => $user,
+                'pending_users' => $pendinguser,
+                'active_trainer' => $trainer,
+                'total_sales' => $sales,
+                'total_sessions' => $sessions,
+                'total_payment' => (float)$totalpayment,
+                'total_package' => $totalpackages,
+            ]
+        ], 200);
+
+
+    }
 
 
 
