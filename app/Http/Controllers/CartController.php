@@ -329,27 +329,26 @@ class CartController extends ApiBaseController
                 }
                 
                 if ($request->filled('parq')) {
-                    $parq = $request->parq;
-                    
-                        CartParq::updateOrCreate([
-                            'cart_id' => $cart->id
-                        ], [
-                            'cart_id' => $cart->id,
-                            'q1' => $parq[0]['q1'],
-                            'q1_text' => $parq[0]['q1_text']? $parq[0]['q1_text'] : 'NA',
-                            'q2' => $parq[1]['q2'],
-                            'q2_text' => $parq[1]['q2_text']? $parq[1]['q2_text'] : 'NA',
-                            'q3' => $parq[2]['q3'],
-                            'q3_text' => $parq[2]['q3_text']? $parq[2]['q3_text'] : 'NA',
-                            'q4' => $parq[3]['q4'],
-                            'q4_text' => $parq[3]['q4_text']? $parq[3]['q4_text'] : 'NA',
-                            'q5' => $parq[4]['q5'],
-                            'q5_text' => $parq[4]['q5_text']? $parq[4]['q5_text'] : 'NA',
-                            'q6' => $parq[5]['q6'],
-                            'q6_text' => $parq[5]['q6_text']? $parq[5]['q6_text'] : 'NA',
-                        ]);
-                    
+
+                    $parq = collect($request->parq);
+
+                    $data = [
+                        'cart_id' => $cart->id,
+                    ];
+
+                    for ($i = 1; $i <= 6; $i++) {
+                        $item = $parq->first(fn ($q) => isset($q["q{$i}"]));
+
+                        $data["q{$i}"] = $item["q{$i}"] ?? null;
+                        $data["q{$i}_text"] = $item["q{$i}_text"] ?? 'NA';
+                    }
+
+                    CartParq::updateOrCreate(
+                        ['cart_id' => $cart->id],
+                        $data
+                    );
                 }
+
             }
 
             if ($request->filled('promo_code_id')) {
