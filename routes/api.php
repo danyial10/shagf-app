@@ -884,6 +884,8 @@ Route::prefix('admin')->group( function () {
 
     Route::post('supersearch','UserAccountController@supersearch');
 
+    Route::get('dashboard','UserAccountController@dashboard');
+
 
 
 });

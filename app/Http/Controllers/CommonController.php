@@ -2469,6 +2469,7 @@ class CommonController extends ApiBaseController
         }
         
          if ($data['push'] === "active") {
+           
             try {
                 // Firebase setup
                 $firebase = (new Factory)->withServiceAccount(public_path('firebase/firebase.json'));
