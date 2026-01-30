@@ -7098,7 +7098,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 $sendData['sms'] = $customerProfile['sms_notify']; 
                 $sendData['email'] = $customerProfile['email_notify']; 
-                $sendData['push'] = true; 
+                $sendData['push'] = "active"; 
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
                 $sendData['message_en'] = $message_en;
@@ -7229,7 +7229,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 $sendData['sms'] = $customerProfile['sms_notify']; 
                 $sendData['email'] = $customerProfile['email_notify']; 
-                $sendData['push'] = true; 
+                $sendData['push'] = "active"; 
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
                 $sendData['message_en'] = $message_en;
@@ -7730,7 +7730,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 $sendData['sms'] = $customerProfile['sms_notify']; 
                 $sendData['email'] = $customerProfile['email_notify']; 
-                $sendData['push'] = true; 
+                $sendData['push'] = "active"; 
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
                 $sendData['message_en'] = $message_en;
@@ -7738,7 +7738,9 @@ class ServiceProviderSlotController extends ApiBaseController
                 // dd($sendData);
                 // $data['notifications'] = (new CommonController())->SendNotification($sendData);
 
+
                 if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+
                     $data['notifications'] = (new CommonController())->SendNotification($sendData);
                 }
 
@@ -7861,7 +7863,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 $sendData['sms'] = $customerProfile['sms_notify']; 
                 $sendData['email'] = $customerProfile['email_notify']; 
-                $sendData['push'] = true; 
+                $sendData['push'] = "active"; 
                 $sendData['customer'] = $data['customer'];
                 $sendData['message'] = $message;
                 $sendData['message_en'] = $message_en;
