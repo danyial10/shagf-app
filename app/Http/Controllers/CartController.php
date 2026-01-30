@@ -339,14 +339,14 @@ class CartController extends ApiBaseController
                             'q1_text' => $parq[0]['q1_text']? $parq[0]['q1_text'] : 'NA',
                             'q2' => $parq[1]['q2'],
                             'q2_text' => $parq[1]['q2_text']? $parq[1]['q2_text'] : 'NA',
-                            'q3' => $parq[1]['q3'],
-                            'q3_text' => $parq[1]['q3_text']? $parq[1]['q3_text'] : 'NA',
-                            'q4' => $parq[1]['q4'],
-                            'q4_text' => $parq[1]['q4_text']? $parq[1]['q4_text'] : 'NA',
-                            'q5' => $parq[1]['q5'],
-                            'q5_text' => $parq[1]['q5_text']? $parq[1]['q5_text'] : 'NA',
-                            'q6' => $parq[1]['q6'],
-                            'q6_text' => $parq[1]['q6_text']? $parq[1]['q6_text'] : 'NA',
+                            'q3' => $parq[2]['q3'],
+                            'q3_text' => $parq[2]['q3_text']? $parq[2]['q3_text'] : 'NA',
+                            'q4' => $parq[3]['q4'],
+                            'q4_text' => $parq[3]['q4_text']? $parq[3]['q4_text'] : 'NA',
+                            'q5' => $parq[4]['q5'],
+                            'q5_text' => $parq[4]['q5_text']? $parq[4]['q5_text'] : 'NA',
+                            'q6' => $parq[5]['q6'],
+                            'q6_text' => $parq[5]['q6_text']? $parq[5]['q6_text'] : 'NA',
                         ]);
                     
                 }
