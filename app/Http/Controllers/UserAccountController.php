@@ -5276,6 +5276,71 @@ if($country_codes_details->sms_provider_id ===8){
 
     }
 
+    public function salemanage()
+    {
+        $sales = Order::whereIn('payment_status_id',[2,7])->count();
+
+        $totalpayment = Order::whereIn('payment_status_id', [2, 7])->sum('actual_total');
+        $pendingsale = Order::whereIn('payment_status_id', [0, 1])->sum('actual_total');
+        $avgSale = $sales > 0 ? ($totalpayment / $sales) : 0;
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Sales Data fetched successfully',
+            'data' => [
+                'total_sales' => $sales,
+                'total_payment' => (float)$totalpayment,
+                'pending_payment' => (float)$pendingsale,
+                'avgSale' => (float)$avgSale,
+            ]
+        ], 200);
+    }
+
+    public function customermanage()
+    {
+        $user = User::where('status','active')->where('type',6)->count();
+        $pendinguser = User::where('status','inactive')->where('type',6)->count();
+        $totaluser = User::where('type',6)->count();
+        $thismonthusers = User::where('type', 6)
+                        ->whereMonth('created_at', Carbon::now()->month)
+                        ->whereYear('created_at', Carbon::now()->year)->count();
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Customer Data fetched successfully',
+            'data' => [
+                'total_users' => $totaluser,
+                'active_users' => $user,
+                'pending_users' => $pendinguser,
+                'current_month' => $thismonthusers,
+            ]
+        ], 200);
+    }
+
+    public function sessionmanage()
+    {
+        $completedsessions = ServiceProviderSlot::whereIn('status',['confirmed','completed'])->count();
+
+        $todaysessions = ServiceProviderSlot::where('status','scheduled')
+                        ->whereDate('date', Carbon::today())->count();
+
+        $activesessions = ServiceProviderSlot::where('status','scheduled')->count();
+
+        $avgduration = ServiceProviderSlot::whereIn('status', ['confirmed', 'completed'])
+                        ->avg('session_duration_minutes');
+        
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Sessions Data fetched successfully',
+            'data' => [
+                'completed_sessions' => $completedsessions,
+                'today_sessions' => $todaysessions,
+                'active_sessions' => $activesessions,
+                'avg_duration' => $avgduration,
+            ]
+        ], 200);
+    }
 
 
 }
