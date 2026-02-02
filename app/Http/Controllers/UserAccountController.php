@@ -5276,25 +5276,42 @@ if($country_codes_details->sms_provider_id ===8){
 
     }
 
-    public function salemanage()
-    {
-        $sales = Order::whereIn('payment_status_id',[2,7])->count();
+   public function salemanage()
+{
+    $currentMonth = Carbon::now();
 
-        $totalpayment = Order::whereIn('payment_status_id', [2, 7])->sum('actual_total');
-        $pendingsale = Order::whereIn('payment_status_id', [0, 1])->sum('actual_total');
-        $avgSale = $sales > 0 ? ($totalpayment / $sales) : 0;
+    // Total sales (successful) in current month
+    $sales = Order::whereIn('payment_status_id', [2, 7])
+        ->whereMonth('created_at', $currentMonth->month)
+        ->whereYear('created_at', $currentMonth->year)
+        ->count();
 
-        return response()->json([
-            'status' => 200,
-            'message' => 'Sales Data fetched successfully',
-            'data' => [
-                'total_sales' => $sales,
-                'total_payment' => (float)$totalpayment,
-                'pending_payment' => (float)$pendingsale,
-                'avgSale' => (float)$avgSale,
-            ]
-        ], 200);
-    }
+    // Total payment (successful) in current month
+    $totalPayment = Order::whereIn('payment_status_id', [2, 7])
+        ->whereMonth('created_at', $currentMonth->month)
+        ->whereYear('created_at', $currentMonth->year)
+        ->sum('actual_total');
+
+    // Pending payments in current month
+    $pendingSale = Order::whereIn('payment_status_id', [0, 1])
+        ->whereMonth('created_at', $currentMonth->month)
+        ->whereYear('created_at', $currentMonth->year)
+        ->sum('actual_total');
+
+    // Average sale (successful) in current month
+    $avgSale = $sales > 0 ? ($totalPayment / $sales) : 0;
+
+    return response()->json([
+        'status' => 200,
+        'message' => 'Sales Data fetched successfully',
+        'data' => [
+            'total_sales'     => $sales,
+            'total_payment'   => (float) $totalPayment,
+            'pending_payment' => (float) $pendingSale,
+            'avg_sale'        => (float) $avgSale,
+        ]
+    ], 200);
+}
 
     public function customermanage()
     {
