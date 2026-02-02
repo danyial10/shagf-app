@@ -30,6 +30,7 @@ use App\Card;
 use App\UserGoal;
 use App\ServiceProviderProfile;
 use App\ServiceProviderSlot;
+use App\TeacherSlot;
 use App\ProductItemAttribute;
 use App\ProductItemAttributeValue;
 use App\PromoCode;
@@ -3462,7 +3463,7 @@ class OrderStoreController extends ApiBaseController
 
             $zoneTrainers = [];
             foreach ($trainers as $trainer) {
-                $assignedZoneIds = AssignzoneTeacher::where('teacher', $trainer->teacher_id)
+                $assignedZoneIds = AssignzoneTeacher::where('teacher_id', $trainer->teacher_id)
                     ->pluck('zone_id');
 
                 Log::info("Assigned zones for trainer {$trainer->service_provider_id}", ['zones' => $assignedZoneIds]);
@@ -3471,22 +3472,47 @@ class OrderStoreController extends ApiBaseController
                     continue;
                 }
 
-                $assignedZones = AssignzoneTeacher::whereIn('id', $assignedZoneIds)
+                $assignedZones = Trainerzone::whereIn('id', $assignedZoneIds)
                     ->where('status', 'active')
                     ->get();
+
+                // $closestZone = null;
+                // $minDistance = PHP_FLOAT_MAX;
+
+                // foreach ($assignedZones as $zone) {
+                //     $distance = $this->getOsrmDistance(
+                //         $zone->latitude,
+                //         $zone->longitude,
+                //         $userLat,
+                //         $userLng
+                //     );
+                //     Log::info("Distance to zone {$zone->id}", ['distance' => $distance, 'minDistance' => $minDistance]);
+
+                //     if ($distance !== null && $distance < $minDistance) {
+                //         $minDistance = $distance;
+                //         $closestZone = $zone;
+                //     }
+                // }
+
 
                 $closestZone = null;
                 $minDistance = PHP_FLOAT_MAX;
 
                 foreach ($assignedZones as $zone) {
+                    // Pre-check with Haversine to reduce unnecessary OSRM calls
+                    $haversineDistance = $this->getHaversineDistance($userLat, $userLng, $zone->latitude, $zone->longitude);
+                    if ($haversineDistance > $zone->radius) {
+                        Log::info("Skipping zone {$zone->id}, outside Haversine radius", ['haversine' => $haversineDistance, 'zoneRadius' => $zone->radius]);
+                        continue; // Skip zones too far
+                    }
+
+                    // Only call OSRM for candidates within radius
                     $distance = $this->getOsrmDistance(
                         $zone->latitude,
                         $zone->longitude,
                         $userLat,
                         $userLng
                     );
-                    Log::info("Distance to zone {$zone->id}", ['distance' => $distance, 'minDistance' => $minDistance]);
-
                     if ($distance !== null && $distance < $minDistance) {
                         $minDistance = $distance;
                         $closestZone = $zone;
@@ -3501,7 +3527,7 @@ class OrderStoreController extends ApiBaseController
 
                 // Calculate percentages
                 $locationPercentage = ($minDistance <= $closestZone->radius) ? 50 : 0;
-                $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray() ?? [];
+                $trainerGoals = $trainer->teachergoal->pluck('goal_id')->toArray() ?? [];
                 $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
                 $goalPercentage = count($userGoals) > 0 ? ($matchedGoals / count($userGoals)) * 20 : 0;
                 $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
