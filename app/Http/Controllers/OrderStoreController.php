@@ -598,6 +598,7 @@ class OrderStoreController extends ApiBaseController
 
                 if ($product_item->title === "Free trial (one session)") {
                     $existingFreeSession = Order::where('user_id', $user->id)
+                        ->where('app_type','Fitness')
                         ->where('package_id', $product_item->id) // same package
                         ->whereNotIn('order_status_id', [0])     // ignore cancelled
                         ->exists();
@@ -3092,6 +3093,7 @@ class OrderStoreController extends ApiBaseController
 
                 if ($product_item->title === "Free trial (one session)") {
                     $existingFreeSession = Order::where('user_id', $user->id)
+                        ->where('app_type','Education')
                         ->where('package_id', $product_item->id) // same package
                         ->whereNotIn('order_status_id', [0])     // ignore cancelled
                         ->exists();
