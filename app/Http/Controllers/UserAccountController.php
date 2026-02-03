@@ -5324,7 +5324,7 @@ if($country_codes_details->sms_provider_id ===8){
 
     public function dashboard()
     {
-
+       
         $user = User::where('status','active')->where('type',6)->count();
         $pendinguser = User::where('status','verified')->where('type',6)->count();
         $trainer = User::where('status','active')->where('type',7)->count();
@@ -5351,42 +5351,42 @@ if($country_codes_details->sms_provider_id ===8){
 
     }
 
-   public function salemanage()
-{
-    $currentMonth = Carbon::now();
+    public function salemanage()
+    {
+        $currentMonth = Carbon::now();
 
-    // Total sales (successful) in current month
-    $sales = Order::whereIn('payment_status_id', [2, 7])
-        ->whereMonth('created_at', $currentMonth->month)
-        ->whereYear('created_at', $currentMonth->year)
-        ->count();
+        // Total sales (successful) in current month
+        $sales = Order::whereIn('payment_status_id', [2, 7])
+            ->whereMonth('created_at', $currentMonth->month)
+            ->whereYear('created_at', $currentMonth->year)
+            ->count();
 
-    // Total payment (successful) in current month
-    $totalPayment = Order::whereIn('payment_status_id', [2, 7])
-        ->whereMonth('created_at', $currentMonth->month)
-        ->whereYear('created_at', $currentMonth->year)
-        ->sum('actual_total');
+        // Total payment (successful) in current month
+        $totalPayment = Order::whereIn('payment_status_id', [2, 7])
+            ->whereMonth('created_at', $currentMonth->month)
+            ->whereYear('created_at', $currentMonth->year)
+            ->sum('actual_total');
 
-    // Pending payments in current month
-    $pendingSale = Order::whereIn('payment_status_id', [0, 1])
-        ->whereMonth('created_at', $currentMonth->month)
-        ->whereYear('created_at', $currentMonth->year)
-        ->sum('actual_total');
+        // Pending payments in current month
+        $pendingSale = Order::whereIn('payment_status_id', [0, 1])
+            ->whereMonth('created_at', $currentMonth->month)
+            ->whereYear('created_at', $currentMonth->year)
+            ->sum('actual_total');
 
-    // Average sale (successful) in current month
-    $avgSale = $sales > 0 ? ($totalPayment / $sales) : 0;
+        // Average sale (successful) in current month
+        $avgSale = $sales > 0 ? ($totalPayment / $sales) : 0;
 
-    return response()->json([
-        'status' => 200,
-        'message' => 'Sales Data fetched successfully',
-        'data' => [
-            'total_sales'     => $sales,
-            'total_payment'   => (float) $totalPayment,
-            'pending_payment' => (float) $pendingSale,
-            'avg_sale'        => (float) $avgSale,
-        ]
-    ], 200);
-}
+        return response()->json([
+            'status' => 200,
+            'message' => 'Sales Data fetched successfully',
+            'data' => [
+                'total_sales'     => $sales,
+                'total_payment'   => (float) $totalPayment,
+                'pending_payment' => (float) $pendingSale,
+                'avg_sale'        => (float) $avgSale,
+            ]
+        ], 200);
+    }
 
     public function customermanage()
     {
