@@ -39,6 +39,7 @@ use App\AssignzoneTeacher;
 use App\Cake;
 use App\ServiceProviderSlot;
 use App\ServiceProviderProfile;
+use App\CustomPrices;
 use App\Subscription;
 use App\Trainerzone;
 use App\Assignzone;
