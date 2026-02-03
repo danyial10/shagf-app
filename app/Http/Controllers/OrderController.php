@@ -672,7 +672,7 @@ class OrderController extends ApiBaseController
     private function sendPaymentLinkViaSms($customer, $paymentLink)
     {
         $customerName = optional($customer->userprofile)->name ?? 'Customer';
-        $smsMessage = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
+        $smsMessage = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 1 hours.";
     
         $countryCode = optional($customer->countrycode)->country_code ?? '';
         $mobile = $customer->mobileno ?? '';
@@ -697,7 +697,7 @@ class OrderController extends ApiBaseController
         }
     
         $Subject = "Complete Your Payment";
-        $message = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
+        $message = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 1 hours.";
     
         Log::info('Sending email to customer', ['email' => $customerEmail, 'customerName' => $customerName]);
         Log::info('Email Body', ['body' => $message]);
