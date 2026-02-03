@@ -1908,6 +1908,7 @@ class CustomerController extends ApiBaseController
             'order_id' => 'required|integer|exists:orders,id',
             'action' => 'required|in:freeze,unfreeze',
             'freeze_session_end_date' => 'required_if:action,freeze|date',
+            'cancel_pending_sessions' => 'nullable|boolean',
         ], [
             'freeze_session_end_date.required_if' => $lang === 'ar'
                 ? 'يرجى تحديد تاريخ نهاية التجميد.'
@@ -1977,12 +1978,44 @@ class CustomerController extends ApiBaseController
 
         // Check for pending sessions (scheduled, arrived, enroute)
         $pendingSessions = ServiceProviderSlot::where('order_id', $request->order_id)
-            ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+            ->whereIn('status', ['arrived', 'enroute'])
             ->exists();
         if ($pendingSessions) {
             $needToCompletePendingSessionMessage = $this->getTranslations($page_id = 'page63', $label = 'needToCompletePendingSessionWiseFreeze', $lang);
             return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
         }
+        $pendingSessionsQuery = ServiceProviderSlot::where('order_id', $request->order_id)
+            ->whereIn('status', ['scheduled']);
+
+        $pendingSessionsExist = $pendingSessionsQuery->exists();
+
+        $cancelPending = filter_var(
+            $request->get('cancel_pending_sessions', false),
+            FILTER_VALIDATE_BOOLEAN
+        );
+
+        if ($pendingSessionsExist) {
+
+            if (!$cancelPending) {
+                $message = $lang === 'ar'
+                    ? 'لديك جلسات معلقة. هل تريد إلغاء جميع الجلسات المعلقة والمتابعة؟'
+                    : 'You have pending sessions. Do you want to cancel all pending sessions and continue freezing?';
+
+                return response()->json([
+                    'status' => 'confirmation_required',
+                    'message' => $message,
+                    'pending_sessions_count' => $pendingSessionsQuery->count(),
+                    'confirmation_key' => 'cancel_pending_sessions'
+                ], 409);
+            }
+
+            $pendingSessionsQuery->update([
+                'status' => 'free',
+                'updated_at' => now()
+            ]);
+        }
+
+
 
         // Check for complete sessions
         $completeSessions = ServiceProviderSlot::where('order_id', $request->order_id)
