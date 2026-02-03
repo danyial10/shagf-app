@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use PDF;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Carbon\Carbon;
 
 class MyFatoorahController extends Controller {
 
@@ -35,13 +36,21 @@ class MyFatoorahController extends Controller {
     public function index(Request $request) {
 
         $order = Order::with('user', 'user.countrycode')->where('id', $request->order_id)->first();
-        
+
+        $expiresAt = $order->payment_link_expires_at ? Carbon::parse($order->payment_link_expires_at) : null;
+
+        if ($expiresAt && Carbon::now()->greaterThan($expiresAt)) {
+            return response()->json([
+                'status' => 'expired',
+                'message' => 'Payment link has expired.'
+            ], 410);
+        }
        
         if($order) {
             $data = null;
             try {
                 $paymentMethodId = 0; // 0 for MyFatoorah invoice or 1 for Knet in test mode
-    
+
                 $curlData = $this->getPayLoadData($order);
 
                 Log::info('myfatoorah getPayLoadData', [$curlData]);
