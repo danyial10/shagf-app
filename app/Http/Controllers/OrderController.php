@@ -659,7 +659,7 @@ class OrderController extends ApiBaseController
     $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
 
     // Set the expiration time to 48 hours from now
-      $expiresAt = Carbon::now()->addHours(24);
+        $expiresAt = Carbon::now()->addHour();
 
     // Update the order with the expiration time
       $order->payment_link_expires_at = $expiresAt;
