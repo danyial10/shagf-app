@@ -39,6 +39,7 @@ class MyFatoorahController extends Controller {
 
         $expiresAt = $order->payment_link_expires_at ? Carbon::parse($order->payment_link_expires_at) : null;
 
+        log::info("expiry date",[$expiresAt,Carbon::now()]);
         if ($expiresAt && Carbon::now()->greaterThan($expiresAt)) {
             return response()->json([
                 'status' => 'expired',
