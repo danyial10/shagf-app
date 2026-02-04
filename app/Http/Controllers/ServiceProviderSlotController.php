@@ -7726,7 +7726,9 @@ class ServiceProviderSlotController extends ApiBaseController
         $mobileNumber = $request->mobile_number;
         $orderId = $request->order_id;
         // Find recipient
-        $recipient = User::where('mobileno', $mobileNumber)->first();
+        $recipient = User::where('mobileno', $mobileNumber)
+            ->where('type', 6)
+            ->first();
         if (!$recipient) {
             $invalidNumberMessage = $this->getTranslations($page_id = 'page61', $label = 'invalidNumber', $lang);
             return $this->sendNotOk($invalidNumberMessage, '302');
