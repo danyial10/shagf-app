@@ -860,7 +860,7 @@ class OrderController extends ApiBaseController
     $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
 
     // Set the expiration time to 48 hours from now
-      $expiresAt = Carbon::now()->addHours(24);
+        $expiresAt = Carbon::now()->addHour();
 
     // Update the order with the expiration time
       $order->payment_link_expires_at = $expiresAt;
@@ -873,7 +873,7 @@ class OrderController extends ApiBaseController
     private function sendPaymentLinkViaSms($customer, $paymentLink)
     {
         $customerName = optional($customer->userprofile)->name ?? 'Customer';
-        $smsMessage = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
+        $smsMessage = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 1 hour.";
     
         $countryCode = optional($customer->countrycode)->country_code ?? '';
         $mobile = $customer->mobileno ?? '';
@@ -898,7 +898,7 @@ class OrderController extends ApiBaseController
         }
     
         $Subject = "Complete Your Payment";
-        $message = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
+        $message = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 1 hour.";
     
         Log::info('Sending email to customer', ['email' => $customerEmail, 'customerName' => $customerName]);
         Log::info('Email Body', ['body' => $message]);
