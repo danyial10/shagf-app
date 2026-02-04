@@ -7917,20 +7917,14 @@ class ServiceProviderSlotController extends ApiBaseController
     }
     public function getRecipientDetails(Request $request, $phone_number)
     {
-        Log::info("Fetching recipient details for session transfer");
-
         try {
             $user = JWTAuth::parseToken()->authenticate();
-            Log::info("Authenticated user", [$user]);
             $user_id = $user->id;
         } catch (\Exception $e) {
             return $this->sendNotOk('Unauthorized', 401);
         }
-
-        // ✅ FIX 1: safe language access
         $lang = optional($user->userprofile)->language ?: 'en';
 
-        // Validate phone number format
         if (!is_numeric($phone_number)) {
             $invalidNumberMessage = $this->getTranslations('page61', 'invalidNumber', $lang);
             return $this->sendNotOk($invalidNumberMessage, 302);
@@ -7940,14 +7934,12 @@ class ServiceProviderSlotController extends ApiBaseController
         $recipient = User::where('mobileno', $phone_number)
             ->where('type', 6)
             ->first();
-        log::info("rec name",[$recipient]);
 
         if (!$recipient) {
             $invalidNumberMessage = $this->getTranslations('page61', 'invalidNumber', $lang);
             return $this->sendNotOk($invalidNumberMessage, 302);
         }
 
-        // ✅ FIX 2: safe recipient profile access
         $responseData = [
             'recipient_id'   => $recipient->id,
             'recipient_name' => optional($recipient->userprofile)->name,
@@ -7956,46 +7948,6 @@ class ServiceProviderSlotController extends ApiBaseController
         $successMessage = $this->getTranslations('page61', 'recipientDetailsFetched', $lang);
         return $this->sendOk($responseData, $successMessage, 200);
     }
-
-public function getRecipientDetails11(Request $request, $phone_number)
-{
-    Log::info("Fetching recipient details for session transfer");
-    $user = JWTAuth::parseToken()->authenticate();
-    // Get authenticated user
-    try {
-        $user = JWTAuth::parseToken()->authenticate();
-        Log::info("Authenticated user", [$user]);
-        $user_id = $user->id;
-    } catch (\Exception $e) {
-        return $this->sendNotOk('Unauthorized', 401);
-    }
-
-    $lang = $user->userprofile->language;
-
-    // Validate phone number format
-    if (!is_numeric($phone_number)) {
-        $invalidNumberMessage = $this->getTranslations('page61', 'invalidNumber', $lang);
-        return $this->sendNotOk($invalidNumberMessage, 302);
-    }
-
-    // Find recipient by mobile number
-    $recipient = User::where('mobileno', $phone_number)->first();
-
-    if (!$recipient) {
-        $invalidNumberMessage = $this->getTranslations('page61', 'invalidNumber', $lang);
-        return $this->sendNotOk($invalidNumberMessage, 302);
-    }
-
-    // Prepare response
-    $responseData = [
-        'recipient_id' => $recipient->id,
-        'recipient_name' => $recipient->userprofile->name,
-    ];
-
-    $successMessage = $this->getTranslations('page61', 'recipientDetailsFetched', $lang);
-    return $this->sendOk($responseData, $successMessage, 200);
-}
-
 
     public function getQueueCustomer(Request $request)
     {
