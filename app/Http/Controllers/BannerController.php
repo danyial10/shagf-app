@@ -523,7 +523,7 @@ class BannerController extends ApiBaseController
                     ->where('type', $type)
                     ->where('layout', $layout)
                     ->where('app_type',$request->app_type)
-                    ->where('status', 'active')
+                    ->whereIn('status', ['active','test'])
                     ->where(function ($query) {
                         $query->where('always', 'inactive_time') // Show all banners when always is inactive
                               ->orWhere(function ($q) {
@@ -540,7 +540,7 @@ class BannerController extends ApiBaseController
                     ->where('type', $type)
                     ->where('layout', $layout)
                     ->where('app_type','Fitness')
-                    ->where('status', 'active')
+                    ->whereIn('status', ['active','active'])
                     ->where(function ($query) {
                         $query->where('always', 'inactive_time') // Show all banners when always is inactive
                               ->orWhere(function ($q) {
