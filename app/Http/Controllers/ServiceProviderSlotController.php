@@ -7882,7 +7882,8 @@ class ServiceProviderSlotController extends ApiBaseController
         
                 $sendData['message_en'] = $message_en;
                 $sendData['message_ar'] = $message_ar;
-                $sendData['message'] = ($recipient->userprofile->language == 'ar') ? $message_ar : $message_en;
+//                $sendData['message'] = ($recipient->userprofile->language == 'ar') ? $message_ar : $message_en;
+               $sendData['message'] = (optional($recipient->userprofile)->language == 'ar') ? $message_ar : $message_en;
                 $sendData['subject'] = "Shagf Session Transfer";
                 $sendData['subject_ar'] = "شغف - تم جدولة جلسة جديدة";
          $sendData['customer'] = $recipient;
