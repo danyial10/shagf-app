@@ -7937,7 +7937,10 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         // Find recipient by mobile number
-        $recipient = User::where('mobileno', $phone_number)->first();
+        $recipient = User::where('mobileno', $phone_number)
+            ->where('type', 6)
+            ->first();
+        log::info("rec name",[$recipient]);
 
         if (!$recipient) {
             $invalidNumberMessage = $this->getTranslations('page61', 'invalidNumber', $lang);
