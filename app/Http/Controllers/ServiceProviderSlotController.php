@@ -7919,7 +7919,7 @@ class ServiceProviderSlotController extends ApiBaseController
 public function getRecipientDetails(Request $request, $phone_number)
 {
     Log::info("Fetching recipient details for session transfer");
-
+    $user = JWTAuth::parseToken()->authenticate();
     // Get authenticated user
     try {
         $user = JWTAuth::parseToken()->authenticate();
