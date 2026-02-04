@@ -7938,7 +7938,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         // Find recipient by mobile number
         $recipient = User::where('mobileno', $phone_number)
-            ->where('type', 7)
+            ->where('type', 6)
             ->first();
         log::info("rec name",[$recipient]);
 
