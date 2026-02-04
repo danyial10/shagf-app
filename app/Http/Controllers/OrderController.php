@@ -29,6 +29,7 @@ use App\Settings;
 use App\Size;
 use App\Topping;
 use App\Topping_Price;
+use App\TrainerAssignmentLog;
 use App\User_address;
 use App\ProductProductCategory;
 use App\Cake_category;
@@ -76,6 +77,7 @@ use Illuminate\Support\Facades\Mail;
 use App\Helpers\TinyUrlHelper;
 use App\TrainerTeam;
 use App\Ticket;
+use Illuminate\Support\Facades\Cache;
 
 class OrderController extends ApiBaseController
 {
@@ -131,13 +133,13 @@ class OrderController extends ApiBaseController
                 Log::error("Customer not found for user_id: " . $request->user_id);
                 return response()->json(['error' => 'Customer not found.'], 404);
             }
-            
-            $user_address_id = $request->user_address_id;
+
+            $addess_id = $request->user_address_id;
             $user_id = $request->user_id;
             $trainer_id = $request->trainer_id;
 
             $store = Branch::with(['city', 'city.country'])->find($request->store);
-            $default_address = user_address::with('country')->where('id', $request->user_address_id)->first();
+            $default_address = user_address::with('country')->where('id', $addess_id)->first();
     
             if (!$store) {
                 return $this->sendNotOk('Invalid Store', 54);
@@ -228,7 +230,7 @@ class OrderController extends ApiBaseController
             if ($product_item->title === "Free trial (one session)") {
                 log::info("auto assign function",[$product_item->title]);
 
-                $this->autoAssignTrainerselling($createdOrderId, $request,$user_address_id,$user_id,$trainer_id);
+                $this->autoAssignTrainerselling($createdOrderId, $request,$addess_id,$user_id);
             }
     
             // Create the order item
@@ -275,218 +277,385 @@ class OrderController extends ApiBaseController
         }
     }
 
-    public function autoAssignTrainerselling($orderId, Request $request, $user_address_id,$user_id,$trainer_id)
+    public function autoAssignTrainerselling($orderId, Request $request, $addess_id,$user_id)
     {
         $user = User::where("id",$user_id)->first();
 
-        $userprofile = User_profile::where("user_id", $user->id)->first();
-        
-        $customerGender = $userprofile->gender;
+        $userprofile = User_profile::select('id','gender','dob','zone_id','city_id')
+            ->where('user_id', $user->id)
+            ->first();
 
-        $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
-        $userAddresses = User_address::where('user_id', $user->id)->get();
-        if ($userAddresses->isEmpty()) {
-            return response()->json(['message' => 'User has no registered addresses.'], 404);
+        // Validate user data
+        if (!$userprofile) {
+            return response()->json(['message' => 'User profile not found.'], 404);
         }
 
-        $selectedAddress = $userAddresses->firstWhere('id', $user_address_id);
+        $customerGender = $userprofile->gender;
+        $customerCity = $userprofile->city_id;
+        log::info("city customer", [$customerCity]);
+        $userGoals = UserGoal::where('user_id', $user->id)->pluck('goal_id')->toArray();
+
+        // Get user address
+//        $selectedAddress = User_address::where('user_id', $user->id)->find($address_id);
+        $selectedAddress = User_address::select('id','latitude','longitude')
+            ->where('user_id', $user->id)
+            ->where('id', $addess_id)
+            ->first();
         if (!$selectedAddress) {
             return response()->json(['message' => 'Invalid address selected.'], 400);
         }
 
         $userLat = $selectedAddress->latitude;
         $userLng = $selectedAddress->longitude;
-        $age = $userprofile->dob;
-        $formattedDob = date('Y-m-d', strtotime($age));
-        $userAge = \Carbon\Carbon::parse($formattedDob)->age;
-
-        $todayDate = Carbon::now()->subDays(7)->toDateString();
-        $last30days = Carbon::now()->addDays(30)->toDateString();
-
-        if(empty($trainer_id) || ($trainer_id==-1)){
-            $trainers = ServiceProviderProfile::with(['serviceProviderGoals'])
-                ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
-                ->select('service_provider_profiles.*')
-                ->where('users.status', 'active')
-                ->where('users.type', 7)
-                ->where('service_provider_profiles.gender', $customerGender)
-                ->get();
-
-            $bestTrainer = null;
-            $highestPercentage = 0;
-
-            foreach ($trainers as $trainer) {
-                // Get assigned zones for the trainer
-                $assignedZoneIds = Assignzone::where('service_provider_id', $trainer->service_provider_id)->pluck('zone_id')->toArray();
-
-                $allZones = Trainerzone::where('status', 'active')->get();
-
-                $shortestDistance = null;
-                $matchedZone = null;
-
-                // Find the closest zone from the assigned zones
-                foreach ($assignedZoneIds as $zoneId) {
-
-                    // Get the zone from the database
-                    $assignedZone = $allZones->firstWhere('id', $zoneId);
-                    if ($assignedZone) {
-                        // Calculate distance between user and the zone
-                        $distance = $this->getOsrmDistance($assignedZone->latitude, $assignedZone->longitude, $userLat, $userLng);
-
-                        // Select the closest assigned zone
-                        if ($distance !== null && ($shortestDistance === null || $distance < $shortestDistance)) {
-                            $shortestDistance = $distance;
-                            $matchedZone = $assignedZone;  // Assign the closest zone to the matchedZone variable
-                        }
-                    }
-                }
-
-                // If no assigned zone is found, skip this trainer
-                if (!$matchedZone) {
-                    continue;
-                }
-
-                // Get the trainers within the matched zone
-                $zoneTrainerIds = Assignzone::where('zone_id', $matchedZone->id)->pluck('service_provider_id')->toArray();
-                $zoneTrainerProfiles = ServiceProviderProfile::whereIn('service_provider_id', $zoneTrainerIds)
-                    ->where('gender', $customerGender)
-                    ->where('allow_free_session', '!=', 'inactive')
-                    ->get();
-
-                    $zoneTrainer = $zoneTrainerProfiles->first();
-
-                    if (!$zoneTrainer) {
-                        continue; // Skip if no trainer found in zone
-                    }
-
-                    $trainerGender = $zoneTrainer->gender;
-
-                    if ($trainerGender !== $customerGender) {
-                        continue; // Skip mismatched gender
-                    }
-
-                    // Calculate percentages based on the user's preferences and trainer profile
-                    $distance = $shortestDistance ?? 1000;
-                    $maxDistance = $matchedZone ? ($matchedZone->radius ?? 0) : ($zoneTrainer->radius ?? 5);
-                    $locationPercentage = ($distance <= $maxDistance) ? 50 : 0;
-
-                    $trainerGoals = $zoneTrainer->serviceProviderGoals->pluck('goal_id')->toArray() ?? [];
-                    $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
-                    $goalPercentage = count($userGoals) > 0 ? ($matchedGoals / count($userGoals)) * 20 : 0;
-
-                    $agePercentage = ($userAge >= $zoneTrainer->min_age && $userAge <= $zoneTrainer->max_age) ? 15 : 0;
-
-                    // Calculate capacity percentage
-                    $totalSlots = ServiceProviderSlot::where('service_provider_id', $zoneTrainer->service_provider_id)
-                        ->count();
-
-                    $remainingCapacity = $totalSlots - ServiceProviderSlot::where('service_provider_id', $zoneTrainer->service_provider_id)
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-                        ->count();
-
-                    $capacityPercentage = ($totalSlots > 0) ? ($remainingCapacity / $totalSlots) * 15 : 0;
-
-                    // Total percentage for ranking the trainers
-                    $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
-
-                    // Track the best trainer
-                    if ($totalPercentage > $highestPercentage) {
-                        $highestPercentage = $totalPercentage;
-                        $bestTrainer = clone $zoneTrainer;
-
-                        $bestTrainer->location_percentage = $locationPercentage;
-                        $bestTrainer->goal_percentage = $goalPercentage;
-                        $bestTrainer->age_percentage = $agePercentage;
-                        $bestTrainer->capacity_percentage = $capacityPercentage;
-                        $bestTrainer->remaining_capacity = $remainingCapacity;
-                        $bestTrainer->distance = $distance;
-                        $bestTrainer->matched_zone_id = $matchedZone->id ?? null;
-                    }
-
-            }
-
-            if ($bestTrainer) {
-                $order = Order::find($orderId);
-                if ($order) {
-                    $order->service_provider_id = $bestTrainer->service_provider_id;
-                    $order->location_percentage = $bestTrainer->location_percentage;
-                    $order->goal_percentage = $bestTrainer->goal_percentage;
-                    $order->age_percentage = $bestTrainer->age_percentage;
-                    $order->capacity_percentage = $bestTrainer->capacity_percentage;
-                    $order->remaining_capacity = $bestTrainer->remaining_capacity;
-                    $order->distance = $bestTrainer->distance;
-                    $order->zone_id = $bestTrainer->matched_zone_id;
-                    $order->save();
-                }
-
-                return response()->json([
-                    'message' => 'Trainer assigned successfully!',
-                    'order' => $order,
-                    'trainer' => $bestTrainer,
-                ], 200);
+        $userAge = \Carbon\Carbon::parse($userprofile->dob)->age;
+        log::info("customer zone", [$userprofile->zone_id]);
+        if ($userprofile->zone_id) {
+            $customerZone = Trainerzone::where('id', $userprofile->zone_id)
+                ->where('status', 'active')
+                ->first();
+        } else {
+            $customerZone = $this->detectCustomerZone($userLat, $userLng);
+            if ($customerZone) {
+                User_profile::where('id', $userprofile->id)
+                    ->update(['zone_id' => $customerZone->id]);
+                $userprofile->zone_id = $customerZone->id;
             }
         }
 
-        else
-        {
-            
-            $trainer = ServiceProviderProfile::with('serviceProviderGoals')
-            ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
-            ->select('service_provider_profiles.*')
-//            ->where('users.status', 'active')
-                ->whereIn('users.type', [7, 24])
-            ->where('service_provider_profiles.service_provider_id', $trainer_id)
-            ->first();
-
-            
-            // Save to order
-            $order = Order::find($orderId);
-            if ($order) {
-                $order->service_provider_id = $trainer->service_provider_id;
-                $order->save();
-
-                return response()->json([
-                    'message' => 'Trainer assigned successfully!',
-                    'order' => $order,
-                    'trainer' => $trainer,
-                ], 200);
-            }
-
-            return response()->json(['message' => 'Order not found.'], 404);
+        // Step 2: If no zone found → stop assignment
+        if (!$customerZone) {
+            Log::info("Customer outside all zones, cannot assign trainer");
+            return response()->json(['message' => 'No service available in your area'], 404);
         }
 
-        return response()->json(['message' => 'No suitable trainers found.'], 404);
+        // First attempt - exclude trainers who already have this user in take_free_session_user_id
+        $bestTrainer = $this->findBestTrainer(
+            $user, $customerGender, $userGoals, $userLat, $userLng, $userAge,
+            $customerCity, true, $customerZone
+        );
+        Log::info("First attempt", [$bestTrainer]);
+        if ($bestTrainer) {
+            return $this->assignTrainerToOrder($orderId, $bestTrainer, $user);
+        }
+
+        // Second attempt - include all trainers (even those who already have this user)
+        $bestTrainer = $this->findBestTrainer(
+            $user, $customerGender, $userGoals, $userLat, $userLng, $userAge,
+            $customerCity, false, $customerZone
+        );
+        Log::info("Second attempt", [$bestTrainer]);
+        if ($bestTrainer) {
+            return $this->assignTrainerToOrder($orderId, $bestTrainer, $user);
+        }
+
+        // Third attempt - include ALL trainers regardless of assignment
+        $bestTrainer = $this->findBestTrainer(
+            $user, $customerGender, $userGoals, $userLat, $userLng, $userAge,
+            $customerCity, null, $customerZone
+        );
+        Log::info("Third attempt", [$bestTrainer]);
+        if ($bestTrainer) {
+            return $this->assignTrainerToOrder($orderId, $bestTrainer, $user);
+        }
+
+        return response()->json(['message' => 'No suitable trainer found within your area.'], 404);
     }
 
-    private function getOsrmDistance($originLat, $originLng, $destLat, $destLng)
+    private function findBestTrainer($user, $customerGender, $userGoals, $userLat, $userLng, $userAge, $customerCity, $excludeAssigned = true, $customerZone)
     {
-        $cacheKey = 'osrm_distance_' . md5("$originLat,$originLng|$destLat,$destLng");
-        log::info("admin osrm key",[$cacheKey]);
+        Log::info("findBestTrainer start", ['excludeAssigned' => $excludeAssigned]);
 
-        if (cache()->has($cacheKey)) {
-            return cache()->get($cacheKey);
+        $past7Days = Carbon::now()->subDays(7)->toDateString();
+        $next30days = Carbon::now()->addDays(30)->toDateString();
+
+        // Last assigned trainer for this user
+        $lastAssignedTrainerId = Order::where('user_id', $user->id)
+            ->whereNotNull('service_provider_id')
+            ->latest()
+            ->value('service_provider_id');
+
+        // Query active trainers matching gender and free session availability
+        $query = ServiceProviderProfile::with(['serviceProviderGoals', 'trainercity'])
+            ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
+            ->join('assign_zone', 'assign_zone.service_provider_id', '=', 'service_provider_profiles.service_provider_id')
+            ->select('service_provider_profiles.*')
+            ->where('users.status', 'active')
+            ->whereIn('users.type', [7, 24])
+            ->where('service_provider_profiles.gender', $customerGender)
+            ->where('service_provider_profiles.allow_free_session', 'active')
+            ->where('assign_zone.zone_id', $customerZone->id)
+            ->whereExists(function ($subQuery) use ($customerCity) {
+                $subQuery->select(\Illuminate\Support\Facades\DB::raw(1))
+                    ->from('assign_city')
+                    ->whereColumn('assign_city.service_provider_id', 'service_provider_profiles.service_provider_id')
+                    ->where('assign_city.city_id', $customerCity);
+            });
+
+        if ($excludeAssigned === true) {
+            $query->where(function ($q) use ($user) {
+                $q->where('service_provider_profiles.take_free_session_user_id', '!=', $user->id)
+                    ->orWhereNull('service_provider_profiles.take_free_session_user_id');
+            });
+        } elseif ($excludeAssigned === false) {
+            $query->where('service_provider_profiles.take_free_session_user_id', $user->id);
         }
 
-        $distance = null;
-        $client = new \GuzzleHttp\Client(['timeout' => 10, 'connect_timeout' => 5]);
+        $trainers = $query->get();
+        log::info("new trainer",[$trainers]);
+        Log::info('Zone trainers fetched', [
+            'count' => $trainers->count(),
+            'ids' => $trainers->pluck('service_provider_id')->toArray()
+        ]);
 
-        $url = "https://router.project-osrm.org/route/v1/driving/{$originLng},{$originLat};{$destLng},{$destLat}?overview=false";
-//        log::info("osrm url",[$url]);
-        try {
-            $response = $client->get($url);
-            $data = json_decode($response->getBody(), true);
+        if ($trainers->isEmpty()) {
+            Log::info("No trainers found");
+            return null;
+        }
 
-            if (!empty($data['routes'][0]['distance'])) {
-                $distance = round($data['routes'][0]['distance'] / 1000, 2); // KM
+        $zoneTrainers = [];
+
+        foreach ($trainers as $trainer) {
+//            $distance = $this->getHaversineDistance(
+//                $userLat,
+//                $userLng,
+//                $customerZone->latitude,
+//                $customerZone->longitude
+//            );
+//
+//            if ($distance > $customerZone->radius) {
+//                continue; // skip if user is technically outside zone radius
+//            }
+
+            // Calculate percentages
+            $locationPercentage = 50;
+            $trainerGoals = $trainer->serviceProviderGoals->pluck('goal_id')->toArray() ?? [];
+            $matchedGoals = count(array_intersect($userGoals, $trainerGoals));
+            $goalPercentage = count($userGoals) > 0 ? ($matchedGoals / count($userGoals)) * 20 : 0;
+            $agePercentage = ($userAge >= $trainer->min_age && $userAge <= $trainer->max_age) ? 15 : 0;
+
+//            $totalSlots = ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+//                ->whereBetween('created_at', [$past7Days, $next30days])
+//                ->count();
+//            $remainingCapacity = $totalSlots - ServiceProviderSlot::where('service_provider_id', $trainer->service_provider_id)
+//                    ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+//                    ->whereBetween('created_at', [$past7Days, $next30days])
+//                    ->count();
+
+            $slots = ServiceProviderSlot::selectRaw("
+                COUNT(*) as total,
+                SUM(CASE WHEN status IN ('scheduled','enroute','arrived') THEN 1 ELSE 0 END) as booked
+                 ")
+                ->where('service_provider_id', $trainer->service_provider_id)
+                ->whereBetween('created_at', [$past7Days, $next30days])
+                ->first();
+
+            $totalSlots = $slots->total;
+            $remainingCapacity = $totalSlots - $slots->booked;
+            $capacityPercentage = ($totalSlots > 0) ? ($remainingCapacity / $totalSlots) * 15 : 0;
+
+            $totalPercentage = $locationPercentage + $goalPercentage + $agePercentage + $capacityPercentage;
+
+            $zoneId = $customerZone->id;
+            if (!isset($zoneTrainers[$zoneId])) {
+                $zoneTrainers[$zoneId] = [];
             }
 
-        } catch (\Exception $e) {
-            \Log::error('OSRM Distance API error: ' . $e->getMessage());
+//            $sevenDayAssignmentCount = TrainerAssignmentLog::where('service_provider_id', $trainer->service_provider_id)
+//                ->where('created_at', '>=', Carbon::now()->subDays(7))
+//                ->count();
+            $sevenDayAssignments = TrainerAssignmentLog::select('service_provider_id', DB::raw('COUNT(*) as count'))
+                ->whereIn('service_provider_id', $trainers->pluck('service_provider_id'))
+                ->where('created_at', '>=', Carbon::now()->subDays(7))
+                ->groupBy('service_provider_id')
+                ->pluck('count','service_provider_id'); // associative array trainer_id => count
+            $sevenDayAssignmentCount = $sevenDayAssignments[$trainer->service_provider_id] ?? 0;
+
+
+            $trainerData = [
+                'trainer' => $trainer,
+                'total_percentage' => $totalPercentage,
+                'distance' => null,
+                'location_percentage' => $locationPercentage,
+                'goal_percentage' => $goalPercentage,
+                'age_percentage' => $agePercentage,
+                'capacity_percentage' => $capacityPercentage,
+                'remaining_capacity' => $remainingCapacity,
+                'zone' => $customerZone,
+                'last_assigned_at' => $this->getLastAssignmentTime($trainer->service_provider_id, $zoneId),
+                'assignment_count' => $this->getAssignmentCount($trainer->service_provider_id, $zoneId),
+                'seven_day_assignment_count' => $sevenDayAssignmentCount,
+                'is_last_assigned' => ($trainer->service_provider_id == $lastAssignedTrainerId)
+            ];
+
+            $zoneTrainers[$zoneId][] = $trainerData;
         }
 
-        cache()->put($cacheKey, $distance, now()->addMinutes(60));
+        // Select best trainer
+        $bestTrainer = null;
+        $highestPercentage = 0;
 
-        return $distance;
+        foreach ($zoneTrainers as $zoneId => $trainersInZone) {
+            $filteredTrainers = $excludeAssigned === true
+                ? array_filter($trainersInZone, fn($t) => !$t['is_last_assigned'])
+                : $trainersInZone;
+
+            if (empty($filteredTrainers)) {
+                continue;
+            }
+
+            // Sort trainers
+            usort($filteredTrainers, function ($a, $b) {
+                if ($a['is_last_assigned'] && !$b['is_last_assigned']) return 1;
+                if (!$a['is_last_assigned'] && $b['is_last_assigned']) return -1;
+
+                if (abs($a['total_percentage'] - $b['total_percentage']) <= 10) {
+                    if ($a['seven_day_assignment_count'] == $b['seven_day_assignment_count']) {
+                        return $a['last_assigned_at'] <=> $b['last_assigned_at'];
+                    }
+                    return $a['seven_day_assignment_count'] <=> $b['seven_day_assignment_count'];
+                }
+
+                if ($a['seven_day_assignment_count'] != $b['seven_day_assignment_count']) {
+                    return $a['seven_day_assignment_count'] <=> $b['seven_day_assignment_count'];
+                }
+
+                return $b['total_percentage'] <=> $a['total_percentage'];
+            });
+
+            $zoneBestTrainer = $filteredTrainers[0];
+
+            if ($zoneBestTrainer['total_percentage'] >= $highestPercentage ||
+                ($zoneBestTrainer['total_percentage'] >= $highestPercentage - 10 &&
+                    $zoneBestTrainer['seven_day_assignment_count'] < ($bestTrainer['seven_day_assignment_count'] ?? PHP_INT_MAX))) {
+                $highestPercentage = $zoneBestTrainer['total_percentage'];
+                $bestTrainer = $zoneBestTrainer;
+            }
+        }
+
+        if ($bestTrainer) {
+            Log::info("Best trainer selected", [
+                'trainer_id' => $bestTrainer['trainer']->service_provider_id,
+                'total_percentage' => $bestTrainer['total_percentage'],
+                'seven_day_assignment_count' => $bestTrainer['seven_day_assignment_count']
+            ]);
+        } else {
+            Log::info("No best trainer found");
+        }
+
+        return $bestTrainer;
+    }
+
+    private function assignTrainerToOrder($orderId, $bestTrainer, $user)
+    {
+        $order = Order::findOrFail($orderId);
+        $order->service_provider_id = $bestTrainer['trainer']->service_provider_id;
+        $order->location_percentage = $bestTrainer['location_percentage'];
+        $order->goal_percentage = $bestTrainer['goal_percentage'];
+        $order->age_percentage = $bestTrainer['age_percentage'];
+        $order->capacity_percentage = $bestTrainer['capacity_percentage'];
+        $order->remaining_capacity = $bestTrainer['remaining_capacity'];
+        $order->distance = $bestTrainer['distance'];
+        $order->zone_id = $bestTrainer['zone'] ? $bestTrainer['zone']->id : null;
+        $order->save();
+
+        if ($bestTrainer['trainer']->take_free_session_user_id != $user->id) {
+            ServiceProviderProfile::where('service_provider_id', $bestTrainer['trainer']->service_provider_id)
+                ->update(['take_free_session_user_id' => $user->id]);
+        }
+
+        if ($bestTrainer['zone']) {
+            $this->recordAssignment($bestTrainer['trainer']->service_provider_id, $bestTrainer['zone']->id);
+        }
+
+        return response()->json([
+            'message' => 'Trainer assigned successfully!',
+            'order' => $order,
+            'trainer' => $bestTrainer,
+            'match_percentage' => $bestTrainer['total_percentage'],
+        ], 200);
+    }
+
+    protected function getAssignmentCount($trainerId, $zoneId)
+    {
+        return DB::table('trainer_assignment_log')
+            ->where('service_provider_id', $trainerId)
+            ->where('zone_id', $zoneId)
+            ->count();
+    }
+
+
+    // Helper function to record an assignment
+    private function recordAssignment($trainerId, $zoneId)
+    {
+        TrainerAssignmentLog::create([
+            'service_provider_id' => $trainerId,
+            'zone_id' => $zoneId,
+            'assigned_at' => now()
+        ]);
+    }
+
+    // Helper function to get last assignment time for a trainer in a zone
+    private function getLastAssignmentTime($trainerId, $zoneId)
+    {
+        $lastAssignment = TrainerAssignmentLog::where('service_provider_id', $trainerId)
+            ->where('zone_id', $zoneId)
+            ->orderBy('assigned_at', 'desc')
+            ->first();
+
+        return $lastAssignment ? $lastAssignment->assigned_at : 0;
+    }
+
+    private function detectCustomerZone($userLat, $userLng)
+    {
+        $latRange = 0.1;
+        $lngRange = 0.1;
+        $zones = Cache::remember('active_zones', 3600, function () use ($userLat, $userLng, $latRange, $lngRange) {
+            return Trainerzone::where('status', 'active')
+                ->whereBetween('latitude', [
+                    $userLat - $latRange,
+                    $userLat + $latRange
+                ])
+                ->whereBetween('longitude', [
+                    $userLng - $lngRange,
+                    $userLng + $lngRange
+                ])
+                ->get();
+        });
+        $bestZone = null;
+        $minDistance = PHP_FLOAT_MAX;
+
+        foreach ($zones as $zone) {
+            $distance = $this->getHaversineDistance(
+                $userLat,
+                $userLng,
+                $zone->latitude,
+                $zone->longitude
+            );
+
+            if ($distance <= $zone->radius && $distance < $minDistance) {
+                $minDistance = $distance;
+                $bestZone = $zone;
+            }
+        }
+
+        return $bestZone;   // null if outside all zones
+    }
+
+    private function getHaversineDistance($lat1, $lng1, $lat2, $lng2)
+    {
+        log::info("haver dis");
+        $earthRadius = 6371; // km
+
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+
+        $a = sin($dLat / 2) * sin($dLat / 2) +
+            cos(deg2rad($lat1)) * cos(deg2rad($lat2)) *
+            sin($dLng / 2) * sin($dLng / 2);
+
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
+        return $earthRadius * $c; // km
     }
     private function getGoogleMapsDistance($originLat, $originLng, $destLat, $destLng)
     {
