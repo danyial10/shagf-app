@@ -2327,7 +2327,128 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             ]
         ], 200);
     }
-    public function matchingZoneByAddress($id)
+
+	public function matchingZoneByAddress($id)
+    {
+        // Get existing mapped zones
+        $existingZones = UserMatchZone::with(['zone', 'address'])
+            ->where('user_id', $id)
+            ->get();
+
+        // Zones already assigned to this user (IMPORTANT)
+        $assignedZoneIds = $existingZones->pluck('zone_id')->toArray();
+
+        // Get user addresses
+        $addresses = User_address::where('user_id', $id)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('id', 'DESC')
+            ->get();
+
+        if ($addresses->isEmpty()) {
+            return $this->sendNotOk('No valid address found for this user', 304);
+        }
+
+        $allResults = [];
+
+        foreach ($addresses as $address) {
+
+            /** 1️⃣ Address already mapped */
+            $addressZone = $existingZones->firstWhere('address_id', $address->id);
+            if ($addressZone) {
+                $allResults[] = [
+                    'address_id'  => $address->id,
+                    'address'     => $address->address,
+                    'latitude'    => $address->latitude,
+                    'longitude'   => $address->longitude,
+                    'zone_exists' => true,
+                    'zone' => [
+                        'id'        => $addressZone->zone->id,
+                        'name'      => $addressZone->zone->name,
+                        'latitude'  => $addressZone->zone->latitude,
+                        'longitude' => $addressZone->zone->longitude,
+                        'radius'    => $addressZone->zone->radius,
+                        'status'    => $addressZone->zone->status,
+                        'distance'  => $addressZone->distance,
+                    ]
+                ];
+                continue;
+            }
+
+            $userLat = $address->latitude;
+            $userLng = $address->longitude;
+
+            /** 2️⃣ Find nearest AVAILABLE zone (exclude already assigned) */
+            $nearestZone = Trainerzone::selectRaw("
+                id, name, latitude, longitude, radius, status,
+                (
+                    6371 * acos(
+                        cos(radians(?)) * cos(radians(latitude)) *
+                        cos(radians(longitude) - radians(?)) +
+                        sin(radians(?)) * sin(radians(latitude))
+                    )
+                ) AS distance
+            ", [$userLat, $userLng, $userLat])
+                ->whereNotIn('id', $assignedZoneIds) // ✅ EXCLUDE USED ZONES
+                ->orderBy('distance')
+                ->first();
+
+            if (!$nearestZone) {
+                continue;
+            }
+
+            $nearestZone->distance = round($nearestZone->distance, 2);
+
+            /** 3️⃣ Create mapping */
+            $userMatchZone = UserMatchZone::create([
+                'user_id'    => $id,
+                'address_id' => $address->id,
+                'zone_id'    => $nearestZone->id,
+                'distance'   => $nearestZone->distance,
+            ]);
+
+            // ✅ Update exclusion list so next address skips this zone
+            $assignedZoneIds[] = $nearestZone->id;
+            $existingZones->push($userMatchZone);
+
+            $allResults[] = [
+                'address_id'  => $address->id,
+                'address'     => $address->address,
+                'latitude'    => $address->latitude,
+                'longitude'   => $address->longitude,
+                'zone_exists' => true,
+                'zone' => [
+                    'id'        => $nearestZone->id,
+                    'name'      => $nearestZone->name,
+                    'latitude'  => $nearestZone->latitude,
+                    'longitude' => $nearestZone->longitude,
+                    'radius'    => $nearestZone->radius,
+                    'status'    => $nearestZone->status,
+                    'distance'  => $nearestZone->distance,
+                ]
+            ];
+        }
+
+        /** 4️⃣ Update user profile using latest address */
+        if (!empty($allResults)) {
+            $latestZoneId = $allResults[0]['zone']['id'] ?? null;
+            if ($latestZoneId) {
+                User_profile::updateOrCreate(
+                    ['user_id' => $id],
+                    ['zone_id' => $latestZoneId]
+                );
+            }
+        }
+
+        return $this->sendOk(
+            ['zones' => $allResults],
+            'Zones fetched for all user addresses',
+            200
+        );
+    }
+
+	
+    public function matchingZoneByAddress1($id)
     {
         // Get existing mapped zones
         $existingZones = UserMatchZone::with(['zone', 'address'])
