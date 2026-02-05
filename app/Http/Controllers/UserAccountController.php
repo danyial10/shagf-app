@@ -1334,11 +1334,38 @@ class UserAccountController extends ApiBaseController
         }
 
 
-        if (isset($request->package_bought) && in_array($request->package_bought, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = $request->package_bought === 'sort_asc' ? 'ASC' : 'DESC';
+        // if (isset($request->package_bought) && in_array($request->package_bought, ['sort_asc', 'sort_dsc'])) {
+        //     $sortDirection = $request->package_bought === 'sort_asc' ? 'ASC' : 'DESC';
 
-            $query->withCount('orders')->orderBy('orders_count', $sortDirection);
+        //     $query->withCount('orders')->orderBy('orders_count', $sortDirection);
+
+
+        // }
+
+        if (isset($request->package_bought)) {
+
+            
+            $query->withCount([
+                'orders as orders_count' => function ($q) {
+                    $q->whereIn('payment_status_id', [2, 7]); // only successful
+                }
+            ]);
+
+            // If sorting
+            if (in_array($request->package_bought, ['sort_asc', 'sort_dsc'])) {
+                $sortDirection = $request->package_bought === 'sort_asc' ? 'ASC' : 'DESC';
+                $query->withCount('orders')->orderBy('orders_count', $sortDirection);
+            } 
+            // If numeric filter
+            elseif ($request->package_bought) {
+                
+                $query->withCount('orders')->orderBy('orders_count', $request->package_bought);
+            }
         }
+
+
+       
+
 
         if (isset($request->free_session) && in_array($request->free_session, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = $request->free_session === 'sort_asc' ? 'ASC' : 'DESC';
@@ -1356,15 +1383,44 @@ class UserAccountController extends ApiBaseController
             ])->orderBy('purchased_product_count', $sortDirection);
         }
 
-        if (isset($request->taken_session) && in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = ($request->taken_session === 'sort_asc') ? 'ASC' : 'DESC';
+        // if (isset($request->taken_session) && in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
+        //     $sortDirection = ($request->taken_session === 'sort_asc') ? 'ASC' : 'DESC';
 
+        //     $query->withCount([
+        //         'sessions as active_sessions_count' => function ($q) {
+        //             $q->where('status', '<>', 'cancelled');
+        //         }
+        //     ])->orderBy('active_sessions_count', $sortDirection);
+        // }
+
+        if (isset($request->taken_session)) {
+
+            // Always count active sessions
             $query->withCount([
                 'sessions as active_sessions_count' => function ($q) {
-                    $q->where('status', '<>', 'cancelled');
+                    $q->where('status', '<>', 'cancelled'); // only count non-cancelled sessions
                 }
-            ])->orderBy('active_sessions_count', $sortDirection);
+            ]);
+
+            // CASE 1: Sorting requested
+            if (in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
+                $sortDirection = $request->taken_session === 'sort_asc' ? 'ASC' : 'DESC';
+                 $query->withCount([
+                    'sessions as active_sessions_count' => function ($q) {
+                        $q->where('status', '<>', 'cancelled');
+                    }
+                ])->orderBy('active_sessions_count', $sortDirection);
+            } 
+            // CASE 2: Numeric filter (taken_session=1,2,3...)
+            elseif (is_numeric($request->taken_session)) {
+                 $query->withCount([
+                    'sessions as active_sessions_count' => function ($q) {
+                        $q->where('status', '<>', 'cancelled');
+                    }
+                ])->orderBy('active_sessions_count', $request->taken_session);
+            }
         }
+
 
          if (isset($request->s_customer_mobile)) {
              $query->where('mobileno', $request->s_customer_mobile);
@@ -1432,8 +1488,6 @@ class UserAccountController extends ApiBaseController
 
         if ($request->export == 'yes') {
 
-
-
             $data = $query->get();
             $data->each(function ($data) {
                 $data->totalAmountSpent = $data->calculateTotalAmountSpent();
@@ -1472,9 +1526,9 @@ class UserAccountController extends ApiBaseController
                 $user->expired_package_amount = 0;
                 $user->remaining_sessions_count = 0;
 
-                $user->totalAmountSpent = $user->orders()
-                ->where('order_status_id', 1)
-                ->sum('total_price');
+                $user->totalAmountSpent =  round((float) ($user->orders()
+                            ->where('order_status_id', 1)
+                            ->sum('total_price')), 2);
 
                 $user->age = null;
                 if (!empty($user->userprofile->dob)) {
@@ -1540,6 +1594,35 @@ class UserAccountController extends ApiBaseController
                 
                 // $user->totalAmountSpent = $user->calculateTotalAmountSpent();
             });
+
+            if ($request->filled('spent_min') || $request->filled('spent_max')) {
+                $min = $request->filled('spent_min') ? (float)$request->spent_min : null;
+                $max = $request->filled('spent_max') ? (float)$request->spent_max : null;
+
+                // Filter the collection
+                $data = $data->filter(function ($user) use ($min, $max) {
+                    $spent = $user->totalAmountSpent;
+
+                    // Both min and max provided
+                    if (!is_null($min) && !is_null($max)) {
+                        return $spent >= $min && $spent <= $max;
+                    }
+
+                    // Only min provided
+                    if (!is_null($min)) {
+                        return $spent >= $min;
+                    }
+
+                    // Only max provided
+                    if (!is_null($max)) {
+                        return $spent <= $max;
+                    }
+
+                    // No filter, include all
+                    return true;
+                })->values(); // reset keys
+            }
+
 
                            
             // Handle sorting by expired amounts if requested
