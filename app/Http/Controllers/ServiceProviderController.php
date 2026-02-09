@@ -882,7 +882,7 @@ class ServiceProviderController extends ApiBaseController
         
     }
     
-   public function adminServiceProviders(Request $request)
+    public function adminServiceProviders(Request $request)
     {
         $type = $request->user_type;
         $leader = auth()->user();
@@ -973,6 +973,22 @@ class ServiceProviderController extends ApiBaseController
                 ->select('users.*');
         }
 
+        if (isset($request->date_created_on)) {
+
+            $query->join(
+                    'service_provider_profiles',
+                    'users.id',
+                    '=',
+                    'service_provider_profiles.service_provider_id'
+                )
+                ->whereDate(
+                    'service_provider_profiles.created_at',
+                    $request->date_created_on
+                )
+                ->select('users.*');
+        }
+
+
         if (isset($request->free_session) && in_array($request->free_session, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = ($request->free_session === 'sort_asc') ? 'ASC' : 'DESC';
 
@@ -1006,7 +1022,10 @@ class ServiceProviderController extends ApiBaseController
         } elseif (isset($request->status) && $request->status === 'sort_dsc') {
             $query->orderBy('status', 'DESC');
         }
-
+        if(isset($request->status))
+        {
+            $query->where('status', $request->status);
+        }
 
 
         $data = $query
