@@ -32,6 +32,7 @@ use App\Device_token;
 use App\ServiceProviderSlot;
 use App\Usermanagment;
 use App\Trainerzone;
+use App\TrainerTeam;
 use App\CustomerBadge;
 use App\Wallet;
 use App\Cake;
@@ -1143,10 +1144,50 @@ class UserAccountController extends ApiBaseController
 
     }
 
+
+
     public function usersLists(Request $request)
     {
         $query = User::with('userprofile', 'countrycode','userprofile.badge', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct','wallet')
               ->where('type', '6');
+
+
+        $type   = $request->user_type;
+        $leader = auth()->user();
+
+        // Base customer query
+        
+
+        /*
+        |--------------------------------------------------------------------------
+        | TEAM LEAD LOGIN
+        |--------------------------------------------------------------------------
+        */
+        if ($leader->type == 24) {
+
+            $followerTrainerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id');
+
+
+          
+            $customerIds = Order::whereIn('service_provider_id', $followerTrainerIds)
+
+                ->pluck('user_id')
+                ->unique();
+
+          
+            $query->whereIn('id', $customerIds);
+
+           
+        }
+
+        if (!empty($type)) {
+            $query->whereHas('serviceProviderProfile', function ($q) use ($type) {
+                $q->where('type', $type);
+            });
+        }
+
+        // team lead login 
 
         $perPage = (int) $request->get('per_page', 20);
 
@@ -4772,7 +4813,7 @@ if($country_codes_details->sms_provider_id ===8){
     public function userdetail($id)
     {
         
-        $user = User::with('userProfile')->find($id);
+        $user = User::with(['userProfile', 'serviceProviderProfile'])->find($id);
 
         if (!$user) {
             return $this->sendNotOk('User Type not found', '404');
