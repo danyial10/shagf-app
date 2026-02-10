@@ -1165,18 +1165,6 @@ class UserAccountController extends ApiBaseController
         */
         if ($leader->type == 24) {
 
-            // $followerTrainerIds = TrainerTeam::where('leader_id', $leader->id)
-            //     ->pluck('follower_id');
-
-
-          
-            // $customerIds = Order::whereIn('service_provider_id', $followerTrainerIds)
-
-            //     ->pluck('user_id')
-            //     ->unique();
-
-            // $query->whereIn('id', $customerIds);
-
             $followerTrainerIds = TrainerTeam::where('leader_id', $leader->id)
                     ->pluck('follower_id');
 
