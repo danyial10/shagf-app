@@ -62,7 +62,7 @@ class CityController extends ApiBaseController
         $city = City::orderBy('id', 'DESC')
             ->where('country_id', $country_code_id)
             ->get();
-        return  $this->sendOk($city,'Cake Category fetched Successfully','304');  
+        return  $this->sendOk($city,'Cities fetched Successfully','304');  
 
     }
 
