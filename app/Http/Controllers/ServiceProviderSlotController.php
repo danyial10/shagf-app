@@ -3138,6 +3138,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $perPage = (int) $request->get('per_page', 20);
 
+
         // Fitness Query
         $fitnessQuery = ServiceProviderSlot::with([
             'order',
@@ -3154,7 +3155,12 @@ class ServiceProviderSlotController extends ApiBaseController
             'order.sessions',
             'userAddress'
         ])
-        ->where('service_provider_slots.status', '<>', 'free');
+        ->where('service_provider_slots.status', '<>', 'free')
+        ->whereHas('order', function ($q) use ($request) {
+        if (!empty($request->app_type)) {
+            $q->where('app_type', $request->app_type); // fitness
+        }
+        });
 
         if ($leader->type == 24) {
             $ids = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
@@ -3182,7 +3188,12 @@ class ServiceProviderSlotController extends ApiBaseController
             'userAddress',
 
         ])
-        ->where('teacher_slot.status', '<>', 'free');
+        ->where('teacher_slot.status', '<>', 'free')
+        ->whereHas('order', function ($q) use ($request) {
+            if (!empty($request->app_type)) {
+                $q->where('app_type', $request->app_type); // fitness
+            }
+        });
 
 
         if ($leader->type == 25) {
