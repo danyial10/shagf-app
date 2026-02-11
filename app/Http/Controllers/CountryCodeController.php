@@ -38,6 +38,46 @@ class CountryCodeController extends ApiBaseController
         return  $this->sendOk($country_codes,'Country codes fetched successfully','303');
     }
 
+
+    public function showcountry($id)
+    {
+        $country_codes = Country_code::where('id', $id)->first();
+
+        return  $this->sendOk($country_codes,'Country codes fetched successfully','200');
+    }
+   
+    public function updatecountry(Request $request, $id)
+    {
+        $countryCode = Country_code::findOrFail($id);
+
+        // Check if country already exists (excluding current record)
+        $exists = Country_code::where(function ($q) use ($request) {
+                $q->where('country_name', $request->country_name)
+                  ->orWhere('country_name_arabic', $request->country_name_arabic);
+            })
+            ->where('id', '!=', $id)
+            ->exists();
+
+        if ($exists) {
+            return response()->json([
+                'message' => 'Country name already exists'
+            ], 422);
+        }
+
+        // Update if not exists
+        $countryCode->update([
+            'country_name' => $request->country_name,
+            'country_name_arabic' => $request->country_name_arabic,
+        ]);
+
+        return response()->json([
+            'status'=>'200',
+            'message' => 'Country code updated successfully',
+            'data' => $countryCode
+        ]);
+    }
+
+
     public function countries() {        
         $country_codes['countries'] = Country_code::
         orderBy('deliverable', 'DESC')
