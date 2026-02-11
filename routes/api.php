@@ -27,6 +27,8 @@ Route::middleware('auth:api')->get('/user', function (Request $request) {
 // Chicking open Routes
 
 Route::get('listAllCountryCodes', 'CountryCodeController@listAllCountryCodes');
+Route::post('updatecountry/{id}','CountryCodeController@updatecountry');
+Route::get('showcountry/{id}','CountryCodeController@showcountry');
 Route::post('otpForRegisteredUser', 'OtpLogController@otpForRegisteredUser');
 
 Route::get('popularDishes', 'CakeController@popularDishes');
