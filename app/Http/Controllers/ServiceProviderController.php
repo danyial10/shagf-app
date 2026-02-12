@@ -882,7 +882,7 @@ class ServiceProviderController extends ApiBaseController
         
     }
     
-    public function adminServiceProviders(Request $request)
+    public function adminServiceProviders1(Request $request)
     {
         $type = $request->user_type;
         $leader = auth()->user();
@@ -1034,6 +1034,177 @@ class ServiceProviderController extends ApiBaseController
 
         return  $this->sendOk($data, 'Service Providers fetched successfully', '304');
     }
+
+    public function adminServiceProviders(Request $request)
+    {
+        $leader = auth()->user();
+        $type = $request->user_type;
+
+        // Start base query
+        $query = User::with('serviceProviderProfile', 'serviceProviderDemoSession');
+
+        if ($leader->type == 24) {
+            // Followers of leader
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            // Include leader themselves
+            $allowedIds = $followerIds;
+            $allowedIds[] = $leader->id;
+
+            $query->whereIn('users.id', $allowedIds);
+
+            // Filter by service provider type if provided
+            if (!empty($type)) {
+                $query->whereHas('serviceProviderProfile', function ($q) use ($type) {
+                    $q->where('type', $type);
+                });
+            }
+        } 
+        // --- OTHER USERS (Admin / Super Admin) ---
+        else {
+            $query->whereIn('users.type', [7, 24]);
+
+            if (!empty($type)) {
+                $query->whereHas('serviceProviderProfile', function ($q) use ($type) {
+                    $q->where('type', $type);
+                });
+            }
+        }
+
+        // --- FILTERS ---
+
+        // Gender
+        if ($request->filled('s_gender')) {
+            $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
+                $q->where('gender', $request->s_gender);
+            });
+        }
+
+        // Birthday in next 31 days
+        if ($request->s_birth_user === 'true') {
+            $startDate = now();
+            $endDate = now()->addDays(31);
+            $query->whereHas('serviceProviderProfile', function ($q) use ($startDate, $endDate) {
+                $q->whereRaw(
+                    'MONTH(dob) * 100 + DAY(dob) BETWEEN ? AND ?',
+                    [$startDate->month * 100 + $startDate->day, $endDate->month * 100 + $endDate->day]
+                );
+            });
+        }
+
+        // Age range filter
+        if ($request->filled('s_minAge') || $request->filled('s_maxAge')) {
+            $minAge = $request->filled('s_minAge') ? (int)$request->s_minAge : null;
+            $maxAge = $request->filled('s_maxAge') ? (int)$request->s_maxAge : null;
+
+            $query->whereHas('serviceProviderProfile', function ($q) use ($minAge, $maxAge) {
+                if (!is_null($minAge)) {
+                    $q->where('dob', '<=', now()->subYears($minAge)->toDateString());
+                }
+                if (!is_null($maxAge)) {
+                    $q->where('dob', '>=', now()->subYears($maxAge + 1)->toDateString());
+                }
+            });
+        }
+
+        // Trainer name
+        if ($request->filled('s_trainer_name')) {
+            $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
+            });
+        }
+
+        // Country, mobile, email
+        if ($request->filled('s_trainer_country_code_id')) {
+            $query->where('country_code_id', $request->s_trainer_country_code_id);
+        }
+        if ($request->filled('s_trainer_mobile')) {
+            $query->where('mobileno', $request->s_trainer_mobile);
+        }
+        if ($request->filled('s_trainer_email')) {
+            $query->where('email', $request->s_trainer_email);
+        }
+
+        // Trainer ID filter or sort
+        if ($request->filled('s_trainer_id')) {
+            if (is_numeric($request->s_trainer_id)) {
+                $query->where('id', $request->s_trainer_id);
+            } elseif ($request->s_trainer_id === 'sort_asc') {
+                $query->orderBy('id', 'ASC');
+            } elseif ($request->s_trainer_id === 'sort_dsc') {
+                $query->orderBy('id', 'DESC');
+            }
+        }
+
+        // Status filter or sort
+        if ($request->filled('status')) {
+            if ($request->status === 'sort_asc') {
+                $query->orderBy('status', 'ASC');
+            } elseif ($request->status === 'sort_dsc') {
+                $query->orderBy('status', 'DESC');
+            } else {
+                $query->where('status', $request->status);
+            }
+        }
+
+        // Sorting by service provider profile fields
+        if ($request->filled('s_sort_by_name')) {
+            $sortDirection = $request->s_sort_by_name === 'sort_asc' ? 'ASC' : 'DESC';
+            $query->join('service_provider_profiles', 'users.id', '=', 'service_provider_profiles.service_provider_id')
+                  ->orderBy('service_provider_profiles.name', $sortDirection)
+                  ->select('users.*');
+        }
+
+        if ($request->filled('date_created_on')) {
+            if (in_array($request->date_created_on, ['sort_asc', 'sort_dsc'])) {
+                $sortDirection = $request->date_created_on === 'sort_asc' ? 'ASC' : 'DESC';
+                $query->join('service_provider_profiles', 'users.id', '=', 'service_provider_profiles.service_provider_id')
+                      ->orderBy('service_provider_profiles.created_at', $sortDirection)
+                      ->select('users.*');
+            } else {
+                $query->join('service_provider_profiles', 'users.id', '=', 'service_provider_profiles.service_provider_id')
+                      ->whereDate('service_provider_profiles.created_at', $request->date_created_on)
+                      ->select('users.*');
+            }
+        }
+
+        if ($request->filled('free_session')) {
+
+            // FILTER: active/inactive
+            if (in_array($request->free_session, ['active', 'inactive'])) {
+                $status = $request->free_session;
+
+                $query->whereHas('serviceProviderProfile', function ($q) use ($status) {
+                    $q->where('allow_free_session', $status);
+                });
+            }
+
+            // SORT: sort_asc / sort_dsc
+            if (in_array($request->free_session, ['sort_asc', 'sort_dsc'])) {
+                $sortDirection = $request->free_session === 'sort_asc' ? 'ASC' : 'DESC';
+
+                $query->join('service_provider_profiles', 'users.id', '=', 'service_provider_profiles.service_provider_id')
+                      ->orderBy('service_provider_profiles.allow_free_session', $sortDirection)
+                      ->select('users.*');
+            }
+        }
+
+        if ($request->filled('s_type')) {
+            $query->whereHas('serviceProviderProfile', function ($q) use ($request) {
+                $q->where('type', $request->s_type);
+            });
+        }
+
+
+
+        // Return paginated result
+        $data = $query->latest()->paginate(15);
+
+        return $this->sendOk($data, 'Service Providers fetched successfully', '304');
+    }
+
     
     public function adminServiceProvidersActive(Request $request)
     {
