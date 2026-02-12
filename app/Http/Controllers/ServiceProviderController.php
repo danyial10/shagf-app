@@ -1022,10 +1022,21 @@ class ServiceProviderController extends ApiBaseController
         } elseif (isset($request->status) && $request->status === 'sort_dsc') {
             $query->orderBy('status', 'DESC');
         }
-        if(isset($request->status))
-        {
-            $query->where('status', $request->status);
+        // if(isset($request->status))
+        // {
+        //     $query->where('status', $request->status);
+        // }
+
+       if (!empty($request->status)) {
+            $status = $request->status;
+
+            if (!is_array($status)) {
+                $status = explode(',', $status);
+            }
+
+            $query->whereIn('status', $status);
         }
+
 
 
         $data = $query
