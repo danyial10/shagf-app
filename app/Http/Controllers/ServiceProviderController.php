@@ -2368,6 +2368,67 @@ class ServiceProviderController extends ApiBaseController
 
             
 
+            // $sales1 = Order::with(
+            //         'orderitems',
+            //         'orderstatus',
+            //         'user.userprofile',
+            //         'user.countrycode',
+            //         'paymentStatus',
+            //         'orderitems.product',
+            //         'orderitems.product.categories',
+            //         'serviceProvider',
+            //         'serviceProvider.serviceProviderProfile',
+            //         'paymentDetails',
+            //         'sessions'
+            //     )
+            //     ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            //     ->where('service_provider_id', $service_provider->id)
+            //     ->whereBetween('date_of_purchase', [$startDate, $endDate])
+            //     ->whereHas('orderitems.product', function ($q) {
+            //         $q->where('title', '!=', 'Free trial (one session)');
+            //     })
+            //     ->get();
+
+
+
+            //     $newCount = 0;
+            //     $renewalCount = 0;
+
+            //     foreach ($sales1 as $sale) {
+            //         // Check previous order for this user
+            //        $previousOrder = Order::where('user_id', $sale->user_id)
+            //             ->where('id', '<', $sale->id)
+            //             ->where('order_status_id', 1)
+            //             ->whereHas('orderitem', function ($q) {
+            //                 $q->where('product_id', '!=', 384);
+            //             })
+            //             ->orderBy('id', 'desc')
+            //             ->first();
+
+            //         if ($previousOrder) {
+            //             $previousEndDate = Carbon::parse($previousOrder->expiry_date);
+            //             $newStartDate    = Carbon::parse($sale->date_of_purchase);
+
+            //             if ($newStartDate->lte($previousEndDate)) {
+            //                 // Direct renewal (overlap or same date)
+            //                 $renewalCount++;
+            //             } else {
+            //                 $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
+
+            //                 if ($daysDiff <= 30) {
+            //                     $renewalCount++;
+            //                 } else {
+            //                     $newCount++;
+            //                 }
+            //             }
+            //         } else {
+            //             // No previous order = always new
+            //             $newCount++;
+            //         }
+
+            //     }
+
+
             $sales1 = Order::with(
                     'orderitems',
                     'orderstatus',
@@ -2389,44 +2450,41 @@ class ServiceProviderController extends ApiBaseController
                 })
                 ->get();
 
+            $newCount = 0;
+            $renewalCount = 0;
 
+            foreach ($sales1 as $sale) {
 
-                $newCount = 0;
-                $renewalCount = 0;
+                // Get user's latest previous valid order
+                $previousOrder = Order::where('user_id', $sale->user_id)
+                    ->where('id', '<', $sale->id)
+                    ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6]) // FIXED
+                    ->whereHas('orderitems', function ($q) {
+                        $q->where('product_id', '!=', 384);
+                    })
+                    ->orderBy('id', 'desc')
+                    ->first();
 
-                foreach ($sales1 as $sale) {
-                    // Check previous order for this user
-                   $previousOrder = Order::where('user_id', $sale->user_id)
-                        ->where('id', '<', $sale->id)
-                        ->where('order_status_id', 1)
-                        ->whereHas('orderitem', function ($q) {
-                            $q->where('product_id', '!=', 384);
-                        })
-                        ->orderBy('id', 'desc')
-                        ->first();
-
-                    if ($previousOrder) {
-                        $previousEndDate = Carbon::parse($previousOrder->expiry_date);
-                        $newStartDate    = Carbon::parse($sale->date_of_purchase);
-
-                        if ($newStartDate->lte($previousEndDate)) {
-                            // Direct renewal (overlap or same date)
-                            $renewalCount++;
-                        } else {
-                            $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
-
-                            if ($daysDiff <= 30) {
-                                $renewalCount++;
-                            } else {
-                                $newCount++;
-                            }
-                        }
-                    } else {
-                        // No previous order = always new
-                        $newCount++;
-                    }
-
+                // If no previous order → NEW
+                if (!$previousOrder) {
+                    $newCount++;
+                    continue;
                 }
+
+                $previousEndDate = Carbon::parse($previousOrder->expiry_date);
+                $newStartDate    = Carbon::parse($sale->date_of_purchase);
+
+                // Days between expiry and new purchase
+                $gapDays = $previousEndDate->diffInDays($newStartDate, false);
+
+                // Renewal conditions
+                if ($newStartDate->lte($previousEndDate) || $gapDays <= 20) {
+                    $renewalCount++;
+                } else {
+                    $newCount++;
+                }
+            }
+
 
                
 

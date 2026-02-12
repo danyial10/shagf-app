@@ -2638,41 +2638,72 @@ class OrderController extends ApiBaseController
                     $orderItems = $value->orderitem()->with('product')->first();
                     $productId  = $orderItems->product_id ?? null;
 
-                    if ($productId) {
-                        if ($productId == 384) {
-                            $subscriptionType = '';
+                    // if ($productId) {
+                    //     if ($productId == 384) {
+                    //         $subscriptionType = '';
+                    //     } else {
+                    //         $previousOrder = Order::where('user_id', $value->user_id)
+                    //             ->where('id', '<', $value->id)
+                    //             ->where('order_status_id', 1)
+                    //             ->whereHas('orderitem', function ($q) {
+                    //                 $q->where('product_id', '!=', 384);
+                    //             })
+                    //             ->orderBy('id', 'desc')
+                    //             ->first();
+
+                    //         if ($previousOrder) {
+                    //             $previousEndDate = Carbon::parse($previousOrder->expiry_date);
+                    //             $newStartDate    = Carbon::parse($value->date_of_purchase);
+
+                    //             if ($newStartDate->lte($previousEndDate)) {
+                    //                 $subscriptionType = 'Renewal';
+                    //             } else {
+                    //                 $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
+
+                    //                 if ($daysDiff <= 30) {
+                    //                     $subscriptionType = 'Renewal';
+                    //                 } else {
+                    //                     $subscriptionType = 'New';
+                    //                 }
+                    //             }
+                    //         } else {
+                    //             $subscriptionType = 'New';
+                    //         }
+                    //     }
+                    // } else {
+                    //     $subscriptionType = 'New';
+                    // }
+
+
+                    if ($productId && $productId != 384) {
+
+                        $previousOrder = Order::where('user_id', $value->user_id)
+                            ->where('id', '<', $value->id)
+                            ->whereIn('order_status_id', [1,2,3,4,5,6])
+                            ->whereHas('orderitems', function ($q) {
+                                $q->where('product_id', '!=', 384);
+                            })
+                            ->orderBy('id', 'desc')
+                            ->first();
+
+                        if (!$previousOrder) {
+                            $subscriptionType = 'New';
                         } else {
-                            $previousOrder = Order::where('user_id', $value->user_id)
-                                ->where('id', '<', $value->id)
-                                ->where('order_status_id', 1)
-                                ->whereHas('orderitem', function ($q) {
-                                    $q->where('product_id', '!=', 384);
-                                })
-                                ->orderBy('id', 'desc')
-                                ->first();
+                            $previousEndDate = Carbon::parse($previousOrder->expiry_date);
+                            $newStartDate    = Carbon::parse($value->date_of_purchase);
 
-                            if ($previousOrder) {
-                                $previousEndDate = Carbon::parse($previousOrder->expiry_date);
-                                $newStartDate    = Carbon::parse($value->date_of_purchase);
+                            $gapDays = $previousEndDate->diffInDays($newStartDate, false);
 
-                                if ($newStartDate->lte($previousEndDate)) {
-                                    $subscriptionType = 'Renewal';
-                                } else {
-                                    $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
-
-                                    if ($daysDiff <= 30) {
-                                        $subscriptionType = 'Renewal';
-                                    } else {
-                                        $subscriptionType = 'New';
-                                    }
-                                }
-                            } else {
-                                $subscriptionType = 'New';
-                            }
+                            $subscriptionType =
+                                ($newStartDate->lte($previousEndDate) || $gapDays <= 20)
+                                    ? 'Renewal'
+                                    : 'New';
                         }
+
                     } else {
-                        $subscriptionType = 'New';
+                        $subscriptionType = $productId == 384 ? '' : 'New';
                     }
+
 
 
                     $previousOrder = Order::where('user_id', $value->user_id)->where('id', '<', $value->id)->orderBy('id', 'desc')->first();
