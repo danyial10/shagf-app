@@ -1027,17 +1027,14 @@ class ServiceProviderController extends ApiBaseController
         //     $query->where('status', $request->status);
         // }
 
-       if ($request->filled('s_status')) {
+       if (!empty($request->status)) {
+            $status = $request->status;
 
-            // Convert "All,active,inactive" → ['All','active','inactive']
-            $statuses = explode(',', $request->s_status);
-
-            // If "All" is present → show only active + inactive
-            if (in_array('All', $statuses)) {
-                $query->whereIn('status', ['active', 'inactive']);
-            } else {
-                $query->whereIn('status', $statuses);
+            if (!is_array($status)) {
+                $status = explode(',', $status);
             }
+
+            $query->whereIn('status', $status);
         }
 
 
