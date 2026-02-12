@@ -1027,8 +1027,8 @@ class ServiceProviderController extends ApiBaseController
         //     $query->where('status', $request->status);
         // }
 
-       if (!empty($request->status)) {
-            $status = $request->status;
+        if (!empty($request->s_status)) {
+            $status = $request->s_status;
 
             if (!is_array($status)) {
                 $status = explode(',', $status);
@@ -1036,6 +1036,8 @@ class ServiceProviderController extends ApiBaseController
 
             $query->whereIn('status', $status);
         }
+
+
 
 
 
