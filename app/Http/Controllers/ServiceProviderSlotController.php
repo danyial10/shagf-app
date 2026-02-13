@@ -4612,28 +4612,28 @@ class ServiceProviderSlotController extends ApiBaseController
         // Expand 'customer' keyword
         $finalColumns = [];
         if (
-    empty($selectedColumns) ||
-    (count($selectedColumns) === 1 && $selectedColumns[0] === 'all')
-) {
-    $finalColumns = array_keys($allColumns);
-} else {
-    $finalColumns = [];
-    foreach ($selectedColumns as $col) {
-        if ($col === 'customer') {
-            $finalColumns[] = 'customer_name';
-            $finalColumns[] = 'customer_mobile';
-            $finalColumns[] = 'customer_email';
-        } elseif ($col === 'trainee') {
-            $finalColumns[] = 'trainee_name';
-        } elseif ($col === 'trainer') {
-            $finalColumns[] = 'trainer_name';
-            $finalColumns[] = 'trainer_mobile';
-            $finalColumns[] = 'trainer_email';
+            empty($selectedColumns) ||
+            (count($selectedColumns) === 1 && $selectedColumns[0] === 'all')
+        ) {
+            $finalColumns = array_keys($allColumns);
         } else {
-            $finalColumns[] = $col;
+            $finalColumns = [];
+            foreach ($selectedColumns as $col) {
+                if ($col === 'customer') {
+                    $finalColumns[] = 'customer_name';
+                    $finalColumns[] = 'customer_mobile';
+                    $finalColumns[] = 'customer_email';
+                } elseif ($col === 'trainee') {
+                    $finalColumns[] = 'trainee_name';
+                } elseif ($col === 'trainer') {
+                    $finalColumns[] = 'trainer_name';
+                    $finalColumns[] = 'trainer_mobile';
+                    $finalColumns[] = 'trainer_email';
+                } else {
+                    $finalColumns[] = $col;
+                }
+            }
         }
-    }
-}
 
 
         // Helper to convert index to Excel letters
