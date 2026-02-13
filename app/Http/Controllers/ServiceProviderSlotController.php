@@ -3842,8 +3842,9 @@ class ServiceProviderSlotController extends ApiBaseController
             $educationData = $educationQuery->get();
             $orders = $fitnessData->merge($educationData)->sortByDesc('id')->values();
 
+            $selectedColumns = $request->columns ? explode(',', $request->columns) : [];
             // Export
-            return $this->downloadSessionsList($orders);
+            return $this->downloadSessionsList($orders,$selectedColumns);
         }
 
         if (!isset($request->sort_by_invoice_no) && 
@@ -4415,7 +4416,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function downloadSessionsList($data)
+    public function downloadSessionsList1($data)
     {
         
         //dd( $data);
@@ -4549,6 +4550,121 @@ class ServiceProviderSlotController extends ApiBaseController
 
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
+
+    public function downloadSessionsList($data, $selectedColumns = [])
+    {
+        // Helper to safely get nested values, including numeric array/collection indexes
+        $getNested = function ($obj, $keys, $default = '') {
+            foreach ($keys as $key) {
+                if (is_object($obj)) {
+                    if (isset($obj->$key)) {
+                        $obj = $obj->$key;
+                    } elseif (is_numeric($key) && isset($obj[$key])) {
+                        $obj = $obj[$key];
+                    } else {
+                        return $default;
+                    }
+                } elseif (is_array($obj)) {
+                    if (isset($obj[$key])) {
+                        $obj = $obj[$key];
+                    } else {
+                        return $default;
+                    }
+                } else {
+                    return $default;
+                }
+            }
+            return $obj;
+        };
+
+        // Define all possible columns
+        $allColumns = [
+            'session_id' => ['label' => 'Session ID', 'callback' => fn($v) => $v->id ?? ''],
+            'customer_name' => ['label' => 'Customer Name', 'callback' => fn($v) => $getNested($v, ['order','user','userprofile','name'])],
+            'customer_mobile' => ['label' => 'Customer Mobile', 'callback' => fn($v) => ($code = $getNested($v, ['order','user','countrycode','country_code'])) && ($no = $getNested($v, ['order','user','mobileno'])) ? "+$code$no" : ''],
+            'customer_email' => ['label' => 'Customer Email', 'callback' => fn($v) => $getNested($v, ['order','user','email'])],
+            'address' => ['label' => 'Address', 'callback' => fn($v) => $getNested($v, ['order','address_other_details'])],
+            'package' => ['label' => 'Package', 'callback' => fn($v) => $getNested($v, ['order','orderitems',0,'item_name'])],
+            'invoice_no' => ['label' => 'Invoice No', 'callback' => fn($v) => $getNested($v, ['order','order_id'])],
+            'category' => ['label' => 'Category', 'callback' => fn($v) => $getNested($v, ['order','orderitems',0,'product','categories',0,'title'])],
+            'trainee_name' => ['label' => 'Trainee', 'callback' => fn($v) => $getNested($v, ['order','user','userprofile','name'])],
+            'expiry_date' => ['label' => 'Expiry Date', 'callback' => fn($v) => $getNested($v, ['order','expiry_date'])],
+            'trainer_name' => ['label' => 'Trainer Name', 'callback' => fn($v) => $getNested($v, ['serviceProvider','serviceProviderProfile','name'])],
+            'trainer_mobile' => ['label' => 'Trainer Mobile', 'callback' => fn($v) => ($code = $getNested($v, ['serviceProvider','countrycode','country_code'])) && ($no = $getNested($v, ['serviceProvider','mobileno'])) ? "+$code$no" : ''],
+            'trainer_email' => ['label' => 'Trainer Email', 'callback' => fn($v) => $getNested($v, ['serviceProvider','email'])],
+            'invoice_date' => ['label' => 'Invoice Date', 'callback' => fn($v) => $getNested($v, ['order','date_of_purchase'])],
+            'created_date' => ['label' => 'Created Date', 'callback' => fn($v) => $v->created_at ?? ''],
+            'scheduled_date' => ['label' => 'Scheduled Date', 'callback' => fn($v) => ($v->date ?? '') . ' at ' . ($v->time ?? '')],
+            'total_sessions' => ['label' => 'Total Sessions', 'callback' => fn($v) => $getNested($v, ['order','orderitems',0,'product','sessions'])],
+            'remaining_sessions' => ['label' => 'Remaining Sessions', 'callback' => fn($v) => ($getNested($v, ['order','orderitems',0,'product','sessions'],0)) - count($getNested($v, ['order','sessions'],[]))],
+            'session_price_incl_vat' => ['label' => 'Session Price (Incl. Vat)', 'callback' => fn($v) => ($total = $getNested($v, ['order','orderitems',0,'product','sessions'],1)) ? round($getNested($v, ['order','total_price'],0)/$total,2) : 0],
+            'session_price_excl_vat' => ['label' => 'Session Price (Excl. Vat)', 'callback' => fn($v) => ($total = $getNested($v, ['order','orderitems',0,'product','sessions'],1)) ? round(($getNested($v, ['order','actual_total'],0)-$getNested($v, ['order','discount_price'],0))/$total,2) : 0],
+            'vat_price' => ['label' => 'VAT Price', 'callback' => fn($v) => ($total = $getNested($v, ['order','orderitems',0,'product','sessions'],1)) ? round($getNested($v, ['order','tax'],0)/$total,2) : 0],
+            'total_package' => ['label' => 'Package Price (Incl. Vat)', 'callback' => fn($v) => $getNested($v, ['order','total_price'])],
+            'status' => ['label' => 'Status', 'callback' => fn($v) => $v->status ?? ''],
+            'eta' => ['label' => 'ETA', 'callback' => fn($v) => 'NA'],
+            'rating' => ['label' => 'Rating', 'callback' => fn($v) => $v->rating ?? ''],
+            'comments' => ['label' => 'Comments', 'callback' => fn($v) => $v->comments ?? ''],
+            'session_duration' => ['label' => 'Session Duration', 'callback' => fn($v) => $v->session_duration_minutes !== null ? $v->session_duration_minutes . ' min' : 'NA'],
+            'travel_duration' => ['label' => 'Travel Duration', 'callback' => fn($v) => $v->travel_duration_minutes !== null ? $v->travel_duration_minutes . ' min' : 'NA'],
+        ];
+
+        // Expand 'customer' keyword
+        $finalColumns = [];
+        foreach ($selectedColumns as $col) {
+            if ($col === 'customer') {
+                $finalColumns[] = 'customer_name';
+                $finalColumns[] = 'customer_mobile';
+                $finalColumns[] = 'customer_email';
+            } elseif ($col === 'trainee') {
+                $finalColumns[] = 'trainer_name';
+                $finalColumns[] = 'trainer_mobile';
+                $finalColumns[] = 'trainer_email';
+            } else {
+                $finalColumns[] = $col;
+            }
+        }
+
+
+        // Helper to convert index to Excel letters
+        function getExcelColumn($index) {
+            $letters = '';
+            while ($index >= 0) {
+                $letters = chr($index % 26 + 65) . $letters;
+                $index = intdiv($index, 26) - 1;
+            }
+            return $letters;
+        }
+
+        return Excel::create('bookings_export', function($excel) use ($data, $finalColumns, $allColumns) {
+            $excel->sheet('Sheet1', function($sheet) use ($data, $finalColumns, $allColumns) {
+                // Write headers
+                foreach ($finalColumns as $i => $col) {
+                    if (!isset($allColumns[$col])) continue;
+                    $sheet->cell(getExcelColumn($i) . '1', $allColumns[$col]['label']);
+                }
+
+                $row = 2;
+                $sortedData = collect($data)->sortByDesc('id');
+
+                foreach ($sortedData as $item) {
+                    foreach ($finalColumns as $i => $col) {
+                        if (!isset($allColumns[$col])) continue;
+
+                        // SAFELY CAST TO STRING
+                        $value = $allColumns[$col]['callback']($item);
+                        $sheet->cell(getExcelColumn($i) . $row, is_null($value) ? '' : (string)$value);
+                    }
+                    $row++;
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
+
+
+
+
+
     
     public function adminServiceProviderSlots1(Request $request, $service_provider_id) {
 
