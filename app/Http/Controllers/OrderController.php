@@ -2126,7 +2126,7 @@ class OrderController extends ApiBaseController
     {
         // $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails','sessions')
         //     ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
-
+        
         $leader = auth()->user();
 
         $query = Order::with(
@@ -2445,7 +2445,14 @@ class OrderController extends ApiBaseController
 
             $orders = $query->get();
 
-            return $this->downloadOrderList($orders);
+           $selectedColumns = [];
+
+            if ($request->has('columns')) {
+                $selectedColumns = explode(',', $request->columns);
+            } elseif ($request->has('cloumns')) { // 👈 typo support
+                $selectedColumns = explode(',', $request->cloumns);
+            }
+            return $this->downloadOrderList($orders,$selectedColumns);
         }
 
         $orders = $query
@@ -2581,7 +2588,7 @@ class OrderController extends ApiBaseController
 
         return $this->sendOk($orders, 'Orders fetched Successfully', '304');
     }
-    public function downloadOrderList($data)
+    public function downloadOrderList1($data,$selectedColumns = [])
     {
         return Excel::create('odds', function ($excel) use ($data) {
             $excel->sheet('mySheet', function ($sheet) use ($data) {
@@ -2727,10 +2734,10 @@ class OrderController extends ApiBaseController
                     $tax = $value->tax ?? 0.0; // Tax
                     $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
                     $subtotal = abs($invoiceAmount - $tax); // Subtotal
-//                     $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date)) ? 'Active' : 'Inactive';
-//                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
-//                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-//                        ->exists();
+                    //                     $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date)) ? 'Active' : 'Inactive';
+                    //                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
+                    //                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                    //                        ->exists();
 
                     $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date) && ServiceProviderSlot::where('order_id', $value->id)
                             ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
@@ -2772,6 +2779,154 @@ class OrderController extends ApiBaseController
             });
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
+
+    public function downloadOrderList($data, $selectedColumns = [])
+    {
+        // Safe nested getter
+        $get = function ($obj, $keys, $default = '') {
+            foreach ($keys as $key) {
+                if (is_object($obj) && isset($obj->$key)) {
+                    $obj = $obj->$key;
+                } elseif (is_array($obj) && isset($obj[$key])) {
+                    $obj = $obj[$key];
+                } else {
+                    return $default;
+                }
+            }
+            return $obj;
+        };
+
+        // Excel column helper
+        function excelCol($i) {
+            $s = '';
+            while ($i >= 0) {
+                $s = chr($i % 26 + 65) . $s;
+                $i = intdiv($i, 26) - 1;
+            }
+            return $s;
+        }
+
+        // Define all possible columns
+        $allColumns = [
+            'invoice_no' => ['Invoice No', fn($v) => $v->order_id ?? ''],
+            'customer_name' => ['Customer Name', fn($v) => $get($v, ['user','userprofile','name'])],
+            'customer_mobile' => ['Customer Mobile', fn($v) =>
+                ($c=$get($v,['user','countrycode','country_code'])) &&
+                ($m=$get($v,['user','mobileno'])) ? "+$c$m" : ''
+            ],
+            'customer_email' => ['Customer Email', fn($v) => $get($v,['user','email'])],
+            'address' => ['Address', fn($v) => $v->address_other_details ?? ''],
+            'item' => ['Item Bought', fn($v) => $get($v,['orderitems',0,'item_name'])],
+            'sales_type' => ['Sales Type', fn() => 'Package'],
+            'category' => ['Category', fn($v) => $get($v,['orderitems',0,'product','categories',0,'title'])],
+            'trainee' => ['Trainee', fn($v) => $get($v,['user','userprofile','name'])],
+            'expiry_date' => ['Expiry Date', fn($v) => $v->expiry_date ?? ''],
+            'trainer_name' => ['Trainer Name', fn($v) => $get($v,['serviceProvider','serviceProviderProfile','name'])],
+            'trainer_mobile' => ['Trainer Mobile', fn($v) =>
+                ($c=$get($v,['serviceProvider','countrycode','country_code'])) &&
+                ($m=$get($v,['serviceProvider','mobileno'])) ? "+$c$m" : ''
+            ],
+            'trainer_email' => ['Trainer Email', fn($v) => $get($v,['serviceProvider','email'])],
+            'sessions' => ['Sessions', fn($v) => (int)$get($v,['orderitems',0,'product','sessions'],0)],
+            'purchase_date' => ['Purchase Date', fn($v) => $v->created_at ?? ''],
+            'package_price' => ['Package Price', fn($v) => number_format(($v->total_price ?? 0) + ($v->discount_price ?? 0), 2)],
+            'discount' => ['Discount Amount', fn($v) => number_format($v->discount_price ?? 0, 2)],
+            'coupon' => ['Coupon Code', fn($v) => $v->discount_code == '0' ? 'NA' : $v->discount_code],
+            'invoice_amount' => ['Invoice Amount', fn($v) => number_format($v->total_price ?? 0, 2)],
+            'tax' => ['Tax', fn($v) => number_format($v->tax ?? 0, 2)],
+            'subtotal' => ['Subtotal', fn($v) => number_format(($v->total_price ?? 0) - ($v->tax ?? 0), 2)],
+            'paid' => ['Paid Amount', fn($v) => number_format($v->total_price ?? 0, 2)],
+            'payment_mode' => ['Payment Mode', fn($v) => $v->payment_option === 'online-payment' ? 'Online Payment' : 'Free'],
+            'active_sessions' => ['Active Sessions', fn($v) =>
+                ServiceProviderSlot::where('order_id',$v->id)->whereIn('status',['scheduled','enroute','arrived'])->count()
+            ],
+            'remaining_sessions' => ['Remaining Sessions', fn($v) =>
+                max((int)$get($v,['orderitems',0,'product','sessions'],0) -
+                    ServiceProviderSlot::where('order_id',$v->id)
+                        ->whereIn('status',['confirmed','completed','rejected'])->count(), 0)
+            ],
+            'subscription_status' => ['Subscription Status', fn($v) =>
+                ($v->expiry_date && now()->startOfDay()->lte($v->expiry_date) &&
+                 ServiceProviderSlot::where('order_id',$v->id)->whereIn('status',['scheduled','enroute','arrived'])->exists())
+                 ? 'Active' : 'Inactive'
+            ],
+            'subscription_type' => ['Subscription Type', function($v) {
+                $orderItem = $v->orderitems[0] ?? null;
+                $productId = $orderItem->product_id ?? null;
+
+                if ($productId && $productId != 384) {
+                    $previousOrder = Order::where('user_id', $v->user_id)
+                        ->where('id','<',$v->id)
+                        ->whereIn('order_status_id',[1,2,3,4,5,6])
+                        ->whereHas('orderitems', function($q){ $q->where('product_id','!=',384); })
+                        ->orderBy('id','desc')
+                        ->first();
+
+                    if (!$previousOrder) return 'New';
+
+                    $prevEnd = Carbon::parse($previousOrder->expiry_date);
+                    $start   = Carbon::parse($v->date_of_purchase);
+                    $gap     = $prevEnd->diffInDays($start,false);
+
+                    return ($start->lte($prevEnd) || $gap <= 20) ? 'Renewal' : 'New';
+                }
+
+                return $productId == 384 ? '' : 'New';
+            }],
+            'previous_package' => ['Previous Subscription Type', function($v){
+                $prevOrder = Order::with('orderitems.product')
+                    ->where('user_id',$v->user_id)
+                    ->where('id','<',$v->id)
+                    ->orderBy('id','desc')
+                    ->first();
+
+                if (!$prevOrder) return 'NA';
+                $prevProduct = $prevOrder->orderitems[0]->product ?? null;
+                return $prevProduct->title ?? 'NA';
+            }],
+        ];
+
+        // Determine final columns based on selected
+        if (empty($selectedColumns) || in_array('all', $selectedColumns)) {
+            $finalColumns = array_keys($allColumns);
+        } else {
+            $finalColumns = [];
+            foreach ($selectedColumns as $col) {
+                if ($col === 'customer') {
+                    $finalColumns = array_merge($finalColumns, ['customer_name','customer_mobile','customer_email']);
+                } elseif ($col === 'trainer') {
+                    $finalColumns = array_merge($finalColumns, ['trainer_name','trainer_mobile','trainer_email']);
+                } elseif (isset($allColumns[$col])) {
+                    $finalColumns[] = $col;
+                }
+            }
+            $finalColumns = array_values(array_unique($finalColumns));
+        }
+
+        // Export
+        return Excel::create('orders_export', function($excel) use($data, $finalColumns, $allColumns){
+            $excel->sheet('Sheet1', function($sheet) use($data, $finalColumns, $allColumns){
+                // Headers
+                foreach($finalColumns as $i => $key){
+                    $sheet->cell(excelCol($i).'1', $allColumns[$key][0]);
+                }
+
+                // Rows
+                $rowIndex = 2;
+                foreach(collect($data)->sortByDesc('id') as $item){
+                    foreach($finalColumns as $i => $key){
+                        $sheet->cell(excelCol($i).$rowIndex, (string)($allColumns[$key][1])($item));
+                    }
+                    $rowIndex++;
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
+
+
+
+
+
 
 
     public function ongoingordersearchLists($id)
