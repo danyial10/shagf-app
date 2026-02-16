@@ -62,5 +62,9 @@ class ServiceProviderSlot extends Model
     {
         return $this->hasMany(QueueBookedCustomer::class, 'user_id', 'user_id');
     }
+    public function customercancelsession()
+    {
+        return $this->hasMany(ServiceProviderSlot::class, 'user_id', 'user_id')->where('status','cancelled');
+    }
 
 }
