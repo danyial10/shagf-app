@@ -102,7 +102,7 @@ class ServiceProviderSlotController extends ApiBaseController
         if($order->app_type=="Fitness")
 
         {
-            $data = ServiceProviderSlot::where('order_id', $order_id)
+            $data = ServiceProviderSlot::with('customerslot')->where('order_id', $order_id)
                 ->whereNotIn('status', ['free', 'cancelled'])
                 ->orderByRaw("CASE WHEN status = 'scheduled' THEN 1 ELSE 2 END") // scheduled first
                 ->orderByRaw("CASE WHEN status = 'scheduled' THEN date END DESC") // latest scheduled first
