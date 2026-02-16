@@ -2629,7 +2629,7 @@ class OrderStoreController extends ApiBaseController
             if ($daysSinceRegister > 3) {
                 $hasFreeSessionInCart =CartNew::where('user_id', $user->id)
                     ->where('app_type','Education')
-                    ->where('cake_id', 384)
+                    ->where('cake_id', 383)
                     ->exists();
 
                 if ($hasFreeSessionInCart) {
@@ -2653,7 +2653,7 @@ class OrderStoreController extends ApiBaseController
                     $newOrderDate = Carbon::today()->toDateString();
                     $existingFreeSession = DB::table('orders')
                         ->where('user_id', $user->id)
-                        ->where('package_id', 384)
+                        ->where('package_id', 383)
                         ->whereDate('date_of_purchase', $newOrderDate)
                         ->exists();
                     if ($existingFreeSession) {
