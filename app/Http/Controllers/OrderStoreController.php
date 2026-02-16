@@ -3122,7 +3122,7 @@ class OrderStoreController extends ApiBaseController
                     return $this->sendNotOk('Something went wrong', '30');
                 }
 
-                if ($product_item->title === "Free trial (one session)") {
+                if ($product_item->title === "Free trial Education (one session)") {
                     $existingFreeSession = Order::where('user_id', $user->id)
                         ->where('app_type','Education')
                         ->where('package_id', $product_item->id) // same package
