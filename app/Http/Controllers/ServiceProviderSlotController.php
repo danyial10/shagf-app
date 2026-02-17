@@ -3154,8 +3154,7 @@ class ServiceProviderSlotController extends ApiBaseController
             'serviceProvider.serviceProviderProfile',
             'order.sessions',
             'userAddress',
-            'customerslotadmin.user',
-            'customercancelsession'
+            'customerslotadmin',
         ])
         ->where('service_provider_slots.status', '<>', 'free')
         ->whereHas('order', function ($q) use ($request) {
