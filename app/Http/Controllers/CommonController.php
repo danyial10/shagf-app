@@ -2496,10 +2496,10 @@ class CommonController extends ApiBaseController
                         try {
                             $message = CloudMessage::withTarget('token', $token)->withNotification($notification);
 
-                            dd($messaging->send($message));
+                            $messaging->send($message);
                              
                         } catch (\Exception $e) {
-                            dd($e);
+                        
                             Log::error("Failed to send $platform notification", [
                                 'token' => $token,
                                 'error' => $e->getMessage()
