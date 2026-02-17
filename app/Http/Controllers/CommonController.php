@@ -2544,6 +2544,7 @@ class CommonController extends ApiBaseController
     }
 
 
+
     public function SendNotification2($data) 
     {
        
