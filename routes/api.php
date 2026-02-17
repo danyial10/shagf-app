@@ -651,6 +651,8 @@ Route::prefix('admin')->group( function () {
     Route::get('custompackages/{user_id}', 'OrderController@custompackages');
     Route::get('slots/{trainer_id}', 'ServiceProviderSlotController@adminTrainerSlots');
     Route::post('reschedule-session', 'ServiceProviderSlotController@adminRescheduleSession');
+    Route::post('schedule-session-admin', 'ServiceProviderSlotController@adminscheduleSession');
+    Route::post('schedule-session-teacheradmin', 'ServiceProviderSlotController@adminscheduleSessionteacher');
     Route::post('reschedule-session-teacher', 'ServiceProviderSlotController@adminRescheduleSessionteacher');
     Route::get('session-status', 'ServiceProviderSlotController@session_status');
     Route::get('view-parq/{order_id}', 'OrderController@adminOrderParq');

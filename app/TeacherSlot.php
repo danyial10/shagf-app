@@ -38,6 +38,15 @@ class TeacherSlot extends Model
     public function demoSessionteacher() {
         return $this->hasOne(DemoSessionTeacher::class, 'teacher_id', 'id');
     }
+
+    public function customerslotadminteacher()
+    {
+        return $this->hasMany(
+            QueueBookedCustomer::class,
+            'teacher_slot_id', // FK in queue table
+            'id'                        // PK in slots table
+        );
+    }
 }
 
 ?>
