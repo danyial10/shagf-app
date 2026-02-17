@@ -76,8 +76,8 @@ class ServiceProviderSlot extends Model
     {
         return $this->hasMany(
             QueueBookedCustomer::class,
-            'user_id',
-            'user_id'
+            'service_provider_slot_id', // FK in queue table
+            'id'                        // PK in slots table
         );
     }
 
