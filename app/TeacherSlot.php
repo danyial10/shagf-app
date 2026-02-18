@@ -42,7 +42,7 @@ class TeacherSlot extends Model
     public function customerslotadminteacher()
     {
         return $this->hasMany(
-            QueueBookedCustomer::class,
+            QueueBookedTeacher::class,
             'teacher_slot_id', // FK in queue table
             'id'                        // PK in slots table
         );
