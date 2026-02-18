@@ -2252,7 +2252,7 @@ class ServiceProviderSlotController extends ApiBaseController
         
             $sendData['sms'] = true;
             $sendData['email'] = true;
-            $sendData['push'] = true;
+            $sendData['push'] = "active";
             $sendData['customer'] = $data['customer'];
             $sendData['message_en'] = $message_en;
             $sendData['message_ar'] = $message_ar;
@@ -2466,7 +2466,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 $sendDataWishlist['sms'] = true;
                 $sendDataWishlist['email'] = true;
-                $sendDataWishlist['push'] = true;
+                $sendDataWishlist['push'] = "active";
                 $sendDataWishlist['customer'] = $wishlistUser;
                 $sendDataWishlist['customer_tokens'] = Device_token::where('user_id', $wishlistUser->id)->pluck('token')->toArray();
                 $sendDataWishlist['message'] = $wishlistMessage;
