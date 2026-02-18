@@ -7564,7 +7564,7 @@ class ServiceProviderSlotController extends ApiBaseController
        
         $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
-        if($data_old->status== "free")
+        if(($data_old->status== "free") || ($data_old->status=="cancelled"))
         {
             $data_old->status = "scheduled";
             $data_old->order_id = $request->order_id;
@@ -7579,7 +7579,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $saved = $data_old->save();    
         }
 
-       
+      
         //return $data['order']['orderitems'][0]['item_name'];
         if ($saved) {
             // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
@@ -8014,7 +8014,7 @@ class ServiceProviderSlotController extends ApiBaseController
        
         $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
-        if($data_old->status== "free")
+        if(($data_old->status== "free") || ($data_old->status=="cancelled"))
         {
             $data_old->status = "scheduled";
             $data_old->order_id = $request->order_id;
