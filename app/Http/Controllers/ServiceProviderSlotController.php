@@ -816,7 +816,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
             $sendData['sms'] = $customerProfile['sms_notify'];
             $sendData['email'] = $customerProfile['email_notify'];
-            $sendData['push'] = $customerProfile['push_notify']
+            $sendData['push'] = $customerProfile['push_notify'];
 
             $sendData['customer'] = $data['customer'];
             $sendData['message_en'] = $message_en;
@@ -1146,9 +1146,9 @@ class ServiceProviderSlotController extends ApiBaseController
                         }
 
                         $customerProfile = $waitingCustomer->userprofile;
-                        $sendDataWaiting['sms'] = $customerProfile['sms_notify'];
-                        $sendDataWaiting['email'] = $customerProfile['email_notify'];
-                        $sendDataWaiting['push'] = $customerProfile['push_notify'];
+                        $sendDataWaiting['sms'] = "active";
+                        $sendDataWaiting['email'] = "active";
+                        $sendDataWaiting['push'] = "active";
                         $sendDataWaiting['customer'] = $waitingCustomer;
                         $sendDataWaiting['message'] = $message;
                         $sendDataWaiting['subject'] = "Shagf - Slot Available";
