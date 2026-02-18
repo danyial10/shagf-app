@@ -5643,6 +5643,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $new->date = $data->date;
             $new->time = $data->time;
             $new->status = "free";
+
             $new->save();
             
             $package_name = $data['order']['orderitems'][0]['product']['title'];
@@ -7552,7 +7553,7 @@ class ServiceProviderSlotController extends ApiBaseController
             return  $this->sendError('Validation Failed', $validator->messages());
         }
 
-        $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->where('status','free')->first();
+        $data_old = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->whereIn('status',['free','cancelled'])->first();
        
         
 
@@ -8002,7 +8003,7 @@ class ServiceProviderSlotController extends ApiBaseController
             return  $this->sendError('Validation Failed', $validator->messages());
         }
 
-       $data_old = TeacherSlot::with('teacherdetail.teacher', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->where('status','free')->first();
+       $data_old = TeacherSlot::with('teacherdetail.teacher', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->session_id)->whereIn('status',['free','cancelled'])->first();
        
         
 
