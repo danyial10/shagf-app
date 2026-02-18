@@ -8018,7 +8018,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $data_old->status = "scheduled";
             $data_old->order_id = $request->order_id;
             $data_old->address_id = $request->address_id;
-            $data_old->service_provider_id = $request->trainer_id;
+            $data_old->teacher_id = $request->teacher_id;
             $data_old->date = $data_old->date;
             $data_old->time = $data_old->time;
             $data_old->user_id = $request->user_id;
