@@ -7565,6 +7565,16 @@ class ServiceProviderSlotController extends ApiBaseController
        
         $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
+
+            $alreadyBooked = ServiceProviderSlot::where('service_provider_id', $request->trainer_id)
+                ->where('date', $data_old->date)
+                ->where('time', $data_old->time)
+                ->whereIn('status', ['scheduled','confirmed','completed','rejected','enroute'])
+                ->exists();
+
+            if ($alreadyBooked) {
+                return $this->sendError('This slot is already booked for the selected trainer');
+            }
         
             $new = new ServiceProviderSlot();
             $new->status = "scheduled";
@@ -8013,6 +8023,17 @@ class ServiceProviderSlotController extends ApiBaseController
 
        
         $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
+
+
+        $alreadyBooked = TeacherSlot::where('service_provider_id', $request->trainer_id)
+                ->where('date', $data_old->date)
+                ->where('time', $data_old->time)
+                ->whereIn('status', ['scheduled','confirmed','completed','rejected','enroute'])
+                ->exists();
+
+            if ($alreadyBooked) {
+                return $this->sendError('This slot is already booked for the selected trainer');
+            }
 
             $new = new TeacherSlot();
             $new->status = "scheduled";
