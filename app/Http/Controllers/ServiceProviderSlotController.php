@@ -7565,20 +7565,19 @@ class ServiceProviderSlotController extends ApiBaseController
        
         $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
-        if(($data_old->status== "free") || ($data_old->status=="cancelled"))
-        {
-            $data_old->status = "scheduled";
-            $data_old->order_id = $request->order_id;
-            $data_old->address_id = $request->address_id;
-            $data_old->service_provider_id = $request->trainer_id;
-            $data_old->date = $data_old->date;
-            $data_old->time = $data_old->time;
-            $data_old->user_id = $request->user_id;
+        
+            $new = new ServiceProviderSlot();
+            $new->status = "scheduled";
+            $new->order_id = $request->order_id;
+            $new->address_id = $request->address_id;
+            $new->service_provider_id = $request->trainer_id;
+            $new->user_id = $request->user_id;
+            $new->date = $data_old->date;
+            $new->time = $data_old->time;
 
-
-           
-            $saved = $data_old->save();    
-        }
+            
+            $saved = $new->save();    
+       
 
       
         //return $data['order']['orderitems'][0]['item_name'];
@@ -8015,20 +8014,17 @@ class ServiceProviderSlotController extends ApiBaseController
        
         $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
 
-        if(($data_old->status== "free") || ($data_old->status=="cancelled"))
-        {
-            $data_old->status = "scheduled";
-            $data_old->order_id = $request->order_id;
-            $data_old->address_id = $request->address_id;
-            $data_old->teacher_id = $request->teacher_id;
-            $data_old->date = $data_old->date;
-            $data_old->time = $data_old->time;
-            $data_old->user_id = $request->user_id;
+            $new = new TeacherSlot();
+            $new->status = "scheduled";
+            $new->order_id = $request->order_id;
+            $new->address_id = $request->address_id;
+            $new->teacher_id = $request->trainer_id;
+            $new->user_id = $request->user_id;
+            $new->date = $data_old->date;
+            $new->time = $data_old->time;
 
-
-           
-            $saved = $data_old->save();    
-        }
+            
+            $saved = $new->save();   
 
        
         //return $data['order']['orderitems'][0]['item_name'];
