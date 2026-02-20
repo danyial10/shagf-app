@@ -34,6 +34,7 @@ use App\Usermanagment;
 use App\Trainerzone;
 use App\TrainerTeam;
 use App\CustomerBadge;
+use App\Customernote;
 use App\Wallet;
 use App\Cake;
 use DB;
@@ -5681,6 +5682,30 @@ if($country_codes_details->sms_provider_id ===8){
         ], 200);
     }
 
+    public function customernotes(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'notes' => 'required|string',
+        ]);
 
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $customernotes = new Customernote();
+        $customernotes->note = $request->note;
+        $customernotes->user_id = $request->user_id;
+        $customernotes->save();
+
+        return  $this->sendOK($customernotes, 'Note Added Successfully', 200);
+    }
+
+    public function customerviewnote($id)
+    {
+        $data = Customernote::where('user_id',$id)->get();
+
+        return  $this->sendOK($data, 'Note View Successfully', 200);
+
+    }
 }
 
