@@ -641,6 +641,8 @@ Route::prefix('admin')->group( function () {
     Route::post('assigntask','ServiceProviderController@assigntask');
 
     Route::post('walletcredit/{id}', 'WalletController@walletcredit');
+    Route::post('customernote','UserAccountController@customernotes');
+    Route::get('customerviewnote/{id}','UserAccountController@customerviewnote');
 
     // help
     Route::get('help-requests', 'HelpRequestController@adminHelpRequests');
