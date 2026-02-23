@@ -775,7 +775,7 @@ class OrderStoreController extends ApiBaseController
                         $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
 
                         $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
-                        $invoice_url = env('APP_URL') . $pdf;
+                        // $invoice_url = env('APP_URL') . $pdf;
 
                         // send notification start.
                         $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
@@ -791,14 +791,41 @@ class OrderStoreController extends ApiBaseController
                         $customer_name = $data['customer']['userprofile']['name'];
                         $invoice_no = $order->order_id;
                         $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
+                        
                         $customer_care_email = "customercare@shagfapp.com";
 
-                        if ($data['customer']['userprofile']['language'] == 'ar') {
-                            $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
-                        } else {
-                            $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no . For any assistance please contact us at $customer_care_email";
-                        }
+                        // if ($data['customer']['userprofile']['language'] == 'ar') {
+                        //     $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
+                        // } else {
+                        //     $message = "Hello $customer_name, Thank you for purchasing $package_name. Your Invoice#$invoice_no . For any assistance please contact us at $customer_care_email";
+                        // }
 
+                        $message_en = getTranslation(
+                                'purchase_message',
+                                'en',
+                                [
+                                    'customer_name' => $customer_name,
+                                    'package_name' => $package_name,
+                                    'invoice_no' => $invoice_no,
+                                    'invoice_url' => $invoice_url_short,
+                                    'customer_care_email' => $customer_care_email,
+                                ]
+                            );
+
+                            $message_ar = getTranslation(
+                                'purchase_message',
+                                'ar',
+                                [
+                                    'customer_name' => $customer_name,
+                                    'package_name' => $package_name,
+                                    'invoice_no' => $invoice_no,
+                                    'invoice_url' => $invoice_url_short,
+                                    'customer_care_email' => $customer_care_email,
+                                ]
+                            );
+                        $message = ($data['customer']['userprofile']['language'] == 'ar')
+                                    ? $message_ar
+                                    : $message_en;
                         $customerProfile = $data['customer']['userprofile'];
                         $sendData['sms'] = $customerProfile['sms_notify'];
                         $sendData['email'] = $customerProfile['email_notify'];
@@ -806,6 +833,10 @@ class OrderStoreController extends ApiBaseController
                         $sendData['customer'] = $data['customer'];
                         $sendData['message'] = $message;
                         $sendData['subject'] = "Shagf - Package Subscribe";
+                        $sendData['subject_ar'] = "شغف - تم شراء الباقة";
+                        $sendData['message_en'] = $message_en;
+                        $sendData['message_ar'] = $message_ar;
+
                         // dd($sendData);
                         // $data['notifications'] = (new CommonController())->SendNotification($sendData);
 
