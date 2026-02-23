@@ -202,7 +202,8 @@ Route::prefix('customer')->group(function() {
 
          //Transfer session
 
-        Route::post('session-transfer', 'ServiceProviderSlotController@sessiontransfer');
+        Route::post('session-transfer', 'ServiceProviderSlotController@sessionTransfer');
+        Route::post('free-session-transfer', 'ServiceProviderSlotController@freesessionTransfer');
         Route::get('recipient-details/{phone_number}', 'ServiceProviderSlotController@getRecipientDetails');
 
           // Gyms

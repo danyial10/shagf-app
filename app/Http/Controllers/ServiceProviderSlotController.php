@@ -21,6 +21,7 @@ use App\Userpermission;
 use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
 use App\Gymdetail;
+use App\Cake;
 use App\TrainerTeam;
 
 use App\Bookteacher;
@@ -10635,7 +10636,7 @@ class ServiceProviderSlotController extends ApiBaseController
         ]);
     }
 
-  public function sessionTransfer(Request $request)
+    public function sessionTransfer(Request $request)
     {
         Log::info("Initiating session transfer");
         // Get authenticated user
@@ -10845,6 +10846,152 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk($failTransferMessage, '302'); 
         }
     }
+
+
+    public function freesessionTransfer(Request $request)
+    {
+        Log::info('Initiating FREE session transfer');
+
+        // 1️⃣ Authenticate user
+        try {
+            $user = JWTAuth::parseToken()->authenticate();
+            $userId = $user->id;
+        } catch (\Exception $e) {
+            return $this->sendNotOk('Unauthorized', 401);
+        }
+
+        $lang = $user->userprofile->language ?? 'en';
+
+        // 2️⃣ Validate request
+        $request->validate([
+            'order_id'      => 'required|integer|exists:orders,id',
+            'mobile_number' => 'required|numeric',
+            'free_sessions' => 'required|integer|min:1',
+        ]);
+
+        // 3️⃣ Find recipient
+        $recipient = User::where('mobileno', $request->mobile_number)
+            ->where('type', 6)
+            ->first();
+
+        if (!$recipient) {
+            return $this->sendNotOk(
+                $this->getTranslations('page61', 'invalidNumber', $lang),
+                302
+            );
+        }
+
+        if ($recipient->id === $userId) {
+            return $this->sendNotOk(
+                $this->getTranslations('page61', 'cannotTransferToSelf', $lang),
+                302
+            );
+        }
+
+        // 4️⃣ Get order and cake
+        $order = Order::where('id', $request->order_id)
+            ->where('user_id', $userId)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$order) {
+            return $this->sendNotOk(
+                $this->getTranslations('page61', 'orderNotFound', $lang),
+                302
+            );
+        }
+
+        $cake = Cake::where('id', $order->package_id)->first();
+
+        if (!$cake) {
+            return $this->sendNotOk('Cake / Package not found', 302);
+        }
+
+        // 5️⃣ Calculate remaining free sessions for this order
+        // Assuming orders have 'transferred_free' field to track already transferred free sessions
+        $freesesion = $cake->free_sessions ?? 0;
+        $availableFree = $cake->free_sessions - $request->free_sessions;
+      
+        if ($availableFree <= 0) {
+            return $this->sendNotOk('No free sessions available for transfer', 302);
+        }
+
+        if ($request->free_sessions > $availableFree) {
+            return $this->sendNotOk(
+                "Only {$availableFree} free sessions are available to transfer",
+                302
+            );
+        }
+
+        DB::beginTransaction();
+
+        try {
+            // 6️⃣ Update the original order's transferred free sessions
+            $order->transferred_free = $freesesion + $request->free_sessions;
+            $order->updated_at = now();
+            $order->save();
+
+            // 7️⃣ Create new order for recipient (FREE ONLY)
+            $newOrder = new Order();
+            $newOrder->user_id        = $recipient->id;
+            $newOrder->share_user_id  = $userId;
+            $newOrder->order_id       = $order->order_id . '-FREE-' . time();
+            $newOrder->free_session   = $request->free_sessions;
+            $newOrder->package_id   = $cake->id;
+            $newOrder->app_type   = $cake->app_type;
+            $newOrder->created_at     = now();
+            $newOrder->updated_at     = now();
+            $newOrder->save();
+
+            DB::commit();
+
+            // 8️⃣ Prepare notification
+            $customer_name = $user->userprofile->name;
+            $package_name  = $cake->title ?? 'Package';
+
+            $message_en = getTranslation('free_session_transfer', 'en', [
+                'customer_name' => $customer_name,
+                'sessions'      => $request->free_sessions,
+                'package_name'  => $package_name
+            ]);
+
+            $message_ar = getTranslation('free_session_transfer', 'ar', [
+                'customer_name' => $customer_name,
+                'sessions'      => $request->free_sessions,
+                'package_name'  => $package_name
+            ]);
+
+            $sendData = [
+                'customer'   => $recipient,
+                'message'    => $recipient->userprofile->language === 'ar' ? $message_ar : $message_en,
+                'message_en' => $message_en,
+                'message_ar' => $message_ar,
+                'subject'    => 'Shagf - Free Session Transfer',
+                'subject_ar' => 'شغف - تحويل جلسات مجانية',
+                'sms'        => false,
+                'email'      => false,
+                'push'       => true,
+            ];
+
+            $notificationResponse = (new CommonController())->SendNotification($sendData);
+
+            // 9️⃣ Return response
+            return $this->sendOk([
+                'original_order_id'      => $order->id,
+                'recipient_order_id'     => $newOrder->id,
+                'transferred_free'       => $request->free_sessions,
+                'remaining_free_session' => $availableFree - $request->free_sessions,
+                'notifications'          => $notificationResponse,
+            ], 'Free sessions transferred successfully', 200);
+
+        } catch (\Exception $e) {
+            dd($e);
+            DB::rollBack();
+            Log::error('Free session transfer failed', [$e]);
+            return $this->sendNotOk('Failed to transfer free sessions', 302);
+        }
+    }
+
 
     public function getRecipientDetails(Request $request, $phone_number)
     {
