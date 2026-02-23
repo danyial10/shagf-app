@@ -775,7 +775,7 @@ class OrderStoreController extends ApiBaseController
                         $data['customer'] = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
 
                         $pdf = (new OrderController())->downloadOrderPdf($order->order_id, true);
-                        // $invoice_url = env('APP_URL') . $pdf;
+                        $invoice_url = env('APP_URL') . $pdf;
 
                         // send notification start.
                         $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
