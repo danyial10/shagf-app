@@ -1780,7 +1780,7 @@ class OrderController extends ApiBaseController
             // ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to')
             ->with(['branch.city.country'])
             ->with('orderitems.product', 'orderitems.product.categories')
-            ->where('user_id', '=', $user->id)->whereIn('order_status_id', [3,5,6])
+            
             ->orderBy('id', 'DESC')
             ->get();
         if ($user_orders->isEmpty()) {
