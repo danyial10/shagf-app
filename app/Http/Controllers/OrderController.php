@@ -2806,7 +2806,7 @@ class OrderController extends ApiBaseController
             return $s;
         }
 
-        // Define all possible columns
+        
         $allColumns = [
             'invoice_no' => ['Invoice No', fn($v) => $v->order_id ?? ''],
             'customer_name' => ['Customer Name', fn($v) => $get($v, ['user','userprofile','name'])],
