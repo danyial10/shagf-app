@@ -1487,7 +1487,7 @@ class CustomerController extends ApiBaseController
 
     }
 
-    public function viewnotification(Request $request)
+    public function viewnotification1(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -1526,11 +1526,12 @@ class CustomerController extends ApiBaseController
         );
     }
 
-    public function viewnotification1(Request $request)
+     public function viewnotification(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
-        $lang = $request->input('lang') ?? 'en';
+        $lang = $user->userprofile->language;
+
         $type = $request->input('type');
 
         // Base query
@@ -1554,7 +1555,6 @@ class CustomerController extends ApiBaseController
                 'message_en' => $lang === 'en' ? $item->message_en : null,
                 'message_ar' => $lang === 'ar' ? $item->message_ar : null,
                 'is_read'    => (int)$item->is_read,
-                'created_at' => $item->created_at,
             ];
         });
 
