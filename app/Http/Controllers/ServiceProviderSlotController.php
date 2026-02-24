@@ -10918,8 +10918,9 @@ class ServiceProviderSlotController extends ApiBaseController
         DB::beginTransaction();
 
         try {
-            $cake->free_sessions -= $request->free_sessions;
-            $cake->save();
+            $free_sessions = $cake->free_sessions- $request->free_sessions;
+            $cake->free_sessions= $free_sessions;
+            $cake->save();  
             $newOrder = new Order();
             $newOrder->user_id       = $recipient->id;
             $newOrder->share_user_id = $userId;
@@ -10929,7 +10930,12 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->payment_status_id      = $order->payment_status_id;
             $newOrder->order_id      = $order->order_id . '-FREE-' . time();
             $newOrder->free_session  = $request->free_sessions;
+            $newOrder->payment_option  = $order->payment_option;
+            $newOrder->date_of_purchase  = $order->date_of_purchase;
+            $newOrder->expiry_date  = $order->expiry_date;
             $newOrder->address_id  = $recipientAddress->id;
+            $newOrder->address_id  = $recipientAddress->id;
+            $newOrder->transfer_type  = "Free Session Transfer";
             $newOrder->created_at    = now();
             $newOrder->updated_at    = now();
             $newOrder->save();
