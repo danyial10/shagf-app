@@ -1487,7 +1487,7 @@ class CustomerController extends ApiBaseController
 
     }
 
-    public function viewnotification1(Request $request)
+    public function viewnotification(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -1526,7 +1526,7 @@ class CustomerController extends ApiBaseController
         );
     }
 
-     public function viewnotification(Request $request)
+     public function viewnotification1(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
