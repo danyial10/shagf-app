@@ -484,7 +484,10 @@ class UserAccountController extends ApiBaseController
                 Log::error("OTP Sending Failed: " . $e->getMessage());
                 return $this->sendNotOk('OTP service error', '1007');
             }
-
+			$user->load('userProfile');
+            $user->userProfile->language = $request->language;
+           
+            $user->userProfile->save();
             Log::info("OTP Sent Successfully");
 
             return response()->json([
