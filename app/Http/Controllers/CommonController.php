@@ -2418,7 +2418,7 @@ class CommonController extends ApiBaseController
         $params['country_code'] = $data['customer']['countrycode']['country_code'];
         $params['mobile'] = isset($data['customer']['mobileno']) ? $data['customer']['mobileno'] : '';
         $params['email'] = isset($data['customer']['email']) ? $data['customer']['email'] : '';
-        $params['message'] = $data['message'] ?? '';
+        $params['message'] = $data['message_en'] ?? '';
         $params['message_en'] = $data['message_en'] ?? '';
         $params['message_ar'] = $data['message_ar'] ?? '';
         $params['customer_name'] = isset($data['customer']['userprofile']['name']) ? $data['customer']['userprofile']['name'] : "Customer";
