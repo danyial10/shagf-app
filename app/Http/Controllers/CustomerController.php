@@ -1487,7 +1487,7 @@ class CustomerController extends ApiBaseController
 
     }
 
-    public function viewnotification(Request $request)
+    public function viewnotification1(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -1526,7 +1526,7 @@ class CustomerController extends ApiBaseController
         );
     }
 
-     public function viewnotification1(Request $request)
+     public function viewnotification(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -1552,7 +1552,7 @@ class CustomerController extends ApiBaseController
                 'type'       => $item->type,
                 'title_en'   => $lang === 'en' ? $item->title_en : null,
                 'title_ar'   => $lang === 'ar' ? $item->title_ar : null,
-                'message_en' => $lang === 'en' ? $item->message_en : null,
+                'message' => $lang === 'en' ? $item->message : null,
                 'message_ar' => $lang === 'ar' ? $item->message_ar : null,
                 'is_read'    => (int)$item->is_read,
             ];
