@@ -1554,7 +1554,7 @@ class CustomerController extends ApiBaseController
                 'title_ar'   => $lang === 'ar' ? $item->title_ar : null,
                 'message' => $lang === 'en' ? $item->message : null,
                 'message_ar' => $lang === 'ar' ? $item->message_ar : null,
-                'is_read'    => (int)$item->is_read,
+                'mark_read'    => (int)$item->mark_read,
             ];
         });
 
