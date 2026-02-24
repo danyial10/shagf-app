@@ -449,6 +449,8 @@ class UserAccountController extends ApiBaseController
         }
 
         else {
+
+
             $country_codes_details = Country_code::where('id', $user->country_code_id)->first();
             $smsProvider = $country_codes_details->smsProvider ?? null;
             $country_code = $country_codes_details->country_code;
@@ -488,6 +490,10 @@ class UserAccountController extends ApiBaseController
                 Log::error("OTP Sending Failed: " . $e->getMessage());
                 return $this->sendNotOk('OTP service error', '1007');
             }
+            $user->load('userProfile');
+            $user->userProfile->language = $request->language;
+           
+            $user->userProfile->save();
 
             Log::info("OTP Sent Successfully");
 
