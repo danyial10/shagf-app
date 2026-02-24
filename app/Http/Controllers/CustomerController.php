@@ -1487,7 +1487,7 @@ class CustomerController extends ApiBaseController
 
     }
 
-    public function viewnotification(Request $request)
+    public function viewnotification1(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -1522,6 +1522,53 @@ class CustomerController extends ApiBaseController
                 'last_page' => $notifications->lastPage(),
                 'end' => $end
             ], ' notifications fetched successfully',
+            200
+        );
+    }
+
+    public function viewnotification(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $lang = $request->input('lang') ?? 'en';
+        $type = $request->input('type');
+
+        // Base query
+        $query = Notificationmessages::where('user_id', $user->id)
+            ->whereDate('created_at', Carbon::today())
+            ->orderBy('id', 'DESC');
+
+        if ($type) {
+            $query->where('type', $type);
+        }
+
+        $notifications = $query->paginate(10);
+
+        // Map only language-specific fields into their original variables
+        $data = collect($notifications->items())->map(function ($item) use ($lang) {
+            return [
+                'id'         => $item->id,
+                'type'       => $item->type,
+                'title_en'   => $lang === 'en' ? $item->title_en : null,
+                'title_ar'   => $lang === 'ar' ? $item->title_ar : null,
+                'message_en' => $lang === 'en' ? $item->message_en : null,
+                'message_ar' => $lang === 'ar' ? $item->message_ar : null,
+                'is_read'    => (int)$item->is_read,
+                'created_at' => $item->created_at,
+            ];
+        });
+
+        // Determine if it's the last page
+        $end = !$notifications->hasMorePages();
+
+        return $this->sendOK(
+            [
+                'data'         => $data,
+                'current_page' => $notifications->currentPage(),
+                'last_page'    => $notifications->lastPage(),
+                'end'          => $end,
+            ],
+            'Notifications fetched successfully',
             200
         );
     }
