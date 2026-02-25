@@ -2143,7 +2143,8 @@ class OrderController extends ApiBaseController
             'teacherdetail',
             'teacher',
             'paymentDetails',
-            'sessions'
+            'sessions',
+            'freesessions'
         )
             ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
 

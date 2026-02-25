@@ -10848,170 +10848,8 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
+
     public function freesessionTransfer1(Request $request)
-    {
-        Log::info("Initiating FREE session transfer");
-
-        // 1️⃣ Authenticate
-        try {
-            $user = JWTAuth::parseToken()->authenticate();
-            $userId = $user->id;
-        } catch (\Exception $e) {
-            return $this->sendNotOk('Unauthorized', 401);
-        }
-
-        $lang = $user->userprofile->language ?? 'en';
-
-        // 2️⃣ Validate
-        $request->validate([
-            'order_id'      => 'required|integer|exists:orders,id',
-            'mobile_number' => 'required|numeric',
-            'free_sessions' => 'required|integer|min:1',
-        ]);
-
-        // 3️⃣ Recipient
-        $recipient = User::where('mobileno', $request->mobile_number)
-            ->where('type', 6)
-            ->first();
-
-        if (!$recipient) {
-            return $this->sendNotOk(
-                $this->getTranslations('page61', 'invalidNumber', $lang),
-                302
-            );
-        }
-
-        if ($recipient->id === $userId) {
-            return $this->sendNotOk(
-                $this->getTranslations('page61', 'cannotTransferToSelf', $lang),
-                302
-            );
-        }
-
-        // 4️⃣ Order + Package
-        $order = Order::where('id', $request->order_id)
-            ->where('user_id', $userId)
-            ->first();
-
-        if (!$order) {
-            return $this->sendNotOk(
-                $this->getTranslations('page61', 'orderNotFound', $lang),
-                302
-            );
-        }
-
-        $cake = Cake::where('id', $order->package_id)->first();
-        if (!$cake || $cake->free_sessions <= 0) {
-            return $this->sendNotOk('No free sessions available', 302);
-        }
-
-        if ($request->free_sessions > $cake->free_sessions) {
-            return $this->sendNotOk(
-                "Only {$cake->free_sessions} free sessions available",
-                302
-            );
-        }
-
-        $recipientAddress = user_address::where('user_id', $recipient->id)->first();
-
-        $originalOrderItem = Order_Item::where('order_id', $order->id)->first();
-
-        DB::beginTransaction();
-
-        try {
-            $free_sessions = $cake->free_sessions- $request->free_sessions;
-            $cake->free_sessions= $free_sessions;
-            $cake->save();  
-            $newOrder = new Order();
-            $newOrder->user_id       = $recipient->id;
-            $newOrder->share_user_id = $userId;
-            $newOrder->package_id    = $cake->id;
-            $newOrder->app_type      = $order->app_type;
-            $newOrder->order_status_id      = $order->order_status_id;
-            $newOrder->payment_status_id      = $order->payment_status_id;
-            $newOrder->order_id      = $order->order_id . '-FREE-' . time();
-            $newOrder->free_session  = $request->free_sessions;
-            $newOrder->payment_option  = $order->payment_option;
-            $newOrder->date_of_purchase  = $order->date_of_purchase;
-            $newOrder->expiry_date  = $order->expiry_date;
-            $newOrder->address_id  = $recipientAddress->id;
-            $newOrder->address_id  = $recipientAddress->id;
-            $newOrder->transfer_type  = "Free Session Transfer";
-            $newOrder->created_at    = now();
-            $newOrder->updated_at    = now();
-            $newOrder->save();
-
-            if ($originalOrderItem) {
-                $newOrderItem = $originalOrderItem->replicate();
-                $newOrderItem->order_id = $newOrder->id;
-                $newOrderItem->item_name = $originalOrderItem->item_name . ' (Free)';
-                $newOrderItem->created_at = now();
-                $newOrderItem->updated_at = now();
-                $newOrderItem->save();
-
-            }
-
-            // 8️⃣ CREATE FREE SLOTS
-            for ($i = 1; $i <= $request->free_sessions; $i++) {
-                ServiceProviderSlot::create([
-                    'order_id'   => $newOrder->id,
-                    'user_id'    => $recipient->id,
-                    'address_id' => $recipientAddress->id ?? null,
-                    'status'     => 'free',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
-
-            DB::commit();
-
-            // 9️⃣ Notification
-            $customerName = $user->userprofile->name;
-            $packageName  = $cake->title ?? 'Package';
-
-            $message_en = getTranslation('free_session_transfer', 'en', [
-                'customer_name' => $customerName,
-                'sessions'      => $request->free_sessions,
-                'package_name'  => $packageName
-            ]);
-
-            $message_ar = getTranslation('free_session_transfer', 'ar', [
-                'customer_name' => $customerName,
-                'sessions'      => $request->free_sessions,
-                'package_name'  => $packageName
-            ]);
-
-            $sendData = [
-                'customer'   => $recipient,
-                'message'    => $recipient->userprofile->language === 'ar' ? $message_ar : $message_en,
-                'message_en' => $message_en,
-                'message_ar' => $message_ar,
-                'subject'    => 'Shagf - Free Session Transfer',
-                'subject_ar' => 'شغف - تحويل جلسات مجانية',
-                'sms'        => false,
-                'email'      => false,
-                'push'       => "active",
-            ];
-
-            $notificationResponse = (new CommonController())->SendNotification($sendData);
-
-            return $this->sendOk([
-                'original_order_id'      => $order->id,
-                'recipient_order_id'     => $newOrder->id,
-                'transferred_free'       => $request->free_sessions,
-                'remaining_free_session' => $cake->free_sessions,
-                'notifications'          => $notificationResponse,
-            ], 'Free sessions transferred successfully', 200);
-
-        } catch (\Exception $e) {
-            dd($e);
-            DB::rollBack();
-            Log::error('Free session transfer failed', [$e]);
-            return $this->sendNotOk('Failed to transfer free sessions', 302);
-        }
-    }
-
-    public function freesessionTransfer(Request $request)
     {
         Log::info("Initiating FREE session transfer");
 
@@ -11143,6 +10981,186 @@ class ServiceProviderSlotController extends ApiBaseController
             DB::commit();
 
             // 🔹 Notification
+            $customerName = $user->userprofile->name;
+            $packageName  = $cake->title ?? 'Package';
+
+            $message_en = getTranslation('free_session_transfer', 'en', [
+                'customer_name' => $customerName,
+                'sessions'      => $request->free_sessions,
+                'package_name'  => $packageName
+            ]);
+
+            $message_ar = getTranslation('free_session_transfer', 'ar', [
+                'customer_name' => $customerName,
+                'sessions'      => $request->free_sessions,
+                'package_name'  => $packageName
+            ]);
+
+            $sendData = [
+                'customer'   => $recipient,
+                'message'    => $recipient->userprofile->language === 'ar' ? $message_ar : $message_en,
+                'message_en' => $message_en,
+                'message_ar' => $message_ar,
+                'subject'    => 'Shagf - Free Session Transfer',
+                'subject_ar' => 'شغف - تحويل جلسات مجانية',
+                'sms'        => false,
+                'email'      => false,
+                'push'       => "active",
+            ];
+
+            $notificationResponse = (new CommonController())->SendNotification($sendData);
+
+            return $this->sendOk([
+                'original_order_id'      => $order->id,
+                'recipient_order_id'     => $newOrder->id,
+                'transferred_free'       => $request->free_sessions,
+                'remaining_free_session' => $cake->free_sessions,
+                'notifications'          => $notificationResponse,
+            ], 'Free sessions transferred successfully', 200);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Free session transfer failed', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            return $this->sendNotOk('Failed to transfer free sessions', 302);
+        }
+    }
+
+    public function freesessionTransfer(Request $request)
+    {
+        Log::info("Initiating FREE session transfer");
+
+        // 1️⃣ Authenticate
+        try {
+            $user = JWTAuth::parseToken()->authenticate();
+            $userId = $user->id;
+        } catch (\Exception $e) {
+            return $this->sendNotOk('Unauthorized', 401);
+        }
+
+        $lang = $user->userprofile->language ?? 'en';
+
+        // 2️⃣ Validate request
+        $request->validate([
+            'order_id'      => 'required|integer|exists:orders,id',
+            'mobile_number' => 'required|numeric',
+            'free_sessions' => 'required|integer|min:1',
+        ]);
+
+        // 3️⃣ Recipient
+        $recipient = User::where('mobileno', $request->mobile_number)
+            ->where('type', 6)
+            ->first();
+
+        if (!$recipient) {
+            return $this->sendNotOk(
+                $this->getTranslations('page61', 'invalidNumber', $lang),
+                302
+            );
+        }
+
+        if ($recipient->id === $userId) {
+            return $this->sendNotOk(
+                $this->getTranslations('page61', 'cannotTransferToSelf', $lang),
+                302
+            );
+        }
+
+        // 4️⃣ Order + Package
+        $order = Order::where('id', $request->order_id)
+            ->where('user_id', $userId)
+            ->first();
+
+        if (!$order) {
+            return $this->sendNotOk(
+                $this->getTranslations('page61', 'orderNotFound', $lang),
+                302
+            );
+        }
+
+        $cake = Cake::find($order->package_id);
+        if (!$cake || $cake->free_sessions <= 0) {
+            return $this->sendNotOk('No free sessions available', 302);
+        }
+
+        // 🔹 Enforce full-package transfer only
+        if ($request->free_sessions != $cake->free_sessions) {
+            return $this->sendNotOk(
+                "You must transfer all {$cake->free_sessions} free sessions at once.",
+                302
+            );
+        }
+
+        $recipientAddress = user_address::where('user_id', $recipient->id)->first();
+        $originalOrderItem = Order_Item::where('order_id', $order->id)->first();
+
+        // 🔹 Fetch original addons
+        $originalAddons = [];
+        if ($originalOrderItem) {
+            $originalAddons = OrderItemListAddon::where('order_item_id', $originalOrderItem->id)->get();
+        }
+
+        DB::beginTransaction();
+
+        try {
+            // 🔹 Deduct free sessions safely (all transferred at once)
+            $cake->decrement('free_sessions', $request->free_sessions);
+
+            // 🔹 Create new order for recipient
+            $newOrder = new Order();
+            $newOrder->user_id          = $recipient->id;
+            $newOrder->share_user_id    = $userId;
+            $newOrder->package_id       = $cake->id;
+            $newOrder->app_type         = $order->app_type;
+            $newOrder->order_status_id  = $order->order_status_id;
+            $newOrder->payment_status_id= $order->payment_status_id;
+            $newOrder->order_id         = $order->order_id . '-FREE-' . time();
+            $newOrder->free_session     = $request->free_sessions;
+            $newOrder->payment_option   = $order->payment_option;
+            $newOrder->date_of_purchase = $order->date_of_purchase;
+            $newOrder->expiry_date      = $order->expiry_date;
+            $newOrder->address_id       = $recipientAddress->id ?? null;
+            $newOrder->transfer_type    = "Free Session Transfer";
+            $newOrder->created_at       = now();
+            $newOrder->updated_at       = now();
+            $newOrder->save();
+
+            // 🔹 Replicate order item
+            if ($originalOrderItem) {
+                $newOrderItem = $originalOrderItem->replicate();
+                $newOrderItem->order_id   = $newOrder->id;
+                $newOrderItem->item_name  = $originalOrderItem->item_name . ' (Free)';
+                $newOrderItem->created_at = now();
+                $newOrderItem->updated_at = now();
+                $newOrderItem->save();
+
+                // 🔹 Replicate addons
+                foreach ($originalAddons as $addon) {
+                    OrderItemListAddon::create([
+                        'order_item_id' => $newOrderItem->id,
+                        'addon_title'   => $addon->addon_title,
+                        'created_at'    => now(),
+                        'updated_at'    => now(),
+                    ]);
+                }
+            }
+
+            // 🔹 Create free service slots (all transferred sessions)
+            for ($i = 1; $i <= $request->free_sessions; $i++) {
+                ServiceProviderSlot::create([
+                    'order_id'   => $newOrder->id,
+                    'user_id'    => $recipient->id,
+                    'address_id' => $recipientAddress->id ?? null,
+                    'status'     => 'free',
+                    'free_sessions' => 'free',
+                ]);
+            }
+
+            DB::commit();
+
+            // 🔹 Send notification
             $customerName = $user->userprofile->name;
             $packageName  = $cake->title ?? 'Package';
 
