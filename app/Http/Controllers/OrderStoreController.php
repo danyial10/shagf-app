@@ -761,6 +761,20 @@ class OrderStoreController extends ApiBaseController
                         ]);
                     }
                 }
+
+                $cartChildren = $order_item->cartChildren;
+                //Log::error('OrderStoreController - order_id', [$order->id]);
+                if ($cartAddons->isNotEmpty()) {
+                    foreach ($cartChildren as $cartChildren) {
+                        OrderParq::updateOrCreate([
+                            'order_id' => $order->id
+                        ], [
+                            'order_id' => $order->id,
+                            'name' => $cartChildren['name'],
+                            'age' => $cartParq['age'],
+                        ]);
+                    }
+                }
             }
 
             DB::commit();
