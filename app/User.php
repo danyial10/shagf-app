@@ -134,6 +134,8 @@ class User extends Authenticatable
         return $this->hasMany('App\ServiceProviderSlot', 'user_id')->whereNotIn('status', ['free', 'cancelled']);
     }
 
+    
+
     public function calculateTotalAmountSpent()
     {
         return $this->orders->where('order_status_id', [1])->sum('total_price');

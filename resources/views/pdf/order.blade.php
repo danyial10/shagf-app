@@ -226,20 +226,41 @@
 					<td>Amount <br>Excl. VAT (SAR)<br><span class="ar">المبلغ بدون الضريبة</span></td>
 				</tr>
                 @foreach ($orders as $order)
-                @foreach ($order->orderitems as $orderitem)
-                @foreach ($orderitem->order_item_addon_relation as $singleOption)
-				<tr class="item">
-				    <td>{{ $loop->index + 1 }}</td>
-					<td>{{$orderitem->product->title}} / {{$orderitem->product->title_ar}}</td>
-                    <td>{{$order->date_of_purchase}}</td>
-                    <td>{{$order->expiry_date}}</td>
-                    <td>{{$orderitem->product->sessions}}</td>
-                    <td>{{$singleOption->price}}</td>
-					<td>{{round($singleOption->price * (100 / 115), 2)}}</td>
-				</tr>
+				    @foreach ($order->orderitems as $orderitem)
+				        @foreach ($orderitem->order_item_addon_relation as $singleOption)
+				            <tr class="item">
+				                <td>{{ $loop->iteration }}</td>
+
+				                <td>
+				                    {{ $orderitem->product->title }}
+				                    /
+				                    {{ $orderitem->product->title_ar }}
+				                </td>
+
+				                <td>{{ $order->date_of_purchase }}</td>
+				                <td>{{ $order->expiry_date }}</td>
+
+				                <td>
+				                    {{ $order->free_session > 0 
+				                        ? $order->free_session 
+				                        : $orderitem->product->sessions 
+				                    }}
+				                </td>
+
+				                <td>
+				                    {{ $order->free_session > 0 ? 0 : $singleOption->price }}
+				                </td>
+
+				                <td>
+				                    {{ $order->free_session > 0 
+				                        ? 0 
+				                        : round($singleOption->price * (100 / 115), 2) 
+				                    }}
+				                </td>
+				            </tr>
+				        @endforeach
+				    @endforeach
 				@endforeach
-                @endforeach
-                @endforeach
 
                 <tr class="information right">
 				    <td colspan="2"><br><br><strong>Payment Details / <span class="ar">تفاصيل الدفع</span> : </strong><br>{{isset($orders[0]->paymentDetails->tracking_id) ? $orders[0]->paymentDetails->tracking_id : 'Promo Package'}}  
