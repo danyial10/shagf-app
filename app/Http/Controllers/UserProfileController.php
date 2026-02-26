@@ -355,7 +355,7 @@ class UserProfileController extends OtpLogController
     }
 
 
-    public function addQuestion1(Request $request)
+    public function addQuestion(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
         $questions = $request->input('questions', []);
@@ -393,7 +393,7 @@ class UserProfileController extends OtpLogController
         return $this->sendOk($result, 'Questions saved successfully', 200);
     }
 
-    public function addQuestion(Request $request)
+    public function addQuestion1(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -460,7 +460,7 @@ class UserProfileController extends OtpLogController
 
     
 
-    public function viewquestion1()
+    public function viewquestion()
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -488,7 +488,7 @@ class UserProfileController extends OtpLogController
         ]);
     }
 
-    public function viewquestion()
+    public function viewquestion1()
     {
         $user = JWTAuth::parseToken()->toUser();
 

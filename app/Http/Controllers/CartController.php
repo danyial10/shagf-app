@@ -16,6 +16,7 @@ use App\User_address;
 use App\Settings;
 use App\CartBuddie;
 use App\CartParq;
+use App\Child;
 use App\User;
 use App\CommonItem;
 use App\ProductItem;
@@ -347,6 +348,29 @@ class CartController extends ApiBaseController
                         ['cart_id' => $cart->id],
                         $data
                     );
+                }
+
+                if ($request->filled('children') && is_array($request->children)) {
+
+                    $children = collect($request->children);
+
+                    foreach ($children as $index => $child) {
+
+                        if (!isset($child['name'], $child['age'])) {
+                            continue;
+                        }
+
+                        Child::updateOrCreate(
+                            [
+                                'cart_id' => $cart->id,
+                                'user_id' => auth()->id(),
+                                'name'    => $child['name'],
+                            ],
+                            [
+                                'age' => $child['age'],
+                            ]
+                        );
+                    }
                 }
 
             }

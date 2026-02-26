@@ -21,6 +21,7 @@ use App\ProductAddon;
 use App\TrainerAssignmentLog;
 use App\TeacherAssignmentLog;
 use App\Teacher;
+use App\OrderChild;
 use App\AssignzoneTeacher;
 use App\AssigncityTeacher;
 use App\ProductItem;
@@ -761,6 +762,8 @@ class OrderStoreController extends ApiBaseController
                         ]);
                     }
                 }
+
+
             }
 
             DB::commit();
@@ -3089,6 +3092,7 @@ class OrderStoreController extends ApiBaseController
             $generated_order_id = "SH-" . $current_timestamp . rand(100, 999);
 
             foreach ($cart as $order_item) {
+                
                 $product_item = Cake::find($order_item->cake_id);
                 $order = new Order;
                 $order->remarks = $remarks;
@@ -3287,6 +3291,7 @@ class OrderStoreController extends ApiBaseController
                 }
 
                 $cartParqs = $order_item->cartParqs;
+
                 //Log::error('OrderStoreController - order_id', [$order->id]);
                 if ($cartAddons->isNotEmpty()) {
                     foreach ($cartParqs as $cartParq) {
@@ -3307,6 +3312,26 @@ class OrderStoreController extends ApiBaseController
                             'q6' => $cartParq['q6'],
                             'q6_text' => $cartParq['q6_text'],
                         ]);
+                    }
+                }
+
+               
+                $cartChildren = $order_item->cartChildren; 
+               
+                if ($cartChildren->isNotEmpty()) {
+                    foreach ($cartChildren as $child) {
+                        OrderChild::updateOrCreate(
+                            [
+                                'order_id' => $order->id,
+                                'name'     => $child['name'], 
+                            ],
+                            [
+                                'order_id' => $order->id,
+                                'user_id'  => $child['user_id'] ?? null,
+                                'name'     => $child['name'],
+                                'age'      => $child['age'],
+                            ]
+                        );
                     }
                 }
             }
