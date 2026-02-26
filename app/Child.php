@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Child extends Model
 {
     protected $table = 'children_table';
-    protected $fillable = ['user_id', 'name', 'age','cart_id'];
+    protected $fillable = ['user_id', 'name', 'age','cart_id','gender'];
 }
 
 
