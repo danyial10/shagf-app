@@ -3330,6 +3330,7 @@ class OrderStoreController extends ApiBaseController
                                 'user_id'  => $child['user_id'] ?? null,
                                 'name'     => $child['name'],
                                 'age'      => $child['age'],
+                                'gender'      => $child['gender'],
                             ]
                         );
                     }
