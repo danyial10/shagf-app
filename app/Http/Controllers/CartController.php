@@ -356,7 +356,7 @@ class CartController extends ApiBaseController
 
                     foreach ($children as $index => $child) {
 
-                        if (!isset($child['name'], $child['age'])) {
+                        if (!isset($child['name'], $child['age'], $child['gender'])) {
                             continue;
                         }
 
@@ -368,6 +368,7 @@ class CartController extends ApiBaseController
                             ],
                             [
                                 'age' => $child['age'],
+                                'gender' => $child['gender'],
                             ]
                         );
                     }
