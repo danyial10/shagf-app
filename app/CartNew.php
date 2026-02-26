@@ -45,6 +45,11 @@ class CartNew extends Model
         return $this->hasMany(CartParq::class, 'cart_id');
     }
 
+    public function cartChildren()
+    {
+        return $this->hasMany(Child::class, 'cart_id');
+    }
+
     public function favorites()
     {
         return $this->hasMany('App\FavoriteProduct', 'cake_id', 'cake_id');
