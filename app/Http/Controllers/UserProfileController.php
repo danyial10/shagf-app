@@ -529,5 +529,14 @@ class UserProfileController extends OtpLogController
         ]);
     }
 
+    public function viewallquestion()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $questions = Child::where('user_id', $user->id)->get();
+
+        return $this->sendOk($questions, 'Questions fetched successfully', 200);
+
+    }
+
 
 }

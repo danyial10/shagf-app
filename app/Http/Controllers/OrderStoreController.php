@@ -3331,6 +3331,10 @@ class OrderStoreController extends ApiBaseController
                                 'name'     => $child['name'],
                                 'age'      => $child['age'],
                                 'gender'      => $child['gender'],
+                                'grade'      => $child['grade'],
+                                'school'      => $child['school'],
+                                'question_type'      => $child['question_type'],
+                                'selected_child'      => $child['selected_child'],
                             ]
                         );
                     }
