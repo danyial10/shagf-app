@@ -5597,7 +5597,7 @@ class OrderController extends ApiBaseController
     }
 
     public function adminquestionParq($order_id) {
-        $data = OrderChild::where('order_id', $order_id)->first();
+        $data = OrderChild::where('order_id', $order_id)->get();
         return $this->sendOk($data, 'parq fetched Successfully', '304');
     }
 
