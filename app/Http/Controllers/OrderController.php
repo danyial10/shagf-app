@@ -51,6 +51,7 @@ use App\RedeemLog;
 use App\Card;
 use App\OrderBuddie;
 use App\OrderParq;
+use App\OrderChild;
 use App\ColumnPref;
 use App\ServiceProviderSlot;
 use App\Http\Controllers\MyFatoorahController;
@@ -5592,6 +5593,11 @@ class OrderController extends ApiBaseController
     
     public function adminOrderParq($order_id) {
         $data = OrderParq::with('children')->where('order_id', $order_id)->first();
+        return $this->sendOk($data, 'parq fetched Successfully', '304');
+    }
+
+    public function adminviewquestion($order_id) {
+        $data = OrderChild::where('order_id', $order_id)->first();
         return $this->sendOk($data, 'parq fetched Successfully', '304');
     }
     
