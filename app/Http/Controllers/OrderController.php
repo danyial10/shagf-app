@@ -32,7 +32,7 @@ use App\Topping_Price;
 use App\User_address;
 use App\ProductProductCategory;
 use App\Cake_category;
-use App\Branch;
+use App\Branch;;
 use App\CartGroup;
 use App\Subscription;
 use App\User;
@@ -5592,7 +5592,12 @@ class OrderController extends ApiBaseController
     }
     
     public function adminOrderParq($order_id) {
-        $data = OrderParq::with('children')->where('order_id', $order_id)->first();
+        $data = OrderParq::where('order_id', $order_id)->first();
+        return $this->sendOk($data, 'parq fetched Successfully', '304');
+    }
+
+    public function adminquestionParq($order_id) {
+        $data = OrderChild::where('order_id', $order_id)->first();
         return $this->sendOk($data, 'parq fetched Successfully', '304');
     }
 

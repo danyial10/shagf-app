@@ -659,6 +659,7 @@ Route::prefix('admin')->group( function () {
     Route::post('reschedule-session-teacher', 'ServiceProviderSlotController@adminRescheduleSessionteacher');
     Route::get('session-status', 'ServiceProviderSlotController@session_status');
     Route::get('view-parq/{order_id}', 'OrderController@adminOrderParq');
+    Route::get('view-parqquestion/{order_id}', 'OrderController@adminquestionParq');
     Route::post('new-session', 'ServiceProviderSlotController@adminAddSession');
     Route::post('new-session-teacher', 'ServiceProviderSlotController@adminAddSessionteacher');
     
