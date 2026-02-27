@@ -350,13 +350,44 @@ class CartController extends ApiBaseController
                     );
                 }
 
-                if ($request->filled('children') && is_array($request->children)) {
+                // if ($request->filled('children') && is_array($request->children)) {
 
-                    $children = collect($request->children);
+                //     $children = collect($request->children);
 
-                    foreach ($children as $index => $child) {
+                //     foreach ($children as $index => $child) {
 
-                        if (!isset($child['name'], $child['age'], $child['gender'])) {
+                //         if (!isset($child['name'], $child['age'], $child['gender'])) {
+                //             continue;
+                //         }
+
+                //         Child::updateOrCreate(
+                //             [
+                //                 'cart_id' => $cart->id,
+                //                 'user_id' => auth()->id(),
+                //                 'name'    => $child['name'],
+                //             ],
+                //             [
+                //                 'age' => $child['age'],
+                //                 'gender' => $child['gender'],
+                //             ]
+                //         );
+                //     }
+                // }
+
+
+               if (
+                    $request->filled('question_type') &&
+                    $request->question_type === 'parent' &&
+                    $request->filled('children') &&
+                    is_array($request->children)
+                ) {
+
+                    $questionType = $request->question_type;
+                    $selectedChildName = $request->selected_child['name'] ?? null; // get selected child name
+
+                    foreach ($request->children as $child) {
+
+                        if (empty($child['name']) || empty($child['age'])) {
                             continue;
                         }
 
@@ -367,12 +398,17 @@ class CartController extends ApiBaseController
                                 'name'    => $child['name'],
                             ],
                             [
-                                'age' => $child['age'],
-                                'gender' => $child['gender'],
+                                'age'            => $child['age'],
+                                'gender'         => $child['gender'] ?? null,
+                                'grade'          => $child['grade'] ?? null,
+                                'school'          => $child['school'] ?? null,
+                                'question_type'  => $questionType,
+                                'selected_child' => $child['name'] === $selectedChildName ? $child['name'] : null,
                             ]
                         );
                     }
                 }
+
 
             }
 
