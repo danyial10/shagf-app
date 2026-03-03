@@ -11061,12 +11061,12 @@ class ServiceProviderSlotController extends ApiBaseController
             );
         }
 
-        if ($recipient->id === $userId) {
-            return $this->sendNotOk(
-                $this->getTranslations('page61', 'cannotTransferToSelf', $lang),
-                302
-            );
-        }
+        // if ($recipient->id === $userId) {
+        //     return $this->sendNotOk(
+        //         $this->getTranslations('page61', 'cannotTransferToSelf', $lang),
+        //         302
+        //     );
+        // }
 
         // 4️⃣ Order + Package
         $order = Order::where('id', $request->order_id)
@@ -11163,6 +11163,9 @@ class ServiceProviderSlotController extends ApiBaseController
             // 🔹 Send notification
             $customerName = $user->userprofile->name;
             $packageName  = $cake->title ?? 'Package';
+            $recipientTokens = Device_token::where('user_id', $recipient->id)
+            ->pluck('token')
+            ->toArray();
 
             $message_en = getTranslation('free_session_transfer', 'en', [
                 'customer_name' => $customerName,
@@ -11178,6 +11181,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
             $sendData = [
                 'customer'   => $recipient,
+                'customer_tokens' => $recipientTokens,
                 'message'    => $recipient->userprofile->language === 'ar' ? $message_ar : $message_en,
                 'message_en' => $message_en,
                 'message_ar' => $message_ar,
@@ -11207,6 +11211,8 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('Failed to transfer free sessions', 302);
         }
     }
+
+   
 
     public function getRecipientDetails(Request $request, $phone_number)
     {
