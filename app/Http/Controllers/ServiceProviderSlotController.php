@@ -11107,6 +11107,8 @@ class ServiceProviderSlotController extends ApiBaseController
         try {
             // 🔹 Deduct free sessions safely (all transferred at once)
             $cake->decrement('free_sessions', $request->free_sessions);
+            $cake->transfer_session = "Free Session Transfer";
+            $cake->save();
 
             // 🔹 Create new order for recipient
             $newOrder = new Order();
@@ -11122,7 +11124,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->date_of_purchase = $order->date_of_purchase;
             $newOrder->expiry_date      = $order->expiry_date;
             $newOrder->address_id       = $recipientAddress->id ?? null;
-            $newOrder->transfer_type    = "Free Session Transfer";
+            $newOrder->transfer_type = $request->free_sessions . " Free Session" . ($request->free_sessions > 1 ? 's' : '') . " Received";
             $newOrder->created_at       = now();
             $newOrder->updated_at       = now();
             $newOrder->save();
