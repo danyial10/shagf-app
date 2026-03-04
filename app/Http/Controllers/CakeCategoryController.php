@@ -1902,6 +1902,7 @@ class CakeCategoryController extends ApiBaseController
                 'buddies' => $cake->buddies,
                 'free' => $cake->free,
                 'free_sessions' => $cake->free_sessions,
+                'transfer_session' => $cake->transfer_session,
                 'package_type' => $cake->type,
                 'global_menu' => $cake->global_menu,
                 'status' => $cake->status,
