@@ -11164,20 +11164,22 @@ class ServiceProviderSlotController extends ApiBaseController
             $customerName = $user->userprofile->name;
             $packageName  = $cake->title ?? 'Package';
             $recipientTokens = Device_token::where('user_id', $recipient->id)
-            ->pluck('token')
-            ->toArray();
+                                ->pluck('token')->toArray();
 
-            $message_en = getTranslation('free_session_transfer', 'en', [
+
+            $message_en = getTranslation('free_session_transfer_message', 'en', [
                 'customer_name' => $customerName,
                 'sessions'      => $request->free_sessions,
                 'package_name'  => $packageName
             ]);
 
-            $message_ar = getTranslation('free_session_transfer', 'ar', [
+            $message_ar = getTranslation('free_session_transfer_message', 'ar', [
                 'customer_name' => $customerName,
                 'sessions'      => $request->free_sessions,
                 'package_name'  => $packageName
             ]);
+
+
 
             $sendData = [
                 'customer'   => $recipient,
