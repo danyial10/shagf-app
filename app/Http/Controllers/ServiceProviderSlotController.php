@@ -11124,7 +11124,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->date_of_purchase = $order->date_of_purchase;
             $newOrder->expiry_date      = $order->expiry_date;
             $newOrder->address_id       = $recipientAddress->id ?? null;
-            $newOrder->transfer_type    = "Free Session Received";
+            $newOrder->transfer_type = $request->free_sessions . " Free Session" . ($request->free_sessions > 1 ? 's' : '') . " Received";
             $newOrder->created_at       = now();
             $newOrder->updated_at       = now();
             $newOrder->save();
