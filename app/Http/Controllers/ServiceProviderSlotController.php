@@ -11086,7 +11086,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         // 🔹 Enforce full-package transfer only
-        if ($request->free_sessions != $cake->free_sessions) {
+        if ($request->gift_session != $cake->free_sessions) {
             return $this->sendNotOk(
                 "You must transfer all {$cake->free_sessions} free sessions at once.",
                 302
@@ -11106,7 +11106,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         try {
             // 🔹 Deduct free sessions safely (all transferred at once)
-            $cake->decrement('free_sessions', $request->free_sessions);
+            $cake->decrement('free_sessions', $request->gift_session);
             $cake->transfer_session = "Free Session Transfer";
             $cake->save();
 
@@ -11124,7 +11124,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->date_of_purchase = $order->date_of_purchase;
             $newOrder->expiry_date      = $order->expiry_date;
             $newOrder->address_id       = $recipientAddress->id ?? null;
-            $newOrder->transfer_type = $request->free_sessions . " Free Session" . ($request->free_sessions > 1 ? 's' : '') . " Received";
+            $newOrder->transfer_type = $request->gift_session . " Free Session" . ($request->gift_session > 1 ? 's' : '') . " Received";
             $newOrder->created_at       = now();
             $newOrder->updated_at       = now();
             $newOrder->save();
@@ -11207,6 +11207,7 @@ class ServiceProviderSlotController extends ApiBaseController
             ], 'Free sessions transferred successfully', 200);
 
         } catch (\Exception $e) {
+           
             DB::rollBack();
             Log::error('Free session transfer failed', [
                 'error' => $e->getMessage(),
