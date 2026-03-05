@@ -11046,7 +11046,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $request->validate([
             'order_id'      => 'required|integer|exists:orders,id',
             'mobile_number' => 'required|numeric',
-            'free_sessions' => 'required|integer|min:1',
+            'gift_session' => 'required|integer|min:1',
         ]);
 
         // 3️⃣ Recipient
