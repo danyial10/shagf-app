@@ -11124,7 +11124,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->date_of_purchase = $order->date_of_purchase;
             $newOrder->expiry_date      = $order->expiry_date;
             $newOrder->address_id       = $recipientAddress->id ?? null;
-            $newOrder->transfer_type = $request->gift_session . " Free Session" . ($request->gift_session > 1 ? 's' : '') . " Received";
+            $newOrder->transfer_type = "You have received " . $request->gift_session . " Gift Session" . ($request->gift_session > 1 ? 's' : '') . ".";
             $newOrder->created_at       = now();
             $newOrder->updated_at       = now();
             $newOrder->save();
@@ -11207,7 +11207,7 @@ class ServiceProviderSlotController extends ApiBaseController
             ], 'Free sessions transferred successfully', 200);
 
         } catch (\Exception $e) {
-           
+
             DB::rollBack();
             Log::error('Free session transfer failed', [
                 'error' => $e->getMessage(),
