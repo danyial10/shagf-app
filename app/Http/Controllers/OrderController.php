@@ -4396,7 +4396,7 @@ class OrderController extends ApiBaseController
         if ($return) {
             return $item->invoice;
         } else {
-            return $pdf->stream('invoice.pdf');
+            return response()->download(storage_path($directoryPath . '/' . $pdfFileName));
         }
     }
 

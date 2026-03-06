@@ -5441,6 +5441,7 @@ class ServiceProviderController extends ApiBaseController
                 $query->select('service_provider_id', 'name');
             }])
            ->whereIn('type', [24, 7])
+           ->where('status', 'active')
             ->get();
 
         return $this->sendOk($data,'Trainer Fetched Successfully','200');
