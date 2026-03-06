@@ -4350,7 +4350,7 @@ class OrderController extends ApiBaseController
        
     }
 
-    public function downloadOrderPdf2($id, $return = false)
+    public function downloadOrderPdf($id, $return = false)
     {
         $items = Order::with(
             'orderstatus',
@@ -4406,88 +4406,7 @@ class OrderController extends ApiBaseController
         }
     }
 
-    public function downloadOrderPdf($id, $return = false)
-{
-    $items = Order::with(
-        'orderstatus',
-        'orderitems.order_item_addon_relation',
-        'orderitems.order_item_list_relation.order_item_list_attribute_relation.order_item_list_attribute_value_relation_withselected',
-        'user.userprofile',
-        'user.countrycode',
-        'order_rating.rating_food_attribute',
-        'order_rating.rating_delivery_attribute',
-        'orderitems.product',
-        'paymentDetails'
-    )
-    ->where('order_id', $id)
-    ->get();
-
-    $orders = [];
-
-    foreach ($items as $item) {
-        $orders[] = $item;
-    }
-
-    if (empty($orders)) {
-        return response()->json(['error' => 'Order not found or invalid order ID'], 404);
-    }
-
-    // ---------------------------
-    // Generate QR Code (SVG, no GD)
-    // ---------------------------
-    $qrData = [];
-
-    foreach ($orders as $order) {
-        $qrData[] = [
-            'order_id' => $order->order_id,
-            'customer' => $order->user->name ?? '',
-            'total' => $order->total_price ?? 0,
-            'date' => $order->created_at->toDateTimeString(),
-        ];
-    }
-
-    $qrString = json_encode($qrData);
-
-    // Ensure QR code folder exists
-    $qrFolder = public_path('qr_codes');
-    if (!file_exists($qrFolder)) {
-        mkdir($qrFolder, 0755, true);
-    }
-
-    // Save QR code as SVG
-    $qrFileName = 'order_' . $orders[0]->order_id . '_' . time() . '.svg';
-    $qrPath = $qrFolder . '/' . $qrFileName;
-    QrCode::format('svg')->size(200)->generate($qrString, $qrPath);
-
-    // ---------------------------
-    // Generate PDF
-    // ---------------------------
-    $data = [
-        'orders' => $orders,
-        'qr' => $qrPath // path to SVG
-    ];
-    $pdf = PDF::loadView('pdf.order', $data);
-
-    // Set the directory path for invoices
-    $directoryPath = 'app/public/customers/';
-    $pdfFileName = $orders[0]->order_id . '.pdf';
-
-    // Save PDF to storage folder
-    $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
-
-    // Save invoice path in DB
-    foreach ($items as $item) {
-        $item->invoice = 'storage/customers/' . $pdfFileName;
-        $item->save();
-    }
-
-    // Return PDF or path
-    if ($return) {
-        return $item->invoice;
-    } else {
-        return $pdf->stream('invoice.pdf');
-    }
-}
+    
 
     public function store_listPendingOrders()
     {
@@ -5555,7 +5474,7 @@ class OrderController extends ApiBaseController
        
     }
     
-    public function generateZATCAQRCode1($orders)
+    public function generateZATCAQRCode($orders)
     {
         $predefinedDate = $orders[0]->created_at;
         $formattedTimestamp = $predefinedDate->format('Y-m-d\TH:i:s\Z');
@@ -5586,46 +5505,6 @@ class OrderController extends ApiBaseController
         return $qrCodePath;
     }
 
-    public function generateZATCAQRCode($orders)
-{
-    $predefinedDate = $orders[0]->created_at;
-    $formattedTimestamp = $predefinedDate->format('Y-m-d\TH:i:s\Z');
-
-    // Fields specified for the ZATCA QR Code
-    $fields = [
-        '1' => 'Shagf',
-        '2' => '302263385700003',
-        '3' => $formattedTimestamp,
-        '4' => $orders[0]->total_price,
-        '5' => $orders[0]->tax
-    ];
-
-    // Encode TLV for each field
-    $tlvData = '';
-    foreach ($fields as $tag => $value) {
-        $tlvData .= $this->encodeTLV($tag, $value);
-    }
-
-    // Base64 encode TLV
-    $base64EncodedTLV = base64_encode($tlvData);
-
-    // Ensure QR code folder exists
-    $qrFolder = public_path('qr_codes');
-    if (!file_exists($qrFolder)) {
-        mkdir($qrFolder, 0755, true);
-    }
-
-    // Save QR code as SVG
-    $qrCodeFileName = 'zatca_qr_' . $orders[0]->order_id . '_' . time() . '.svg';
-    $qrCodePath = $qrFolder . '/' . $qrCodeFileName;
-
-    QrCode::format('svg')    // <- SVG, no GD required
-          ->size(200)
-          ->generate($base64EncodedTLV, $qrCodePath);
-
-    // Return path for PDF or view
-    return $qrCodePath;
-}
     
 
     private function encodeTLV($tag, $value)
