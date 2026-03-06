@@ -2373,8 +2373,6 @@ class OrderController extends ApiBaseController
                 'orderitems.product.categories',
                 'serviceProvider',
                 'serviceProvider.serviceProviderProfile',
-                'teacherdetail',
-                'teacher',
                 'paymentDetails',
                 'sessions',
                 'freesessions'
