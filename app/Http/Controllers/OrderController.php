@@ -4381,11 +4381,11 @@ class OrderController extends ApiBaseController
         ];
         $pdf = PDF::loadView('pdf.order', $data);
 
-        // Set the directory path
+        
         $directoryPath = 'app/public/customers/';
         $pdfFileName = $orders[0]->order_id . '.pdf';
 
-        // Save PDF to storage folder
+       
         $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
 
         // Save invoice path
