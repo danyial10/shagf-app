@@ -2375,7 +2375,6 @@ class OrderController extends ApiBaseController
                 'serviceProvider.serviceProviderProfile',
                 'paymentDetails',
                 'sessions',
-                'freesessions'
             )
             ->where(function($q) {
                 $q->whereIn('order_status_id', [1, 2, 3, 4, 5])
