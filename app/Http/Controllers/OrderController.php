@@ -1935,13 +1935,32 @@ class OrderController extends ApiBaseController
         
        $lang = optional($user->userprofile)->language ?? 'en';
 
-        $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
-            ->with('orderitems.product', 'orderitems.product.categories')
-            ->with(['branch.city.country'])
-            ->with('payment_details')
-            ->where('user_id', '=', $user->id)->whereIn('order_status_id', [1,3, 4,2])
+        // $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
+        //     ->with('orderitems.product', 'orderitems.product.categories')
+        //     ->with(['branch.city.country'])
+        //     ->with('payment_details')
+        //     ->where('user_id', '=', $user->id)->whereIn('order_status_id', [1,3, 4,2])
+        //     ->whereNull('refund_status')
+        //     ->where('expiry_date', '>=', Carbon::today())
+        //     ->orderBy('id', 'DESC')
+        //     ->get();
+        $user_orders = Order::with([
+                'orderstatus:id,title',
+                'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'branch.city.country',
+                'payment_details'
+            ])
+            ->where('user_id', $user->id)
             ->whereNull('refund_status')
             ->where('expiry_date', '>=', Carbon::today())
+            ->where(function($query) {
+                // Include orders with valid status OR status 0
+                $query->whereIn('order_status_id', [1,2,3,4])
+                      ->orWhere('order_status_id', 0);
+            })
+            ->whereIn('payment_status_id', [2,3,7])
             ->orderBy('id', 'DESC')
             ->get();
         if ($user_orders->isEmpty()) {
@@ -2329,20 +2348,42 @@ class OrderController extends ApiBaseController
 
         $leader = auth()->user();
 
+        // $query = Order::with(
+        //     'orderitems',
+        //     'orderstatus',
+        //     'user.userprofile',
+        //     'user.countrycode',
+        //     'paymentStatus',
+        //     'orderitems.product',
+        //     'orderitems.product.categories',
+        //     'serviceProvider',
+        //     'serviceProvider.serviceProviderProfile',
+        //     'paymentDetails',
+        //     'sessions'
+        // )
+        //     ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
+
         $query = Order::with(
-            'orderitems',
-            'orderstatus',
-            'user.userprofile',
-            'user.countrycode',
-            'paymentStatus',
-            'orderitems.product',
-            'orderitems.product.categories',
-            'serviceProvider',
-            'serviceProvider.serviceProviderProfile',
-            'paymentDetails',
-            'sessions'
-        )
-            ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
+                'orderitems',
+                'orderstatus',
+                'user.userprofile',
+                'user.countrycode',
+                'paymentStatus',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'serviceProvider',
+                'serviceProvider.serviceProviderProfile',
+                'teacherdetail',
+                'teacher',
+                'paymentDetails',
+                'sessions',
+                'freesessions'
+            )
+            ->where(function($q) {
+                $q->whereIn('order_status_id', [1, 2, 3, 4, 5])
+                  ->orWhere('order_status_id', 0); // include orders with status 0
+            })
+            ->whereIn('payment_status_id', [2,3,7]);
 
         if ($leader->type == 24) {
             $followerIds = TrainerTeam::where('leader_id', $leader->id)
