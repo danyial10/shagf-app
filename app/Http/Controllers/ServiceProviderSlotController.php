@@ -8015,6 +8015,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->transfer_type    = "Free Session Transfer";
             $newOrder->created_at       = now();
             $newOrder->updated_at       = now();
+            dd($newOrder);
             $newOrder->save();
 
             // 🔹 Replicate order item
