@@ -7943,7 +7943,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $recipient = User::where('mobileno', $request->mobile_number)
             ->where('type', 6)
             ->first();
-        
+
         if (!$recipient) {
             return $this->sendNotOk(
                 $this->getTranslations('page61', 'invalidNumber', $lang),
@@ -7962,7 +7962,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $order = Order::where('id', $request->order_id)
             ->where('user_id', $userId)
             ->first();
-
+        dd($order);
         if (!$order) {
             return $this->sendNotOk(
                 $this->getTranslations('page61', 'orderNotFound', $lang),
@@ -7997,6 +7997,8 @@ class ServiceProviderSlotController extends ApiBaseController
         try {
             // 🔹 Deduct free sessions safely (all transferred at once)
             $cake->decrement('free_sessions', $request->gift_session);
+            $cake->transfer_session = "Free Session Transfer";
+            $cake->save();
 
             // 🔹 Create new order for recipient
             $newOrder = new Order();
@@ -8012,7 +8014,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->date_of_purchase = $order->date_of_purchase;
             $newOrder->expiry_date      = $order->expiry_date;
             $newOrder->address_id       = $recipientAddress->id ?? null;
-            $newOrder->transfer_type    = "Free Session Transfer";
+            $newOrder->transfer_type = "You have received " . $request->gift_session . " Gift Session" . ($request->gift_session > 1 ? 's' : '') . ".";
             $newOrder->created_at       = now();
             $newOrder->updated_at       = now();
             $newOrder->save();
@@ -8095,6 +8097,7 @@ class ServiceProviderSlotController extends ApiBaseController
             ], 'Free sessions transferred successfully', 200);
 
         } catch (\Exception $e) {
+
             DB::rollBack();
             Log::error('Free session transfer failed', [
                 'error' => $e->getMessage(),
@@ -8103,7 +8106,6 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('Failed to transfer free sessions', 302);
         }
     }
-
     
     public function getRecipientDetails(Request $request, $phone_number)
     {
