@@ -7920,7 +7920,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
     public function freesessionTransfer(Request $request)
     {
-        dd("hello");
+        
         Log::info("Initiating FREE session transfer");
 
         // 1️⃣ Authenticate
@@ -7944,6 +7944,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $recipient = User::where('mobileno', $request->mobile_number)
             ->where('type', 6)
             ->first();
+        dd($recipient);
 
         if (!$recipient) {
             return $this->sendNotOk(
