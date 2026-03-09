@@ -7943,7 +7943,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $recipient = User::where('mobileno', $request->mobile_number)
             ->where('type', 6)
             ->first();
-        dd($recipient);
+        
         if (!$recipient) {
             return $this->sendNotOk(
                 $this->getTranslations('page61', 'invalidNumber', $lang),
@@ -8015,7 +8015,6 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->transfer_type    = "Free Session Transfer";
             $newOrder->created_at       = now();
             $newOrder->updated_at       = now();
-            dd($newOrder);
             $newOrder->save();
 
             // 🔹 Replicate order item
