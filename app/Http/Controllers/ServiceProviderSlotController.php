@@ -7936,7 +7936,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $request->validate([
             'order_id'      => 'required|integer|exists:orders,id',
             'mobile_number' => 'required|numeric',
-            'free_sessions' => 'required|integer|min:1',
+            'gift_session' => 'required|integer|min:1',
         ]);
 
         // 3️⃣ Recipient
@@ -8007,7 +8007,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->order_status_id  = $order->order_status_id;
             $newOrder->payment_status_id= $order->payment_status_id;
             $newOrder->order_id         = $order->order_id . '-FREE-' . time();
-            $newOrder->free_session     = $request->free_sessions;
+            $newOrder->free_session     = $request->gift_session;
             $newOrder->payment_option   = $order->payment_option;
             $newOrder->date_of_purchase = $order->date_of_purchase;
             $newOrder->expiry_date      = $order->expiry_date;
