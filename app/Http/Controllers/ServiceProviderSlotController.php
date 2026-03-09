@@ -8005,6 +8005,7 @@ class ServiceProviderSlotController extends ApiBaseController
         try {
             // 🔹 Deduct free sessions safely (all transferred at once)
             $cake->decrement('free_sessions', $request->gift_session);
+            $cake->decrement('sessions', $request->gift_session);
             $cake->transfer_session = "Free Session Transfer";
             $cake->save();
 
