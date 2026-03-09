@@ -12,6 +12,7 @@ use App\Http\Controllers\CommonController;
 use App\Jobs\CheckUserLocation;
 use App\User;
 use App\Order_item;
+use App\OrderItemListAddon;
 use App\User_profile;
 use App\UserLocation;
 use App\UserGoal;
