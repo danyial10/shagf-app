@@ -7976,7 +7976,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         // 🔹 Enforce full-package transfer only
-        if ($request->free_sessions != $cake->free_sessions) {
+        if ($request->gift_session != $cake->free_sessions) {
             return $this->sendNotOk(
                 "You must transfer all {$cake->free_sessions} free sessions at once.",
                 302
@@ -7996,7 +7996,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         try {
             // 🔹 Deduct free sessions safely (all transferred at once)
-            $cake->decrement('free_sessions', $request->free_sessions);
+            $cake->decrement('free_sessions', $request->gift_session);
 
             // 🔹 Create new order for recipient
             $newOrder = new Order();
