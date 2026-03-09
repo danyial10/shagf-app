@@ -7927,9 +7927,9 @@ class ServiceProviderSlotController extends ApiBaseController
         try {
             $user = JWTAuth::parseToken()->authenticate();
             $userId = $user->id;
-            dd($userId);
+            
         } catch (\Exception $e) {
-            dd($e);
+           
             return $this->sendNotOk('Unauthorized', 401);
         }
 
@@ -7946,7 +7946,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $recipient = User::where('mobileno', $request->mobile_number)
             ->where('type', 6)
             ->first();
-       
+       dd($recipient);
 
         if (!$recipient) {
             return $this->sendNotOk(
