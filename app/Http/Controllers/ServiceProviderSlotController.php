@@ -7943,7 +7943,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $recipient = User::where('mobileno', $request->mobile_number)
             ->where('type', 6)
             ->first();
-        dd("hello");
+        dd($recipient);
         if (!$recipient) {
             return $this->sendNotOk(
                 $this->getTranslations('page61', 'invalidNumber', $lang),
