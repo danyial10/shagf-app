@@ -7920,6 +7920,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
     public function freesessionTransfer(Request $request)
     {
+        dd("hello");
         Log::info("Initiating FREE session transfer");
 
         // 1️⃣ Authenticate
@@ -7962,7 +7963,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $order = Order::where('id', $request->order_id)
             ->where('user_id', $userId)
             ->first();
-        dd($order);
+        
         if (!$order) {
             return $this->sendNotOk(
                 $this->getTranslations('page61', 'orderNotFound', $lang),
