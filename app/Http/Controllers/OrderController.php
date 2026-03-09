@@ -2380,7 +2380,7 @@ class OrderController extends ApiBaseController
                 $q->whereIn('order_status_id', [1, 2, 3, 4, 5])
                   ->orWhere('order_status_id', 0); // include orders with status 0
             })
-            ->whereIn('payment_status_id', [2,3,7]);
+            ->whereIn('payment_status_id', [2,7]);
 
         if ($leader->type == 24) {
             $followerIds = TrainerTeam::where('leader_id', $leader->id)
