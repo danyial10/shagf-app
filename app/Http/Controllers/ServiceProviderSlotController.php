@@ -7,6 +7,7 @@ use App\ServiceProviderSlot;
 use App\ServiceProviderProfile;
 use App\Subscription;
 use App\Settings;
+use App\Cake;
 use App\Http\Controllers\CommonController;
 use App\Jobs\CheckUserLocation;
 use App\User;
