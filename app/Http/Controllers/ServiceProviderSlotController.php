@@ -7967,7 +7967,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $order = Order::where('id', $request->order_id)
             ->where('user_id', $userId)
             ->first();
-        dd("hy");
+        
         
         if (!$order) {
             return $this->sendNotOk(
