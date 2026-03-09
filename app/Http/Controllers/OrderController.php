@@ -1960,7 +1960,7 @@ class OrderController extends ApiBaseController
                 $query->whereIn('order_status_id', [1,2,3,4])
                       ->orWhere('order_status_id', 0);
             })
-            ->whereIn('payment_status_id', [2,3,7])
+            ->whereIn('payment_status_id', [2,7])
             ->orderBy('id', 'DESC')
             ->get();
         if ($user_orders->isEmpty()) {
