@@ -225,7 +225,7 @@
 					<td>Unit Price (SAR)<br><span class="ar">المبلغ</span></td>
 					<td>Amount <br>Excl. VAT (SAR)<br><span class="ar">المبلغ بدون الضريبة</span></td>
 				</tr>
-                @foreach ($orders as $order)
+                 <!-- @foreach ($orders as $order)
                 @foreach ($order->orderitems as $orderitem)
                 @foreach ($orderitem->order_item_addon_relation as $singleOption)
 				<tr class="item">
@@ -239,7 +239,44 @@
 				</tr>
 				@endforeach
                 @endforeach
-                @endforeach
+                @endforeach  -->
+
+				 @foreach ($orders as $order)
+				    @foreach ($order->orderitems as $orderitem)
+				        @foreach ($orderitem->order_item_addon_relation as $singleOption)
+				            <tr class="item">
+				                <td>{{ $loop->iteration }}</td>
+
+				                <td>
+				                    {{ $orderitem->product->title }}
+				                    /
+				                    {{ $orderitem->product->title_ar }}
+				                </td>
+
+				                <td>{{ $order->date_of_purchase }}</td>
+				                <td>{{ $order->expiry_date }}</td>
+
+				                <td>
+				                    {{ $order->gift_session > 0 
+				                        ? $order->gift_session 
+				                        : $orderitem->product->sessions 
+				                    }}
+				                </td>
+
+				                <td>
+				                    {{ $order->gift_session > 0 ? 0 : $singleOption->price }}
+				                </td>
+
+				                <td>
+				                    {{ $order->gift_session > 0 
+				                        ? 0 
+				                        : round($singleOption->price * (100 / 115), 2) 
+				                    }}
+				                </td>
+				            </tr>
+				        @endforeach
+				    @endforeach
+				@endforeach
 
                 <tr class="information right">
 				    <td colspan="2"><br><br><strong>Payment Details / <span class="ar">تفاصيل الدفع</span> : </strong><br>{{isset($orders[0]->paymentDetails->tracking_id) ? $orders[0]->paymentDetails->tracking_id : 'Promo Package'}}  
