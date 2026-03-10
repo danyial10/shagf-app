@@ -241,18 +241,18 @@
 				                <td>{{ $order->expiry_date }}</td>
 
 				                <td>
-				                    {{ $order->free_session > 0 
-				                        ? $order->free_session 
+				                    {{ $order->gift_session > 0 
+				                        ? $order->gift_session 
 				                        : $orderitem->product->sessions 
 				                    }}
 				                </td>
 
 				                <td>
-				                    {{ $order->free_session > 0 ? 0 : $singleOption->price }}
+				                    {{ $order->gift_session > 0 ? 0 : $singleOption->price }}
 				                </td>
 
 				                <td>
-				                    {{ $order->free_session > 0 
+				                    {{ $order->gift_session > 0 
 				                        ? 0 
 				                        : round($singleOption->price * (100 / 115), 2) 
 				                    }}
