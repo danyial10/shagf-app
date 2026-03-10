@@ -2363,7 +2363,7 @@ class OrderController extends ApiBaseController
         // )
         //     ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
 
-        $query = Order::with(
+       $query = Order::with(
                 'orderitems',
                 'orderstatus',
                 'user.userprofile',
@@ -2374,12 +2374,10 @@ class OrderController extends ApiBaseController
                 'serviceProvider',
                 'serviceProvider.serviceProviderProfile',
                 'paymentDetails',
-                'sessions',
+                'sessions'
             )
-            ->where(function($q) {
-                $q->whereIn('order_status_id', [1, 2, 3, 4, 5])
-            })
-            ->whereIn('payment_status_id', [2,7]);
+            ->whereIn('order_status_id', [1, 2, 3, 4, 5])
+            ->whereIn('payment_status_id', [2, 7]);
 
         if ($leader->type == 24) {
             $followerIds = TrainerTeam::where('leader_id', $leader->id)
