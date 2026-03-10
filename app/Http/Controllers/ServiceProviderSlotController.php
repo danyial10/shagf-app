@@ -8023,6 +8023,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->date_of_purchase = $order->date_of_purchase;
             $newOrder->expiry_date      = $order->expiry_date;
             $newOrder->address_id       = $recipientAddress->id ?? null;
+            $newOrder->address_other_details = $recipientAddress->address ?? null;
             $newOrder->transfer_type = "You have received " . $request->gift_session . " Gift Session" . ($request->gift_session > 1 ? 's' : '') . ".";
             $newOrder->created_at       = now();
             $newOrder->updated_at       = now();
