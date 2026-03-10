@@ -10939,6 +10939,8 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->user_id          = $recipient->id;
             $newOrder->share_user_id    = $userId;
             $newOrder->package_id       = $cake->id;
+            $newOrder->package_name =   'Gift'. ': '. $cake->title;
+            $newOrder->package_ar   =    'هدية' . ': ' . $cake->title_ar; 
             $newOrder->app_type         = $order->app_type;
             $newOrder->order_status_id  = $order->order_status_id;
             $newOrder->payment_status_id= $order->payment_status_id;
@@ -10950,7 +10952,9 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder->address_id       = $recipientAddress->id ?? null;
             $newOrder->address_other_details = $recipientAddress->address ?? null;
             $newOrder->transfer_type = "You have received " . $request->gift_session . " Gift Session" . ($request->gift_session > 1 ? 's' : '') . ".";
-            $newOrder->transfer_type_ar = "لقد تلقيت " . $request->gift_session . " جلسة هدية" . ($request->gift_session > 1 ? 's' : '') . ".";
+            $newOrder->transfer_type_ar = "لقد تلقيت " . $request->gift_session . " " 
+                    . ($request->gift_session > 1 ? 'جلسات هدية' : 'جلسة هدية') 
+                    . "."; ".";
             $newOrder->created_at       = now();
             $newOrder->updated_at       = now();
             $newOrder->save();
