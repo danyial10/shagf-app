@@ -1756,12 +1756,8 @@ class OrderController extends ApiBaseController
             ->where('user_id', $user->id)
             ->whereNull('refund_status')
             ->where('expiry_date', '>=', Carbon::today())
-            ->where(function($query) {
-                // Include orders with valid status OR status 0
-                $query->whereIn('order_status_id', [1,2,3,4])
-                      ->orWhere('order_status_id', 0);
-            })
-            ->whereIn('payment_status_id', [2,7])
+            ->whereIn('order_status_id', [1, 2, 3, 4])
+            ->whereIn('payment_status_id', [2, 7])
             ->orderBy('id', 'DESC')
             ->get();
 
@@ -2170,26 +2166,20 @@ class OrderController extends ApiBaseController
         //     ;
 
         $query = Order::with(
-    'orderitems',
-    'orderstatus',
-    'user.userprofile',
-    'user.countrycode',
-    'paymentStatus',
-    'orderitems.product',
-    'orderitems.product.categories',
-    'serviceProvider',
-    'serviceProvider.serviceProviderProfile',
-    'teacherdetail',
-    'teacher',
-    'paymentDetails',
-    'sessions',
-    'freesessions'
-)
-->where(function($q) {
-    $q->whereIn('order_status_id', [1, 2, 3, 4, 5])
-      ->orWhere('order_status_id', 0); // include orders with status 0
-})
-->whereIn('payment_status_id', [2,7]);
+                'orderitems',
+                'orderstatus',
+                'user.userprofile',
+                'user.countrycode',
+                'paymentStatus',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'serviceProvider',
+                'serviceProvider.serviceProviderProfile',
+                'paymentDetails',
+                'sessions'
+            )
+            ->whereIn('order_status_id', [1, 2, 3, 4, 5])
+            ->whereIn('payment_status_id', [2, 7]);
 
         if ($leader->type == 24) {
             $followerIds = TrainerTeam::where('leader_id', $leader->id)
