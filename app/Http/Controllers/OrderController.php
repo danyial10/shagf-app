@@ -2378,7 +2378,6 @@ class OrderController extends ApiBaseController
             )
             ->where(function($q) {
                 $q->whereIn('order_status_id', [1, 2, 3, 4, 5])
-                  ->orWhere('order_status_id', 0); // include orders with status 0
             })
             ->whereIn('payment_status_id', [2,7]);
 
