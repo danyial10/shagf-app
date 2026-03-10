@@ -1955,12 +1955,8 @@ class OrderController extends ApiBaseController
             ->where('user_id', $user->id)
             ->whereNull('refund_status')
             ->where('expiry_date', '>=', Carbon::today())
-            ->where(function($query) {
-                // Include orders with valid status OR status 0
-                $query->whereIn('order_status_id', [1,2,3,4])
-                      ->orWhere('order_status_id', 0);
-            })
-            ->whereIn('payment_status_id', [2,7])
+            ->whereIn('order_status_id', [1, 2, 3, 4])
+            ->whereIn('payment_status_id', [2, 7])
             ->orderBy('id', 'DESC')
             ->get();
         if ($user_orders->isEmpty()) {
