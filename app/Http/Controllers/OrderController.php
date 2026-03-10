@@ -2359,8 +2359,14 @@ class OrderController extends ApiBaseController
                     $q->whereNotIn('title', ['Free', 'Free trial (one session)']);
                 });
             }
+            elseif ($request->s_package_type === 'gift') {
+                $query->whereHas('orderitems.product', function ($q) {
+                    // only products where free_sessions is not null or > 0
+                    $q->whereNotNull('free_sessions')
+                      ->where('free_sessions', '>', 0);
+                });
+            }
         }
-
 
 
         if (isset($request->date_of_purchase)) {
