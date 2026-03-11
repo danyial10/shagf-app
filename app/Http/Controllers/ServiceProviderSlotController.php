@@ -8053,7 +8053,7 @@ class ServiceProviderSlotController extends ApiBaseController
             }
 
             // 🔹 Create free service slots (all transferred sessions)
-            for ($i = 1; $i <= $request->free_sessions; $i++) {
+            for ($i = 1; $i <= $request->gift_session; $i++) {
                 ServiceProviderSlot::create([
                     'order_id'   => $newOrder->id,
                     'user_id'    => $recipient->id,
