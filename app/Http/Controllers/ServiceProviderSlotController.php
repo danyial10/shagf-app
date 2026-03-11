@@ -8110,7 +8110,7 @@ class ServiceProviderSlotController extends ApiBaseController
             ], 'Free sessions transferred successfully', 200);
 
         } catch (\Exception $e) {
-            dd($e);
+            
             DB::rollBack();
             Log::error('Free session transfer failed', [
                 'error' => $e->getMessage(),
