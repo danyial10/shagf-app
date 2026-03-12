@@ -359,6 +359,7 @@ class ServiceProviderSlotController extends ApiBaseController
         //   } 
         $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
 
+        $allowedSessions = 0;
         $allowedSessions = ($order->gift_session ?? 0) + ($order->remaining_session ?? 0);
 
         $scheduledSessions = ServiceProviderSlot::where('order_id', $order->id)
