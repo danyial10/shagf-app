@@ -10940,6 +10940,11 @@ class ServiceProviderSlotController extends ApiBaseController
            
             $order->transferred_free = "Free Session Transfer";
             $order->remaining_sessions = $cake->sessions - $request->gift_session;
+            $order->transfer_type = "You have transferred " . $request->gift_session . " Free Session" . ($request->gift_session > 1 ? 's' : '') . ".";
+
+            $order->transfer_type_ar = "لقد قمت بتحويل " . $request->gift_session . " " 
+                . ($request->gift_session > 1 ? 'جلسات مجانية' : 'جلسة مجانية') 
+            . ".";
             $order->save();
 
             // 🔹 Create new order for recipient
