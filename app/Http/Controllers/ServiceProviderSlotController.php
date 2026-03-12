@@ -358,10 +358,17 @@ class ServiceProviderSlotController extends ApiBaseController
         //         return $this->sendNotOk($freezeMessage, '302');
         //   } 
         $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
-        // if($order && $order->freeze_session_status === "freeze"){
-        //       $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
-        //     return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
-        // }
+
+        $allowedSessions = ($order->gift_session ?? 0) + ($order->remaining_session ?? 0);
+
+        $scheduledSessions = ServiceProviderSlot::where('order_id', $order->id)
+            ->whereIn('status', ['scheduled','enroute','arrived','completed','confirmed'])
+            ->count();
+
+        if ($scheduledSessions >= $allowedSessions) {
+            return $this->sendNotOk('Session limit reached for this order.', 302);
+        }
+        
 
         if ($order && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
             $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
