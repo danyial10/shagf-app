@@ -10930,8 +10930,9 @@ class ServiceProviderSlotController extends ApiBaseController
         try {
             // 🔹 Deduct free sessions safely (all transferred at once)
            
-            $cake->transfer_session = "Free Session Transfer";
-            $cake->save();
+            $order->transferred_free = "Free Session Transfer";
+            $order->remaining_sessions = $cake->sessions - $request->gift_session;
+            $order->save();
 
             // 🔹 Create new order for recipient
             $newOrder = new Order();
@@ -10976,17 +10977,6 @@ class ServiceProviderSlotController extends ApiBaseController
                         'updated_at'    => now(),
                     ]);
                 }
-            }
-
-            // 🔹 Create free service slots (all transferred sessions)
-            for ($i = 1; $i <= $request->gift_session; $i++) {
-                ServiceProviderSlot::create([
-                    'order_id'   => $newOrder->id,
-                    'user_id'    => $recipient->id,
-                    'address_id' => $recipientAddress->id ?? null,
-                    'status'     => 'free',
-                    'free_sessions' => 'free',
-                ]);
             }
 
             DB::commit();
@@ -11036,7 +11026,6 @@ class ServiceProviderSlotController extends ApiBaseController
             ], 'Free sessions transferred successfully', 200);
 
         } catch (\Exception $e) {
-
             DB::rollBack();
             Log::error('Free session transfer failed', [
                 'error' => $e->getMessage(),
