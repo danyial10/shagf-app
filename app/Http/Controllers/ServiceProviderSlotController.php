@@ -8162,7 +8162,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         // 5️⃣ Check scheduled sessions from service provider slots
-        $scheduledSessions = ServiceProviderSlot::where('order_id', $order->id)
+        $scheduledSessions = ServiceProviderSlot::where('order_id', $request->order_id)
                                 ->whereIn('status', ['scheduled','confirmed','completed','enroute','arrived']) // adjust as per your DB
                                 ->count();
 
