@@ -8166,7 +8166,7 @@ class ServiceProviderSlotController extends ApiBaseController
                                 ->whereIn('status', ['scheduled','confirmed','completed','enroute','arrived']) // adjust as per your DB
                                 ->count();
 
-        $paidSessions = $order->remaining_sessions;
+        $paidSessions = =$cake->sessions;
 
         // Free sessions already used
         $freeUsed = max(0, $scheduledSessions - $paidSessions);
