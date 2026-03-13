@@ -7921,10 +7921,7 @@ class ServiceProviderSlotController extends ApiBaseController
     }
 
     
-   
-
-    
-    public function freesessionTransfer(Request $request)
+   public function freesessionTransfer(Request $request)
     {
         Log::info("Initiating FREE session transfer");
 
@@ -7984,7 +7981,7 @@ class ServiceProviderSlotController extends ApiBaseController
        
         // Free sessions already used
         $freeUsed = max(0, $scheduledSessions - $paidSessions);
-        
+
         if ($freeUsed > 0) {
             
            
@@ -8110,6 +8107,9 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('Failed to transfer free sessions', 302);
         }
     }
+
+    
+    
     
     public function getRecipientDetails(Request $request, $phone_number)
     {
