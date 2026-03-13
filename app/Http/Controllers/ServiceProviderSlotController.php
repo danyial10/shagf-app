@@ -11094,19 +11094,24 @@ class ServiceProviderSlotController extends ApiBaseController
                                 ->whereIn('status', ['scheduled','confirmed','completed','enroute','arrived']) // adjust as per your DB
                                 ->count();
 
+        $totalSessions = $cake->sessions; // total paid + free sessions
+        $freeSessions = $cake->free_sessions; // total free sessions
 
-        $paidSessions = $cake->sessions;
-       
-        // Free sessions already used
-        $freeUsed = max(0, $scheduledSessions - $paidSessions);
+        // Scheduled sessions
+        $scheduledSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+                                ->whereIn('status', ['scheduled','confirmed','completed','enroute','arrived'])
+                                ->count();
 
-        if ($freeUsed > 0) {
-            
-           
+        // Remaining sessions from total
+        $remainingSessions = $totalSessions - $scheduledSessions;
+
+        // Remaining free sessions
+        $remainingFree = $freeSessions - max(0, $scheduledSessions - ($totalSessions - $freeSessions));
+
+        if ($remainingFree != $freeSessions) {
+            // Some free sessions already used
             return $this->sendNotOk('Some free sessions are already used. Transfer not allowed.', 302);
         }
-        
-        
 
         // 7️⃣ Ensure full-package transfer
         if ($request->gift_session != $cake->free_sessions) {
@@ -11217,6 +11222,7 @@ class ServiceProviderSlotController extends ApiBaseController
             ], 'Free sessions transferred successfully', 200);
 
         } catch (\Exception $e) {
+            
             DB::rollBack();
             Log::error('Free session transfer failed', [
                 'error' => $e->getMessage(),
