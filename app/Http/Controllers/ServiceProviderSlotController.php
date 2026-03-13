@@ -8111,7 +8111,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function freesessionTransfer(Request $request)
+    public function freesessionTransfer2(Request $request)
     {
         Log::info("Initiating FREE session transfer");
 
@@ -8175,6 +8175,193 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('Some free sessions are already used. Transfer not allowed.', 302);
         }
 
+
+        // 7️⃣ Ensure full-package transfer
+        if ($request->gift_session != $cake->free_sessions) {
+            return $this->sendNotOk(
+                "You must transfer all {$cake->free_sessions} free sessions at once.",
+                302
+            );
+        }
+
+        $recipientAddress = user_address::where('user_id', $recipient->id)->first();
+        $originalOrderItem = Order_Item::where('order_id', $order->id)->first();
+        $originalAddons = $originalOrderItem
+            ? OrderItemListAddon::where('order_item_id', $originalOrderItem->id)->get()
+            : [];
+
+        DB::beginTransaction();
+
+        try {
+            // 8️⃣ Deduct free sessions from original order
+            $order->transferred_free = "Free Session Transfer";
+            $order->remaining_sessions = max(0, $order->remaining_sessions - $request->gift_session);
+            $order->transfer_type = "You have transferred {$request->gift_session} Free Session" . ($request->gift_session > 1 ? 's' : '') . ".";
+            $order->transfer_type_ar = "لقد قمت بتحويل {$request->gift_session} " . ($request->gift_session > 1 ? 'جلسات مجانية' : 'جلسة مجانية') . ".";
+            $order->save();
+
+            // 9️⃣ Create new order for recipient
+            $newOrder = new Order();
+            $newOrder->user_id = $recipient->id;
+            $newOrder->share_user_id = $userId;
+            $newOrder->package_id = $cake->id;
+            $newOrder->package_name = 'Gift: ' . $cake->title;
+            $newOrder->package_ar = 'هدية: ' . $cake->title_ar;
+            $newOrder->app_type = $order->app_type;
+            $newOrder->order_status_id = $order->order_status_id;
+            $newOrder->payment_status_id = $order->payment_status_id;
+            $newOrder->order_id = $order->order_id . '-FREE-' . time();
+            $newOrder->gift_session = $request->gift_session;
+            $newOrder->payment_option = $order->payment_option;
+            $newOrder->date_of_purchase = $order->date_of_purchase;
+            $newOrder->expiry_date = $order->expiry_date;
+            $newOrder->address_id = $recipientAddress->id ?? null;
+            $newOrder->address_other_details = $recipientAddress->address ?? null;
+            $newOrder->transfer_type = "You have received {$request->gift_session} Gift Session" . ($request->gift_session > 1 ? 's' : '') . ".";
+            $newOrder->transfer_type_ar = "لقد تلقيت {$request->gift_session} " . ($request->gift_session > 1 ? 'جلسات هدية' : 'جلسة هدية') . ".";
+            $newOrder->created_at = now();
+            $newOrder->updated_at = now();
+            $newOrder->save();
+
+            // 10️⃣ Replicate order item + addons
+            if ($originalOrderItem) {
+                $newOrderItem = $originalOrderItem->replicate();
+                $newOrderItem->order_id = $newOrder->id;
+                $newOrderItem->item_name = $originalOrderItem->item_name . ' (Free)';
+                $newOrderItem->created_at = now();
+                $newOrderItem->updated_at = now();
+                $newOrderItem->save();
+
+                foreach ($originalAddons as $addon) {
+                    OrderItemListAddon::create([
+                        'order_item_id' => $newOrderItem->id,
+                        'addon_title' => $addon->addon_title,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            DB::commit();
+
+            // 11️⃣ Send notification
+            $customerName = $user->userprofile->name;
+            $packageName = $cake->title ?? 'Package';
+            $recipientTokens = Device_token::where('user_id', $recipient->id)->pluck('token')->toArray();
+
+            $message_en = getTranslation('free_session_transfer_message', 'en', [
+                'customer_name' => $customerName,
+                'sessions' => $request->gift_session,
+                'package_name' => $packageName
+            ]);
+
+            $message_ar = getTranslation('free_session_transfer_message', 'ar', [
+                'customer_name' => $customerName,
+                'sessions' => $request->gift_session,
+                'package_name' => $packageName
+            ]);
+
+            $sendData = [
+                'customer' => $recipient,
+                'customer_tokens' => $recipientTokens,
+                'message' => $recipient->userprofile->language === 'ar' ? $message_ar : $message_en,
+                'message_en' => $message_en,
+                'message_ar' => $message_ar,
+                'subject' => 'Shagf - Free Session Transfer',
+                'subject_ar' => 'شغف - تحويل جلسات مجانية',
+                'sms' => false,
+                'email' => false,
+                'push' => "active",
+            ];
+
+            $notificationResponse = (new CommonController())->SendNotification($sendData);
+
+            return $this->sendOk([
+                'original_order_id' => $order->id,
+                'recipient_order_id' => $newOrder->id,
+                'transferred_free' => $request->gift_session,
+                'remaining_free_session' => $cake->free_sessions,
+                'notifications' => $notificationResponse,
+            ], 'Free sessions transferred successfully', 200);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Free session transfer failed', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            return $this->sendNotOk('Failed to transfer free sessions', 302);
+        }
+    }
+
+    public function freesessionTransfer(Request $request)
+    {
+        Log::info("Initiating FREE session transfer");
+
+        // 1️⃣ Authenticate user
+        try {
+            $user = JWTAuth::parseToken()->authenticate();
+            $userId = $user->id;
+        } catch (\Exception $e) {
+            return $this->sendNotOk('Unauthorized', 401);
+        }
+
+        $lang = $user->userprofile->language ?? 'en';
+
+        // 2️⃣ Validate request
+        $request->validate([
+            'order_id'      => 'required|integer|exists:orders,id',
+            'mobile_number' => 'required|numeric',
+            'gift_session'  => 'required|integer|min:1',
+        ]);
+
+        // 3️⃣ Recipient
+        $recipient = User::where('mobileno', $request->mobile_number)
+            ->where('type', 6)
+            ->first();
+
+        if (!$recipient) {
+            return $this->sendNotOk(
+                $this->getTranslations('page61', 'invalidNumber', $lang),
+                302
+            );
+        }
+
+        // 4️⃣ Order + Package
+        $order = Order::where('id', $request->order_id)
+            ->where('user_id', $userId)
+            ->first();
+
+        if (!$order) {
+            return $this->sendNotOk(
+                $this->getTranslations('page61', 'orderNotFound', $lang),
+                302
+            );
+        }
+
+        $cake = Cake::find($order->package_id);
+        if (!$cake || $cake->free_sessions <= 0) {
+            return $this->sendNotOk('No free sessions available', 302);
+        }
+
+        // 5️⃣ Check scheduled sessions from service provider slots
+        $scheduledSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+                                ->whereIn('status', ['scheduled','confirmed','completed','enroute','arrived']) // adjust as per your DB
+                                ->count();
+
+
+        $paidSessions = $cake->sessions;
+       
+        // Free sessions already used
+        $freeUsed = max(0, $scheduledSessions - $paidSessions);
+
+        if ($freeUsed > 0) {
+            
+           
+            return $this->sendNotOk('Some free sessions are already used. Transfer not allowed.', 302);
+        }
+        
+        
 
         // 7️⃣ Ensure full-package transfer
         if ($request->gift_session != $cake->free_sessions) {
