@@ -11090,19 +11090,23 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         // 5️⃣ Check scheduled sessions from service provider slots
-        $scheduledSessions = ServiceProviderSlot::where('order_id', $order->id)
+        $scheduledSessions = ServiceProviderSlot::where('order_id', $request->order_id)
                                 ->whereIn('status', ['scheduled','confirmed','completed','enroute','arrived']) // adjust as per your DB
                                 ->count();
 
-        $paidSessions = $order->remaining_sessions;
 
+        $paidSessions = $cake->sessions;
+       
         // Free sessions already used
         $freeUsed = max(0, $scheduledSessions - $paidSessions);
 
         if ($freeUsed > 0) {
+            
+           
             return $this->sendNotOk('Some free sessions are already used. Transfer not allowed.', 302);
         }
-
+        
+        
 
         // 7️⃣ Ensure full-package transfer
         if ($request->gift_session != $cake->free_sessions) {
