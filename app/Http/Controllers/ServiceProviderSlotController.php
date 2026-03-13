@@ -7984,10 +7984,10 @@ class ServiceProviderSlotController extends ApiBaseController
        
         // Free sessions already used
         $freeUsed = max(0, $scheduledSessions - $paidSessions);
-        dd($freeUsed);
+        
         if ($freeUsed > 0) {
             
-           dd("hello");
+           
             return $this->sendNotOk('Some free sessions are already used. Transfer not allowed.', 302);
         }
         
