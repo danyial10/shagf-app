@@ -7977,16 +7977,25 @@ class ServiceProviderSlotController extends ApiBaseController
                                 ->count();
 
 
-        $paidSessions = $cake->sessions;
-       
-        // Free sessions already used
-        $freeUsed = max(0, $scheduledSessions - $paidSessions);
+        $totalSessions = $cake->sessions; // total paid + free sessions
+        $freeSessions = $cake->free_sessions; // total free sessions
 
-        if ($freeUsed > 0) {
-            
-           
+        // Scheduled sessions
+        $scheduledSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+                                ->whereIn('status', ['scheduled','confirmed','completed','enroute','arrived'])
+                                ->count();
+
+        // Remaining sessions from total
+        $remainingSessions = $totalSessions - $scheduledSessions;
+
+        // Remaining free sessions
+        $remainingFree = $freeSessions - max(0, $scheduledSessions - ($totalSessions - $freeSessions));
+
+        if ($remainingFree != $freeSessions) {
+            // Some free sessions already used
             return $this->sendNotOk('Some free sessions are already used. Transfer not allowed.', 302);
         }
+
         
         
 
