@@ -2318,9 +2318,8 @@ class UserAccountController extends ApiBaseController
         }
 
         // Latest order (can be null)
-        $order = Order::where('user_id', $id)
-                      ->latest('created_at')
-                      ->first();
+        $order = Order::with('serviceProvider.serviceProviderProfile')
+                ->where('user_id', $id)->latest('created_at')->first();
 
         if ($request->has('export') && $request->export == 'yes') {
             $healthProfiles = $user->healthProfiles;
