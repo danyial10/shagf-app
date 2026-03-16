@@ -580,7 +580,7 @@ class OrderController extends ApiBaseController
             $customer_name = $data['customer']['userprofile']['name'];
             $invoice_no = $order->order_id;
             $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             
             $message = ($data['customer']['userprofile']['language'] == 'ar') ?
                 "مرحبًا $customer_name. شكرًا لشرائك مجموعة $package_name. رقم الفاتورة الخاصة بك هو $invoice_no ($invoice_url_short). لأي مساعدة يرجى الاتصال بنا على $customer_care_email." :
@@ -5247,7 +5247,7 @@ class OrderController extends ApiBaseController
         $orderNew = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
         $customer_name = $orderNew->user->userprofile->name;
         $trainer_name = $orderNew->serviceProvider->serviceProviderProfile->name;
-        $customer_care_email = "customercare@shagfapp.com";
+        $customer_care_email = "info@shagfapp.com";
         $package_name = $order->orderitems[0]->item_name;
         
         $sendData['subject'] = "Shagf - Trainer Assigned";
@@ -5387,7 +5387,7 @@ class OrderController extends ApiBaseController
             $orderNew = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
             $customer_name = $orderNew->user->userprofile->name;
             $trainer_name = $orderNew->serviceProvider->serviceProviderProfile->name;
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             $package_name = $order->orderitems[0]->item_name;
             
             $sendData['subject'] = "Shagf - Trainer Assigned";
@@ -5474,7 +5474,7 @@ class OrderController extends ApiBaseController
                 
                 $customer_name = $order->user->userprofile->name;
                 $trainer_name =$order->serviceProvider->serviceProviderProfile->name ?? null;
-                $customer_care_email = "customercare@shagfapp.com";
+                $customer_care_email = "info@shagfapp.com";
                 $package_name = $order->orderitems[0]->item_name;
                 $invoice_date = $order->date_of_purchase;
                 $new_end_date = $request->expiry_date;
@@ -5555,7 +5555,7 @@ class OrderController extends ApiBaseController
                 
                 $customer_name = $order->user->userprofile->name;
                 $trainer_name =$order->teacherdetail->name ?? null;
-                $customer_care_email = "customercare@shagfapp.com";
+                $customer_care_email = "info@shagfapp.com";
                 $package_name = $order->orderitems[0]->item_name;
                 $invoice_date = $order->date_of_purchase;
                 $new_end_date = $request->expiry_date;
@@ -5804,7 +5804,7 @@ class OrderController extends ApiBaseController
             $orderNew = Order::with('user.userprofile', 'Teacher')->where('id', $request->order_id)->first();
             $customer_name = $orderNew->user->userprofile->name;
             $trainer_name = $orderNew->Teacher->name;
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             $package_name = $order->orderitems[0]->item_name;
             
             $sendData['subject'] = "Shagf - Teacher Assigned";
