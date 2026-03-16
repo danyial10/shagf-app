@@ -796,7 +796,7 @@ class OrderStoreController extends ApiBaseController
                         $invoice_no = $order->order_id;
                         $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
                         
-                        $customer_care_email = "customercare@shagfapp.com";
+                        $customer_care_email = "info@shagfapp.com";
 
                         // if ($data['customer']['userprofile']['language'] == 'ar') {
                         //     $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
@@ -2128,7 +2128,7 @@ class OrderStoreController extends ApiBaseController
                         $customer_name = $data['customer']['userprofile']['name'];
                         $invoice_no = $order->order_id;
                         $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
-                        $customer_care_email = "customercare@shagfapp.com";
+                        $customer_care_email = "info@shagfapp.com";
 
                         if ($data['customer']['userprofile']['language'] == 'ar') {
                             $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
@@ -3370,7 +3370,7 @@ class OrderStoreController extends ApiBaseController
                         $customer_name = $data['customer']['userprofile']['name'];
                         $invoice_no = $order->order_id;
                         $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
-                        $customer_care_email = "customercare@shagfapp.com";
+                        $customer_care_email = "info@shagfapp.com";
 
                         // if ($data['customer']['userprofile']['language'] == 'ar') {
                         //     $message = "مرحبًا " . $customer_name . "، شكرًا لشرائك مجموعة " . $package_name . ". رقم الفاتورة الخاصة بك هو " . $invoice_no . " (" . $invoice_url_short . "). لأي مساعدة يرجى الاتصال بنا على " . $customer_care_email . ".";
