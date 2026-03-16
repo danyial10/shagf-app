@@ -431,7 +431,7 @@ class ServiceProviderSlotController extends ApiBaseController
                     $customer_name = $customer['userprofile']['name'];
                     $date = $data->date;
                     $time = $data->time;
-                    $customer_care_email = "customercare@shagfapp.com";
+                    $customer_care_email = "info@shagfapp.com";
                     $customer_care_phone = "+966 55 130 9323";
 
                     $message_ar = getTranslation(
@@ -583,7 +583,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $dob = $customer['userprofile']['dob'];
             $date = $slot->date;
             $time = $slot->time;
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             $customer_care_phone = "+966 55 130 9323";
 
             // if($customer['userprofile']['language'] == 'ar') {
@@ -1116,7 +1116,7 @@ class ServiceProviderSlotController extends ApiBaseController
                         $customer_name = $waitingCustomer->userprofile->name;
                         $date = $data_old->date;
                         $time = $data_old->time;
-                        $customer_care_email = "customercare@shagfapp.com";
+                        $customer_care_email = "info@shagfapp.com";
                         $customer_care_phone = "+966 55 130 9323";
 
                         if ($waitingCustomer->userprofile->language == 'ar') {
@@ -1201,7 +1201,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $old_date_time = $old_date . '/' . $old_time;
             $new_date_time = $date . '/' . $time;
 
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             $customer_care_phone = "+966 55 130 9323";
 
 
@@ -2018,7 +2018,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             $customer_care_phone = "+966 55 130 9323";
             
             // if($data['customer']['userprofile']['language'] == 'ar') {
@@ -2564,7 +2564,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $date = $data->date;
         $time = $data->time;
 
-        $customer_care_email = "customercare@shagfapp.com";
+        $customer_care_email = "info@shagfapp.com";
         $customer_care_phone = "+966 55 130 9323";
 
         /* -----------------------------
@@ -2768,7 +2768,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
             $date = $data->date;
             $time = $data->time;
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             $customer_care_phone = "+966 55 130 9323";
             
             // if($data['customer']['userprofile']['language'] == 'ar') {
@@ -4969,7 +4969,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
         $date = $data->date;
         $time = $data->time;
-        $customer_care_email = "customercare@shagfapp.com";
+        $customer_care_email = "info@shagfapp.com";
         $customer_care_phone = "+966 55 130 9323";
         $sendData['subject'] = "Shagf - Session status updated";
         $sendData['subject_ar'] = "شغف - تم تحديث حالة الجلسة";
@@ -5889,7 +5889,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $customer_name = $waitingCustomer->userprofile->name;
             $date = $data_old->date;
             $time = $data_old->time;
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             $customer_care_phone = "+966 55 130 9323";
 
             $message = getTranslation(
@@ -5947,7 +5947,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $time = $data->time;
         $old_date_time = $old_date . '/' . $old_time;
         $new_date_time = $date . '/' . $time;
-        $customer_care_email = "customercare@shagfapp.com";
+        $customer_care_email = "info@shagfapp.com";
         $customer_care_phone = "+966 55 130 9323";
 
         // Prepare message
@@ -6131,7 +6131,7 @@ class ServiceProviderSlotController extends ApiBaseController
                         $customer_name = $waitingCustomer->userprofile->name;
                         $date = $data_old->date;
                         $time = $data_old->time;
-                        $customer_care_email = "customercare@shagfapp.com";
+                        $customer_care_email = "info@shagfapp.com";
                         $customer_care_phone = "+966 55 130 9323";
 
                         if ($waitingCustomer->userprofile->language == 'ar') {
@@ -6219,7 +6219,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $new_date_time = $date . '/' . $time;
              
             
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             $customer_care_phone = "+966 55 130 9323";
 
             
@@ -7160,7 +7160,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $trainer_phone = $data['serviceProvider']['mobileno'];
             $date = $data->date;
             $time = $data->time;
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             
             $package_name = "";
             
