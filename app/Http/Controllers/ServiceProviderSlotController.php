@@ -1963,7 +1963,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
     
-    public function cancelSession(Request $request) {
+    public function cancelSession1(Request $request) {
         $validator = Validator::make($request->all(), [
             'slot_id' => 'required|integer'
         ]);
@@ -2486,6 +2486,236 @@ class ServiceProviderSlotController extends ApiBaseController
         } else {
             return $this->sendNotOk('No Session available', '302');
         }
+    }
+
+    public function cancelSession(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'slot_id' => 'required|integer'
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $user = JWTAuth::parseToken()->toUser();
+        $lang = $user->userprofile->language ?? 'en';
+
+        $data = ServiceProviderSlot::with(
+            'serviceProvider.serviceProviderProfile',
+            'customer.userprofile',
+            'customer.countrycode',
+            'order.orderitems.product'
+        )->where('id', $request->slot_id)->first();
+
+        if (!$data) {
+            return $this->sendNotOk('Session not found', '302');
+        }
+
+        $old_date = $data->date;
+        $old_time = $data->time;
+        $trainer_id = $data->service_provider_id;
+
+        if (in_array($data->status, ["confirmed","completed","enroute","rejected","cancelled"])) {
+            return $this->sendNotOk('You cant cancel this session!', '302');
+        }
+
+        $dateFromDB = Carbon::parse($data->date . ' ' . $data->time);
+        $twentyFourHoursAgo = $dateFromDB->copy()->subHours(24);
+
+        if (Carbon::now() >= $twentyFourHoursAgo) {
+            $berror1 = $this->getTranslations('page24','berror1',$lang);
+            return $this->sendNotOk($berror1,'302');
+        }
+
+        $data->status = "cancelled";
+
+        if ($data->save()) {
+
+            $new = new ServiceProviderSlot();
+            $new->service_provider_id = $trainer_id;
+            $new->date = $old_date;
+            $new->time = $old_time;
+            $new->status = "free";
+            $new->save();
+        }
+
+        /* -----------------------------
+           SAFE PRODUCT FETCH
+        ------------------------------*/
+
+        $orderItem = optional($data->order)->orderitems->first();
+        $product = optional($orderItem)->product;
+
+        $package_name_ar = $product->title_ar ?? '';
+        $package_name_en = $product->title ?? '';
+
+        $expiry_date = $data->order->expiry_date ?? '';
+        $purchase_date = $data->order->date_of_purchase ?? '';
+
+        /* -----------------------------
+           COMMON VARIABLES
+        ------------------------------*/
+
+        $customer_name = $data->customer->userprofile->name ?? '';
+        $dob = $data->customer->userprofile->dob ?? '';
+        $trainer_name = $data->serviceProvider->serviceProviderProfile->name ?? '';
+
+        $date = $data->date;
+        $time = $data->time;
+
+        $customer_care_email = "customercare@shagfapp.com";
+        $customer_care_phone = "+966 55 130 9323";
+
+        /* -----------------------------
+           CUSTOMER MESSAGE
+        ------------------------------*/
+
+        $message_ar = getTranslation('cancel_session_message','ar',[
+            'customer_name'=>$customer_name,
+            'trainer_name'=>$trainer_name,
+            'date'=>$date,
+            'time'=>$time,
+            'customer_care_email'=>$customer_care_email,
+            'dob'=>$dob,
+            'expiry_date'=>$expiry_date,
+            'date_of_purchase'=>$purchase_date,
+            'customer_care_phone'=>$customer_care_phone
+        ]);
+
+        $message_en = getTranslation('cancel_session_message','en',[
+            'customer_name'=>$customer_name,
+            'trainer_name'=>$trainer_name,
+            'date'=>$date,
+            'time'=>$time,
+            'customer_care_email'=>$customer_care_email,
+            'dob'=>$dob,
+            'expiry_date'=>$expiry_date,
+            'date_of_purchase'=>$purchase_date,
+            'customer_care_phone'=>$customer_care_phone
+        ]);
+
+        $message_ar = str_replace(
+            ["{customer_name}","{customer_dob}","{package_name}","{trainer_name}",
+            "{session_schedule_date}","{session_schedule_time}",
+            "{session_delivery_date}","{session_delivery_time}",
+            "{customer_care_email}","{package_expiry_date}",
+            "{package_start_date}","{customer_care_phone}"],
+            [$customer_name,$dob,$package_name_ar,$trainer_name,
+            $date,$time,$date,$time,$customer_care_email,
+            $expiry_date,$purchase_date,$customer_care_phone],
+            $message_ar
+        );
+
+        $message_en = str_replace(
+            ["{customer_name}","{customer_dob}","{package_name}","{trainer_name}",
+            "{session_schedule_date}","{session_schedule_time}",
+            "{session_delivery_date}","{session_delivery_time}",
+            "{customer_care_email}","{package_expiry_date}",
+            "{package_start_date}","{customer_care_phone}"],
+            [$customer_name,$dob,$package_name_en,$trainer_name,
+            $date,$time,$date,$time,$customer_care_email,
+            $expiry_date,$purchase_date,$customer_care_phone],
+            $message_en
+        );
+
+        
+        /* -----------------------------
+           SEND CUSTOMER NOTIFICATION
+        ------------------------------*/
+
+        $sendData['customer_tokens'] = Device_token::where('user_id',$data->customer->id)->pluck('token')->toArray();
+        $sendData['sms'] = "active";
+        $sendData['email'] = "active";
+        $sendData['push'] = "active";
+        $sendData['customer'] = $data->customer;
+        $sendData['message_en'] = $message_en;
+        $sendData['message_ar'] = $message_ar;
+        $sendData['message'] = ($data->customer->userprofile->language == 'ar') ? $message_ar : $message_en;
+        $sendData['subject'] = "Shagf - Session cancelled";
+        $sendData['subject_ar'] = "شغف - تم إلغاء الجلسة";
+
+        (new CommonController())->SendNotification($sendData);
+
+        /* -----------------------------
+           TRAINER NOTIFICATION
+        ------------------------------*/
+
+        $trainerLang = $data->serviceProvider->serviceProviderProfile->language ?? 'en';
+
+        $package_name = ($trainerLang == 'ar') ? $package_name_ar : $package_name_en;
+
+        $messageTrainer = getTranslation(
+            'trainer_session_cancelled',
+            $trainerLang,
+            [
+                'trainer_name'=>$trainer_name,
+                'customer_name'=>$customer_name,
+                'date'=>$date,
+                'time'=>$time,
+                'package_name'=>$package_name,
+                'customer_care_email'=>$customer_care_email
+            ]
+        );
+
+        $sendDataTrainer['mobile'] = $data->serviceProvider->mobileno;
+        $sendDataTrainer['sms'] = true;
+        $sendDataTrainer['push'] = true;
+        $sendDataTrainer['email'] = false;
+        $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id',$trainer_id)->pluck('token')->toArray();
+        $sendDataTrainer['message'] = $messageTrainer;
+        $sendDataTrainer['subject'] = "Shagf - Session cancelled";
+
+        (new CommonController())->SendTrainerNotification($sendDataTrainer);
+
+        /* -----------------------------
+           WISHLIST USERS
+        ------------------------------*/
+
+        $wishlistUsers = QueueBookedCustomer::with('user.userprofile')
+            ->where('service_provider_slot_id',$request->slot_id)
+            ->get();
+
+        foreach ($wishlistUsers as $wishlist) {
+
+            $wishlistUser = $wishlist->user;
+
+            if (!$wishlistUser) {
+                continue;
+            }
+
+            $wishlistUserName = $wishlistUser->userprofile->name ?? '';
+            $wishlistLang = $wishlistUser->userprofile->language ?? 'en';
+
+            $package_name = ($wishlistLang == 'ar') ? $package_name_ar : $package_name_en;
+
+            $wishlistMessage = getTranslation(
+                'wishlist_session_cancelled',
+                $wishlistLang,
+                [
+                    'wishlist_user'=>$wishlistUserName,
+                    'customer_name'=>$customer_name,
+                    'trainer_name'=>$trainer_name,
+                    'date'=>$date,
+                    'time'=>$time,
+                    'package_name'=>$package_name
+                ]
+            );
+
+            $sendDataWishlist['sms'] = "active";
+            $sendDataWishlist['email'] = "active";
+            $sendDataWishlist['push'] = "active";
+            $sendDataWishlist['customer'] = $wishlistUser;
+            $sendDataWishlist['customer_tokens'] = Device_token::where('user_id',$wishlistUser->id)->pluck('token')->toArray();
+            $sendDataWishlist['message'] = $wishlistMessage;
+            $sendDataWishlist['subject'] = ($wishlistLang == 'ar')
+                ? "شغف - تم إلغاء الجلسة"
+                : "Shagf - Session cancelled notify";
+
+            (new CommonController())->SendNotification($sendDataWishlist);
+        }
+
+        return $this->sendOk($data,'Session cancelled successfully','302');
     }
     
     public function pendingSessions(Request $request) {
