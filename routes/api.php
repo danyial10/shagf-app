@@ -167,7 +167,7 @@ Route::prefix('customer')->group(function() {
         // products
         Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@listCakesByCategoryAndStore');
         Route::get('product-details/{id}/{cart_id}', 'ProductItemController@productDetails');
-        
+        Route::get('porductslist','CakeCategoryController@productlist');
 
         // Checkout
         Route::post('add-address', 'UserAddressController@addAddress');
