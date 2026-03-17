@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class QueueBookedTeacher extends Model
 {
-    protected $table = 'queue_booked_teacher';
+    protected $table = 'book_teacher_slot';
 
     // Mass assignable attributes
     protected $fillable = [
