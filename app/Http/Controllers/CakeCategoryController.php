@@ -1948,5 +1948,21 @@ class CakeCategoryController extends ApiBaseController
         ]);
     }
 
+    public function productlist(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $userType = $user->status ?? 'active';
+        $lang = $user->userprofile->language ?? 'en';
 
+        $query = Cake::where('status', 'active');
+
+        // 🔍 Filter by name if provided
+        if ($request->has('name') && !empty($request->name)) {
+            $query->where('title', 'LIKE', '%' . $request->name . '%');
+        }
+
+        $cakes = $query->get();
+
+        return $this->sendOk($cakes, 'Packages Fetched Successfully', '200');
+    }
 }
