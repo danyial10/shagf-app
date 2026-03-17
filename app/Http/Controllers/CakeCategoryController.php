@@ -1954,7 +1954,7 @@ class CakeCategoryController extends ApiBaseController
         $userType = $user->status ?? 'active';
         $lang = $user->userprofile->language ?? 'en';
 
-        $query = Cake::where('status', 'active');
+        $query = Cake::where('status', 'active')->where('app_type',$request->app_type);
 
         if (!empty($request->name)) {
             $name = trim($request->name); // remove leading/trailing spaces
