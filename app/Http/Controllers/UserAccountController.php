@@ -5627,7 +5627,7 @@ if($country_codes_details->sms_provider_id ===8){
             ->sum('actual_total');
 
         // Average sale (successful) in current month
-        $avgSale = $sales > 0 ? ($totalPayment / $sales) : 0;
+        $avgSale = $sales > 0 ? round($totalPayment / $sales, 2) : 0;
 
         return response()->json([
             'status' => 200,
