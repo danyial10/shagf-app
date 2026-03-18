@@ -1954,11 +1954,16 @@ class CakeCategoryController extends ApiBaseController
         $userType = $user->status ?? 'active';
         $lang = $user->userprofile->language ?? 'en';
 
-        $query = Cake::where('status', 'active')->where('app_type',$request->app_type);
+        $query = Cake::where('status', 'active')
+                     ->where('app_type', $request->app_type);
 
         if (!empty($request->name)) {
-            $name = trim($request->name); // remove leading/trailing spaces
-            $query->whereRaw('LOWER(title) LIKE ?', ['%' . strtolower($name) . '%']);
+            $name = trim($request->name);
+
+            $query->where(function ($q) use ($name) {
+                $q->whereRaw('LOWER(title) LIKE ?', ['%' . strtolower($name) . '%'])
+                  ->orWhere('title_ar', 'LIKE', "%$name%");
+            });
         }
 
         $cakes = $query->get();
