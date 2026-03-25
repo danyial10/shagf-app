@@ -1,8 +1,6 @@
 <?php
-
 namespace App\Http\Controllers;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
-
 use App\Http\Controllers;
 use JWTAuth;
 use App\User_profile;
@@ -14,6 +12,8 @@ use App\Exceptions\InsufficientBalanceException;
 use MyFatoorah\Library\PaymentMyfatoorahApiV2;
 use App\Wallet;
 use App\Transaction;
+use App\PaymentsDetail;
+use App\Order;
 use DB;
 
 class WalletController extends ApiBaseController
@@ -427,6 +427,255 @@ class WalletController extends ApiBaseController
     }
 
 
+    public function refundToWallet1($orderId)
+    {
+        DB::beginTransaction();
+
+        try {
+            $order = Order::find($orderId);
+            dd($order);
+            if (!$order) return $this->sendNotOk('Order not found', 404);
+            if ($order->is_refunded) return $this->sendNotOk('Already refunded', 400);
+
+            $refundAmount = $order->total_price;
+
+            $this->mfObj->refund($paymentId, $refundAmount);
+            if (!$response['success']) return $this->sendNotOk('Refund failed', 500);
+
+            // Wallet + transaction
+            $this->walletService->creditWallet($order->user_id, $refundAmount, $order->id, 'Refund via MyFatoorah');
+
+            // Update order
+            $order->is_refunded = 1;
+            $order->refund_amount = $refundAmount;
+            $order->refund_status = 'success';
+            $order->save();
+
+            DB::commit();
+
+            return $this->sendOk([], 'Refund added to wallet successfully', 200);
+
+        } catch (\Exception $e) {
+            DB::rollback();
+            return $this->sendNotOk($e->getMessage(), 500);
+        }
+    }
+
+    public function walletrefund2(Request $request)
+    {
+        DB::beginTransaction();
+
+        try {
+            $request->validate([
+                'order_id' => 'required|integer|exists:orders,id',
+                'refund_amount' => 'nullable|numeric|min:0',
+                'credit_to_wallet' => 'nullable|boolean'
+            ]);
+
+            $order = Order::find($request->order_id);
+            $payment = PaymentsDetail::where('order_id', $order->id)->first();
+
+
+            if ($order->is_refunded) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Order already refunded',
+                    'data' => null
+                ], 400);
+            }
+
+            // Determine refund amount
+            $refundAmount = $request->refund_amount ?? $order->total_price;
+
+            // Call MyFatoorah refund
+            $response = $this->mfObj->refund($payment->tracking_id, $refundAmount);
+            dd($response);
+            if (!$response['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Refund failed via MyFatoorah',
+                    'data' => $response['error'] ?? null
+                ], 500);
+            }
+
+            $transactionData = null;
+
+            // Credit to wallet if requested
+            if ($request->credit_to_wallet ?? true) {
+                $transactionData = $this->walletService->creditWallet(
+                    $order->user_id,
+                    $refundAmount,
+                    $order->id,
+                    'Refund via MyFatoorah'
+                );
+            }
+
+            // Update order status
+            $order->is_refunded = 1;
+            $order->refund_amount = $refundAmount;
+            $order->refund_status = 'success';
+            $order->save();
+
+            DB::commit();
+
+            $walletBalance = User_profile::where('user_id', $order->user_id)->value('wallet');
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Refund processed successfully',
+                'data' => [
+                    'order_id' => $order->id,
+                    'refund_amount' => $refundAmount,
+                    'wallet_balance' => $walletBalance,
+                    'transaction' => $transactionData
+                ]
+            ], 200);
+
+        } catch (\Exception $e) {
+            dd($e);
+            DB::rollback();
+            return response()->json([
+                'success' => false,
+                'message' => 'Refund process failed: ' . $e->getMessage(),
+                'data' => null
+            ], 500);
+        }
+    }
+
+    public function walletrefund(Request $request)
+    {
+        DB::beginTransaction();
+
+        try {
+            // 1️⃣ Validate request
+            $request->validate([
+                'order_id' => 'required|integer|exists:orders,id',
+                'refund_amount' => 'nullable|numeric|min:0',
+                'credit_to_wallet' => 'nullable|boolean'
+            ]);
+
+            // 2️⃣ Fetch order and payment details
+            $order = Order::find($request->order_id);
+            $payment = PaymentsDetail::where('order_id', $order->id)->first();
+
+            if (!$payment) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Payment record not found for this order',
+                    'data' => null
+                ], 404);
+            }
+
+            // 3️⃣ Check if already refunded
+            if ($order->is_refunded) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Order already refunded',
+                    'data' => null
+                ], 400);
+            }
+
+            // 4️⃣ Determine refund amount
+            $refundAmount = $request->refund_amount ?? $order->total_price;
+
+            // 5️⃣ Call MyFatoorah refund
+            $response = $this->refund($payment->tracking_id, $refundAmount, 'InvoiceId'); 
+
+            if (!$response['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Refund failed via MyFatoorah',
+                    'data' => $response['error'] ?? null
+                ], 500);
+            }
+
+            // 6️⃣ Credit wallet if requested
+            $transactionData = null;
+            if ($request->credit_to_wallet ?? true) {
+                $transactionData = $this->walletService->creditWallet(
+                    $order->user_id,
+                    $refundAmount,
+                    $order->id,
+                    'Refund via MyFatoorah'
+                );
+            }
+
+            // 7️⃣ Update order status
+            $order->is_refunded = 1;
+            $order->refund_amount = $refundAmount;
+            $order->refund_status = 'success';
+            $order->save();
+
+            DB::commit();
+
+            // 8️⃣ Get updated wallet balance
+            $walletBalance = User_profile::where('user_id', $order->user_id)->value('wallet');
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Refund processed successfully',
+                'data' => [
+                    'order_id' => $order->id,
+                    'refund_amount' => $refundAmount,
+                    'wallet_balance' => $walletBalance,
+                    'transaction' => $transactionData
+                ]
+            ], 200);
+
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json([
+                'success' => false,
+                'message' => 'Refund process failed: ' . $e->getMessage(),
+                'data' => null
+            ], 500);
+        }
+    }
+
+    
+    public function refund($key, $amount, $keyType = 'PaymentId')
+    {
+        try {
+            $url = "https://api.myfatoorah.com/v2/MakeRefund";
+
+            $data = [
+                "KeyType" => $keyType,
+                "Key" => $key, // ✅ fixed
+                "Amount" => $amount,
+                "Comment" => "Refund to wallet"
+            ];
+
+            $headers = [
+                "Authorization: Bearer " . config('myfatoorah.api_key'),
+                "Content-Type: application/json"
+            ];
+
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+            $result = curl_exec($ch);
+
+            if (curl_errno($ch)) {
+                throw new \Exception(curl_error($ch));
+            }
+
+            curl_close($ch);
+
+            $response = json_decode($result, true);
+
+            if (isset($response['IsSuccess']) && $response['IsSuccess']) {
+                return ['success' => true, 'data' => $response];
+            }
+
+            return ['success' => false, 'error' => $response];
+
+        } catch (\Exception $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+    }
+    
 
     
 }

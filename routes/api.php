@@ -249,6 +249,7 @@ Route::prefix('customer')->group(function() {
         Route::post('credit', 'WalletController@credit');
         Route::post('debit', 'WalletController@debit');
         Route::get('transactions', 'WalletController@transactions');  
+        Route::post('wallet-refund', 'WalletController@walletrefund');  
 
         Route::post('add-question','UserProfileController@addQuestion');      
         Route::get('view-question','UserProfileController@viewquestion');      
