@@ -244,121 +244,10 @@ class OrderStoreController extends ApiBaseController
             }
 
             $cartGroup = CartGroup::where('user_id', $user->id)->whereNotNull('promo_code_id')->first();
-            // if (isset($cartGroup->promo_code_id)) {
-            //     $discountValue = (new CartController)->getPromocodeDiscount($cartGroup->promo_code_id, $cartTotal, $cart_product_ids);
-            //     $discount_value = $discountValue['discount_value'];
-
-            //     if($discount_value > 0) {
-            //         $calculated_amount = $calculated_amount - $discount_value;
-            //         $discount_id = $discountValue['code'];
-            //     }
-
-            //     $promo_code_id = $cartGroup->promo_code_id;
-
-
-
-            //     $promo_code_id = $cartGroup->promo_code_id;
-            //     $promocode = PromoCode::where('status', 'active')
-            //         ->find($promo_code_id);
-            //     if (!$promocode) {
-            //         return $this->sendNotOk('Invalid promo code id', '412');
-            //     }
-            //     $to = Carbon::now();
-            //     $today = $to->toDateString();
-            //     $valid_from_result = $promocode->valid_from > $today;
-
-            //     if ($valid_from_result) {
-            //         return $this->sendNotOk('Invalid promo code', '304');
-            //     }
-            //     $valid_to_result = $today >= $promocode->valid_to;
-            //     if ($valid_to_result) {
-            //         return $this->sendNotOk('Promo code expired', '305');
-            //     }
-
-            //     $no_of_times = $promocode->no_of_times;
-            //     $used_count = Order::where('user_id', $user->id)
-            //         ->where('discount_code', $promocode->code)
-            //         ->where('order_status_id', '<>', 0)
-            //         ->count();
-            //     if ($used_count >= $no_of_times) {
-            //         return $this->sendNotOk('Promo code has already been used', '306');
-            //     }
-
-            //     // if ($promocode->type == "flat") {
-            //     //     $discount_value = $promocode->value;
-            //     // }
-            //     // if ($promocode->type == "percentage") {
-            //     //     $intermediate = $calculated_amount * $promocode->value;
-            //     //     $discount_value = round($intermediate / 100, 2);
-            //     // }
-
-
-
-            // }
-
-            // if (isset($cartGroup->promo_code_id)) {
-            //     $promo_code_id = $cartGroup->promo_code_id;
-            //     $promocode = PromoCode::where('status', 'active')
-            //         ->find($promo_code_id);
-
-            //     if (!$promocode) {
-            //         return $this->sendNotOk('Your promo code is invalid', '412');
-            //     }
-
-            //     // Validate promo code validity dates
-            //     $today = Carbon::now()->toDateString();
-            //     if ($promocode->valid_from >= $today) {
-            //         return $this->sendNotOk('Your promo code is invalid', '304');
-            //     }
-            //     if ($today > $promocode->valid_to) {
-            //         return $this->sendNotOk('Promo code has expired', '305');
-            //     }
-
-            //     // Validate promo code usage limit
-            //     $no_of_times = $promocode->no_of_times;
-            //     $used_count = Order::where('user_id', $user->id)
-            //         ->where('discount_code', $promocode->code)
-            //         ->where('order_status_id', '<>', 0)
-            //         ->count();
-
-            //     if ($used_count >= $no_of_times) {
-            //         return $this->sendNotOk('Promo code has already been used', '306');
-            //     }
-
-            //     // Check if the promo code applies to specific products
-            //     $promoProductIds = Cakepromocodeproduct::where('promo_code_id', $promocode->id)
-            //         ->pluck('cake_id')
-            //         ->toArray();
-
-            //     if (!empty($promoProductIds)) {
-            //         // Get all product IDs from the cart
-            //         $cartProductIds = CartNew::where('user_id', $user->id)
-            //             ->pluck('cake_id')
-            //             ->toArray();
-
-            //         // Check if any product in the cart matches the promo code's associated products
-            //         $matchedProductIds = array_intersect($promoProductIds, $cartProductIds);
-
-            //         if (empty($matchedProductIds)) {
-            //             return $this->sendNotOk('Your Promo code is invalid', '307');
-            //         }
-            //     }
-
-            //     // Calculate discount
-            //     $discountValue = (new CartController)->getPromocodeDiscount($promo_code_id, $cartTotal, $cartProductIds);
-            //     $discount_value = $discountValue['discount_value'];
-
-            //     if ($discount_value > 0) {
-            //         $calculated_amount = $calculated_amount - $discount_value;
-            //         $discount_id = $discountValue['code'];
-            //     }
-            // }
+          
 
             if (isset($cartGroup->promo_code_id)) {
-                // Check if cake_id is 384, if so, bypass promo code logic
-                // if ($cartGroup->cake_id == 384) {
-                //     return $this->sendOk('Promo code is not applied for this cake.', '200');
-                // }
+                
 
                 $promo_code_id = $cartGroup->promo_code_id;
                 $promocode = PromoCode::where('status', 'active')
@@ -373,13 +262,6 @@ class OrderStoreController extends ApiBaseController
                 if ($promocode->valid_from >= $today) {
                     return $this->sendNotOk('Your promo code is invalid', '304');
                 }
-
-
-
-                // if ($cart[0]['cake_id'] != 384 && $today > $promocode->valid_to) {
-                //     return $this->sendNotOk('Promo code has expired', '305');
-                // }
-
 
 
                 // Validate promo code usage limit
