@@ -1986,7 +1986,7 @@ class ServiceProviderSlotController extends ApiBaseController
     public function freeSessionteacher() {
         $user = JWTAuth::parseToken()->toUser();
         
-        $order = Order::where('user_id', $user->id)->whereIn('order_status_id', [1,3, 4,5, 2])->where('app_type','Education')->where('package_id',384)->count();
+        $order = Order::where('user_id', $user->id)->whereIn('order_status_id', [1,3, 4,5, 2])->where('app_type','Education')->where('package_id',383)->count();
         
         
         $promo_session = Settings::where('attribute_name','promo_session_count')->first();
