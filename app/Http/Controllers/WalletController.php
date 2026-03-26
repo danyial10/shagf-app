@@ -427,7 +427,7 @@ class WalletController extends ApiBaseController
     }
 
 
-    public function walletrefund(Request $request)
+    public function walletrefund1(Request $request)
     {
         DB::beginTransaction();
 
@@ -555,6 +555,115 @@ class WalletController extends ApiBaseController
             ], 500);
         }
     }
+
+    public function walletrefund(Request $request)
+{
+    DB::beginTransaction();
+
+    try {
+        // 1️⃣ Validate request
+        $request->validate([
+            'order_id' => 'required|integer|exists:orders,id',
+            'refund_amount' => 'nullable|numeric|min:0',
+        ]);
+
+        // 2️⃣ Lock order
+        $order = Order::where('id', $request->order_id)
+            ->lockForUpdate()
+            ->first();
+
+        $payment = PaymentsDetail::where('order_id', $order->id)->first();
+
+        if (!$payment) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Payment record not found for this order',
+                'data' => null
+            ], 404);
+        }
+
+        // 3️⃣ Already refunded check
+        if ($order->is_refunded) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Order already refunded',
+                'data' => null
+            ], 200);
+        }
+
+        // 4️⃣ Refund amount
+        $refundAmount = (float) ($request->refund_amount ?? $order->total_price);
+
+        if ($refundAmount <= 0) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Invalid Refund Amount',
+                'data' => null
+            ], 200);
+        }
+
+        if ($refundAmount > (float) $order->total_price) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Refund amount exceeds order total price',
+                'data' => null
+            ], 200);
+        }
+
+        // 5️⃣ Wallet update (FIXED ✅)
+        $wallet = Wallet::firstOrCreate(
+            ['user_id' => $order->user_id],
+            ['balance' => 0]
+        );
+
+        // 🔒 lock wallet row
+        $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
+
+        $wallet->balance += $refundAmount;
+        $wallet->description = "Wallet Refund Amount";
+        $wallet->type = "Refund";
+        $wallet->save();
+
+        // 🧾 Transaction
+        $transactionData = Transaction::create([
+            'user_id'     => $order->user_id,
+            'order_id'    => $order->id,
+            'amount'      => $refundAmount,
+            'type'        => 'credit',
+            'source'      => 'refund',
+            'description' => 'Refund credited to wallet',
+            'status'      => 'Success',
+            'reference_id'=> 'REF-' . time() . '-' . $order->id
+        ]);
+
+        // 6️⃣ Update order
+        $order->is_refunded   = 1;
+        $order->refund_status = 'Success';
+        $order->save();
+
+        DB::commit();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Refund processed successfully',
+            'data' => [
+                'order_id' => $order->id,
+                'refund_amount' => $refundAmount,
+                'wallet_balance' => $wallet->balance,
+                'transaction' => $transactionData
+            ]
+        ], 200);
+
+    } catch (\Exception $e) {
+        DB::rollback();
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Refund process failed: ' . $e->getMessage(),
+            'data' => null
+        ], 500);
+    }
+}
 
     
     public function refund($key, $amount, $keyType = 'PaymentId')
