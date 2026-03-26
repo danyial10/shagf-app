@@ -472,13 +472,13 @@ class OrderStoreController extends ApiBaseController
                 if($product_item->id== 384)
                 {
                     $wallet = Wallet::firstOrCreate(
-                        ['user_id' => $order->user_id],
+                        ['user_id' => $user->id],
                         ['balance' => 0]
                     );
 
                     // 🔒 lock wallet row
                     $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
-                    $wallet->user_id = $order->user_id;
+                    $wallet->user_id = $user->id;
                     $wallet->balance += $calculated_amount;
                     $wallet->description = "Wallet Amount";
                     $wallet->type = "Credit";
