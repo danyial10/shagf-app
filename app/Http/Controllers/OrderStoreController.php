@@ -476,11 +476,11 @@ class OrderStoreController extends ApiBaseController
                         ['balance' => 0]
                     );
 
-                    // 🔒 lock wallet row
-                    $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
+                 
+                
                     $wallet->user_id = $user->id;
                     $wallet->balance += $calculated_amount;
-                    $wallet->description = "Wallet Amount";
+                    $wallet->description = "Wallet Amount Added From Buying Free trial Package";
                     $wallet->type = "Credit";
                     $wallet->save();
                 }
