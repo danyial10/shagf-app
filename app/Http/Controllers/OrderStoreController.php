@@ -93,6 +93,21 @@ class OrderStoreController extends ApiBaseController
             $user = JWTAuth::parseToken()->toUser();
             $lang = $user->userprofile->language;
 
+            $registeredAt = \Carbon\Carbon::parse($user->created_at);
+            $daysSinceRegister = $registeredAt->diffInDays(\Carbon\Carbon::now());
+
+            // if ($daysSinceRegister > 3) {
+            //     $hasFreeSessionInCart =CartNew::where('user_id', $user->id)
+            //         ->where('app_type','Fitness')
+            //         ->where('cake_id', 384)
+            //         ->exists();
+
+            //     if ($hasFreeSessionInCart) {
+            //         $canotOrderPlaceFreeSesionAfterThreeDaysMessage = $this->getTranslations('page16', 'canotOrderPlaceFreeSesionAfterThreeDays', $lang);
+            //         return $this->sendNotOk($canotOrderPlaceFreeSesionAfterThreeDaysMessage, 204);
+            //     }
+            // }
+
 
             if ($user->status != "active") {
                 return $this->sendNotOk('Please logout and login again', '500');
@@ -467,6 +482,7 @@ class OrderStoreController extends ApiBaseController
                 $order->address_id = $request->user_address_id;
                 $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
                 $order->created_at = $created_at;
+                $order->days = $daysSinceRegister;
                 $order->starting_date = $request->starting_date ?? null;
 
                 if($product_item->id== 384)
