@@ -38,6 +38,14 @@ class WalletController extends ApiBaseController
 
         return  $this->sendOk($data, 'Wallet Show Successfully', '304');
     }
+
+    public function showwallethistroy()
+    {   
+        $user = JWTAuth::parseToken()->toUser();
+        $data = Transaction::where('user_id',$user->id)->get();
+
+        return  $this->sendOk($data, 'Wallet Histroy Show Successfully', '304');
+    }
     
     public function credit(Request $request)
     {

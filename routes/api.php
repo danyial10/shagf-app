@@ -245,6 +245,7 @@ Route::prefix('customer')->group(function() {
 
         Route::post('saveanalytics','CustomerController@saveanalytics');
 
+        Route::get('showwallethistroy', 'WalletController@showwallethistroy');
         Route::get('walletbalance', 'WalletController@showwallet');
         Route::post('credit', 'WalletController@credit');
         Route::post('debit', 'WalletController@debit');
