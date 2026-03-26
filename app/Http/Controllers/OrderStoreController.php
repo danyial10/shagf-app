@@ -48,6 +48,7 @@ use App\Helpers\StripePayment;
 use App\Helpers\NetworkPayment;
 use App\Helpers\FCM;
 use App\Helpers\TinyUrlHelper;
+use App\Wallet;
 
 use App\Http\Controllers\CartController as CartController;
 use Carbon\Carbon;
@@ -92,20 +93,6 @@ class OrderStoreController extends ApiBaseController
             $user = JWTAuth::parseToken()->toUser();
             $lang = $user->userprofile->language;
 
-            $registeredAt = \Carbon\Carbon::parse($user->created_at);
-            $daysSinceRegister = $registeredAt->diffInDays(\Carbon\Carbon::now());
-
-            if ($daysSinceRegister > 3) {
-                $hasFreeSessionInCart =CartNew::where('user_id', $user->id)
-                    ->where('app_type','Fitness')
-                    ->where('cake_id', 384)
-                    ->exists();
-
-                if ($hasFreeSessionInCart) {
-                    $canotOrderPlaceFreeSesionAfterThreeDaysMessage = $this->getTranslations('page16', 'canotOrderPlaceFreeSesionAfterThreeDays', $lang);
-                    return $this->sendNotOk($canotOrderPlaceFreeSesionAfterThreeDaysMessage, 204);
-                }
-            }
 
             if ($user->status != "active") {
                 return $this->sendNotOk('Please logout and login again', '500');
@@ -481,6 +468,22 @@ class OrderStoreController extends ApiBaseController
                 $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
                 $order->created_at = $created_at;
                 $order->starting_date = $request->starting_date ?? null;
+
+                if($product_item->id== 384)
+                {
+                    $wallet = Wallet::firstOrCreate(
+                        ['user_id' => $order->user_id],
+                        ['balance' => 0]
+                    );
+
+                    // 🔒 lock wallet row
+                    $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
+
+                    $wallet->balance += $calculated_amount;
+                    $wallet->description = "Wallet Refund Amount";
+                    $wallet->type = "Refund";
+                    $wallet->save();
+                }
 
                 if ($order->starting_date) {
                     // If starting_date is provided, base expiry_date on it
