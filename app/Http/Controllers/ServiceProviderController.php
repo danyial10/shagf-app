@@ -7801,7 +7801,7 @@ class ServiceProviderController extends ApiBaseController
              
              $user = User::where('mobileno',$mobileno)
              ->where('country_code_id',3)
-             ->where('type', 7)
+             ->where('type', 25)
              ->where('status', 'active')
             ->first();
             
