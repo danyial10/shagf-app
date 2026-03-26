@@ -34,7 +34,7 @@ class WalletController extends ApiBaseController
     public function showwallet()
     {   
         $user = JWTAuth::parseToken()->toUser();
-        $data = Wallet::where('user_id',$user->id)->first();
+        $data = Wallet::where('user_id',$user->id)->get();
 
         return  $this->sendOk($data, 'Wallet Show Successfully', '304');
     }
