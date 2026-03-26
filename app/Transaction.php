@@ -17,7 +17,8 @@ class Transaction extends Model
     "reference_id",
     "status",
     "payment_url",
-    "invoice_id"
+    "invoice_id",
+    "user_id"
     
     ];
 
