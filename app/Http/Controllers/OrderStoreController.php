@@ -480,8 +480,8 @@ class OrderStoreController extends ApiBaseController
                     $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
 
                     $wallet->balance += $calculated_amount;
-                    $wallet->description = "Wallet Refund Amount";
-                    $wallet->type = "Refund";
+                    $wallet->description = "Wallet Amount";
+                    $wallet->type = "Credit";
                     $wallet->save();
                 }
 
