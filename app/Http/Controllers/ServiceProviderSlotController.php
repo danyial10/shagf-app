@@ -15726,11 +15726,11 @@ class ServiceProviderSlotController extends ApiBaseController
 
     }
 
-     public function spSessionsteacher(Request $request) {
+    public function spSessionsteacher(Request $request) {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
        
-        $query = TeacherSlot::with('order.user.userprofile','userAddress',  'order.orderitems', 'order.orderitems.product','user.countryCode', 'order.parq', 'order.user.userGoals.goal')
+        $query = TeacherSlot::with('order.user.userprofile','userAddress',  'order.orderitems', 'order.orderitems.product', 'order.parq', 'order.user.userGoals.goal')
             ->where('teacher_id', $user->id)
             ->where('status', '<>', 'free')
             ->where('status', '<>', 'cancelled')
