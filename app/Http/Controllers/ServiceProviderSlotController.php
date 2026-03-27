@@ -15738,6 +15738,7 @@ class ServiceProviderSlotController extends ApiBaseController
             ->where('status', '<>', 'completed')
             ->where('status', '<>', 'rejected')
             ->where('date', '>=', Carbon::today());
+
             
         if($request->date && $request->end_date) {
             // Given date string
@@ -15811,6 +15812,7 @@ class ServiceProviderSlotController extends ApiBaseController
             return $item;
         });
 
+        dd($data);
         if($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
