@@ -15812,7 +15812,7 @@ class ServiceProviderSlotController extends ApiBaseController
             return $item;
         });
 
-        dd($data);
+        
         if($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
