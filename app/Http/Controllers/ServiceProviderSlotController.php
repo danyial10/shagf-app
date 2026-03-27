@@ -15020,8 +15020,8 @@ class ServiceProviderSlotController extends ApiBaseController
         // Log::info('next session trainers');
         $user = JWTAuth::parseToken()->toUser();
         
-        $data = ServiceProviderSlot::with('order.user.userprofile','userAddress',  'order.orderitems', 'order.orderitems.product','serviceProvider.countryCode', 'order.parq', 'order.user.userGoals.goal')
-            ->where('service_provider_id', $user->id)
+        $data = TeacherSlot::with('order.user.userprofile','userAddress',  'order.orderitems', 'order.orderitems.product', 'order.parq', 'order.user.userGoals.goal')
+            ->where('teacher_id', $user->id)
             ->where('status', '<>', 'free')
             ->where('status', '<>', 'cancelled')
             ->where('status', '<>', 'confirmed')
