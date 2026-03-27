@@ -486,29 +486,67 @@ class OrderStoreController extends ApiBaseController
                 $order->days = $daysSinceRegister;
                 $order->starting_date = $request->starting_date ?? null;
 
-                if($product_item->id== 384)
-                {
-                    $wallet = Wallet::firstOrCreate(
-                        ['user_id' => $user->id],
-                        ['balance' => 0]
-                    );
+                // if($product_item->id== 384)
+                // {
+                //     $wallet = Wallet::firstOrCreate(
+                //         ['user_id' => $user->id],
+                //         ['balance' => 0]
+                //     );
 
-                    // 🔒 lock wallet row
-                    $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
-                    $wallet->user_id = $user->id;
-                    $wallet->balance += $calculated_amount;
-                    $wallet->description = "Wallet Amount Added From Buying Free trial Package";
-                    $wallet->type = "Credit";
-                    $wallet->save();
+                //     // 🔒 lock wallet row
+                //     $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
+                //     $wallet->user_id = $user->id;
+                //     $wallet->balance += $calculated_amount;
+                //     $wallet->description = "Wallet Amount Added From Buying Free trial Package";
+                //     $wallet->type = "Credit";
+                //     $wallet->save();
 
-                    $transaction = Transaction::create([
-                        'user_id'     => $user->id,
-                        'amount'      => $calculated_amount,
-                        'type'        => 'credit',
-                        'description' => 'Wallet amount added from buying free trial package',
-                        'status'      => 'Success',
-                        'reference_id'=> 'TRX-' . time() . '-' . $user->id
-                    ]);
+                //     $transaction = Transaction::create([
+                //         'user_id'     => $user->id,
+                //         'amount'      => $calculated_amount,
+                //         'type'        => 'credit',
+                //         'description' => 'Wallet amount added from buying free trial package',
+                //         'status'      => 'Success',
+                //         'reference_id'=> 'TRX-' . time() . '-' . $user->id
+                //     ]);
+                // }
+
+
+                if ($product_item->id == 384) {
+
+                    // 🎯 Calculate percentage based on days
+                    if ($daysSinceRegister <= 3) {
+                        $finalAmount = $calculated_amount; // 100%
+                    } elseif ($daysSinceRegister <= 7) {
+                        $finalAmount = $calculated_amount * 0.5; // 50%
+                    } else {
+                        $finalAmount = 0; // 0%
+                    }
+
+                    if ($finalAmount > 0) {
+
+                        $wallet = Wallet::firstOrCreate(
+                            ['user_id' => $user->id],
+                            ['balance' => 0]
+                        );
+
+                        // 🔒 lock wallet row
+                        $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
+
+                        $wallet->balance += $finalAmount;
+                        $wallet->description = "Wallet Amount Added From Buying Free Trial Package";
+                        $wallet->type = "Credit";
+                        $wallet->save();
+
+                        Transaction::create([
+                            'user_id'     => $user->id,
+                            'amount'      => $finalAmount,
+                            'type'        => 'credit',
+                            'description' => 'Wallet amount added based on registration days rule',
+                            'status'      => 'Success',
+                            'reference_id'=> 'TRX-' . time() . '-' . $user->id
+                        ]);
+                    }
                 }
 
                 if ($order->starting_date) {
