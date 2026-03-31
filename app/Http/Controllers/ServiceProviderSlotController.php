@@ -47,6 +47,7 @@ use App\QueueBookedCustomer;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 use Illuminate\Support\Facades\Storage;
+use App\Events\TrainerLocationUpdated;
 
 class ServiceProviderSlotController extends ApiBaseController
 {
@@ -9991,7 +9992,52 @@ class ServiceProviderSlotController extends ApiBaseController
             
         }
     }
-    
+
+    public function trainerLiveLocation(Request $request)
+    {
+        $trainer = JWTAuth::parseToken()->toUser();
+
+        // Validation
+        $validator = Validator::make($request->all(), [
+            'session_id' => 'required|integer',
+            'latitude'   => 'required|numeric',
+            'longitude'  => 'required|numeric',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status'  => false,
+                'message' => $validator->errors()->first()
+            ], 422);
+        }
+
+        $session = ServiceProviderSlot::find($request->session_id);
+        $session->latitude  = $request->latitude;
+        $session->longitude = $request->longitude;
+        $session->save();
+
+        if (
+            !$session ||
+            (int) $session->is_customer_connected !== 1
+        ) {
+            return response()->json([
+                'status'  => true,
+                'message' => 'Customer not connected. Broadcast skipped.'
+            ]);
+        }
+        // Broadcast live location
+        broadcast(new TrainerLocationUpdated(
+            $trainer->id,
+            $request->latitude,
+            $request->longitude,
+            $request->session_id
+        ))->toOthers();
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'Live location broadcasted successfully'
+        ]);
+    }
     
     public function spUpdateSessionStatus(Request $request) {
         Log::info('update status', [$request->all()]);
