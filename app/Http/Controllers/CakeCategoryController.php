@@ -53,11 +53,41 @@ class CakeCategoryController extends ApiBaseController
         $branch = Branch::query()->with('city')->findOrFail($store_id);
         $countryId = $branch->city->country_id;
         
+        // $cake_category = Cake_category::select('id', 'branch_id', 'title','title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
+        //     ->with('branch')
+        //     ->where('country_code_id', $countryId)
+        //     ->where('status', 'active')
+        //     ->where('app_type',"Fitness")
+        //     ->get();
+
+        $cake_category = Cake_category::select('id', 'branch_id', 'title','title_ar', 'image','app_type')
+            ->orderBy('sorting_order', 'ASC')
+            ->with('branch')
+            ->where('country_code_id', $countryId)
+            ->where('status', 'active')
+            ->where(function ($query) {
+                $query->where('app_type', 'Fitness')
+                      ->orWhereNull('app_type');
+            })
+            ->get();
+        if ($cake_category->isEmpty()) {
+
+            return  $this->sendNotOk('No Categories Added', '305');
+        }
+
+        return  $this->sendOk($cake_category, 'Food categories fetched Successfully', '304');
+    }
+    public function edulistAllCakeCategoryNewedu($store_id, Request $request)
+    {
+        Log::info("menu categories type " . $request->type);
+        $branch = Branch::query()->with('city')->findOrFail($store_id);
+        $countryId = $branch->city->country_id;
+        
         $cake_category = Cake_category::select('id', 'branch_id', 'title','title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
             ->with('branch')
             ->where('country_code_id', $countryId)
             ->where('status', 'active')
-            ->where('app_type',$request->app_type)
+            ->where('app_type','Education')
             ->get();
         if ($cake_category->isEmpty()) {
 
