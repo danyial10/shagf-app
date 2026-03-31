@@ -2,6 +2,8 @@
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Route;
     use App\Http\Controllers\RazorpayPaymentController;
+    use Illuminate\Support\Facades\Log;
+    use Pusher\Pusher;
 
 Route::get('/generate-google-token', function () {
     $client = new \Google_Client();
@@ -23,6 +25,28 @@ Route::get('/generate-google-token', function () {
 Route::middleware('auth:api')->get('/user', function (Request $request) {
     return $request->user();
 });
+
+Route::post('/broadcasting/auth', function (Request $request) {
+
+    try {
+        $user = JWTAuth::parseToken()->authenticate();
+        auth()->setUser($user);
+
+        return Broadcast::auth($request);
+
+    } catch (\Exception $e) {
+
+        Log::error('Broadcast auth failed', [
+            'message' => $e->getMessage(),
+        ]);
+
+        return response()->json(['message' => 'Unauthorized'], 403);
+    }
+});
+
+Route::post('/pusher/webhook', 'PusherWebhookController@handle');
+
+
 
 // Chicking open Routes
 
@@ -296,6 +320,7 @@ Route::prefix('service-provider')->group(function() {
     Route::get('viewleavetype', 'ServiceProviderController@viewleavetype');
 
     Route::group(['middleware' => ['jwt.auth']], function() {
+        Route::post('/live-location', 'ServiceProviderSlotController@trainerLiveLocation');
         Route::post('update-expo-token', 'ServiceProviderController@updateExpoToken');
         Route::get('/next-session', 'ServiceProviderSlotController@spNextSession');
         Route::get('/sessions', 'ServiceProviderSlotController@spSessions');
@@ -530,7 +555,7 @@ Route::get('page/global-order', 'SettingsController@globalOrderPage');
     
     Route::post('userProfileUpdate/{id}', 'UserProfileController@userProfileUpdate');
     
-    
+
     
     
     Route::post('changeAddress/{id}', 'UserAddressController@changeAddress');
