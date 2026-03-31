@@ -67,6 +67,7 @@ Route::prefix('customer')->group(function() {
     Route::get('countries', 'CountryCodeController@countries');
     Route::get('cities/{id}', 'CityController@ShowCities');
     Route::get('goals', 'GoalController@goals');
+    Route::get('edu-goals', 'GoalController@edugoals');
     Route::get('countries-deliverable', 'CountryCodeController@deliverableCountries');
     
     Route::post('login', 'UserAccountController@userLogin');
@@ -92,6 +93,7 @@ Route::prefix('customer')->group(function() {
     Route::post('/loginresend-otp', 'UserAccountController@loginresendotp');
     
     Route::get('banners/{type}/{layout}', 'BannerController@banners');
+    Route::get('edu-banners/{type}/{layout}', 'BannerController@edubanners');
     Route::get('/wallet/fatoorah/callback', 'WalletController@fatoorahCallback')->name('wallet.fatoorahCallback');
     Route::get('/wallet/myfatoorah/error', 'WalletController@fatoorahError')->name('wallet.fatoorahError');
     Route::post('/login-page/impression', 'AnalyticsController@recordImpression');
@@ -229,6 +231,7 @@ Route::prefix('customer')->group(function() {
         
         // my goals
         Route::get('my-goals', 'UserGoalController@index');
+        Route::get('edu-my-goals', 'UserGoalController@eduindex');
         
         // settings / language
         Route::post('set-language', 'CustomerController@setLanguage');
@@ -271,6 +274,7 @@ Route::prefix('customer')->group(function() {
     Route::get('featured-products/{id}', 'CakeController@featuredProducts');
     Route::get('featured-categories/{id}/{store_id}', 'CakeCategoryController@listAllProductCategoryNew');
     Route::get('categories/{store_id}', 'CakeCategoryController@listAllCakeCategoryNew');
+    Route::get('educategories/{store_id}', 'CakeCategoryController@edulistAllCakeCategoryNewedu');
 });
 
 
