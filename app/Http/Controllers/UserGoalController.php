@@ -20,7 +20,7 @@ class UserGoalController extends ApiBaseController
         $goals = Goal::where('status', 'active')
             ->where(function ($query) use ($request) {
                 $query->whereNull('app_type')
-                      ->orWhere('app_type', $request->app_type);
+                      ->orWhere('app_type', "Fitness");
             })
             ->with(['userGoals' => function($query) use ($user){
                 $query->where('user_goals.user_id', $user->id);
