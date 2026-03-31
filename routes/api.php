@@ -297,6 +297,7 @@ Route::prefix('customer')->group(function() {
     
     Route::get('featured-products/{id}', 'CakeController@featuredProducts');
     Route::get('featured-categories/{id}/{store_id}', 'CakeCategoryController@listAllProductCategoryNew');
+    Route::get('featured-categories-edu/{id}/{store_id}', 'CakeCategoryController@listAllProductCategoryNewedu');
     Route::get('categories/{store_id}', 'CakeCategoryController@listAllCakeCategoryNew');
     Route::get('educategories/{store_id}', 'CakeCategoryController@edulistAllCakeCategoryNewedu');
 });

@@ -137,11 +137,65 @@ class CakeCategoryController extends ApiBaseController
         $countryId = $branch->city->country_id;
         if ($id == "home") {
             $cake_category = Cake_category::doesnthave('category')
+                ->select('id', 'branch_id', 'title', 'title_ar', 'image','app_type')
+                ->orderBy('sorting_order', 'ASC')
+                ->with('branch')
+                ->where('status', 'active')
+                ->where('country_code_id', $countryId)
+                ->where(function($query) use ($request) {
+                    $query->whereNull('app_type')
+                          ->orWhere('app_type', "Fitness");
+                })
+                ->take(9)
+                ->get();
+        } elseif ($id == "all") {
+            $cake_category = Cake_category::doesnthave('category')
+                ->select('id', 'branch_id', 'title','title_ar', 'image','app_type')
+                ->orderBy('sorting_order', 'ASC')
+                ->with('branch')
+                ->where('country_code_id', $countryId)
+                ->where('status', 'active')
+                ->where(function($query) use ($request) {
+                    $query->whereNull('app_type')
+                          ->orWhere('app_type', "Fitness");
+                })
+                ->get();
+        } else {
+            $cake_category = Cake_category::doesnthave('category')
+                ->select('id', 'branch_id', 'title','title_ar', 'image','app_type')
+                ->orderBy('sorting_order', 'ASC')
+                ->with('branch')
+                ->where('country_code_id', $countryId)
+                ->where('status', 'active')
+                ->where(function($query) use ($request) {
+                    $query->whereNull('app_type')
+                          ->orWhere('app_type', "Fitness");
+                })
+                ->get();
+        }
+
+
+
+        if ($cake_category->isEmpty()) {
+
+            return  $this->sendNotOk('No Categories Added', '305');
+        }
+
+        return  $this->sendOk($cake_category, 'Food categories fetched Successfully', '304');
+    }
+
+    public function listAllProductCategoryNewedu($id, $store_id, Request $request)
+    {
+        Log::info("featured categories type " . $request->type);
+        $branch = Branch::query()->with('city')->findOrFail($store_id);
+        $countryId = $branch->city->country_id;
+        if ($id == "home") {
+            $cake_category = Cake_category::doesnthave('category')
                 ->select('id', 'branch_id', 'title', 'title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
                 ->with('branch')
                 ->where('status', 'active')
                 ->where('country_code_id', $countryId)
-                ->where('app_type',$request->app_type)
+                ->where('app_type',"Education")
                 ->take(9)
                 ->get();
         } elseif ($id == "all") {
@@ -150,7 +204,7 @@ class CakeCategoryController extends ApiBaseController
                 ->with('branch')
                 ->where('country_code_id', $countryId)
                 ->where('status', 'active')
-                ->where('app_type',$request->app_type)
+                ->where('app_type',"Education")
                 ->get();
         } else {
             $cake_category = Cake_category::doesnthave('category')
@@ -158,7 +212,7 @@ class CakeCategoryController extends ApiBaseController
                 ->with('branch')
                 ->where('country_code_id', $countryId)
                 ->where('status', 'active')
-                ->where('app_type',$request->app_type)
+                ->where('app_type',"Education")
                 ->get();
         }
 
