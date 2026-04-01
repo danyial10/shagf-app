@@ -512,42 +512,42 @@ class OrderStoreController extends ApiBaseController
                 // }
 
 
-                if ($product_item->id == 384) {
+                // if ($product_item->id == 384) {
 
-                    // 🎯 Calculate percentage based on days
-                    if ($daysSinceRegister <= 3) {
-                        $finalAmount = $calculated_amount; // 100%
-                    } elseif ($daysSinceRegister <= 7) {
-                        $finalAmount = $calculated_amount * 0.5; // 50%
-                    } else {
-                        $finalAmount = 0; // 0%
-                    }
+                //     // 🎯 Calculate percentage based on days
+                //     if ($daysSinceRegister <= 3) {
+                //         $finalAmount = $calculated_amount; // 100%
+                //     } elseif ($daysSinceRegister <= 7) {
+                //         $finalAmount = $calculated_amount * 0.5; // 50%
+                //     } else {
+                //         $finalAmount = 0; // 0%
+                //     }
 
-                    if ($finalAmount > 0) {
+                //     if ($finalAmount > 0) {
 
-                        $wallet = Wallet::firstOrCreate(
-                            ['user_id' => $user->id],
-                            ['balance' => 0]
-                        );
+                //         $wallet = Wallet::firstOrCreate(
+                //             ['user_id' => $user->id],
+                //             ['balance' => 0]
+                //         );
 
-                        // 🔒 lock wallet row
-                        $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
+                //         // 🔒 lock wallet row
+                //         $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
 
-                        $wallet->balance += $finalAmount;
-                        $wallet->description = "Wallet Amount Added From Buying Free Trial Package";
-                        $wallet->type = "Credit";
-                        $wallet->save();
+                //         $wallet->balance += $finalAmount;
+                //         $wallet->description = "Wallet Amount Added From Buying Free Trial Package";
+                //         $wallet->type = "Credit";
+                //         $wallet->save();
 
-                        Transaction::create([
-                            'user_id'     => $user->id,
-                            'amount'      => $finalAmount,
-                            'type'        => 'credit',
-                            'description' => 'Wallet amount added based on registration days rule',
-                            'status'      => 'Success',
-                            'reference_id'=> 'TRX-' . time() . '-' . $user->id
-                        ]);
-                    }
-                }
+                //         Transaction::create([
+                //             'user_id'     => $user->id,
+                //             'amount'      => $finalAmount,
+                //             'type'        => 'credit',
+                //             'description' => 'Wallet amount added based on registration days rule',
+                //             'status'      => 'Success',
+                //             'reference_id'=> 'TRX-' . time() . '-' . $user->id
+                //         ]);
+                //     }
+                // }
 
                 if ($order->starting_date) {
                     // If starting_date is provided, base expiry_date on it
