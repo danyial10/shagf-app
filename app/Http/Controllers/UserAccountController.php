@@ -13,6 +13,7 @@ use App\ServiceProviderGoal;
 use App\User_profile;
 use App\UserType;
 use App\Userpermission;
+use App\Freezehistroy;
 use App\Userpermissionspecific;
 use App\Admin;
 use App\Http\Requests;
@@ -2339,6 +2340,20 @@ class UserAccountController extends ApiBaseController
                 'latest_order' => $order
             ]
         ), 'User fetched successfully', '309');
+    }
+
+    public function freezehistroy($order_id)
+    {
+        $data = Freezehistroy::with([
+                'user:id,type', 
+                'user.userprofile:user_id,name' 
+            ])
+            ->where('order_id', $order_id)
+            ->get();
+
+        return  $this->sendOk($data,'Freezehistroy fetched Successfully','309');
+
+
     }
 
     public function downloadUserHealthProfiles($healthProfiles)

@@ -18,6 +18,7 @@ use App\User_files;
 use App\User_profile;
 use App\Notificationmessages;
 use App\ClickEvent;
+use App\Freezehistroy;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -2278,6 +2279,9 @@ class CustomerController extends ApiBaseController
             'freeze_session_to_date.required_if' => 'The freeze end date is required.',
         ]);
 
+        $authuser = JWTAuth::parseToken()->toUser();
+
+
         // Add manual validation for the date comparison
         if ($request->action === 'freeze') {
             $freezeFrom = Carbon::parse($request->freeze_session_from_date);
@@ -2291,6 +2295,7 @@ class CustomerController extends ApiBaseController
                 return $this->sendNotOk("The freeze end date must be after the freeze start date", 302);
             }
         }
+
 
         $user = User::find($request->user_id);
         $today = Carbon::today();
@@ -2457,6 +2462,21 @@ class CustomerController extends ApiBaseController
             $order->last_freeze_unfreeze_action = $today;
             $order->freeze_days_count = $requestedFreezeDays;
             $order->save();
+
+
+
+            Freezehistroy::create([
+                'user_id' => $authuser->id,
+                'order_id' => $order->id,
+                'freeze_start_date' => $freezeFrom,
+                'freeze_end_date' => $freezeTo,
+                'freeze_days' => $requestedFreezeDays,
+                'expiry_date_before' => Carbon::parse($order->expiry_date)->subDays($extendDays),
+                'expiry_date_after' => $newExpiryDate,
+                'action' => 'freeze'
+            ]);
+
+           
 
             $data = [
                 'order_id' => $order->id,
