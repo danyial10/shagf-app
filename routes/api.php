@@ -10,12 +10,30 @@ Route::middleware('auth:api')->get('/user', function (Request $request) {
 });
 
 Route::post('/broadcasting/auth', function (Request $request) {
+    Log::info('🔵 Broadcasting auth hit', [
+        'socket_id' => $request->socket_id,
+        'channel_name' => $request->channel_name,
+        'all_request' => $request->all()
+    ]);
 
     try {
         $user = JWTAuth::parseToken()->authenticate();
-        auth()->setUser($user);
+        Log::info('🟢 JWT user authenticated', [
+            'user_id' => $user->id ?? null,
+            'email' => $user->email ?? null
+        ]);
 
-        return Broadcast::auth($request);
+        auth()->setUser($user);
+          Log::info('🟡 Auth user set successfully');
+        // STEP 3: broadcast auth response
+        $response = Broadcast::auth($request);
+
+        Log::info('🟣 Broadcast auth response generated', [
+            'response' => $response
+        ]);
+
+        return $response;
+
 
     } catch (\Exception $e) {
 
