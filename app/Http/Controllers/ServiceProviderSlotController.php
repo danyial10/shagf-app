@@ -17,12 +17,15 @@ use App\UserLocation;
 use App\UserGoal;
 use App\Device_token;
 use App\UserType;
+use App\Wallet;
+use App\Transaction;
 use App\Userpermission;
 use App\Services\DistanceMatrixService;
 use App\Helpers\TranslationHelper;
 use App\Gymdetail;
 use App\Cake;
 use App\TrainerTeam;
+use App\ProductAddon;
 
 use App\Bookteacher;
 
@@ -344,6 +347,8 @@ class ServiceProviderSlotController extends ApiBaseController
         $orderId = $request->order_id;
 
         $user = JWTAuth::parseToken()->toUser();
+        $registeredAt = \Carbon\Carbon::parse($user->created_at);
+            $daysSinceRegister = $registeredAt->diffInDays(\Carbon\Carbon::now());
         log::info("new booking system",[$user]);
         $lang = $user->userprofile->language;
         $session_status = Order::where('id', $request->order_id)->first();
@@ -360,9 +365,9 @@ class ServiceProviderSlotController extends ApiBaseController
         //   } 
         $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
 
+        $productitem = ProductAddon::where('cake_id',$order->package_id)->first();
         
         
-
         if ($order && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
             $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
             return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
@@ -589,6 +594,79 @@ class ServiceProviderSlotController extends ApiBaseController
         $data->order_id = $request->order_id;
         $data->address_id = $request->address_id;
         $data->user_id = $user->id;
+
+        if ($productitem && $productitem->cake_id == 384) {
+
+            
+
+            if ($daysSinceRegister <= 3) {
+                
+                $finalAmount = $productitem->price;
+            } elseif ($daysSinceRegister <= 7) {
+                dd("h2");
+                $finalAmount = $productitem->price * 0.5;
+            } else {
+                dd("h3");
+                $finalAmount = 0;
+            }
+
+            Log::info('Wallet calculation', [
+                'days' => $daysSinceRegister,
+                'price' => $productitem->price,
+                'finalAmount' => $finalAmount
+            ]);
+
+            if ($finalAmount > 0) {
+                
+
+                DB::beginTransaction();
+
+                try {
+
+                    $wallet = Wallet::firstOrCreate(
+                        ['user_id' => $user->id],
+                        ['balance' => 0]
+                    );
+
+                    // Lock row properly
+                    $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
+
+                    $wallet->balance = $wallet->balance + $finalAmount;
+                    $wallet->description = "Wallet Amount Added From Free Trial Package";
+                    $wallet->type = "Credit";
+                    
+
+                    if (!$wallet->save()) {
+                        throw new \Exception('Wallet not saved');
+                    }
+
+                    Transaction::create([
+                        'user_id'     => $user->id,
+                        'amount'      => $finalAmount,
+                        'type'        => 'credit',
+                        'description' => 'Wallet amount added based on registration days rule',
+                        'status'      => 'Success',
+                        'reference_id'=> 'TRX-' . time() . '-' . $user->id
+                    ]);
+
+                    DB::commit();
+
+                    Log::info('Wallet credited successfully', [
+                        'user_id' => $user->id,
+                        'amount' => $finalAmount
+                    ]);
+
+                } catch (\Exception $e) {
+                    dd($e);
+                    DB::rollBack();
+
+                    Log::error('Wallet error', [
+                        'error' => $e->getMessage()
+                    ]);
+                }
+            }
+        }
+
         $saved = $data->save();
         //return $data['order']['orderitems'][0]['item_name'];
         if ($saved) {
