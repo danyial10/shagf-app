@@ -12851,7 +12851,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         // If no sessions exist, show session message
         if ($data->isEmpty()) {
-            $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
+            $sessionmesg = $this->getTranslations('page43', 'sessionmesgteacher', $lang);
             return $this->sendNotOk($sessionmesg, '204');
         }
 
