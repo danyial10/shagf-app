@@ -30,9 +30,13 @@ Route::post('/broadcasting/auth', function (Request $request) {
 
     try {
         $user = JWTAuth::parseToken()->authenticate();
-        auth()->setUser($user);
 
-        return Broadcast::auth($request);
+        auth()->setUser($user);
+        // STEP 3: broadcast auth response
+        $response = Broadcast::auth($request);
+
+        return $response;
+
 
     } catch (\Exception $e) {
 
