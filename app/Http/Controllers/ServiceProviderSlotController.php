@@ -611,14 +611,14 @@ class ServiceProviderSlotController extends ApiBaseController
 
             
 
-            if ($daysSinceRegister <= 3) {
+            if ($daysSinceRegister <= 15) {
                 
                 $finalAmount = $productitem->price;
-            } elseif ($daysSinceRegister <= 7) {
-                dd("h2");
+            } elseif ($daysSinceRegister <= 20) {
+                
                 $finalAmount = $productitem->price * 0.5;
             } else {
-                dd("h3");
+                
                 $finalAmount = 0;
             }
 
@@ -15332,7 +15332,7 @@ class ServiceProviderSlotController extends ApiBaseController
            WISHLIST USERS
         ------------------------------*/
 
-        
+
         $wishlistUsers = Bookteacher::with('user.userprofile')
                             ->where('teacher_slot_id', $request->slot_id)
                             ->get();
