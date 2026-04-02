@@ -50,4 +50,29 @@ class ServiceProviderSlot extends Model
         return $this->belongsTo(ServiceProviderProfile::class, 'service_provider_id', 'service_provider_id');
     }
 
+    public function orderf()
+    {
+        return $this->belongsTo(Order::class, 'order_id', 'id');
+    }
+    public function customerslot()
+    {
+        return $this->hasMany(QueueBookedCustomer::class, 'service_provider_slot_id', 'id');
+    }
+
+    public function customercancelsession()
+    {
+        return $this->hasMany(ServiceProviderSlot::class, 'user_id', 'user_id')->where('status','cancelled');
+    }
+
+    public function customerslotadmin()
+    {
+        return $this->hasMany(
+            QueueBookedCustomer::class,
+            'service_provider_slot_id', // FK in queue table
+            'id'                        // PK in slots table
+        );
+    }
+
+
+
 }

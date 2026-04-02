@@ -15,4 +15,9 @@ class PromoCode extends Model
     {
         return $this->hasMany(ChildPromocode::class, 'parent_promo_code_id', 'id');
     }
+    public function orders()
+{
+    return $this->hasMany(\App\Order::class, 'discount_code', 'code');
+}
+
 }

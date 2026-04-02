@@ -2,14 +2,61 @@
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Route;
     use App\Http\Controllers\RazorpayPaymentController;
+    use Illuminate\Support\Facades\Log;
+    use Pusher\Pusher;
+
+Route::get('/generate-google-token', function () {
+    $client = new \Google_Client();
+     $client->setAuthConfig(storage_path('app/google-credentials.json'));
+        $client->addScope(Google_Service_Calendar::CALENDAR);
+    $client->setAccessType('offline');
+    $client->setPrompt('consent');
+
+    $authUrl = $client->createAuthUrl();
+
+    return response()->json([
+        'status' => 200,
+        'message' => 'Open this URL in your browser to authorize Google API',
+        'auth_url' => $authUrl
+    ]);
+});
+
 
 Route::middleware('auth:api')->get('/user', function (Request $request) {
     return $request->user();
 });
 
+Route::post('/broadcasting/auth', function (Request $request) {
+
+    try {
+        $user = JWTAuth::parseToken()->authenticate();
+
+        auth()->setUser($user);
+        // STEP 3: broadcast auth response
+        $response = Broadcast::auth($request);
+
+        return $response;
+
+
+    } catch (\Exception $e) {
+
+        Log::error('Broadcast auth failed', [
+            'message' => $e->getMessage(),
+        ]);
+
+        return response()->json(['message' => 'Unauthorized'], 403);
+    }
+});
+
+Route::post('/pusher/webhook', 'PusherWebhookController@handle');
+
+
+
 // Chicking open Routes
 
 Route::get('listAllCountryCodes', 'CountryCodeController@listAllCountryCodes');
+Route::post('updatecountry/{id}','CountryCodeController@updatecountry');
+Route::get('showcountry/{id}','CountryCodeController@showcountry');
 Route::post('otpForRegisteredUser', 'OtpLogController@otpForRegisteredUser');
 
 Route::get('popularDishes', 'CakeController@popularDishes');
@@ -31,13 +78,15 @@ Route::prefix('customer')->group(function() {
 
     //adhoc sms,email,notification
     Route::post('promotional-message','CustomerController@promotionalMessage');
+    // Route::post('upload-promotional-message','CustomerController@uploadPromotionalMessage');
     //get all promotioanl message
     Route::get('promotional-messages','CustomerController@getPromotionalMessages');
     Route::post('reset-password','CustomerController@resetPassword');
 
     //starting date freezing and transfer api
      Route::post('account-freeze-session-wise','CustomerController@freezeAccountSessionWise');
-    
+     Route::post('/request-trainer-change', 'CustomerController@requestTrainerChange');
+
     // Init
     Route::get('settings', 'SettingsController@commonSettings');
     Route::get('languages', 'LanguagesTranslationController@downloadLanguages');
@@ -50,10 +99,13 @@ Route::prefix('customer')->group(function() {
     Route::get('countries', 'CountryCodeController@countries');
     Route::get('cities/{id}', 'CityController@ShowCities');
     Route::get('goals', 'GoalController@goals');
+    Route::get('edu-goals', 'GoalController@edugoals');
     Route::get('countries-deliverable', 'CountryCodeController@deliverableCountries');
     
     Route::post('login', 'UserAccountController@userLogin');
     Route::post('terms', 'SettingsController@showTerms');
+    Route::post('privacypolicy', 'SettingsController@privacypolicy');
+    Route::post('nowyourrights', 'SettingsController@nowyourrights');
     Route::post('register-user', 'UserAccountController@userRegister');
     Route::post('register-step-1', 'UserAccountController@registerStep1');
     Route::post('resend-otp', 'UserAccountController@registerResendOtp');
@@ -63,6 +115,9 @@ Route::prefix('customer')->group(function() {
     Route::post('update-password', 'UserAccountController@PasswordChange');
 
     Route::post('/update-device-token', 'UserAccountController@updateDeviceToken');
+    Route::post('biometric-register','UserAccountController@registerBiometric');
+    Route::post('verify-biometric','UserAccountController@verifyBiometricLogin');
+    Route::get('get-key/{id}','UserAccountController@getkey');
 
     Route::post('/get-started', 'UserAccountController@getStarted');
     Route::post('/verify-otp', 'UserAccountController@verifyOtp');
@@ -70,6 +125,12 @@ Route::prefix('customer')->group(function() {
     Route::post('/loginresend-otp', 'UserAccountController@loginresendotp');
     
     Route::get('banners/{type}/{layout}', 'BannerController@banners');
+    Route::get('edu-banners/{type}/{layout}', 'BannerController@edubanners');
+    Route::get('/wallet/fatoorah/callback', 'WalletController@fatoorahCallback')->name('wallet.fatoorahCallback');
+    Route::get('/wallet/myfatoorah/error', 'WalletController@fatoorahError')->name('wallet.fatoorahError');
+    Route::post('/login-page/impression', 'AnalyticsController@recordImpression');
+    Route::post('/login-page/banner-click', 'AnalyticsController@recordClick');
+    Route::get('/login-page/stats', 'AnalyticsController@getStats');
     
     Route::group(['middleware' => ['jwt.auth']], function() {
 
@@ -98,6 +159,7 @@ Route::prefix('customer')->group(function() {
         Route::get('cart-count', 'CartController@cartCount');
         Route::post('place-order', 'OrderStoreController@placeOrder');
         Route::post('custom-place-order', 'OrderStoreController@customplaceOrder');
+        Route::post('teacher-place-order', 'OrderStoreController@placeOrderteacher');
         Route::get('edit-customer-starting-days/{id}', 'OrderStoreController@editCustomerStartingDays');
 
         Route::get('remove-product/{id}', 'CartController@removeProduct');
@@ -129,6 +191,8 @@ Route::prefix('customer')->group(function() {
         // Home
         Route::get('next-session', 'ServiceProviderSlotController@nextSession');
         Route::get('free-session', 'ServiceProviderSlotController@freeSession');
+        Route::get('free-session-teacher', 'ServiceProviderSlotController@freeSessionteacher');
+        Route::get('next-session-teacher', 'ServiceProviderSlotController@nextSessionteacher');
         Route::get('session-confirmation-pending', 'ServiceProviderSlotController@pendingSessions');
         Route::post('confirm-session', 'ServiceProviderSlotController@confirmSession');
         Route::post('rate-session', 'ServiceProviderSlotController@rateSession');
@@ -137,7 +201,7 @@ Route::prefix('customer')->group(function() {
         // products
         Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@listCakesByCategoryAndStore');
         Route::get('product-details/{id}/{cart_id}', 'ProductItemController@productDetails');
-        
+        Route::get('porductslist','CakeCategoryController@productlist');
 
         // Checkout
         Route::post('add-address', 'UserAddressController@addAddress');
@@ -159,10 +223,21 @@ Route::prefix('customer')->group(function() {
         Route::get('return-reasons', 'OrderReturnController@getAllReturnReason');
         Route::post('cancel-session', 'ServiceProviderSlotController@cancelSession');
 
+        Route::get('getcustomerprices', 'ServiceProviderController@getcustomerprices');
+        Route::post('getpricessessions', 'ServiceProviderController@getpricessessions');
+
+        Route::get('sessions-teacher/{order_id}', 'ServiceProviderSlotController@getSessionsteacher');
+        Route::get('session-teacher/{session_id}', 'ServiceProviderSlotController@getSessionDetailsteacher');
+        Route::get('slots-teacher/{order_id}', 'ServiceProviderSlotController@getSlotsteacher');
+        Route::post('schedule-session-teacher', 'ServiceProviderSlotController@scheduleSessionteacher');
+        Route::post('reschedule-session-teacher', 'ServiceProviderSlotController@rescheduleSessionteacher');
+        Route::post('cancel-session-teacher', 'ServiceProviderSlotController@cancelSessionteacher');
+
 
          //Transfer session
 
-        Route::post('session-transfer', 'ServiceProviderSlotController@sessiontransfer');
+        Route::post('session-transfer', 'ServiceProviderSlotController@sessionTransfer');
+        Route::post('free-session-transfer', 'ServiceProviderSlotController@freesessionTransfer');
         Route::get('recipient-details/{phone_number}', 'ServiceProviderSlotController@getRecipientDetails');
 
           // Gyms
@@ -188,6 +263,7 @@ Route::prefix('customer')->group(function() {
         
         // my goals
         Route::get('my-goals', 'UserGoalController@index');
+        Route::get('edu-my-goals', 'UserGoalController@eduindex');
         
         // settings / language
         Route::post('set-language', 'CustomerController@setLanguage');
@@ -202,7 +278,18 @@ Route::prefix('customer')->group(function() {
 
         Route::get('newnotification','CustomerController@newnotification');
 
-        
+        Route::post('saveanalytics','CustomerController@saveanalytics');
+
+        Route::get('showwallethistroy', 'WalletController@showwallethistroy');
+        Route::get('walletbalance', 'WalletController@showwallet');
+        Route::post('credit', 'WalletController@credit');
+        Route::post('debit', 'WalletController@debit');
+        Route::get('transactions', 'WalletController@transactions');  
+        Route::post('wallet-refund', 'WalletController@walletrefund');  
+
+        Route::post('add-question','UserProfileController@addQuestion');      
+        Route::get('view-question','UserProfileController@viewquestion');      
+        Route::get('view-allquestion','UserProfileController@viewallquestion');      
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
     Route::post('search-product', 'CakeCategoryController@searchProduct');
@@ -218,8 +305,11 @@ Route::prefix('customer')->group(function() {
     
     Route::get('featured-products/{id}', 'CakeController@featuredProducts');
     Route::get('featured-categories/{id}/{store_id}', 'CakeCategoryController@listAllProductCategoryNew');
+    Route::get('featured-categories-edu/{id}/{store_id}', 'CakeCategoryController@listAllProductCategoryNewedu');
     Route::get('categories/{store_id}', 'CakeCategoryController@listAllCakeCategoryNew');
+    Route::get('educategories/{store_id}', 'CakeCategoryController@edulistAllCakeCategoryNewedu');
 });
+
 
 Route::prefix('service-provider')->group(function() {
     Route::post('get-started', 'ServiceProviderController@getStarted');
@@ -234,8 +324,12 @@ Route::prefix('service-provider')->group(function() {
     Route::get('languages', 'LanguagesTranslationController@spDownloadLanguages');
     Route::post('forgot-password', 'ServiceProviderController@forgotPassword');
     Route::post('update-password', 'ServiceProviderController@updatePassword');
+    Route::post('employee-request', 'ServiceProviderController@employeerequest');
+    Route::get('employee-viewrequest', 'ServiceProviderController@employeeviewrequest');
+    Route::get('viewleavetype', 'ServiceProviderController@viewleavetype');
 
     Route::group(['middleware' => ['jwt.auth']], function() {
+        Route::post('/live-location', 'ServiceProviderSlotController@trainerLiveLocation');
         Route::post('update-expo-token', 'ServiceProviderController@updateExpoToken');
         Route::get('/next-session', 'ServiceProviderSlotController@spNextSession');
         Route::get('/sessions', 'ServiceProviderSlotController@spSessions');
@@ -243,6 +337,13 @@ Route::prefix('service-provider')->group(function() {
         Route::post('/update-session-status', 'ServiceProviderSlotController@spUpdateSessionStatus');
         Route::post('/spUpdateSessionnotes', 'ServiceProviderSlotController@spUpdateSessionnotes');
         Route::get('/summary', 'ServiceProviderSlotController@spSummary');
+        Route::get('/slots-detail', 'ServiceProviderSlotController@getSpSlotsByStatus');
+        Route::get('/session-detail', 'ServiceProviderSlotController@getSpSlotsByStatusDetail');
+        Route::get('/membership-detail', 'ServiceProviderSlotController@getSpSlotsBymembershipDetail');
+        Route::get('/client-detail', 'ServiceProviderSlotController@coachClientDetail');
+        Route::get('/team-member', 'ServiceProviderSlotController@spteammember');
+        Route::get('/singlereportview/{id}', 'ServiceProviderSlotController@singlereportview');
+        Route::get('/team-lead-report', 'ServiceProviderSlotController@teamleadreport');
         Route::get('/refresh-qblox', 'RefreshQbloxController@refresh');
         Route::get('booking', 'ServiceBookingController@index');
         Route::get('booking-details/{id}', 'ServiceBookingController@show');
@@ -254,7 +355,65 @@ Route::prefix('service-provider')->group(function() {
         Route::post('/create-meeting', 'MeetingController@create'); // meeting link by moeed
         Route::post('book-demo-session', 'MeetingController@bookDemoSession');
         Route::get('demo-session-details', 'MeetingController@sessionDetail');
-        
+        Route::post('change-new-freelance-status', 'ServiceProviderController@changeNewFreelanceStatus');
+        Route::post('customer/health-profile', 'ServiceProviderController@createHealthProfile');
+        Route::get('get-health-profile', 'ServiceProviderController@getHealthProfile');
+        Route::get('health-profile/pdf', 'ServiceProviderController@getHealthProfilePdf');
+
+        Route::get('delete','UserAccountController@trainerDelete');
+
+
+
+    });
+
+});
+
+Route::prefix('teacher')->group(function() {
+    Route::post('get-started', 'ServiceProviderController@getStarted');
+    Route::post('verify-otp-teacher', 'ServiceProviderController@verifyOtpteacher');
+    Route::post('teacher-login', 'ServiceProviderController@teacherlogin');
+    Route::post('register-teacher', 'ServiceProviderController@teacherRegister');
+    Route::post('register-teacher-1', 'ServiceProviderController@teacherregisterStep1');
+    Route::post('register-teacher-2', 'ServiceProviderController@teacherregisterStep2');
+    Route::post('register-teacher-3', 'ServiceProviderController@teacherregisterStep3');
+    Route::post('register-teacher-resend', 'ServiceProviderController@teacherregisterResendOtp');
+    Route::post('login-teacher-resend-otp', 'ServiceProviderController@teacherresendotp');
+    Route::get('languages', 'LanguagesTranslationController@spDownloadLanguages');
+    Route::post('forgot-password-teacher', 'ServiceProviderController@forgotPasswordteacher');
+    Route::post('update-password-teacher', 'ServiceProviderController@updatePasswordteacher');
+    Route::post('employee-request-teacher', 'ServiceProviderController@employeerequestteacher');
+    Route::get('employee-viewrequest-teacher', 'ServiceProviderController@employeeviewrequestteacher');
+    Route::get('viewleavetypeteacher', 'ServiceProviderController@viewleavetypeteacher');
+
+    Route::group(['middleware' => ['jwt.auth']], function() {
+        Route::post('update-expo-token-teacher', 'ServiceProviderController@updateExpoTokenteacher');
+        Route::get('/next-session-teacher', 'ServiceProviderSlotController@spNextSessionteacher');
+        Route::get('/sessions-teacher', 'ServiceProviderSlotController@spSessionsteacher');
+        Route::get('/slots-teacher', 'ServiceProviderSlotController@spGetSlotsteacher');
+        Route::post('/update-session-status-teacher', 'ServiceProviderSlotController@spUpdateSessionStatusteacher');
+        Route::post('/spUpdateSessionnotesteacher', 'ServiceProviderSlotController@spUpdateSessionnotesteacher');
+        Route::get('/summaryteacher', 'ServiceProviderSlotController@spSummaryteacher');
+        Route::get('/slots-detail-teacher', 'ServiceProviderSlotController@getSpSlotsByStatusteacher');
+        Route::get('/session-detail-teacher', 'ServiceProviderSlotController@getSpSlotsByStatusDetailteacher');
+        Route::get('/membership-detail-teacher', 'ServiceProviderSlotController@getSpSlotsBymembershipDetailteacher');
+        Route::get('/client-detail-teacher', 'ServiceProviderSlotController@coachClientDetailteacher');
+        Route::get('/team-member-teacher', 'ServiceProviderSlotController@spteammemberteacher');
+        Route::get('/singlereportviewteacher/{id}', 'ServiceProviderSlotController@singlereportviewteacher');
+        Route::get('/team-lead-report-teacher', 'ServiceProviderSlotController@teamleadreportteacher');
+        Route::get('teacherprofile', 'ServiceProviderController@teacherprofile');
+        Route::post('update-language-teacher', 'ServiceProviderController@updateLanguageteacher');
+        Route::post('/create-meeting-teacher', 'MeetingController@createteacher'); // meeting link by moeed
+        Route::post('book-demo-session-teacher', 'MeetingController@bookDemoSessionteacher');
+        Route::get('demo-session-details-teacher', 'MeetingController@sessionDetailteacher');
+        Route::post('change-new-freelance-status-teacher', 'ServiceProviderController@changeNewFreelanceStatusteacher');
+        Route::post('customer/health-profile-teacher', 'ServiceProviderController@createHealthProfileteacher');
+        Route::get('get-health-profile-teacher', 'ServiceProviderController@getHealthProfileteacher');
+        Route::get('health-profile-teacher/pdf', 'ServiceProviderController@getHealthProfilePdfteacher');
+
+        Route::get('delete-teacher','UserAccountController@teacherDelete');
+
+
+
     });
 
 });
@@ -268,7 +427,26 @@ Route::group(['middleware' => ['jwt.auth']], function() {
 // old admin apis
 Route::prefix('admin')->group(function() {
     Route::group(['middleware' => ['jwt.auth']], function() {
+        Route::post('upload-promotional-message', 'CustomerController@uploadPromotionalMessage');
+        Route::get('get-promotionl-files', 'CustomerController@getPromotionlMessageFiles');
+        Route::get('download-promotionl-file/{id}', 'CustomerController@downloadPromotionalFile');
+        Route::get('delete-promotionl-file/{id}', 'CustomerController@deletePromotionalMessageFile');
+        Route::get('delete-promotionl-message/{id}', 'CustomerController@deletePromotionalMessage');
         Route::post('orders/failed/send-xml', 'OrderController@sendXMLfailedOrders');
+        Route::post('create-team', 'ServiceProviderController@createTeam');
+        Route::post('assign-trainer-role', 'ServiceProviderController@assignTrainerLeaderRole');
+        Route::get('get-teamleaders', 'ServiceProviderController@getTeamLeaders');
+        Route::get('get-trainers', 'ServiceProviderController@getTrainers');
+        Route::get('my-team/{id}', 'ServiceProviderController@myTeam');
+        Route::get('all-team', 'ServiceProviderController@allTeams');
+        Route::get('remove-team/{id}', 'ServiceProviderController@removeTeam');
+        Route::get('remove-teamleaders/{id}', 'ServiceProviderController@removeteamleaders');
+        // Route::post('assign-teamlead', 'ServiceProviderController@assignTeamlead');
+        // Route::post('assign-new-leader', 'ServiceProviderController@reassignTeamToNewLeader');
+        // Route::post('change-follower-leader', 'ServiceProviderController@reassignSingleFollower');
+        // Route::post('remove-follower', 'ServiceProviderController@removeFollowerFromTeam');
+        Route::post('send-messages-on-csv', 'CustomerController@sendMessagesOnCsvNumbers');
+        Route::get('/login-page/stats', 'AnalyticsController@getStats');
     });
 });
 
@@ -355,7 +533,7 @@ Route::get('showCallus', 'SettingsController@showCallus');
 
 
 Route::get('showAboutus', 'SettingsController@showAboutus');
-Route::get('showPrivacyPolicy', 'SettingsController@showPrivacyPolicy');
+Route::post('showPrivacyPolicy', 'SettingsController@showPrivacyPolicy');
 Route::get('showRefundPolicy', 'SettingsController@showRefundPolicy');
 Route::get('showCancelPolicy', 'SettingsController@showCancelPolicy');
 Route::get('showDeliveryAndShipPolicy', 'SettingsController@showDeliveryAndShipPolicy');
@@ -386,7 +564,7 @@ Route::get('page/global-order', 'SettingsController@globalOrderPage');
     
     Route::post('userProfileUpdate/{id}', 'UserProfileController@userProfileUpdate');
     
-    
+
     
     
     Route::post('changeAddress/{id}', 'UserAddressController@changeAddress');
@@ -479,25 +657,52 @@ Route::prefix('admin')->group( function () {
 
     // sales
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
-    Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive');
+    Route::get('active-trainers', 'ServiceProviderController@adminServiceProvidersActive')->middleware('jwt.auth');
+    Route::get('active-teacher', 'ServiceProviderController@adminactiveteacher')->middleware('jwt.auth');
+    Route::get('active-trainers-zone/{id}', 'ServiceProviderController@adminServiceProvidersActivezone')->middleware('jwt.auth');
+    Route::get('active-trainers-zone-teacher/{id}', 'ServiceProviderController@adminServiceProvidersActivezoneteacher')->middleware('jwt.auth');
+    Route::post('getaddresstrainermatch', 'ServiceProviderController@getaddresstrainermatch')->middleware('jwt.auth');
+    Route::post('getaddressteachermatch', 'ServiceProviderController@getaddressteachermatch')->middleware('jwt.auth');
     Route::post('update-trainer', 'OrderController@adminUpdateTrainer');
     Route::post('update-expiry', 'OrderController@adminUpdateExpiry');
+    Route::post('update-expiry-teacher', 'OrderController@adminUpdateExpiryteacher');
     Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
+    Route::post('update-session-status-teacher', 'ServiceProviderSlotController@adminUpdateSessionStatusteacher');
     Route::get('order-refund/{order_id}', 'OrderController@adminOrderRefund');
     Route::post('update-demo-session', 'MeetingController@updateDemoSession');
+    Route::post('freeze-package','CustomerController@adminFreezePackage');
+    Route::post('freeze-package-teacher','CustomerController@adminFreezePackageteacher');
 
+    Route::get('showanalytics','ServiceProviderController@showanalytics');
+
+    Route::post('saveticket','ServiceProviderController@saveticket');
+    Route::get('showticket','ServiceProviderController@showticket');
+    Route::post('updateticketstatus/{id}','ServiceProviderController@updateticketstatus');
+    Route::post('updateticket/{id}','ServiceProviderController@updateticket');
+
+    Route::post('assigntask','ServiceProviderController@assigntask');
+
+    Route::post('walletcredit/{id}', 'WalletController@walletcredit');
+    Route::post('customernote','UserAccountController@customernotes');
+    Route::get('customerviewnote/{id}','UserAccountController@customerviewnote');
 
     // help
     Route::get('help-requests', 'HelpRequestController@adminHelpRequests');
     
     // slots
-    Route::get('bookings', 'ServiceProviderSlotController@adminBookingsList');
+    Route::get('bookings', 'ServiceProviderSlotController@adminBookingsList')->middleware('jwt.auth');
     Route::get('packages/{user_id}', 'OrderController@adminPackagesCustomer');
     Route::get('custompackages/{user_id}', 'OrderController@custompackages');
     Route::get('slots/{trainer_id}', 'ServiceProviderSlotController@adminTrainerSlots');
     Route::post('reschedule-session', 'ServiceProviderSlotController@adminRescheduleSession');
+    Route::post('schedule-session-admin', 'ServiceProviderSlotController@adminscheduleSession');
+    Route::post('schedule-session-teacheradmin', 'ServiceProviderSlotController@adminscheduleSessionteacher');
+    Route::post('reschedule-session-teacher', 'ServiceProviderSlotController@adminRescheduleSessionteacher');
+    Route::get('session-status', 'ServiceProviderSlotController@session_status');
     Route::get('view-parq/{order_id}', 'OrderController@adminOrderParq');
+    Route::get('view-parqquestion/{order_id}', 'OrderController@adminquestionParq');
     Route::post('new-session', 'ServiceProviderSlotController@adminAddSession');
+    Route::post('new-session-teacher', 'ServiceProviderSlotController@adminAddSessionteacher');
     
     // countries
     Route::get('countries', 'CountryCodeController@adminCountriesList');
@@ -507,12 +712,16 @@ Route::prefix('admin')->group( function () {
     Route::get('translations', 'LanguagesTranslationController@adminTranslationsList');
     Route::get('translations-pages', 'LanguagesTranslationController@adminTranslationsPages');
     Route::post('update-translations-page', 'LanguagesTranslationController@adminUpdateTranslationsPage');
+    Route::get('delete-translations-page/{id}', 'LanguagesTranslationController@admindeleteTranslationsPage');
+    Route::get('componentshow', 'LanguagesTranslationController@admincomponentshowpage');
     Route::post('add-translations-page', 'LanguagesTranslationController@adminAddTranslationsPage');
     Route::get('viewPermission', 'UserAccountController@viewPermission');
     Route::get('FullProductList', 'CakeController@FullProductList');
     Route::get('BannersList', 'BannerController@BannersList');
-    Route::get('usersLists', 'UserAccountController@usersLists');
-    Route::get('ongoingorderLists', 'OrderController@ongoingorderLists');
+    Route::get('usersLists', 'UserAccountController@usersLists')->middleware('jwt.auth');
+    Route::get('ongoingorderLists', 'OrderController@ongoingorderLists')->middleware('jwt.auth');
+    Route::post('saveColumnPreferences','OrderController@saveColumnPreferences')->middleware('jwt.auth');
+    Route::post('getSelectedColumns','OrderController@getSelectedColumns')->middleware('jwt.auth');
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
@@ -532,12 +741,27 @@ Route::prefix('admin')->group( function () {
 
     // cutomer 
     Route::get('userView/{id}', 'UserAccountController@userView');
+    Route::get('freezehistroy/{order_id}', 'UserAccountController@freezehistroy');
+    Route::get('users-matching-zone/{id}', 'UserAccountController@matchingZone');
+
+    Route::get('users-matching-zone-by-address/{id}', 'UserAccountController@matchingZoneByAddress');
+
     Route::post('userEdit/{id}', 'UserAccountController@userEdit');
     Route::post('customeradd', 'UserAccountController@customeradd');
     Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
     Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
+    Route::post('usersStatusUpdatetest/{id}', 'UserAccountController@usersStatusUpdatetest');
     Route::post('usersunverifiedUpdate/{id}', 'UserAccountController@usersunverifiedUpdate');
     Route::post('freelance-update-status/{id}', 'UserAccountController@freelanceUpdateStatus');
+    Route::post('change-pkg-starting-date','OrderController@changePackageStartingDate');
+    Route::get('get-queue-customer', 'ServiceProviderSlotController@getQueueCustomer');
+
+    //health measurement
+
+    Route::post('customer-health-profile', 'ServiceProviderController@addCustomerHealthProfile');
+    Route::post('edit-customer-health-profile', 'ServiceProviderController@editCustomerHealthProfile');
+
+
 
     //cake
     Route::post('cakeStore', 'CakeController@cakeStore');
@@ -545,6 +769,7 @@ Route::prefix('admin')->group( function () {
     Route::get('cakeDestroy/{id}', 'CakeController@cakeDestroy');
     Route::get('cakeShow/{id}', 'CakeController@cakeShow');
     Route::post('cakeStatusUpdate/{id}', 'CakeController@cakeStatusUpdate');
+    Route::post('cakeStatusUpdatetest/{id}', 'CakeController@cakeStatusUpdatetest');
     Route::post('cakeCategoriesStore', 'CakeCategoryController@cakeCategoriesStore');
     Route::post('cakeCategoriesUpdate/{id}', 'CakeCategoryController@cakeCategoriesUpdate');
     Route::post('cakeCategoriesStatusUpdate/{id}', 'CakeCategoryController@cakeCategoriesStatusUpdate');
@@ -554,13 +779,13 @@ Route::prefix('admin')->group( function () {
 
     //session
 
-    Route::get('activesession', 'ServiceProviderSlotController@activesession');
-    Route::get('inactivesession', 'ServiceProviderSlotController@inactivesession');
+    Route::get('activesession', 'ServiceProviderSlotController@activesession')->middleware('jwt.auth');
+    Route::get('inactivesession', 'ServiceProviderSlotController@inactivesession')->middleware('jwt.auth');
 
     //sales
 
-    Route::get('activesubscrption', 'OrderController@activesubscrption');
-    Route::get('inactivesubscrption', 'OrderController@inactivesubscrption');
+    Route::get('activesubscrption', 'OrderController@activesubscrption')->middleware('jwt.auth');
+    Route::get('inactivesubscrption', 'OrderController@inactivesubscrption')->middleware('jwt.auth');
 
     // citites
 
@@ -591,6 +816,8 @@ Route::prefix('admin')->group( function () {
     Route::get('adminsmsList', 'SMSCustomizationController@adminsmsList');
     Route::post('adminUpdatesmsPage', 'SMSCustomizationController@adminUpdatesmsPage');
     Route::get('adminsms', 'SMSCustomizationController@adminsms');
+    Route::post('adminUpdatecustomsms', 'SMSCustomizationController@adminUpdatecustomsms');
+    Route::get('admincustomsmsList', 'SMSCustomizationController@admincustomsmsList');
     
     // goals
     Route::get('goals', 'GoalController@adminGoalsList');
@@ -624,7 +851,7 @@ Route::prefix('admin')->group( function () {
     Route::post('/update-settings', 'SettingsController@updateSettings');
     
     // Service Providers
-    Route::get('service-providers', 'ServiceProviderController@adminServiceProviders');
+    Route::get('service-providers', 'ServiceProviderController@adminServiceProviders')->middleware('jwt.auth');
     Route::get('trainerzone', 'ServiceProviderController@trainerzone');
     Route::get('trainerzoneview/{id}', 'ServiceProviderController@trainerzoneview');
     Route::post('addtrainerzone','ServiceProviderController@addtrainerzone');
@@ -632,9 +859,50 @@ Route::prefix('admin')->group( function () {
     Route::post('add-service-provider', 'ServiceProviderController@adminAddServiceProvider');
     Route::get('gettrainer', 'ServiceProviderController@gettrainer');
     Route::get('service-provider/{id}', 'ServiceProviderController@adminViewServiceProvider');
+    Route::get('service-provider-trianerkpi/{id}', 'ServiceProviderController@admintrainerkpireport');
     Route::post('update-service-provider/{id}', 'ServiceProviderController@adminUpdateServiceProvider');
     Route::post('trainerStatusUpdate/{id}', 'ServiceProviderController@trainerStatusUpdate');
+
+    Route::get('viewteammember/{id}','ServiceProviderSlotController@viewteammember');
+
+    Route::get('service-provider-trianerreport/{id}', 'ServiceProviderController@admintrianerreport');
+
+    Route::post('add-teacher', 'ServiceProviderController@adminAddteacher');
+    Route::post('update-teacher/{id}', 'ServiceProviderController@adminUpdateteacher');
+    Route::get('view-teacher','ServiceProviderController@adminviewteacher');
+    Route::get('singleteacherview/{id}','ServiceProviderController@adminsingleteacherview');
+    Route::post('allowfreesessionteacher/{teacher_id}', 'ServiceProviderController@allowfreesessionteacher');
+    Route::post('teacherStatusUpdate/{id}', 'ServiceProviderController@teacherStatusUpdate');
+    Route::post('add-slot-teacher', 'ServiceProviderSlotController@adminAddSlotteacher');
+    Route::post('update-slot-teacher', 'ServiceProviderSlotController@adminupdateSlotteacher');
+    Route::get('delete-slot-teacher/{slot_id}', 'ServiceProviderSlotController@adminDeleteSlotteacher');
+    Route::post('bulkdeleteslotsteacher/{teacher_id}', 'ServiceProviderSlotController@bulkdeleteslotsteacher');
+    Route::get('slotsteacher/{teacher_id}', 'ServiceProviderSlotController@adminslotsteacher');
+    Route::get('teacherslots/{teacher_id}', 'ServiceProviderSlotController@adminteacherSlots');
+    Route::post('update-teacher', 'OrderController@adminUpdateTeacher');
+
+
+    Route::get('view-employee-request', 'ServiceProviderController@adminviewemployeerequest');
+    Route::post('leave-type', 'ServiceProviderController@adminleavetype');
+    Route::post('update-leave-type/{id}', 'ServiceProviderController@adminupdateleavetype');
+    Route::get('view-leave-type', 'ServiceProviderController@adminviewleavetype');
+    Route::post('addcustomprices', 'ServiceProviderController@addcustomprices');
+    Route::post('updatecustomprices/{id}', 'ServiceProviderController@updatecustomprices');
+    Route::get('getcustomprices', 'ServiceProviderController@getcustomprices');
+    Route::get('deletecustomprices/{id}', 'ServiceProviderController@deletecustomprices');
+    Route::post('updatekpireport/{id}', 'ServiceProviderController@updatekpireport');
+    Route::get('getkpireport', 'ServiceProviderController@getkpireport');
+    Route::post('savekpireport', 'ServiceProviderController@savekpireport');
+    Route::get('teamleadreport/{id}', 'ServiceProviderController@teamleadreport');
+
+    Route::post('savebadge','UserAccountController@savebadge');
+    Route::post('updatebadge/{id}','UserAccountController@updatebadge');
+    Route::get('getbadge','UserAccountController@getbadge');
+    Route::post('assignbadge','UserAccountController@assignbadge');
+    Route::post('update-employee-request/{id}', 'ServiceProviderController@adminupdateemployeerequest');
+
     Route::post('update-service-providerfreelancer/{id}', 'ServiceProviderController@adminUpdateServiceProviderfreelancer');
+
     Route::post('allowfreesession/{service_provider_id}', 'ServiceProviderController@allowfreesession');
     Route::post('downloadTrainerList', 'ServiceProviderController@downloadTrainerList');
     Route::post('delete-service-provider/{id}', 'ServiceProviderController@adminDeleteServiceProvider');
@@ -663,6 +931,16 @@ Route::prefix('admin')->group( function () {
     Route::post('products/store', 'ProductStoreController@saveProductsToStore')->name('products.store');
     
     Route::post('products/store/bulk', 'ProductStoreController@bulkSaveProductsToStore');
+
+    Route::post('supersearch','UserAccountController@supersearch');
+
+    Route::get('dashboard','UserAccountController@dashboard');
+    Route::get('salemanage','UserAccountController@salemanage');
+    Route::get('customermanage','UserAccountController@customermanage');
+    Route::get('sessionmanage','UserAccountController@sessionmanage');
+
+
+
 });
 
 
@@ -823,7 +1101,8 @@ Route::post('uploadCsv', 'CakeController@uploadCsv');
     Route::get('viewuser', 'UserAccountController@viewuser');
     Route::get('userdetail/{id}', 'UserAccountController@userdetail');
     Route::post('statusUpdateuser/{id}', 'UserAccountController@statusUpdateuser');
-    Route::get('deleteuser/{id}', 'UserAccountController@deleteuser');
+    Route::post('deleteuser/{id}', 'UserAccountController@deleteuser');
+
 
     Route::get('userAddressView/{id}', 'UserAccountController@userAddressView');
     

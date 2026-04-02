@@ -32,7 +32,7 @@ use App\Topping_Price;
 use App\User_address;
 use App\ProductProductCategory;
 use App\Cake_category;
-use App\Branch;
+use App\Branch;;
 use App\CartGroup;
 use App\Subscription;
 use App\User;
@@ -41,6 +41,7 @@ use App\Userpermission;
 use App\DriverProfile;
 use App\User_profile;
 use App\UserGoal;
+use App\TeacherSlot;
 use App\Assignzone;
 use App\Trainerzone;
 use App\ServiceProviderProfile;
@@ -50,6 +51,8 @@ use App\RedeemLog;
 use App\Card;
 use App\OrderBuddie;
 use App\OrderParq;
+use App\OrderChild;
+use App\ColumnPref;
 use App\ServiceProviderSlot;
 use App\Http\Controllers\MyFatoorahController;
 use App\Cakepromocodeproduct;
@@ -73,6 +76,8 @@ use App\Helpers\MShastra;
 use App\Mail\PaymentLinkEmail;
 use Illuminate\Support\Facades\Mail;
 use App\Helpers\TinyUrlHelper;
+use App\TrainerTeam;
+use App\Ticket;
 
 class OrderController extends ApiBaseController
 {
@@ -160,6 +165,16 @@ class OrderController extends ApiBaseController
             $product_item = Cake::find($cakeId);
             $product_addon = ProductAddon::where('cake_id', $cakeId)->first();
 
+            if ($store->city->country->tax_included == 'no') {
+                $product_item = Cake::find($cakeId);
+                $product_addon = ProductAddon::where('cake_id', $cakeId)->first();
+                $tax = ($product_addon->price * $store->city->country->tax_percentage) / 100;
+                $tax = number_format($tax, 2);
+                $calculated_amount = $product_addon->price + $tax;
+            } else {
+                $tax = ($product_addon->price * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage);
+                $original_amount = round($product_addon->price + $discount_value - $tax, 2);
+            }
             if (!$product_item || !$product_addon) {
                 return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
             }
@@ -187,9 +202,10 @@ class OrderController extends ApiBaseController
                 ? "Free" : "online-payment";
             }
             $order->total_price = (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0)
-            ? $price_after_discount : $product_addon->price;
+            ? $price_after_discount : $original_amount;
             $order->actual_total =$product_addon->price;
             $order->discount_price = $discount_value;
+            $order->tax = $tax;
             $order->date_of_purchase = $date_of_purchase;
             // $order->payment_option = ($payment_option == 'cod') ? 'Free' : $payment_option;
             $order->address_other_details = $default_address->address ?? "";
@@ -199,6 +215,9 @@ class OrderController extends ApiBaseController
             $order->outlet_code = $store->outlet_code;
             $order->expiry_date = Carbon::now()->addDays($product_item->validity_days);
             $order->created_at = $created_at;
+            $order->package_id = $product_item->id;
+            $order->remaining_sessions = $product_item->sessions;
+            $order->address_id = $request->user_address_id;
 
 
             $order->save();
@@ -222,10 +241,20 @@ class OrderController extends ApiBaseController
             $ordered_item->price = $product_item->price;
             $ordered_item->image = $product_item->image;
             $order_item_save = $order->orderItems()->save($ordered_item);
+
+            $lastInsertedOrderItemId = $order_item_save->id;
     
             if (!$order_item_save) {
                 return $this->sendNotOk('Something went wrong', '30');
             }
+            $ordered_addon = new OrderItemListAddon();
+            $ordered_addon->order_item_id = $product_item->id;
+            $ordered_addon->price = $product_addon->price;
+            $ordered_addon->save();
+
+           $order_item_save->addons()->create([
+                'price' => $product_addon->price,
+            ]);
     
             DB::commit();
             if ($payment_option == "cod") {
@@ -404,8 +433,8 @@ class OrderController extends ApiBaseController
             $trainer = ServiceProviderProfile::with('serviceProviderGoals')
             ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
             ->select('service_provider_profiles.*')
-            ->where('users.status', 'active')
-            ->where('users.type', 7)
+//            ->where('users.status', 'active')
+                ->whereIn('users.type', [7, 24])
             ->where('service_provider_profiles.service_provider_id', $trainer_id)
             ->first();
 
@@ -463,6 +492,7 @@ class OrderController extends ApiBaseController
 
                 // Cache the result
                 cache()->put($cacheKey, $distance, now()->addMinutes(60));
+                // cache()->put($cacheKey, $distances, now()->addHours(24));
 
                 return $distance;
             }
@@ -550,7 +580,7 @@ class OrderController extends ApiBaseController
             $customer_name = $data['customer']['userprofile']['name'];
             $invoice_no = $order->order_id;
             $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             
             $message = ($data['customer']['userprofile']['language'] == 'ar') ?
                 "مرحبًا $customer_name. شكرًا لشرائك مجموعة $package_name. رقم الفاتورة الخاصة بك هو $invoice_no ($invoice_url_short). لأي مساعدة يرجى الاتصال بنا على $customer_care_email." :
@@ -631,7 +661,7 @@ class OrderController extends ApiBaseController
     $paymentLink = route('myfatoorah.pay', ['order_id' => $order->id]);
 
     // Set the expiration time to 48 hours from now
-      $expiresAt = Carbon::now()->addHours(24);
+        $expiresAt = Carbon::now()->addHour();
 
     // Update the order with the expiration time
       $order->payment_link_expires_at = $expiresAt;
@@ -644,7 +674,7 @@ class OrderController extends ApiBaseController
     private function sendPaymentLinkViaSms($customer, $paymentLink)
     {
         $customerName = optional($customer->userprofile)->name ?? 'Customer';
-        $smsMessage = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
+        $smsMessage = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 1 hours.";
     
         $countryCode = optional($customer->countrycode)->country_code ?? '';
         $mobile = $customer->mobileno ?? '';
@@ -669,7 +699,7 @@ class OrderController extends ApiBaseController
         }
     
         $Subject = "Complete Your Payment";
-        $message = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 48 hours.";
+        $message = "Dear {$customerName}, your order has been placed successfully. Please complete your payment using this link: {$paymentLink}. This link is valid for 1 hours.";
     
         Log::info('Sending email to customer', ['email' => $customerEmail, 'customerName' => $customerName]);
         Log::info('Email Body', ['body' => $message]);
@@ -1692,7 +1722,7 @@ class OrderController extends ApiBaseController
      * @return \Illuminate\Http\Response
      */
 
-    public function listOnGoingOrders()
+    public function listOnGoingOrders(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -1704,17 +1734,34 @@ class OrderController extends ApiBaseController
         // ->orderBy('id','DESC')
         // ->get();
         
-        $lang = $user->userprofile->language;
+       $lang = optional($user->userprofile)->language ?? 'en';
 
-        $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
-            ->with('orderitems.product', 'orderitems.product.categories')
-            ->with(['branch.city.country'])
-            ->with('payment_details')
-            ->where('user_id', '=', $user->id)->whereIn('order_status_id', [1,3, 4,2])
+        // $user_orders = Order::with('orderstatus:id,title', 'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id')
+        //     ->with('orderitems.product', 'orderitems.product.categories')
+        //     ->with(['branch.city.country'])
+        //     ->with('payment_details')
+        //     ->where('user_id', '=', $user->id)->whereIn('order_status_id', [1,3, 4,2])
+        //     ->whereNull('refund_status')
+        //     ->where('expiry_date', '>=', Carbon::today())
+        //     ->orderBy('id', 'DESC')
+        //     ->get();
+
+       $user_orders = Order::with([
+                'orderstatus:id,title',
+                'orderitems:id,item_name,image,qty,price,order_id,description,code,product_id',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'branch.city.country',
+                'payment_details'
+            ])
+            ->where('user_id', $user->id)
             ->whereNull('refund_status')
             ->where('expiry_date', '>=', Carbon::today())
+            ->whereIn('order_status_id', [1, 2, 3, 4])
+            ->whereIn('payment_status_id', [2, 7])
             ->orderBy('id', 'DESC')
             ->get();
+
         if ($user_orders->isEmpty()) {
             $berror1 = $this->getTranslations($page_id = 'page16', $label = 'berror1', $lang);
             return $this->sendOk([],$berror1, '200');
@@ -1751,7 +1798,8 @@ class OrderController extends ApiBaseController
             // ->select('id', 'user_id', 'order_status_id', 'total_price', 'payment_option', 'date_of_purchase', 'name', 'address', 'mobile', 'invoice', 'order_id', 'discount_code', 'discount_price', 'delivery_charge', 'address_type', 'is_favorite', 'remarks', 'flat_name', 'landmark', 'address_other_details', 'area_code', 'area_name', 'payment_status_id', 'actual_total', 'created_at','schedule_date','schedule_from','schedule_to')
             ->with(['branch.city.country'])
             ->with('orderitems.product', 'orderitems.product.categories')
-            ->where('user_id', '=', $user->id)->whereIn('order_status_id', [3,5, 6])
+            ->where('user_id', '=', $user->id)->whereIn('order_status_id', [1,2,3,4,5,6])
+             ->where('expiry_date', '<=', Carbon::today())
             ->orderBy('id', 'DESC')
             ->get();
         if ($user_orders->isEmpty()) {
@@ -1810,7 +1858,7 @@ class OrderController extends ApiBaseController
         $user = JWTAuth::parseToken()->toUser();
 
         $user_orders = Order::with('orderstatus:id,title', 'branch:id,title,currency',
-            'serviceProvider.serviceProviderProfile',
+            'serviceProvider.serviceProviderProfile','teacher.teacher',
             'orderitems',
             'singleSession',
             'orderitems.product',
@@ -1828,12 +1876,12 @@ class OrderController extends ApiBaseController
             // dd($user_orders);
 
             // NEW: Calculate freeze_days_count dynamically if order is frozen
-    if ($user_orders && $user_orders->freeze_session_status === 'freeze' && $user_orders->freeze_end_date) {
-        $today = Carbon::today();
-        $freezeEndDate = Carbon::parse($user_orders->freeze_end_date);
-        $user_orders->freeze_days_count = $freezeEndDate->gte($today) ? $today->diffInDays($freezeEndDate) : 0;
-        $user_orders->save();
-    }
+            if ($user_orders && $user_orders->freeze_session_status === 'freeze' && $user_orders->freeze_end_date) {
+                $today = Carbon::today();
+                $freezeEndDate = Carbon::parse($user_orders->freeze_end_date);
+                $user_orders->freeze_days_count = $freezeEndDate->gte($today) ? $today->diffInDays($freezeEndDate) : 0;
+                $user_orders->save();
+            }
            
             $new_date =  Carbon::parse($user_orders->created_at);
     
@@ -1908,7 +1956,7 @@ class OrderController extends ApiBaseController
         return $this->sendOk($user_orders, 'Order Fetched Successfully', '302');
 
     }
-// Track order status
+    // Track order status
     public function getOrderStatusbyID($id)
     {
         $user = JWTAuth::parseToken()->toUser();
@@ -2095,11 +2143,63 @@ class OrderController extends ApiBaseController
 
     public function ongoingorderLists(Request $request)
     {
-        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails','sessions')
-            ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
-
+        // $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'paymentDetails','sessions')
+        //     ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
         
-            
+        $leader = auth()->user();
+
+        // $query = Order::with(
+        //     'orderitems',
+        //     'orderstatus',
+        //     'user.userprofile',
+        //     'user.countrycode',
+        //     'paymentStatus',
+        //     'orderitems.product',
+        //     'orderitems.product.categories',
+        //     'serviceProvider',
+        //     'serviceProvider.serviceProviderProfile',
+        //     'teacherdetail',
+        //     'teacher',
+        //     'paymentDetails',
+        //     'sessions',
+        //     'freesessions'
+        // )
+        //     ->whereIn('order_status_id', [1, 2, 3, 4, 5])
+        //     ;
+
+        $query = Order::with(
+                'orderitems',
+                'orderstatus',
+                'user.userprofile',
+                'user.countrycode',
+                'paymentStatus',
+                'orderitems.product',
+                'orderitems.product.categories',
+                'serviceProvider',
+                'serviceProvider.serviceProviderProfile',
+                'paymentDetails',
+                'sessions',
+                'teacherdetail',
+                'teacher',
+                'freesessions'
+            )
+            ->whereIn('order_status_id', [1, 2, 3, 4, 5])
+            ->whereIn('payment_status_id', [2, 7]);
+
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            $ids = array_merge([$leader->id], $followerIds);
+
+            $query->whereIn('service_provider_id', $ids);
+        }
+
+        $perPage = (int) $request->get('per_page', 20);
+
+
+
         if (isset($request->s_customer_name)) {
             $query->where('name', 'LIKE', "%{$request->s_customer_name}%");
         }
@@ -2248,6 +2348,29 @@ class OrderController extends ApiBaseController
                 $query->orderBy('discount_code', 'DESC');
             }
         }
+        if (isset($request->s_package_type)) {
+            if (!empty($request->s_customer_name)) {
+                $query->whereHas('user.userprofile', function ($q) use ($request) {
+                    $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+                });
+            }
+
+            if ($request->s_package_type === 'free') {
+                $query->whereHas('orderitems.product', function ($q) {
+                    $q->whereIn('title', ['Free', 'Free trial (one session)']);
+                });
+            } elseif ($request->s_package_type === 'paid') {
+                $query->whereHas('orderitems.product', function ($q) {
+                    $q->whereNotIn('title', ['Free', 'Free trial (one session)']);
+                });
+            }
+            elseif ($request->s_package_type === 'gift') {
+                // Only orders where gift_session is not null and greater than 0
+                $query->whereNotNull('gift_session')
+                      ->where('gift_session', '>', 0);
+            }
+        }
+
 
         if (isset($request->date_of_purchase)) {
             if($request->date_of_purchase == 'sort_asc') {
@@ -2315,13 +2438,13 @@ class OrderController extends ApiBaseController
             $query->whereBetween('date_of_purchase', [$startDate, $endDate]);
         }
         
-        if (isset($request->s_sales_type) && $request->s_sales_type == 'wallet') {
-            $query->where('wallet', "YES");
-        }
+        // if (isset($request->s_sales_type) && $request->s_sales_type == 'wallet') {
+        //     $query->where('wallet', "YES");
+        // }
         
-        if (isset($request->s_payment_mode) && $request->s_payment_mode <> 'gateway') {
-            $query->where('wallet', "YES");
-        }
+        // if (isset($request->s_payment_mode) && $request->s_payment_mode <> 'gateway') {
+        //     $query->where('wallet', "YES");
+        // }
         
         if (isset($request->s_coupon_applied)) {
             if($request->s_coupon_applied == 'yes') {
@@ -2331,9 +2454,9 @@ class OrderController extends ApiBaseController
             }
         }
         
-        if (isset($request->s_refund_status)) {
-            $query->where('refund_status', $request->s_refund_status);
-        }
+        // if (isset($request->s_refund_status)) {
+        //     $query->where('refund_status', $request->s_refund_status);
+        // }
 
         if (!empty($request->s_expiry_date_from) && !empty($request->s_expiry_date_to)) {
             if ($request->s_sort === 'sort_3') {
@@ -2366,12 +2489,21 @@ class OrderController extends ApiBaseController
 
             $orders = $query->get();
 
-            return $this->downloadOrderList($orders);
+           $selectedColumns = [];
+
+            if ($request->has('columns')) {
+                $selectedColumns = explode(',', $request->columns);
+            } elseif ($request->has('cloumns')) { // 👈 typo support
+                $selectedColumns = explode(',', $request->cloumns);
+            }
+            return $this->downloadOrderList($orders,$selectedColumns);
         }
 
-
+        $orders = $query
+                ->orderBy('id', 'DESC')
+                ->paginate($perPage);
        
-       $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+       // $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
         // dd($orders);
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');
@@ -2380,8 +2512,50 @@ class OrderController extends ApiBaseController
 
     }
 
+    public function saveColumnPreferences(Request $request)
+    {
+        $user = auth()->user();
+
+        $request->validate([
+            'type' => 'required|string',
+            'selected_columns' => 'required|array'
+        ]);
+
+        $pref = ColumnPref::updateOrCreate(
+            ['user_id' => $user->id, 'type' => $request->type],
+            ['selected_columns' => $request->selected_columns]
+        );
+
+        return $this->sendOk($pref, 'Cloumn Pref saved successfully', '304');
+    }
+
+    public function getSelectedColumns(Request $request)
+    {
+        $user = auth()->user();
+
+        // Get saved preferences for this user & type
+        $pref = ColumnPref::where('user_id', $user->id)
+            ->where('type', $request->type)
+            ->first();
+
+        if (!$pref) {
+            return response()->json([
+                'status' => 'Data not found',
+                'selected_columns' => []
+            ]);
+        }
+
+
+        return response()->json([
+            'status' => 'Data Fetched Successfuly',
+            'selected_columns' => $pref
+        ]);
+    }
+
+
     public function activesubscrption(Request $request)
     {
+        $leader = auth()->user();
         $query = Order::whereHas('serviceProviderSlots', function ($query) {
                 $query->whereIn('status', ['scheduled', 'enroute', 'arrived', 'free']);
             })
@@ -2403,6 +2577,15 @@ class OrderController extends ApiBaseController
                 'sessions',
                 'serviceProviderSlots'
             ]);
+        if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            $ids = array_merge([$leader->id], $followerIds);
+
+            $query->whereIn('service_provider_id', $ids);
+        }
 
         $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
@@ -2413,6 +2596,7 @@ class OrderController extends ApiBaseController
 
     public function inactivesubscrption(Request $request)
     {
+        $leader = auth()->user();
        $query = Order::whereHas('serviceProviderSlots', function ($query) {
                 $query->whereNotIn('status', ['scheduled','free']);
             })
@@ -2434,98 +2618,21 @@ class OrderController extends ApiBaseController
                 'sessions',
                 'serviceProviderSlots'
             ]);
+    if ($leader->type == 24) {
+            $followerIds = TrainerTeam::where('leader_id', $leader->id)
+                ->pluck('follower_id')
+                ->toArray();
+
+            $ids = array_merge([$leader->id], $followerIds);
+
+            $query->whereIn('service_provider_id', $ids);
+        }
 
         $orders = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
         return $this->sendOk($orders, 'Orders fetched Successfully', '304');
     }
-
-    public function downloadOrderList1($data)
-    {
-        return Excel::create('odds', function ($excel) use ($data) {
-            $excel->sheet('mySheet', function ($sheet) use ($data) {
-                // Define the header row
-                $sheet->cell('A1', 'Invoice No');
-                $sheet->cell('B1', 'Customer Name');
-                $sheet->cell('C1', 'Customer Mobile');
-                $sheet->cell('D1', 'Customer Email');
-                $sheet->cell('E1', 'Address');
-                $sheet->cell('F1', 'Item Bought');
-                $sheet->cell('G1', 'Sales Type');
-                $sheet->cell('H1', 'Category');
-                $sheet->cell('I1', 'Trainee');
-                $sheet->cell('J1', 'Expiry Date');
-                $sheet->cell('K1', 'Trainer Name');
-                $sheet->cell('L1', 'Trainer Mobile');
-                $sheet->cell('M1', 'Trainer Email');
-                $sheet->cell('N1', 'Sessions');
-                $sheet->cell('O1', 'Purchase Date');
-                $sheet->cell('P1', 'Package Price');
-                $sheet->cell('Q1', 'Discount Amount');
-                $sheet->cell('R1', 'Coupon Code');
-                $sheet->cell('S1', 'Invoice Amount');
-                $sheet->cell('T1', 'Tax');
-                $sheet->cell('U1', 'Subtotal');
-                $sheet->cell('V1', 'Paid Amount');
-                $sheet->cell('W1', 'Payment Mode');
-                $sheet->cell('X1', 'Active Sessions');
-                $sheet->cell('Y1', 'Remaining Sessions');
-                
-                $rowIndex = 2;
-                foreach ($data as $value) {
-                    $orderItems = $value->orderitems[0] ?? null;
-                    $product = $orderItems->product ?? null;
-                    //$sessions = is_array($value->sessions) ? $value->sessions : [];
-                    $activeSessions = ServiceProviderSlot::where('order_id', $value->id)->count();
-
-                    $scheduleSession = ServiceProviderSlot::where('order_id', $value->id)
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived', 'confirmed', 'completed','rejected'])->count();
-                    // $totalSessions = is_numeric($product->sessions ?? 0) ? (int)$product->sessions : 0;
-                    $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
-
-                    $remainingSessions = $totalSessions - $scheduleSession;
-
-                    $totalPrice = $value->total_price ?? 0.0; // Package Price
-                    $discountPrice = $value->discount_price ?? 0.0; // Discount Amount
-
-                    $pacakgeprice =  $totalPrice + $discountPrice;
-                    $tax = $value->tax ?? 0.0; // Tax
-                    $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
-                    $subtotal = abs($invoiceAmount - $tax); // Subtotal
-
-                    $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
-                    $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
-                    $sheet->cell('C' . $rowIndex, '+' . ($value->user->countrycode->country_code ?? '') . ($value->user->mobileno ?? ''));
-                    $sheet->cell('D' . $rowIndex, (string)($value->user->email ?? ''));
-                    $sheet->cell('E' . $rowIndex, (string)($value->address_other_details ?? ''));
-                    $sheet->cell('F' . $rowIndex, (string)($orderItems->item_name ?? ''));
-                    $sheet->cell('G' . $rowIndex, 'Package');
-                    $sheet->cell('H' . $rowIndex, (string)($product->categories[0]->title ?? ''));
-                    $sheet->cell('I' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
-                    $sheet->cell('J' . $rowIndex, (string)($value->expiry_date ?? ''));
-                    $sheet->cell('K' . $rowIndex, (string)($value->serviceProvider->serviceProviderProfile->name ?? ''));
-                    $sheet->cell('L' . $rowIndex, '+' . ($value->serviceProvider->countrycode->country_code ?? '') . ($value->serviceProvider->mobileno ?? ''));
-                    $sheet->cell('M' . $rowIndex, (string)($value->serviceProvider->email ?? ''));
-                    $sheet->cell('N' . $rowIndex, (string)($totalSessions));
-                    $sheet->cell('O' . $rowIndex, (string)($value->created_at ?? ''));
-                    $sheet->cell('P' . $rowIndex, number_format($pacakgeprice, 2, '.', '')); // Package Price
-                    $sheet->cell('Q' . $rowIndex, number_format($discountPrice, 2, '.', '')); // Discount Amount
-                    $sheet->cell('R' . $rowIndex, $value->discount_code == '0' ? 'NA' : (string)$value->discount_code);
-                    $sheet->cell('S' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Invoice Amount
-                    $sheet->cell('T' . $rowIndex, number_format($tax, 2, '.', '')); // Tax
-                    $sheet->cell('U' . $rowIndex, number_format($subtotal, 2, '.', '')); // Subtotal
-                    $sheet->cell('V' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Paid Amount
-                    $sheet->cell('W' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
-                    $sheet->cell('X' . $rowIndex, (string)$activeSessions);
-                    $sheet->cell('Y' . $rowIndex, (string)$remainingSessions);
-
-                    $rowIndex++;
-                }
-            });
-        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
-    }
-
-    public function downloadOrderList($data)
+    public function downloadOrderList1($data,$selectedColumns = [])
     {
         return Excel::create('odds', function ($excel) use ($data) {
             $excel->sheet('mySheet', function ($sheet) use ($data) {
@@ -2578,8 +2685,77 @@ class OrderController extends ApiBaseController
 
                     $totalSessions = isset($product) && is_numeric($product->sessions) ? (int) $product->sessions : 0;
                     $remainingSessions = $totalSessions - $scheduleSession;
-                    $orderCount = Order::where('user_id', $value->user_id)->where('id', '<=', $value->id)->count();
-                    $subscriptionType = $orderCount > 1 ? 'Renewal' : 'New';
+
+                    $orderItems = $value->orderitem()->with('product')->first();
+                    $productId  = $orderItems->product_id ?? null;
+
+                    // if ($productId) {
+                    //     if ($productId == 384) {
+                    //         $subscriptionType = '';
+                    //     } else {
+                    //         $previousOrder = Order::where('user_id', $value->user_id)
+                    //             ->where('id', '<', $value->id)
+                    //             ->where('order_status_id', 1)
+                    //             ->whereHas('orderitem', function ($q) {
+                    //                 $q->where('product_id', '!=', 384);
+                    //             })
+                    //             ->orderBy('id', 'desc')
+                    //             ->first();
+
+                    //         if ($previousOrder) {
+                    //             $previousEndDate = Carbon::parse($previousOrder->expiry_date);
+                    //             $newStartDate    = Carbon::parse($value->date_of_purchase);
+
+                    //             if ($newStartDate->lte($previousEndDate)) {
+                    //                 $subscriptionType = 'Renewal';
+                    //             } else {
+                    //                 $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
+
+                    //                 if ($daysDiff <= 30) {
+                    //                     $subscriptionType = 'Renewal';
+                    //                 } else {
+                    //                     $subscriptionType = 'New';
+                    //                 }
+                    //             }
+                    //         } else {
+                    //             $subscriptionType = 'New';
+                    //         }
+                    //     }
+                    // } else {
+                    //     $subscriptionType = 'New';
+                    // }
+
+
+                    if ($productId && $productId != 384) {
+
+                        $previousOrder = Order::where('user_id', $value->user_id)
+                            ->where('id', '<', $value->id)
+                            ->whereIn('order_status_id', [1,2,3,4,5,6])
+                            ->whereHas('orderitems', function ($q) {
+                                $q->where('product_id', '!=', 384);
+                            })
+                            ->orderBy('id', 'desc')
+                            ->first();
+
+                        if (!$previousOrder) {
+                            $subscriptionType = 'New';
+                        } else {
+                            $previousEndDate = Carbon::parse($previousOrder->expiry_date);
+                            $newStartDate    = Carbon::parse($value->date_of_purchase);
+
+                            $gapDays = $previousEndDate->diffInDays($newStartDate, false);
+
+                            $subscriptionType =
+                                ($newStartDate->lte($previousEndDate) || $gapDays <= 20)
+                                    ? 'Renewal'
+                                    : 'New';
+                        }
+
+                    } else {
+                        $subscriptionType = $productId == 384 ? '' : 'New';
+                    }
+
+
 
                     $previousOrder = Order::where('user_id', $value->user_id)->where('id', '<', $value->id)->orderBy('id', 'desc')->first();
                     $previousSubscriptionType = $previousOrder ? (Order::where('user_id', $value->user_id)->where('id', '<=', $previousOrder->id)->count() > 1 ? 'Renewal' : 'New') : 'NA';
@@ -2602,14 +2778,14 @@ class OrderController extends ApiBaseController
                     $tax = $value->tax ?? 0.0; // Tax
                     $invoiceAmount = abs($pacakgeprice - $discountPrice); // Invoice Amount
                     $subtotal = abs($invoiceAmount - $tax); // Subtotal
-                    // $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date)) ? 'Active' : 'Inactive';
-                    // Determine subscription status
-                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
-                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
-                        ->exists();
+                    //                     $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date)) ? 'Active' : 'Inactive';
+                    //                    $hasScheduledSession = ServiceProviderSlot::where('order_id', $value->id)
+                    //                        ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                    //                        ->exists();
 
-
-                    $subscriptionStatus = $hasScheduledSession ? 'Active' : 'Inactive';
+                    $subscriptionStatus = ($value->expiry_date && now()->startOfDay()->lessThanOrEqualTo($value->expiry_date) && ServiceProviderSlot::where('order_id', $value->id)
+                            ->whereIn('status', ['scheduled', 'enroute', 'arrived'])
+                            ->exists()) ? 'Active' : 'Inactive';
 
                     $sheet->cell('A' . $rowIndex, (string)($value->order_id ?? ''));
                     $sheet->cell('B' . $rowIndex, (string)($value->user->userprofile->name ?? ''));
@@ -2647,6 +2823,154 @@ class OrderController extends ApiBaseController
             });
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
+
+    public function downloadOrderList($data, $selectedColumns = [])
+    {
+        // Safe nested getter
+        $get = function ($obj, $keys, $default = '') {
+            foreach ($keys as $key) {
+                if (is_object($obj) && isset($obj->$key)) {
+                    $obj = $obj->$key;
+                } elseif (is_array($obj) && isset($obj[$key])) {
+                    $obj = $obj[$key];
+                } else {
+                    return $default;
+                }
+            }
+            return $obj;
+        };
+
+        // Excel column helper
+        function excelCol($i) {
+            $s = '';
+            while ($i >= 0) {
+                $s = chr($i % 26 + 65) . $s;
+                $i = intdiv($i, 26) - 1;
+            }
+            return $s;
+        }
+
+        
+        $allColumns = [
+            'invoice_no' => ['Invoice No', fn($v) => $v->order_id ?? ''],
+            'customer_name' => ['Customer Name', fn($v) => $get($v, ['user','userprofile','name'])],
+            'customer_mobile' => ['Customer Mobile', fn($v) =>
+                ($c=$get($v,['user','countrycode','country_code'])) &&
+                ($m=$get($v,['user','mobileno'])) ? "+$c$m" : ''
+            ],
+            'customer_email' => ['Customer Email', fn($v) => $get($v,['user','email'])],
+            'address' => ['Address', fn($v) => $v->address_other_details ?? ''],
+            'item' => ['Item Bought', fn($v) => $get($v,['orderitems',0,'item_name'])],
+            'sales_type' => ['Sales Type', fn() => 'Package'],
+            'category' => ['Category', fn($v) => $get($v,['orderitems',0,'product','categories',0,'title'])],
+            'trainee' => ['Trainee', fn($v) => $get($v,['user','userprofile','name'])],
+            'expiry_date' => ['Expiry Date', fn($v) => $v->expiry_date ?? ''],
+            'trainer_name' => ['Trainer Name', fn($v) => $get($v,['serviceProvider','serviceProviderProfile','name'])],
+            'trainer_mobile' => ['Trainer Mobile', fn($v) =>
+                ($c=$get($v,['serviceProvider','countrycode','country_code'])) &&
+                ($m=$get($v,['serviceProvider','mobileno'])) ? "+$c$m" : ''
+            ],
+            'trainer_email' => ['Trainer Email', fn($v) => $get($v,['serviceProvider','email'])],
+            'sessions' => ['Sessions', fn($v) => (int)$get($v,['orderitems',0,'product','sessions'],0)],
+            'purchase_date' => ['Purchase Date', fn($v) => $v->created_at ?? ''],
+            'package_price' => ['Package Price', fn($v) => number_format(($v->total_price ?? 0) + ($v->discount_price ?? 0), 2)],
+            'discount' => ['Discount Amount', fn($v) => number_format($v->discount_price ?? 0, 2)],
+            'coupon' => ['Coupon Code', fn($v) => $v->discount_code == '0' ? 'NA' : $v->discount_code],
+            'invoice_amount' => ['Invoice Amount', fn($v) => number_format($v->total_price ?? 0, 2)],
+            'tax' => ['Tax', fn($v) => number_format($v->tax ?? 0, 2)],
+            'subtotal' => ['Subtotal', fn($v) => number_format(($v->total_price ?? 0) - ($v->tax ?? 0), 2)],
+            'paid' => ['Paid Amount', fn($v) => number_format($v->total_price ?? 0, 2)],
+            'payment_mode' => ['Payment Mode', fn($v) => $v->payment_option === 'online-payment' ? 'Online Payment' : 'Free'],
+            'active_sessions' => ['Active Sessions', fn($v) =>
+                ServiceProviderSlot::where('order_id',$v->id)->whereIn('status',['scheduled','enroute','arrived'])->count()
+            ],
+            'remaining_sessions' => ['Remaining Sessions', fn($v) =>
+                max((int)$get($v,['orderitems',0,'product','sessions'],0) -
+                    ServiceProviderSlot::where('order_id',$v->id)
+                        ->whereIn('status',['confirmed','completed','rejected'])->count(), 0)
+            ],
+            'subscription_status' => ['Subscription Status', fn($v) =>
+                ($v->expiry_date && now()->startOfDay()->lte($v->expiry_date) &&
+                 ServiceProviderSlot::where('order_id',$v->id)->whereIn('status',['scheduled','enroute','arrived'])->exists())
+                 ? 'Active' : 'Inactive'
+            ],
+            'subscription_type' => ['Subscription Type', function($v) {
+                $orderItem = $v->orderitems[0] ?? null;
+                $productId = $orderItem->product_id ?? null;
+
+                if ($productId && $productId != 384) {
+                    $previousOrder = Order::where('user_id', $v->user_id)
+                        ->where('id','<',$v->id)
+                        ->whereIn('order_status_id',[1,2,3,4,5,6])
+                        ->whereHas('orderitems', function($q){ $q->where('product_id','!=',384); })
+                        ->orderBy('id','desc')
+                        ->first();
+
+                    if (!$previousOrder) return 'New';
+
+                    $prevEnd = Carbon::parse($previousOrder->expiry_date);
+                    $start   = Carbon::parse($v->date_of_purchase);
+                    $gap     = $prevEnd->diffInDays($start,false);
+
+                    return ($start->lte($prevEnd) || $gap <= 20) ? 'Renewal' : 'New';
+                }
+
+                return $productId == 384 ? '' : 'New';
+            }],
+            'previous_package' => ['Previous Subscription Type', function($v){
+                $prevOrder = Order::with('orderitems.product')
+                    ->where('user_id',$v->user_id)
+                    ->where('id','<',$v->id)
+                    ->orderBy('id','desc')
+                    ->first();
+
+                if (!$prevOrder) return 'NA';
+                $prevProduct = $prevOrder->orderitems[0]->product ?? null;
+                return $prevProduct->title ?? 'NA';
+            }],
+        ];
+
+        // Determine final columns based on selected
+        if (empty($selectedColumns) || in_array('all', $selectedColumns)) {
+            $finalColumns = array_keys($allColumns);
+        } else {
+            $finalColumns = [];
+            foreach ($selectedColumns as $col) {
+                if ($col === 'customer') {
+                    $finalColumns = array_merge($finalColumns, ['customer_name','customer_mobile','customer_email']);
+                } elseif ($col === 'trainer') {
+                    $finalColumns = array_merge($finalColumns, ['trainer_name','trainer_mobile','trainer_email']);
+                } elseif (isset($allColumns[$col])) {
+                    $finalColumns[] = $col;
+                }
+            }
+            $finalColumns = array_values(array_unique($finalColumns));
+        }
+
+        // Export
+        return Excel::create('orders_export', function($excel) use($data, $finalColumns, $allColumns){
+            $excel->sheet('Sheet1', function($sheet) use($data, $finalColumns, $allColumns){
+                // Headers
+                foreach($finalColumns as $i => $key){
+                    $sheet->cell(excelCol($i).'1', $allColumns[$key][0]);
+                }
+
+                // Rows
+                $rowIndex = 2;
+                foreach(collect($data)->sortByDesc('id') as $item){
+                    foreach($finalColumns as $i => $key){
+                        $sheet->cell(excelCol($i).$rowIndex, (string)($allColumns[$key][1])($item));
+                    }
+                    $rowIndex++;
+                }
+            });
+        })->download('csv', ['Access-Control-Allow-Origin' => '*']);
+    }
+
+
+
+
+
 
 
     public function ongoingordersearchLists($id)
@@ -4098,11 +4422,11 @@ class OrderController extends ApiBaseController
         ];
         $pdf = PDF::loadView('pdf.order', $data);
 
-        // Set the directory path
+        
         $directoryPath = 'app/public/customers/';
         $pdfFileName = $orders[0]->order_id . '.pdf';
 
-        // Save PDF to storage folder
+       
         $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
 
         // Save invoice path
@@ -4114,7 +4438,7 @@ class OrderController extends ApiBaseController
         if ($return) {
             return $item->invoice;
         } else {
-            return $pdf->stream('invoice.pdf');
+            return response()->download(storage_path($directoryPath . '/' . $pdfFileName));
         }
     }
 
@@ -4822,7 +5146,7 @@ class OrderController extends ApiBaseController
     }
     
     public function adminPackagesCustomer($user_id) {
-        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions', 'orderitems.product','zone')
+        $query = Order::with('orderitems', 'orderstatus', 'user.userprofile', 'user.countrycode', 'paymentStatus', 'orderitems.product', 'orderitems.product.categories', 'serviceProvider', 'serviceProvider.serviceProviderProfile', 'sessions','freesessions', 'orderitems.product','zone','sessionsteacher','teacherdetail')
             ->where('user_id', $user_id)
             ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
             ->orderBy('id', 'DESC');
@@ -4927,7 +5251,7 @@ class OrderController extends ApiBaseController
         $orderNew = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
         $customer_name = $orderNew->user->userprofile->name;
         $trainer_name = $orderNew->serviceProvider->serviceProviderProfile->name;
-        $customer_care_email = "customercare@shagfapp.com";
+        $customer_care_email = "info@shagfapp.com";
         $package_name = $order->orderitems[0]->item_name;
         
         $sendData['subject'] = "Shagf - Trainer Assigned";
@@ -4999,7 +5323,18 @@ class OrderController extends ApiBaseController
         }
         
             $order->service_provider_id = $request->trainer_id;
+            $order->teacher_id = "";
             $order->save();
+
+        $ticket = Ticket::where('order_id', $order->id)
+            ->where('status', 'pending')
+            ->latest()
+            ->first();
+
+        if ($ticket) {
+            $ticket->status = 'resolved';
+            $ticket->save();
+        }
             
             // Fetch user data
             $user = $order->user;
@@ -5056,7 +5391,7 @@ class OrderController extends ApiBaseController
             $orderNew = Order::with('user.userprofile', 'serviceProvider.serviceProviderProfile')->where('id', $request->order_id)->first();
             $customer_name = $orderNew->user->userprofile->name;
             $trainer_name = $orderNew->serviceProvider->serviceProviderProfile->name;
-            $customer_care_email = "customercare@shagfapp.com";
+            $customer_care_email = "info@shagfapp.com";
             $package_name = $order->orderitems[0]->item_name;
             
             $sendData['subject'] = "Shagf - Trainer Assigned";
@@ -5142,8 +5477,89 @@ class OrderController extends ApiBaseController
                 $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
                 
                 $customer_name = $order->user->userprofile->name;
-                $trainer_name =$order->serviceProvider->serviceProviderProfile->name;
-                $customer_care_email = "customercare@shagfapp.com";
+                $trainer_name =$order->serviceProvider->serviceProviderProfile->name ?? null;
+                $customer_care_email = "info@shagfapp.com";
+                $package_name = $order->orderitems[0]->item_name;
+                $invoice_date = $order->date_of_purchase;
+                $new_end_date = $request->expiry_date;
+                
+                $sendData['subject'] = "Shagf - Expiry Updated";
+                $sendData['subject_ar'] = "شغف - تاريخ انتهاء الصلاحية المحدث";
+
+                  $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
+                   $message_ar = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                    // if($order->user->userprofile->language == 'ar') {
+                    //     $message = "أهلاً " . $customer_name . "، للعلم تم تغيير تاريخ نهاية اشتراكك لباقة " . $package_name . " تم شرائها في " . $invoice_date . " الى تاريخ " . $new_end_date . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+                    // } else {
+                    //     $message = "Hello $customer_name, Kindly be informed that Expiry Date for $package_name bought on $order->date_of_purchase has been changed to $request->expiry_date. For any further assistance, please contact us at $customer_care_email";
+                    // }
+            
+                if(isset($message)) {
+                    $sendData['sms'] = true;
+                    $sendData['email'] = true;
+                    $sendData['push'] = true;
+                    $sendData['customer'] = $order->user;
+                    $sendData['message'] = $message;
+                    $sendData['message_en'] = $message;
+                    $sendData['message_ar'] = $message_ar;
+                    $data['notifications'] = (new CommonController())->SendNotification($sendData);
+                }
+                
+                // send notification end
+            return $this->sendOk($order, 'Expiry updated Successfully', '304');
+       
+    }
+
+    public function adminUpdateExpiryteacher(Request $request) {
+        $validator = Validator::make($request->all(), [
+           'order_id' => 'required|exists:orders,id',
+           'expiry_date' => 'required'
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        
+        $order = Order::with('user.userprofile', 'teacherdetail', 'orderitems')->where('id', $request->order_id)->first();
+
+       
+        // if($order->expiry_date > $request->expiry_date)
+        //     return  $this->sendNotOk('New expiry date should be greater than current expiry date','309');
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+         $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $salesPermission = Userpermission::where('user_type', $name)->where('section', 'sales')->first();
+        $sessionPermission = Userpermission::where('user_type', $name)->where('section', 'session')->first();
+
+        $salesPermissionsArray = $salesPermission ? json_decode($salesPermission->permission, true) : [];
+        $sessionPermissionsArray = $sessionPermission ? json_decode($sessionPermission->permission, true) : [];
+
+        // Check if edit is true in either section
+        $canEdit = (!empty($salesPermissionsArray['edit']) && $salesPermissionsArray['edit']) ||
+                   (!empty($sessionPermissionsArray['edit']) && $sessionPermissionsArray['edit']);
+
+        if (!$canEdit) {
+            return  $this->sendNotOk("You don't have permission to access this module.",'309');  
+        }
+            if($request->expiry_date < Carbon::today()) {
+                $order->order_status_id = 3;
+            } else {
+                $order->order_status_id = 1;
+            }
+            
+            $order->expiry_date = $request->expiry_date;
+            $order->save();
+            // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+                $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+                
+                $customer_name = $order->user->userprofile->name;
+                $trainer_name =$order->teacherdetail->name ?? null;
+                $customer_care_email = "info@shagfapp.com";
                 $package_name = $order->orderitems[0]->item_name;
                 $invoice_date = $order->date_of_purchase;
                 $new_end_date = $request->expiry_date;
@@ -5222,10 +5638,20 @@ class OrderController extends ApiBaseController
         $data = OrderParq::where('order_id', $order_id)->first();
         return $this->sendOk($data, 'parq fetched Successfully', '304');
     }
-    
-   public function adminOrderRefund($order_id) {
 
-     $loginuser = JWTAuth::parseToken()->authenticate();
+    public function adminquestionParq($order_id) {
+        $data = OrderChild::where('order_id', $order_id)->get();
+        return $this->sendOk($data, 'parq fetched Successfully', '304');
+    }
+
+    public function adminviewquestion($order_id) {
+        $data = OrderChild::where('order_id', $order_id)->first();
+        return $this->sendOk($data, 'parq fetched Successfully', '304');
+    }
+    
+    public function adminOrderRefund($order_id) {
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
 
         $usertype = UserType::where('id', $loginuser->type)->first();
         $name = $usertype->name;
@@ -5237,24 +5663,192 @@ class OrderController extends ApiBaseController
              return $this->sendNotOk("You don't have permission to access this module.",'302');;
         }
 
-    $order = Order::with('paymentDetails')->find($order_id);
+        $order = Order::with('paymentDetails')->find($order_id);
 
-    if (!$order) {
-        return $this->sendNotOk('Order not found', '404');
+        if (!$order) {
+            return $this->sendNotOk('Order not found', '404');
+        }
+
+        $myFatoorahController = new MyFatoorahController();
+        $init = $myFatoorahController->refund($order);
+
+        if (!$init) {
+            return $this->sendNotOk('Refund failed or returned invalid response.', '400');
+        }
+
+        $order->refund_status = "pending";
+        $order->save();
+
+        return $this->sendOk($init, 'Refund initiated successfully', '304');
+    }
+    public function changePackageStartingDate(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|integer|exists:users,id',
+            'order_id' => 'required|integer|exists:orders,id',
+            'starting_date' => 'required|date',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 302);
+        }
+
+        $order = Order::where('id', $request->order_id)
+            ->where('user_id', $request->user_id)
+            ->with(['orderitems.cake'])
+            ->first();
+
+        if (!$order) {
+            return $this->sendNotOk("Order not found for the given user", '302');
+        }
+
+        $validityDays = 0;
+        foreach ($order->orderitems as $item) {
+            if ($item->cake && $item->cake->validity_days) {
+                $validityDays += $item->cake->validity_days;
+            }
+        }
+
+        if ($validityDays <= 0) {
+            return $this->sendNotOk("Validity days not found for the order items", '302');
+        }
+
+        $startingDate = Carbon::parse($request->starting_date);
+        $expiryDate = $startingDate->copy()->addDays($validityDays);
+
+        $order->starting_date = $startingDate->format('Y-m-d');
+        $order->expiry_date = $expiryDate->format('Y-m-d');
+        $order->save();
+
+        $data = $order;
+        return $this->sendOK($data, "Package starting date and expiry date updated successfully", 200);
     }
 
-    $myFatoorahController = new MyFatoorahController();
-    $init = $myFatoorahController->refund($order);
+    public function adminUpdateTeacher(Request $request) {
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|exists:orders,id',
+            'teacher_id' => 'required'
+        ]);
 
-    if (!$init) {
-        return $this->sendNotOk('Refund failed or returned invalid response.', '400');
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+    
+        $order = Order::with('orderitems', 'user.userprofile', 'Teacher')->where('id', $request->order_id)->first();
+    
+        $trainer_sessions = TeacherSlot::whereIn('status', array('scheduled', 'enroute', 'completed', 'confirmed'))
+            ->where('teacher_id', $order->teacher_id)->first();
+            
+        // If trainer already has sessions, handle the case
+        // Uncomment and modify if needed
+        // if($trainer_sessions)
+        // return  $this->sendNotOk('Trainer already has sessions. Try rescheduling from sessions page','309');
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+         $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','sales')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+        
+            $order->teacher_id = $request->teacher_id;
+            $order->service_provider_id = "";
+            $order->save();
+
+        $ticket = Ticket::where('order_id', $order->id)
+            ->where('status', 'pending')
+            ->latest()
+            ->first();
+
+        if ($ticket) {
+            $ticket->status = 'resolved';
+            $ticket->save();
+        }
+            
+            // Fetch user data
+            $user = $order->user;
+            $userName = $user->userprofile->name;
+            
+            // Prepare subscription data
+            $itemNames = $order->orderitems->pluck('item_name')->toArray();
+            
+            $subscriptionData = [
+                'user_id' => $user->id,
+                'name' => $userName,  
+                'email' => $user->email, 
+                'package_name' => implode(', ', $itemNames),
+                'expiry_date' => $order->expiry_date, // Use expiry date from the Order table
+                'date_of_purchase' => $order->date_of_purchase,
+                'order_id'=>$order->id
+            ];
+
+   
+
+            
+
+            // Send notifications (keep this as it is)
+            $sendData['customer_tokens'] = Device_token::where('user_id', $order->user_id)->pluck('token')->toArray();
+            
+            $orderNew = Order::with('user.userprofile', 'Teacher')->where('id', $request->order_id)->first();
+            $customer_name = $orderNew->user->userprofile->name;
+            $trainer_name = $orderNew->Teacher->name;
+            $customer_care_email = "info@shagfapp.com";
+            $package_name = $order->orderitems[0]->item_name;
+            
+            $sendData['subject'] = "Shagf - Teacher Assigned";
+            $sendData['subject_ar'] = "شغف - مدرب مُعيَّن";
+
+              $message_ar = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+          
+                $message_en = "Hello $customer_name, We have assigned $trainer_name as a trainer for your package. For any further assistance, please contact us at $customer_care_email";
+            if ($order->user->userprofile->language == 'ar') {
+                $message = "أهلاً " . $customer_name . "، اخترنا لك " . $trainer_name . " كمدرب لك على باقة " . $package_name . ". لطلب أي مساعدة، فضلاً تواصل معنا على " . $customer_care_email;
+            } else {
+                $message = "Hello $customer_name, We have assigned $trainer_name as a trainer for your package. For any further assistance, please contact us at $customer_care_email";
+            }
+
+            if (isset($message)) {
+                $sendData['sms'] = true;
+                $sendData['email'] = true;
+                $sendData['push'] = true;
+                $sendData['customer'] = $order->user;
+                $sendData['message_en'] = $message_en;
+                $sendData['message_ar'] = $message_ar;
+                $sendData['message'] = ($order->user->userprofile->language == 'ar') ? $message_ar : $message_en;
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+                $sendDataTrainer['mobile'] = $orderNew->Teacher->mobileno;
+                $sendDataTrainer['sms'] = true;
+                $sendDataTrainer['email'] = false;
+                $sendDataTrainer['push'] = true;
+                $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $request->trainer_id)->pluck('token')->toArray();
+                $messageTrainer = "Hello $trainer_name, Client $customer_name has been assigned to you for the Package $package_name. Please contact Customer Care for any Further Assistance.";
+                $sendDataTrainer['message'] = $messageTrainer;
+                $sendDataTrainer['subject'] = "Shagf - Package Assigned";
+                (new CommonController())->SendTrainerNotification($sendDataTrainer);
+            }
+            
+            return $this->sendOk($order, 'Teacher updated Successfully', '304');
+
     }
 
-    $order->refund_status = "pending";
-    $order->save();
 
-    return $this->sendOk($init, 'Refund initiated successfully', '304');
-}
 
 
 

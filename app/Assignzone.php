@@ -14,6 +14,11 @@ class Assignzone extends Model
     {
         return $this->belongsTo(Trainerzone::class, 'zone_id');
     }
+    public function serviceprovider()
+    {
+        return $this->belongsTo(ServiceProviderProfile::class, 'service_provider_id', 'service_provider_id');
+    }
+
 }
 
 ?>

@@ -226,20 +226,41 @@
 					<td>Amount <br>Excl. VAT (SAR)<br><span class="ar">المبلغ بدون الضريبة</span></td>
 				</tr>
                 @foreach ($orders as $order)
-                @foreach ($order->orderitems as $orderitem)
-                @foreach ($orderitem->order_item_addon_relation as $singleOption)
-				<tr class="item">
-				    <td>{{ $loop->index + 1 }}</td>
-					<td>{{$orderitem->product->title}} / {{$orderitem->product->title_ar}}</td>
-                    <td>{{$order->date_of_purchase}}</td>
-                    <td>{{$order->expiry_date}}</td>
-                    <td>{{$orderitem->product->sessions}}</td>
-                    <td>{{$singleOption->price}}</td>
-					<td>{{round($singleOption->price * (100 / 115), 2)}}</td>
-				</tr>
+				    @foreach ($order->orderitems as $orderitem)
+				        @foreach ($orderitem->order_item_addon_relation as $singleOption)
+				            <tr class="item">
+				                <td>{{ $loop->iteration }}</td>
+
+				                <td>
+				                    {{ $orderitem->product->title }}
+				                    /
+				                    {{ $orderitem->product->title_ar }}
+				                </td>
+
+				                <td>{{ $order->date_of_purchase }}</td>
+				                <td>{{ $order->expiry_date }}</td>
+
+				                <td>
+				                    {{ $order->gift_session > 0 
+				                        ? $order->gift_session 
+				                        : $orderitem->product->sessions 
+				                    }}
+				                </td>
+
+				                <td>
+				                    {{ $order->gift_session > 0 ? 0 : $singleOption->price }}
+				                </td>
+
+				                <td>
+				                    {{ $order->gift_session > 0 
+				                        ? 0 
+				                        : round($singleOption->price * (100 / 115), 2) 
+				                    }}
+				                </td>
+				            </tr>
+				        @endforeach
+				    @endforeach
 				@endforeach
-                @endforeach
-                @endforeach
 
                 <tr class="information right">
 				    <td colspan="2"><br><br><strong>Payment Details / <span class="ar">تفاصيل الدفع</span> : </strong><br>{{isset($orders[0]->paymentDetails->tracking_id) ? $orders[0]->paymentDetails->tracking_id : 'Promo Package'}}  
@@ -300,9 +321,18 @@
 		<!-- New Trainer Page -->
 		<div class="trainer-page">
 			<h1>Trainer Privacy Policy <span class="ar">سياسة خصوصية المدرب</span></h1>
+
+			@php
+
+				$invoice_en = \App\LanguagesTranslation::where('page_id', 'Page49')->value('translation');
+
+				$invoice_ar = \App\LanguagesTranslation::where('page_id', 'Page49')->value('translation_ar');
+
+			@endphp
+
 			<p>
-				We are committed to protecting the privacy of our trainers' personal information. Any data collected, such as names, contact details, or session records, is used solely to facilitate training services and is securely stored in compliance with applicable regulations. We do not share your information with third parties without consent, except as required by law.
-				<span class="ar">نحن ملتزمون بحماية خصوصية المعلومات الشخصية للمدربين. أي بيانات يتم جمعها، مثل الأسماء أو تفاصيل الاتصال أو سجلات الجلسات، تُستخدم فقط لتسهيل خدمات التدريب ويتم تخزينها بأمان وفقًا للوائح المعمول بها. لا نشارك معلوماتك مع أطراف ثالثة دون موافقة، إلا إذا اقتضى القانون ذلك.</span>
+				{!! $invoice_en !!}
+				<span class="ar">{!! $invoice_ar !!}</span>
 			</p>
 		</div>
 	</body>

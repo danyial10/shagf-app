@@ -16,6 +16,7 @@ use App\User_address;
 use App\Settings;
 use App\CartBuddie;
 use App\CartParq;
+use App\Child;
 use App\User;
 use App\CommonItem;
 use App\ProductItem;
@@ -131,13 +132,19 @@ class CartController extends ApiBaseController
             foreach ($request->products as $product) {
 
                 $cake = Cake::where('id', $product['product_id'])->first();
+
+
                 // if($cake->gender != $user_gender)
                 //     return $this->sendNotOk('Package is for ' . $cake->gender . ' only!', '500');
                     
                 if(isset($product['cart_id'])) {
+                    
                     $cart = CartNew::where('id', $product['cart_id'])->first();
+                    
                 } else {
                     $cart = CartNew::where('user_id', $userId)->where('cake_id', $product['product_id'])->first();
+                    
+
                 }
                 
                 
@@ -153,6 +160,7 @@ class CartController extends ApiBaseController
                     }
                     
                     if (isset($product['repeat']) && $product['repeat'] == "false") {
+
                         $cart = CartNew::create([
                             'user_id' => $userId,
                             'cake_id' => $cart->cake_id,
@@ -194,12 +202,80 @@ class CartController extends ApiBaseController
                         ]);
                     }
 
+
+                   
+                    // $cart = CartNew::create([
+                    //     'user_id' => $userId,
+                    //     'cake_id' => $product['product_id'],
+                    //     'qty' => isset($product['qty']) ? $product['qty'] : 1,
+                    //     'cart_group_id' => $cartGroup->id,
+                    //     'app_type' => $cake->app_type,
+                    // ]);
+
+                    // // Get existing cart for this user
+                    
+                    // $existingCart = CartNew::where('user_id', $userId)->first();
+
+                    // $newcart = $product;
+                    
+
+                    // $newcake = Cake::withTrashed()->where('id', $newcart['product_id'])->first();
+
+                   
+                    // // If cart exists & app_type is different → delete
+                    // if ($existingCart->app_type !== $newcake->app_type) {
+                    //     CartNew::where('user_id', $userId)->delete();
+
+                    //     // Insert cart item
+                    //     $cart = CartNew::create([
+                    //         'user_id'       => $userId,
+                    //         'cake_id'       => $product['product_id'],
+                    //         'qty'           => $product['qty'] ?? 1,
+                    //         'cart_group_id' => $cartGroup->id,
+                    //         'app_type'      => $newcake->app_type,
+                    //     ]);
+                        
+                    // }
+                    // else
+                    // {
+
+                    //      $cart = CartNew::create([
+                    //         'user_id'       => $userId,
+                    //         'cake_id'       => $product['product_id'],
+                    //         'qty'           => $product['qty'] ?? 1,
+                    //         'cart_group_id' => $cartGroup->id,
+                    //         'app_type'      => $cake->app_type,
+                    //     ]);
+                    // }
+
+                    // 1️⃣ Get cake safely
+                    $newcake = Cake::withTrashed()->find($product['product_id']);
+
+                    if (!$newcake) {
+                        return response()->json([
+                            'status' => false,
+                            'message' => 'Product not found'
+                        ], 404);
+                    }
+
+                    // 2️⃣ Get existing cart BEFORE creating anything
+                    $existingCart = CartNew::where('user_id', $userId)->first();
+
+                    // 3️⃣ If cart exists & app_type is different → delete old cart
+                    if ($existingCart && $existingCart->app_type !== $newcake->app_type) {
+                        CartNew::where('user_id', $userId)->delete();
+                    }
+
+                    // 4️⃣ Create (or update) cart — SINGLE PLACE
                     $cart = CartNew::create([
-                        'user_id' => $userId,
-                        'cake_id' => $product['product_id'],
-                        'qty' => isset($product['qty']) ? $product['qty'] : 1,
-                        'cart_group_id' => $cartGroup->id
+                        'user_id'       => $userId,
+                        'cake_id'       => $product['product_id'],
+                        'qty'           => $product['qty'] ?? 1,
+                        'cart_group_id' => $cartGroup->id,
+                        'app_type'      => $newcake->app_type,
                     ]);
+
+
 
                 }
 
@@ -254,19 +330,86 @@ class CartController extends ApiBaseController
                 }
                 
                 if ($request->filled('parq')) {
-                    $parq = $request->parq;
-                    
-                        CartParq::updateOrCreate([
-                            'cart_id' => $cart->id
-                        ], [
-                            'cart_id' => $cart->id,
-                            'q1' => $parq[0]['q1'],
-                            'q1_text' => $parq[0]['q1_text']? $parq[0]['q1_text'] : 'NA',
-                            'q2' => $parq[1]['q2'],
-                            'q2_text' => $parq[1]['q2_text']? $parq[1]['q2_text'] : 'NA',
-                        ]);
-                    
+
+                    $parq = collect($request->parq);
+
+                    $data = [
+                        'cart_id' => $cart->id,
+                    ];
+
+                    for ($i = 1; $i <= 6; $i++) {
+                        $item = $parq->first(fn ($q) => isset($q["q{$i}"]));
+
+                        $data["q{$i}"] = $item["q{$i}"] ?? null;
+                        $data["q{$i}_text"] = $item["q{$i}_text"] ?? 'NA';
+                    }
+
+                    CartParq::updateOrCreate(
+                        ['cart_id' => $cart->id],
+                        $data
+                    );
                 }
+
+                // if ($request->filled('children') && is_array($request->children)) {
+
+                //     $children = collect($request->children);
+
+                //     foreach ($children as $index => $child) {
+
+                //         if (!isset($child['name'], $child['age'], $child['gender'])) {
+                //             continue;
+                //         }
+
+                //         Child::updateOrCreate(
+                //             [
+                //                 'cart_id' => $cart->id,
+                //                 'user_id' => auth()->id(),
+                //                 'name'    => $child['name'],
+                //             ],
+                //             [
+                //                 'age' => $child['age'],
+                //                 'gender' => $child['gender'],
+                //             ]
+                //         );
+                //     }
+                // }
+
+
+               if (
+                    $request->filled('question_type') &&
+                    $request->question_type === 'parent' &&
+                    $request->filled('children') &&
+                    is_array($request->children)
+                ) {
+
+                    $questionType = $request->question_type;
+                    $selectedChildName = $request->selected_child['name'] ?? null; // get selected child name
+
+                    foreach ($request->children as $child) {
+
+                        if (empty($child['name']) || empty($child['age'])) {
+                            continue;
+                        }
+
+                        Child::updateOrCreate(
+                            [
+                                'cart_id' => $cart->id,
+                                'user_id' => auth()->id(),
+                                'name'    => $child['name'],
+                            ],
+                            [
+                                'age'            => $child['age'],
+                                'gender'         => $child['gender'] ?? null,
+                                'grade'          => $child['grade'] ?? null,
+                                'school'          => $child['school'] ?? null,
+                                'question_type'  => $questionType,
+                                'selected_child' => $child['name'] === $selectedChildName ? $child['name'] : null,
+                            ]
+                        );
+                    }
+                }
+
+
             }
 
             if ($request->filled('promo_code_id')) {
@@ -1784,6 +1927,7 @@ class CartController extends ApiBaseController
                     CartItem::whereIn('id', $cartItemIds)->delete();
                     CartAddon::whereIn('id', $cartAddonsIds)->delete();
                     CartNew::where('id', $cartItem->id)->delete();
+                    Child::where('cart_id', $cartItem->id)->delete();
                     if ($cartItem->cartGroup) {
                         $cartGroup = CartGroup::where('user_id', $user->id)
                             ->where('id',$cartItem->cart_group_id)

@@ -43,7 +43,8 @@ class SendNotificationBeforePackageExpiration implements ShouldQueue
             ->pluck('id');
 
         $orders = Order::with('user.userProfile', 'orderItem.product')->whereIn('id', $latestOrderIds)
-            ->whereBetween('expiry_date', [$now, $in5Days])
+            ->whereDate('expiry_date', '<=', $in5Days)
+            ->whereDate('expiry_date', '>=', $now)
             ->whereNull('expiry_notification_sent_at') // <-- Only if not emailed yet
             ->with('user')
             ->get();
@@ -54,7 +55,7 @@ class SendNotificationBeforePackageExpiration implements ShouldQueue
             $this->sendNotification($order);
         }
     }
-    protected function sendNotification($order)
+    protected function sendNotification1($order)
     {
         $user = $order->user;
         log::info("userrr", [$user->mobileno]);
@@ -67,7 +68,9 @@ class SendNotificationBeforePackageExpiration implements ShouldQueue
 
         $sendData['message_en'] = "";
         $sendData['message_ar'] = "";
-        $sendData['message'] = "Dear {$order->user->userprofile->name},\nYour current package {$order->orderitem->product->title} is expiring on " . $order->expiry_date->format('d M Y') . ".\nPlease renew it soon to avoid interruption of services.";
+        $sendData['message'] = "Dear {$order->user->userprofile->name},\nYour current package {$order->orderitem->product->title} is expiring on " 
+        . Carbon::parse($order->expiry_date)->format('d M Y') . 
+        ".\nPlease renew it soon to avoid interruption of services.";
         $sendData['subject'] = "Your Package is Expiring Soon";
         $sendData['subject_ar'] = "";
         $sendData['customer'] = $user;
@@ -82,4 +85,75 @@ class SendNotificationBeforePackageExpiration implements ShouldQueue
         $order->expiry_notification_sent_at = now();
         $order->save();
     }
+
+    protected function sendNotification($order)
+    {
+        $user = $order->user;
+
+        if (!$user) {
+            return;
+        }
+
+        $tokens = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+
+        // Data for replacement
+        $replacements = [
+            'customer_name'        => $user->userprofile->name ?? '',
+            'package_name'         => $order->orderitem->product->title ?? '',
+            'package_expiry_date'  => Carbon::parse($order->expiry_date)->format('d M Y'),
+        ];
+
+        // Get message from translations table
+        $message_en = getTranslation('session_expiry_message', 'en', $replacements);
+        $message_ar = getTranslation('session_expiry_message', 'ar', $replacements);
+
+        $message_en = str_replace(
+            [
+                '{customer_name}',
+                '{package_name}',
+                '{package_expiry_date}',
+            ],
+            [
+                $replacements['customer_name'],
+                $replacements['package_name'],
+                $replacements['package_expiry_date'],
+            ],
+            $message_en
+        );
+
+        $message_ar = str_replace(
+            [
+                '{customer_name}',
+                '{package_name}',
+                '{package_expiry_date}',
+            ],
+            [
+                $replacements['customer_name'],
+                $replacements['package_name'],
+                $replacements['package_expiry_date'],
+            ],
+            $message_ar
+        );
+
+        $sendData = [
+            'customer_tokens' => $tokens,
+            'message_en'      => $message_en,
+            'message_ar'      => $message_ar,
+            'message'         => $message_en, // fallback
+            'subject'         => 'Your Package is Expiring Soon',
+            'subject_ar'      => 'Your Package is Expiring Soon', 
+            'customer'        => $user,
+            'sms'             => false,
+            'email'           => false,
+            'push'            => 'active',
+        ];
+
+        \Log::info("Notification Tokens", [$tokens]);
+
+        (new CommonController())->SendNotification($sendData);
+
+        $order->expiry_notification_sent_at = now();
+        $order->save();
+    }
+
 }

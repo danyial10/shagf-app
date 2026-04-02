@@ -601,6 +601,51 @@ class CakeController extends ApiBaseController
             return $this->sendNotOk('We Cannot Process Your Request', '308');
        
     }
+    public function cakeStatusUpdatetest(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+
+            'status' => 'in:test,inactive',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+        $cake = Cake::find($id);
+        if (!$cake) {
+            return $this->sendNotOk('Invalid ID', '304');
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','packages')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+
+            $cake->status = $cake->status === 'test' ? 'inactive' : 'test';
+            $saved = $cake->save();
+
+            if ($saved) {
+                return $this->sendOk($cake, 'Cake  status Updated Successfully', '309');
+            }
+
+            return $this->sendNotOk('We Cannot Process Your Request', '308');
+       
+    }
     public function addonStatusUpdate(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
@@ -671,9 +716,11 @@ class CakeController extends ApiBaseController
 
     public function FullProductList(Request $request)
     {
+        
         $country_code_id = $request->country_id ? $request->country_id : 3;
         $query = Cake::with('categories', 'addons')
             ->where('country_code_id', $country_code_id)
+            ->where('app_type',$request->app_type)
             ->with('country');
         if (isset($request->s_package_name)) {
             $query->where('title', 'LIKE', "%{$request->s_package_name}%");
@@ -1352,6 +1399,7 @@ class CakeController extends ApiBaseController
             'description' => 'required',
             'is_popular' => 'required|in:yes,no',
             'status' => 'required|in:active,inactive',
+            'coupon_code_status' => 'nullable|in:active,inactive,test',
             //  'price'        => 'required',
 
             //  'code'        => 'required',
@@ -1442,12 +1490,14 @@ class CakeController extends ApiBaseController
             //     $request->file('image')->storeAs("public/images/cakes/", $fileName);
             //     $package->image = "images/cakes/$fileName";
             // }
+            $package->app_type = $request->app_type;
             $package->image = "images/cakes/" . $request->image;
             $package->description = $request->description;
             $package->description_ar = $request->description_ar;
             $package->status = $request->status;
             $package->code = $request->code;
             $package->type = $request->type;
+            $package->coupon_code_status = $request->coupon_code_status;
             $package->available_from = $request->available_from;
             $package->available_to = $request->available_to;
             $package->from_time = $request->opening_time;
@@ -1461,6 +1511,7 @@ class CakeController extends ApiBaseController
             $package->country_code_id = $country_code_id;
             $package->global_menu = $request->global_menu;
             $package->sessions = $request->sessions;
+            $package->free_sessions = $request->free_sessions;
             $package->validity_days = $request->validity_days;
             $package->buddies = $request->buddies;
             $package->weight = $request->weight ? $request->weight : 0;
@@ -1600,7 +1651,8 @@ class CakeController extends ApiBaseController
             'description' => 'required',
             'description_ar' => 'required',
             'is_popular' => 'required|in:yes,no',
-            'status' => 'required|in:active,inactive',
+            'status' => 'required|in:active,inactive,test',
+            'coupon_code_status' => 'nullable|in:active,inactive',
             'product_addons.*.price' => 'required',
             'product_items.*.qty' => 'required',
             'available_days' => 'required',
@@ -1644,7 +1696,9 @@ class CakeController extends ApiBaseController
         $package->image = $request->image;
         $package->description = $request->description;
         $package->description_ar = htmlspecialchars($request->description_ar, ENT_QUOTES, 'UTF-8');
+        $package->app_type = $request->app_type;
         $package->status = $request->status;
+        $package->coupon_code_status = $request->coupon_code_status;
         $package->slug = $request->slug;
         $package->brand_id = $request->brand_id;
         $package->available_from = $request->available_from;
@@ -1658,6 +1712,7 @@ class CakeController extends ApiBaseController
         $package->country_code_id = $country_code_id;
         $package->global_menu = $request->global_menu;
         $package->sessions = $request->sessions;
+        $package->free_sessions = $request->free_sessions;
         $package->validity_days = $request->validity_days;
         $package->buddies = $request->buddies;
         $package->weight = $request->weight ? $request->weight : 0;

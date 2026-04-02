@@ -14,6 +14,8 @@ class User extends Authenticatable
     use SoftDeletes, CascadeSoftDeletes;
     protected $cascadeDeletes = ['userprofile', 'user_address', 'userExternals'];
     protected $dates = ['deleted_at'];
+    protected $table = 'users';
+    protected $primaryKey = 'id';
 
     /**
      * The attributes that are mass assignable.
@@ -24,6 +26,8 @@ class User extends Authenticatable
         'mobileno',
         'password',
         'country_code_id',
+        'role',
+        'type'
     ];
 
     /**
@@ -49,6 +53,14 @@ class User extends Authenticatable
     public function serviceProviderProfile()
     {
         return $this->hasOne('App\ServiceProviderProfile', 'service_provider_id');
+    }
+    public function Teacher()
+    {
+        return $this->hasOne(Teacher::class, 'teacher_id');
+    }
+
+    public function demoSessionteacher() {
+        return $this->hasOne(DemoSessionTeacher::class, 'teacher_id', 'id');
     }
 
     public function user_address()
@@ -122,6 +134,8 @@ class User extends Authenticatable
         return $this->hasMany('App\ServiceProviderSlot', 'user_id')->whereNotIn('status', ['free', 'cancelled']);
     }
 
+    
+
     public function calculateTotalAmountSpent()
     {
         return $this->orders->where('order_status_id', [1])->sum('total_price');
@@ -178,5 +192,40 @@ class User extends Authenticatable
     public function receivedMessages()
     {
         return $this->hasMany(Message::class, 'receiver_id');
+    }
+    public function serviceProviderfollowers()
+    {
+        return $this->hasOne(TrainerTeam::class, 'follower_id', 'id');
+    }
+
+
+    // User.php (Leader has many followers via TrainerTeam)
+    public function followers()
+    {
+        return $this->hasMany(TrainerTeam::class, 'leader_id');
+    }
+
+    public function healthProfiles()
+    {
+        return $this->hasMany(CustomerHealthProfile::class, 'user_id', 'id');
+    }
+
+    public function wallet()
+    {
+        return $this->hasOne(Wallet::class);
+    }
+    
+    public function serviceProviderProfiledata()
+    {
+        return $this->hasOne(ServiceProviderProfile::class, 'service_provider_id'); 
+        // assuming service_provider_profiles has a user_id column
+    }
+    public function serviceProviderdata()
+    {
+       return $this->hasOne('App\ServiceProviderProfile', 'service_provider_id');
+    }
+    public function orderssearch()
+    {
+        return $this->hasMany(Order::class, 'user_id', 'id');
     }
 }

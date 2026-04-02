@@ -80,7 +80,31 @@ class Order extends Model
     
     public function sessions()
     {
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled')->where('free_sessions','!=','free');
+    }
+
+    public function freesessions()
+    {
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled')->where('free_sessions','free');
+    }
+
+    public function freesessionstotal()
+    {
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled')->where('free_sessions','free');
+    }
+
+    public function sessionsteacher()
+    {
+        return $this->hasMany('App\TeacherSlot', 'order_id')->where('status', '!=', 'cancelled');
+    }
+
+    public function sessionstotal()
+    {
         return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
+    }
+    public function sessionstotalteacher()
+    {
+        return $this->hasMany('App\TeacherSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
     
     public function parq()
@@ -107,6 +131,12 @@ class Order extends Model
     {
         return $this->belongsTo(Cake::class, 'product_id', 'id'); // Ensure 'product_id' links to 'id' in the cake table
     }
+
+    public function cakepackage()
+    {
+        return $this->belongsTo(Cake::class, 'package_id', 'id'); // Ensure 'product_id' links to 'id' in the cake table
+    }
+
     public function users()
     {
         return $this->belongsTo(User::class);
@@ -141,4 +171,24 @@ class Order extends Model
     {
         return $this->belongsTo(City::class, 'city_id');
     }
+    public function filtercake()
+    {
+        return $this->belongsTo(Cake::class, 'package_id', 'id');
+    }
+    public function usedSessions()
+    {
+        return $this->hasMany(ServiceProviderSlot::class, 'order_id');
+                   
+    }
+
+    public function teacher()
+    {
+        return $this->belongsTo(User::class, 'teacher_id','id');
+    }
+
+    public function teacherdetail()
+    {
+        return $this->belongsTo(Teacher::class, 'teacher_id', 'teacher_id');
+    }
+
 }

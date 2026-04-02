@@ -27,7 +27,7 @@ class ServiceProviderProfile extends Model
     }
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class,'service_provider_id','id');
     }
     public function trainerzone()
     {
@@ -54,5 +54,11 @@ class ServiceProviderProfile extends Model
     public function serviceProviderProfile() {
         return $this->hasOne(ServiceProviderProfile::class);
     }
+
+    public function leaveRequests()
+    {
+        return $this->hasMany(LeaveRequest::class, 'service_provider_id', 'id');
+    }
+
 
 }

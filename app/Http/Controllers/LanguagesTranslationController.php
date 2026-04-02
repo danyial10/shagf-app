@@ -148,6 +148,7 @@ class LanguagesTranslationController extends ApiBaseController
              
         return $this->sendOk($data, 'Translations fetched','301');
     }
+
     public function adminAddTranslationsPage(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -229,6 +230,29 @@ class LanguagesTranslationController extends ApiBaseController
                 $arRow->delete();
             }
         }
+    }
+
+    public function admindeleteTranslationsPage($id)
+    {
+        
+        $data = LanguagesTranslation::find($id);
+
+        if (!$data) {
+            return $this->sendNotOk($data, 'Translation not found','402');
+        }
+
+        // Delete the record
+        $data->delete();
+
+        return $this->sendOk($data, 'Translations Delete successfully','200');
+    }
+
+    public function admincomponentshowpage(Request $request)
+    {
+        $type = $request->type;
+        $data = LanguagesTranslation::where('component',$request->type)->get();
+        return $this->sendOk($data, 'Data Fetched successfully','200');
+        
     }
     
     

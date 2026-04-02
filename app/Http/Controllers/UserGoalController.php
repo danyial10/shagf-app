@@ -14,11 +14,14 @@ class UserGoalController extends ApiBaseController
      *
      * @return \Illuminate\Http\Response
      */
-    public function index()
+    public function index(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
         $goals = Goal::where('status', 'active')
-            //->with('userGoals')
+            ->where(function ($query) use ($request) {
+                $query->whereNull('app_type')
+                      ->orWhere('app_type', "Fitness");
+            })
             ->with(['userGoals' => function($query) use ($user){
                 $query->where('user_goals.user_id', $user->id);
             }])
@@ -26,10 +29,29 @@ class UserGoalController extends ApiBaseController
         $data = array();
         if($goals->isNotEmpty()) {
             $data['goals'] = $goals;
-            $data['custom'] = $user->userprofile->custom_goal;
+            $data['custom'] = optional($user->userprofile)->custom_goal;
             return $this->sendOk($data, 'Goals fetched Successfully', '302');
         } else {
-            return $this->sendNotOk('No Session available', '302');
+            return $this->sendNotOk('No Goals available', '302');
+        }
+    }
+    public function eduindex(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $goals = Goal::where('status', 'active')->where('app_type','Education')
+
+            //->with('userGoals')
+            ->with(['userGoals' => function($query) use ($user){
+                $query->where('user_goals.user_id', $user->id);
+            }])
+                       ->get();
+        $data = array();
+        if($goals->isNotEmpty()) {
+            $data['goals'] = $goals;
+            $data['custom'] = optional($user->userprofile)->custom_goal;
+            return $this->sendOk($data, 'Goals fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No Goals available', '302');
         }
     }
 

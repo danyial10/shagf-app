@@ -53,10 +53,41 @@ class CakeCategoryController extends ApiBaseController
         $branch = Branch::query()->with('city')->findOrFail($store_id);
         $countryId = $branch->city->country_id;
         
-        $cake_category = Cake_category::select('id', 'branch_id', 'title','title_ar', 'image')->orderBy('sorting_order', 'ASC')
+        // $cake_category = Cake_category::select('id', 'branch_id', 'title','title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
+        //     ->with('branch')
+        //     ->where('country_code_id', $countryId)
+        //     ->where('status', 'active')
+        //     ->where('app_type',"Fitness")
+        //     ->get();
+
+        $cake_category = Cake_category::select('id', 'branch_id', 'title','title_ar', 'image','app_type')
+            ->orderBy('sorting_order', 'ASC')
             ->with('branch')
             ->where('country_code_id', $countryId)
             ->where('status', 'active')
+            ->where(function ($query) {
+                $query->where('app_type', 'Fitness')
+                      ->orWhereNull('app_type');
+            })
+            ->get();
+        if ($cake_category->isEmpty()) {
+
+            return  $this->sendNotOk('No Categories Added', '305');
+        }
+
+        return  $this->sendOk($cake_category, 'Food categories fetched Successfully', '304');
+    }
+    public function edulistAllCakeCategoryNewedu($store_id, Request $request)
+    {
+        Log::info("menu categories type " . $request->type);
+        $branch = Branch::query()->with('city')->findOrFail($store_id);
+        $countryId = $branch->city->country_id;
+        
+        $cake_category = Cake_category::select('id', 'branch_id', 'title','title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
+            ->with('branch')
+            ->where('country_code_id', $countryId)
+            ->where('status', 'active')
+            ->where('app_type','Education')
             ->get();
         if ($cake_category->isEmpty()) {
 
@@ -106,25 +137,82 @@ class CakeCategoryController extends ApiBaseController
         $countryId = $branch->city->country_id;
         if ($id == "home") {
             $cake_category = Cake_category::doesnthave('category')
-                ->select('id', 'branch_id', 'title', 'title_ar', 'image')->orderBy('sorting_order', 'ASC')
+                ->select('id', 'branch_id', 'title', 'title_ar', 'image','app_type')
+                ->orderBy('sorting_order', 'ASC')
                 ->with('branch')
                 ->where('status', 'active')
                 ->where('country_code_id', $countryId)
+                ->where(function($query) use ($request) {
+                    $query->whereNull('app_type')
+                          ->orWhere('app_type', "Fitness");
+                })
                 ->take(9)
                 ->get();
         } elseif ($id == "all") {
             $cake_category = Cake_category::doesnthave('category')
-                ->select('id', 'branch_id',  'title','title_ar', 'image')->orderBy('sorting_order', 'ASC')
+                ->select('id', 'branch_id', 'title','title_ar', 'image','app_type')
+                ->orderBy('sorting_order', 'ASC')
                 ->with('branch')
                 ->where('country_code_id', $countryId)
                 ->where('status', 'active')
+                ->where(function($query) use ($request) {
+                    $query->whereNull('app_type')
+                          ->orWhere('app_type', "Fitness");
+                })
                 ->get();
         } else {
             $cake_category = Cake_category::doesnthave('category')
-                ->select('id', 'branch_id',  'title','title_ar', 'image')->orderBy('sorting_order', 'ASC')
+                ->select('id', 'branch_id', 'title','title_ar', 'image','app_type')
+                ->orderBy('sorting_order', 'ASC')
                 ->with('branch')
                 ->where('country_code_id', $countryId)
                 ->where('status', 'active')
+                ->where(function($query) use ($request) {
+                    $query->whereNull('app_type')
+                          ->orWhere('app_type', "Fitness");
+                })
+                ->get();
+        }
+
+
+
+        if ($cake_category->isEmpty()) {
+
+            return  $this->sendNotOk('No Categories Added', '305');
+        }
+
+        return  $this->sendOk($cake_category, 'Food categories fetched Successfully', '304');
+    }
+
+    public function listAllProductCategoryNewedu($id, $store_id, Request $request)
+    {
+        Log::info("featured categories type " . $request->type);
+        $branch = Branch::query()->with('city')->findOrFail($store_id);
+        $countryId = $branch->city->country_id;
+        if ($id == "home") {
+            $cake_category = Cake_category::doesnthave('category')
+                ->select('id', 'branch_id', 'title', 'title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
+                ->with('branch')
+                ->where('status', 'active')
+                ->where('country_code_id', $countryId)
+                ->where('app_type',"Education")
+                ->take(9)
+                ->get();
+        } elseif ($id == "all") {
+            $cake_category = Cake_category::doesnthave('category')
+                ->select('id', 'branch_id',  'title','title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
+                ->with('branch')
+                ->where('country_code_id', $countryId)
+                ->where('status', 'active')
+                ->where('app_type',"Education")
+                ->get();
+        } else {
+            $cake_category = Cake_category::doesnthave('category')
+                ->select('id', 'branch_id',  'title','title_ar', 'image','app_type')->orderBy('sorting_order', 'ASC')
+                ->with('branch')
+                ->where('country_code_id', $countryId)
+                ->where('status', 'active')
+                ->where('app_type',"Education")
                 ->get();
         }
 
@@ -723,6 +811,7 @@ class CakeCategoryController extends ApiBaseController
         $country_code_id = $request->country_id ? $request->country_id : 0;
         $cake_category = Cake_category::
             where('country_code_id', $country_code_id)
+            ->where('app_type',$request->app_type)
             ->orderBy('sorting_order', 'ASC')->doesnthave('category')->paginate(30)->toArray();
         return  $this->sendOk($cake_category, 'Cake Category fetched Successfully', '304');
     }
@@ -888,6 +977,7 @@ class CakeCategoryController extends ApiBaseController
         $cake_category->title = $request->title;
         $cake_category->title_ar = $request->title_ar;
         $cake_category->sorting_order = $request->sorting_order;
+        $cake_category->app_type = $request->app_type;
         // if ($request->has('image'))  {
         //     $file = $request->file('image');
         //     $fileName = time() . '.' . $file->getClientOriginalExtension();
@@ -1032,6 +1122,9 @@ class CakeCategoryController extends ApiBaseController
         }
         if (isset($request->layout)) {
             $cake_category->layout = $request->layout;
+        }
+        if (isset($request->app_type)) {
+            $cake_category->app_type = $request->app_type;
         }
         if (isset($request->country_code_id)) {
             $cake_category->country_code_id = $request->country_code_id;
@@ -1612,7 +1705,7 @@ class CakeCategoryController extends ApiBaseController
         return  $this->sendOk($cakes, 'packages vvv test', '304');
     }
 
-    public function listCakesByCategoryAndStore(Request $request, $id, $branchId)
+    public function listCakesByCategoryAndStore2(Request $request, $id, $branchId)
     {
         $user = JWTAuth::parseToken()->toUser();
         $lang = $user->userprofile->language ?? 'en';
@@ -1736,11 +1829,13 @@ class CakeCategoryController extends ApiBaseController
                 "user_id"=> $cake->user_id,
                 'vat' => $cake->vat,
                 'mrp' => $cake->mrp,
+                'app_type' => $cake->app_type,
                 'categories' => $cake->categories->map(function ($category) {
                     return [
                         'id' => $category->id ?? null,
                         'title' => $category->title ?? null,
                         'title_ar' => $category->title_ar ?? null,
+                        'app_type' => $category->app_type ?? null,
                         'sorting_order' => $category->sorting_order ?? null,
                     ];
                 }),
@@ -1768,5 +1863,195 @@ class CakeCategoryController extends ApiBaseController
         ]);
     }
 
+    public function listCakesByCategoryAndStore(Request $request, $id, $branchId)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $userType = $user->status ?? 'active'; // define user type
+        $lang = $user->userprofile->language ?? 'en';
 
+        
+        $store = Branch::with(['city', 'city.country'])->find($branchId);
+
+        if (!$store) {
+            return $this->sendNotOk('Invalid Store', '305');
+        }
+
+        $to = Carbon::now()->setTimezone($store->city->country->time_zone);
+        $today = $to->toDateString();
+        $day = $to->format('l');
+        $current_time = $to->format('H:i');
+
+        $cake_category = Cake_category::find($id);
+        if (!$cake_category) {
+            return $this->sendNotOk('Invalid Category', '305');
+        }
+
+        $mainquery = $cake_category->getProducts()
+            ->with([
+                'addons.addon_details' => function ($q) {
+                    $q->select('id', 'title');
+                },
+                'available',
+                'categories'
+            ])
+            ->where(function ($query) use ($user) {
+                $query->whereNull('cakes.user_id')
+                      ->orWhere('cakes.user_id', $user->id);
+            });
+
+        if ($branchId) {
+            $mainquery->join('product_stores', 'cakes.id', 'product_stores.cake_id')
+                      ->where('product_stores.branch_id', $branchId);
+        }
+
+        $mainquery->where(function ($query) use ($today) {
+            $query->whereBetween('available_from', [$today, '9999-12-31'])
+                  ->orWhereNull('available_from');
+        });
+
+        $mainquery->where(function ($query) use ($current_time) {
+            $query->whereBetween('from_time', [$current_time, '23:59'])
+                  ->orWhereNull('from_time');
+        });
+
+        $mainquery->whereHas('available', function ($query) use ($day) {
+            $query->where('Day', $day);
+        });
+
+        if ($request->type == "global") {
+            $global_menu_count = Cake::where('global_menu', 'yes')
+                ->where('country_code_id', $store->city->country_id)
+                ->count();
+            
+            if ($global_menu_count > 0) {
+                $mainquery->where('cakes.global_menu', 'yes');
+            }
+        } else {
+            $mainquery->where('cakes.global_menu', 'no');
+        }
+
+        if ($request->package_type == 'free') {
+            $mainquery->where('cakes.free', 'free');
+        }
+
+        if (isset($request->buddy_count)) {
+            if ($request->buddy_count == '1-1') {
+                $mainquery->where('cakes.buddies', 0);
+            } else {
+                $buddy_count = explode('-', $request->buddy_count);
+                $mainquery->whereBetween('buddies', [$buddy_count[0], $buddy_count[1]]);
+            }
+        }
+
+        if ($request->sessions) {
+            $sessions = explode('-', $request->sessions);
+            $mainquery->whereBetween('sessions', [$sessions[0], $sessions[1]]);
+        }
+
+        if ($request->price) {
+            $priceRange = explode('-', $request->price);
+            $mainquery->whereHas('addons', function ($query) use ($priceRange) {
+                $query->whereBetween('price', [$priceRange[0], $priceRange[1]]);
+            });
+        }
+
+        if ($userType === 'test') {
+            
+            $mainquery->where('cakes.status',  'test');
+        } else {
+
+            $mainquery->where('cakes.status', 'active');
+        }
+
+        $cakes = $mainquery->orderBy('weight', 'desc')->paginate(10);
+
+        Log::info("Fetched cakes", [$cakes]);
+
+        if ($cakes->isEmpty()) {
+            $berror3 = $this->getTranslations('page12', 'berror3', $lang) ?? 'No Products Under this category';
+            return $this->sendNotOk1($berror3, '200');
+        }
+
+        $cakesData = $cakes->map(function ($cake) {
+            return [
+                'id' => $cake->id,
+                'title' => $cake->title,
+                'title_ar' => $cake->title_ar,
+                'image' => $cake->image,
+                'price' => optional($cake->addons->first())->price ?? 0,
+                'sessions' => $cake->sessions,
+                'validity_days' => $cake->validity_days,
+                'weight' => $cake->weight,
+                'gender' => $cake->gender,
+                'buddies' => $cake->buddies,
+                'free' => $cake->free,
+                'free_sessions' => $cake->free_sessions,
+                'transfer_session' => $cake->transfer_session,
+                'package_type' => $cake->type,
+                'global_menu' => $cake->global_menu,
+                'status' => $cake->status,
+                'brand_id' => $cake->brand_id,
+                'slug' => $cake->slug,
+                'sorting_order' => optional($cake->categories->first())->sorting_order,
+                'cake_category_id' => $cake->cake_category_id,
+                'type' => $cake->type,
+                "user_id"=> $cake->user_id,
+                'vat' => $cake->vat,
+                'mrp' => $cake->mrp,
+                'app_type' => $cake->app_type,
+                'categories' => $cake->categories->map(function ($category) {
+                    return [
+                        'id' => $category->id ?? null,
+                        'title' => $category->title ?? null,
+                        'title_ar' => $category->title_ar ?? null,
+                        'app_type' => $category->app_type ?? null,
+                        'sorting_order' => $category->sorting_order ?? null,
+                    ];
+                }),
+            ];
+        });
+
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => 200,
+            'message' => 'Packages fetched successfully',
+            'data' => [
+                'current_page' => $cakes->currentPage(),
+                'data' => $cakesData,
+                'first_page_url' => $cakes->url(1),
+                'from' => $cakes->firstItem(),
+                'last_page' => $cakes->lastPage(),
+                'last_page_url' => $cakes->url($cakes->lastPage()),
+                'next_page_url' => $cakes->nextPageUrl(),
+                'path' => request()->url(),
+                'per_page' => $cakes->perPage(),
+                'prev_page_url' => $cakes->previousPageUrl(),
+                'to' => $cakes->lastItem(),
+                'total' => $cakes->total(),
+            ]
+        ]);
+    }
+
+    public function productlist(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $userType = $user->status ?? 'active';
+        $lang = $user->userprofile->language ?? 'en';
+
+        $query = Cake::where('status', 'active')
+                     ->where('app_type', $request->app_type);
+
+        if (!empty($request->name)) {
+            $name = trim($request->name);
+
+            $query->where(function ($q) use ($name) {
+                $q->whereRaw('LOWER(title) LIKE ?', ['%' . strtolower($name) . '%'])
+                  ->orWhere('title_ar', 'LIKE', "%$name%");
+            });
+        }
+
+        $cakes = $query->get();
+
+        return $this->sendOk($cakes, 'Packages Fetched Successfully', '200');
+    }
 }
