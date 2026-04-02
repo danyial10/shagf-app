@@ -2345,11 +2345,12 @@ class UserAccountController extends ApiBaseController
     public function freezehistroy($order_id)
     {
         $data = Freezehistroy::with([
-                'user:id,type', 
+                'user:id,mobileno,email,type', 
                 'user.userprofile:user_id,name' 
             ])
             ->where('order_id', $order_id)
             ->get();
+        
 
         return  $this->sendOk($data,'Freezehistroy fetched Successfully','309');
 
