@@ -114,6 +114,16 @@ class ServiceProviderSlotController extends ApiBaseController
                 ->orderByRaw("CASE WHEN status = 'scheduled' THEN date END DESC") // latest scheduled first
                 ->orderBy('id', 'asc') // fallback ordering
                 ->get();
+
+            if ($alert === "inactive") {
+                return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+            }
+
+            // If no sessions exist, show session message
+            if ($data->isEmpty()) {
+                $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
+                return $this->sendNotOk($sessionmesg, '204');
+            }
             
         }
         if($order->app_type=="Education")
@@ -124,20 +134,22 @@ class ServiceProviderSlotController extends ApiBaseController
                 ->orderByRaw("CASE WHEN status = 'scheduled' THEN date END DESC") // latest scheduled first
                 ->orderBy('id', 'asc') // fallback ordering
                 ->get();
+
+            if ($alert === "inactive") {
+                return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+            }
+
+            // If no sessions exist, show session message
+            if ($data->isEmpty()) {
+                $sessionmesg = $this->getTranslations('page43', 'sessionmesgteacher', $lang);
+                return $this->sendNotOk($sessionmesg, '204');
+            }
         }
 
        
 
         
-        if ($alert === "inactive") {
-            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
-        }
-
-        // If no sessions exist, show session message
-        if ($data->isEmpty()) {
-            $sessionmesg = $this->getTranslations('page43', 'sessionmesg', $lang);
-            return $this->sendNotOk($sessionmesg, '204');
-        }
+        
 
         return $this->sendOk($data, 'Sessions fetched Successfully', '302');
     }
