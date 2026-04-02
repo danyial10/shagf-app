@@ -16,7 +16,8 @@ class Freezehistroy extends Model
         'freeze_days',
         'expiry_date_before',
         'expiry_date_after',
-        'action'
+        'action',
+        'app_type'
     ];
 
     public function user()

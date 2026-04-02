@@ -20,9 +20,12 @@ use App\ServiceProviderSlot;
 //    return (int)$user->id === (int)Session::find($sessionId)->trainer_id;
 //});
 
+//Broadcast::channel('trainer.session.{sessionId}', function ($user, $sessionId) {
+//    // Allow this user to subscribe if they are the trainer or customer
+//    return true; // for testing; later add real permission logic
+//});
 Broadcast::channel('trainer.session.{sessionId}', function ($user, $sessionId) {
-    // Allow this user to subscribe if they are the trainer or customer
-    return true; // for testing; later add real permission logic
+    return $user !== null;
 });
 
 //
