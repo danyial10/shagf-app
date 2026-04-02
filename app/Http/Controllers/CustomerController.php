@@ -2468,6 +2468,7 @@ class CustomerController extends ApiBaseController
             Freezehistroy::create([
                 'user_id' => $authuser->id,
                 'order_id' => $order->id,
+                'app_type' => $order->app_type,
                 'freeze_start_date' => $freezeFrom,
                 'freeze_end_date' => $freezeTo,
                 'freeze_days' => $requestedFreezeDays,
