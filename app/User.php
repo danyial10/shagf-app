@@ -90,10 +90,10 @@ class User extends Authenticatable
         return $this->hasMany('App\Notification');
     }
 
-    public function messages()
-    {
-        return $this->hasMany('App\Message');
-    }
+//    public function messages()
+//    {
+//        return $this->hasMany('App\Message');
+//    }
     public function subscriptions()
     {
         return $this->hasMany(Subscription::class, 'service_provider_id', 'id');
@@ -185,7 +185,14 @@ class User extends Authenticatable
     {
         return $this->hasOne(DemoSession::class, 'service_provider_id', 'id');
     }
-
+    public function sentMessages()
+    {
+        return $this->hasMany(Message::class, 'sender_id');
+    }
+    public function receivedMessages()
+    {
+        return $this->hasMany(Message::class, 'receiver_id');
+    }
     public function serviceProviderfollowers()
     {
         return $this->hasOne(TrainerTeam::class, 'follower_id', 'id');
