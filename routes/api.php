@@ -72,6 +72,10 @@ Route::get('settings/symptoms', 'SymptomController@index');
 
 Route::prefix('customer')->group(function() {
 
+    Route::post('/send-message', 'ChatController@sendMessage');
+    Route::get('/chat-history/{receiver_id}', 'ChatController@getChatHistoryByReceiver');
+
+
     //adhoc sms,email,notification
     Route::post('promotional-message','CustomerController@promotionalMessage');
     // Route::post('upload-promotional-message','CustomerController@uploadPromotionalMessage');
