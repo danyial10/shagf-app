@@ -10747,7 +10747,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
 
 
-    public function getSpSlotsByStatusDetail(Request $request)
+    public function getSpSlotsByStatusDetail1(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -10796,6 +10796,62 @@ class ServiceProviderSlotController extends ApiBaseController
         ];
 
         return response()->json($response, 200);
+    }
+
+    public function getSpSlotsByStatusDetail(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // ✅ Validate status param
+        $request->validate([
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute,rejected,all'
+        ]);
+
+        $query = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+        ->where('service_provider_id', $user->id);
+
+        // ✅ Apply status filter ONLY if not "all"
+        if ($request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+
+        // ✅ Apply date filter safely
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->orderBy('date', 'desc')->get();
+
+        // ✅ Dynamic message
+        $message = $request->status === 'all'
+            ? 'All sessions fetched successfully'
+            : ucfirst($request->status) . ' sessions fetched successfully';
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No data found", 204);
+        }
+
+        // ✅ Optimized counts
+        $totalCustomers = $slots->pluck('user_id')->unique()->count();
+        $totalOrders = $slots->pluck('order_id')->unique()->count();
+
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => 200,
+            'message' => $message,
+            'total_customers' => $totalCustomers,
+            'total_orders' => $totalOrders,
+            'data' => $slots
+        ], 200);
     }
 
     public function getSpSlotsBymembershipDetail(Request $request)
