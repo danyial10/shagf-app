@@ -10641,7 +10641,7 @@ class ServiceProviderSlotController extends ApiBaseController
                 Log::info('summary not today ' . $inputDate1->isToday());
                 $query->whereBetween('date', [$request->date, $request->end_date]);
             }
-        // }
+        }
 
         $data1 = $query->groupBy('status')->get();
 
