@@ -9936,7 +9936,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
     
-    public function spSessions1(Request $request) {
+    public function spSessions(Request $request) {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
        
@@ -10028,7 +10028,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function spSessions(Request $request)
+    public function spSessions2(Request $request)
     {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
