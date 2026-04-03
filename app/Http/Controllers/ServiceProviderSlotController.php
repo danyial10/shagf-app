@@ -9936,7 +9936,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
     
-    public function spSessions(Request $request) {
+    public function spSessions1(Request $request) {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
        
@@ -10026,6 +10026,67 @@ class ServiceProviderSlotController extends ApiBaseController
         } else {
             return $this->sendNotOk('No sessions', '302');
         }
+    }
+
+    public function spSessions(Request $request)
+    {
+        Log::info('sessions trainers', [$request->all()]);
+        $user = JWTAuth::parseToken()->toUser();
+
+        $query = ServiceProviderSlot::with([
+            'order.user.userprofile',
+            'userAddress',
+            'order.orderitems',
+            'order.orderitems.product',
+            'serviceProvider.countryCode',
+            'order.parq',
+            'order.user.userGoals.goal'
+        ])
+        ->where('service_provider_id', $user->id)
+        ->whereNotIn('status', ['free','cancelled','confirmed','completed','rejected'])
+        ->where('date', '>=', Carbon::today());
+
+        // ✅ Date filtering
+        if ($request->date && $request->end_date) {
+            $inputDate1 = Carbon::parse($request->date);
+            $inputDate2 = Carbon::parse($request->end_date);
+
+            if ($inputDate1->isToday() && $inputDate2->isToday()) {
+                Log::info('today ' . Carbon::now()->format('Y-m-d'));
+                $query->where('date', '>=', Carbon::now()->format('Y-m-d'));
+            } else {
+                Log::info('not today ' . $inputDate1->format('Y-m-d') . ' to ' . $inputDate2->format('Y-m-d'));
+                $query->whereBetween('date', [$inputDate1->format('Y-m-d'), $inputDate2->format('Y-m-d')]);
+            }
+        }
+
+        // ✅ Pagination (dynamic) — default 15 per page
+        $perPage = $request->input('per_page', 15);
+        $page = $request->input('page', 1);
+
+        $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
+
+        $sessions = $query->orderBy('date')->orderBy('time')
+            ->paginate($perPage, ['*'], 'page', $page)
+            ->through(function ($item) use ($contact_trainer_restriction) {
+                $item['limit'] = $contact_trainer_restriction->attribute_value ?? 0;
+
+                if (isset($item->order) && isset($item->order->user) && isset($item->order->user->userprofile)) {
+                    if (empty($item->order->name)) {
+                        $item->order->name = $item->order->user->userprofile->name;
+                    }
+                    if (empty($item->order->mobile)) {
+                        $item->order->mobile = $item->order->user->mobileno;
+                    }
+                }
+                return $item;
+            });
+
+        if ($sessions->isEmpty()) {
+            return $this->sendNotOk('No sessions', '302');
+        }
+
+        return $this->sendOk($sessions, 'Sessions fetched Successfully', '302');
     }
     
     public function spGetSlots(Request $request) {
