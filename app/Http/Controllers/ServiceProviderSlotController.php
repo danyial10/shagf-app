@@ -10814,12 +10814,16 @@ class ServiceProviderSlotController extends ApiBaseController
         ])
         ->where('service_provider_id', $user->id);
 
-        // ✅ Apply status filter ONLY if not "all"
+        
         if ($request->status !== 'all') {
             $query->where('status', $request->status);
         }
+        else
+        {
+            $query->whereIN('status', ['scheduled','enroute','arrived','completed','cancelled','rejected']);
+        }
 
-        // ✅ Apply date filter safely
+    
         if (
             $request->filled('date') &&
             $request->filled('end_date') &&
@@ -10831,7 +10835,7 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $slots = $query->orderBy('date', 'desc')->get();
 
-        // ✅ Dynamic message
+       
         $message = $request->status === 'all'
             ? 'All sessions fetched successfully'
             : ucfirst($request->status) . ' sessions fetched successfully';
@@ -10840,7 +10844,7 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk("No data found", 204);
         }
 
-        // ✅ Optimized counts
+       
         $totalCustomers = $slots->pluck('user_id')->unique()->count();
         $totalOrders = $slots->pluck('order_id')->unique()->count();
 
