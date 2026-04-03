@@ -10820,7 +10820,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
         else
         {
-            $query->whereIN('status', ['scheduled','enroute','arrived','completed','cancelled','rejected']);
+            $query->whereIN('status', ['scheduled','enroute','arrived','completed','cancelled','rejected','confirmed']);
         }
 
     
