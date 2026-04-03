@@ -5625,6 +5625,27 @@ class ServiceProviderController extends ApiBaseController
         ]);
     }
 
+    public function getHealthProfile(Request $request)
+    {
+        $validatedData = $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $user = User::where('id', $request->user_id)
+            ->where('type', 6)
+            ->first();
+
+        if (!$user) {
+            return $this->sendNotOk('User not found', '302');
+        }
+
+        $profile = CustomerHealthProfile::where('user_id', $request->user_id)->latest()->first();
+
+        if (!$profile) {
+            return $this->sendNotOk('Health profile not found', '404');
+        }
+        return  $this->sendOk($profile,'succcessful profile','200');
+    }
 
     public function getHealthProfileteacher(Request $request)
     {
