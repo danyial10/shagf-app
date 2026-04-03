@@ -9936,7 +9936,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
     
-    public function spSessions(Request $request) {
+    public function spSessions1(Request $request) {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
        
@@ -10028,7 +10028,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function spSessions2(Request $request)
+    public function spSessions(Request $request)
     {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
@@ -10046,7 +10046,7 @@ class ServiceProviderSlotController extends ApiBaseController
         ->whereNotIn('status', ['free','cancelled','confirmed','completed','rejected'])
         ->where('date', '>=', Carbon::today());
 
-        // ✅ Date filtering
+        // Date filter
         if ($request->date && $request->end_date) {
             $inputDate1 = Carbon::parse($request->date);
             $inputDate2 = Carbon::parse($request->end_date);
@@ -10060,33 +10060,35 @@ class ServiceProviderSlotController extends ApiBaseController
             }
         }
 
-        // ✅ Pagination (dynamic) — default 15 per page
+        // Pagination
         $perPage = $request->input('per_page', 15);
         $page = $request->input('page', 1);
 
         $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
+        
+        // Get paginated data
+        $paginator = $query->orderBy('date')->orderBy('time')->paginate($perPage, ['*'], 'page', $page);
 
-        $sessions = $query->orderBy('date')->orderBy('time')
-            ->paginate($perPage, ['*'], 'page', $page)
-            ->through(function ($item) use ($contact_trainer_restriction) {
-                $item['limit'] = $contact_trainer_restriction->attribute_value ?? 0;
+        // Map over collection safely
+        $paginator->getCollection()->transform(function ($item) use ($contact_trainer_restriction) {
+            $item['limit'] = $contact_trainer_restriction->attribute_value ?? 0;
 
-                if (isset($item->order) && isset($item->order->user) && isset($item->order->user->userprofile)) {
-                    if (empty($item->order->name)) {
-                        $item->order->name = $item->order->user->userprofile->name;
-                    }
-                    if (empty($item->order->mobile)) {
-                        $item->order->mobile = $item->order->user->mobileno;
-                    }
+            if (isset($item->order) && isset($item->order->user) && isset($item->order->user->userprofile)) {
+                if (empty($item->order->name)) {
+                    $item->order->name = $item->order->user->userprofile->name;
                 }
-                return $item;
-            });
+                if (empty($item->order->mobile)) {
+                    $item->order->mobile = $item->order->user->mobileno;
+                }
+            }
+            return $item;
+        });
 
-        if ($sessions->isEmpty()) {
+        if ($paginator->isEmpty()) {
             return $this->sendNotOk('No sessions', '302');
         }
 
-        return $this->sendOk($sessions, 'Sessions fetched Successfully', '302');
+        return $this->sendOk($paginator, 'Sessions fetched Successfully', '302');
     }
     
     public function spGetSlots(Request $request) {
