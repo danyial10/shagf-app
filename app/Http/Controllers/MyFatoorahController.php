@@ -477,7 +477,7 @@ class MyFatoorahController extends Controller {
                 $invoice_no = $data->CustomerReference;
                 $invoice_url = env('APP_URL') . (new OrderController())->downloadOrderPdf($order->order_id, true);
                 $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
-                $customer_care_email = "customercare@shagfapp.com";
+                $customer_care_email = "info@shagfapp.com";
 
                 $message = getTranslation(
                     'messages.purchase_message',
