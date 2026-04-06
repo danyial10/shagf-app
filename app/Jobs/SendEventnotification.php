@@ -36,6 +36,7 @@ class SendEventnotification implements ShouldQueue
     public function handle()
     {
         $today = Carbon::today();
+        Log::info('notification sending to client');
 
         $campaigns = NotificationCampaign::where('is_active', 1)->get();
 
