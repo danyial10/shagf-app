@@ -54,6 +54,14 @@ class User extends Authenticatable
     {
         return $this->hasOne('App\ServiceProviderProfile', 'service_provider_id');
     }
+    public function Teacher()
+    {
+        return $this->hasOne(Teacher::class, 'teacher_id');
+    }
+
+    public function demoSessionteacher() {
+        return $this->hasOne(DemoSessionTeacher::class, 'teacher_id', 'id');
+    }
 
     public function user_address()
     {
@@ -82,10 +90,10 @@ class User extends Authenticatable
         return $this->hasMany('App\Notification');
     }
 
-    public function messages()
-    {
-        return $this->hasMany('App\Message');
-    }
+//    public function messages()
+//    {
+//        return $this->hasMany('App\Message');
+//    }
     public function subscriptions()
     {
         return $this->hasMany(Subscription::class, 'service_provider_id', 'id');
@@ -125,6 +133,8 @@ class User extends Authenticatable
     {
         return $this->hasMany('App\ServiceProviderSlot', 'user_id')->whereNotIn('status', ['free', 'cancelled']);
     }
+
+    
 
     public function calculateTotalAmountSpent()
     {
@@ -175,7 +185,14 @@ class User extends Authenticatable
     {
         return $this->hasOne(DemoSession::class, 'service_provider_id', 'id');
     }
-
+    public function sentMessages()
+    {
+        return $this->hasMany(Message::class, 'sender_id');
+    }
+    public function receivedMessages()
+    {
+        return $this->hasMany(Message::class, 'receiver_id');
+    }
     public function serviceProviderfollowers()
     {
         return $this->hasOne(TrainerTeam::class, 'follower_id', 'id');
@@ -198,4 +215,17 @@ class User extends Authenticatable
         return $this->hasOne(Wallet::class);
     }
     
+    public function serviceProviderProfiledata()
+    {
+        return $this->hasOne(ServiceProviderProfile::class, 'service_provider_id'); 
+        // assuming service_provider_profiles has a user_id column
+    }
+    public function serviceProviderdata()
+    {
+       return $this->hasOne('App\ServiceProviderProfile', 'service_provider_id');
+    }
+    public function orderssearch()
+    {
+        return $this->hasMany(Order::class, 'user_id', 'id');
+    }
 }

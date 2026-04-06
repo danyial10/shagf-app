@@ -13,6 +13,8 @@ use App\ServiceProviderGoal;
 use App\User_profile;
 use App\UserType;
 use App\Userpermission;
+use App\Freezehistroy;
+use App\Userpermissionspecific;
 use App\Admin;
 use App\Http\Requests;
 use App\User;
@@ -24,6 +26,7 @@ use App\User_address;
 use App\MobileNumberReset;
 use App\DeliveryArea;
 use App\Goal;
+use App\UserMatchZone;
 use App\UserGoal;
 use App\Order;
 use App\Mail\RegisterOtp;
@@ -31,8 +34,11 @@ use App\Device_token;
 use App\ServiceProviderSlot;
 use App\Usermanagment;
 use App\Trainerzone;
+use App\TrainerTeam;
 use App\CustomerBadge;
+use App\Customernote;
 use App\Wallet;
+use App\Cake;
 use DB;
 use Auth;
 use Illuminate\Http\Request;
@@ -445,6 +451,8 @@ class UserAccountController extends ApiBaseController
         }
 
         else {
+
+
             $country_codes_details = Country_code::where('id', $user->country_code_id)->first();
             $smsProvider = $country_codes_details->smsProvider ?? null;
             $country_code = $country_codes_details->country_code;
@@ -484,10 +492,11 @@ class UserAccountController extends ApiBaseController
                 Log::error("OTP Sending Failed: " . $e->getMessage());
                 return $this->sendNotOk('OTP service error', '1007');
             }
-			$user->load('userProfile');
+            $user->load('userProfile');
             $user->userProfile->language = $request->language;
            
             $user->userProfile->save();
+
             Log::info("OTP Sent Successfully");
 
             return response()->json([
@@ -1144,10 +1153,53 @@ class UserAccountController extends ApiBaseController
 
     }
 
+
+
     public function usersLists(Request $request)
     {
-        $query = User::with('userprofile', 'countrycode','userprofile.badge', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct')
+        $query = User::with('userprofile', 'countrycode','userprofile.badge', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct','wallet')
               ->where('type', '6');
+
+
+        $type   = $request->user_type;
+        $leader = auth()->user();
+
+        // Base customer query
+        
+
+        /*
+        |--------------------------------------------------------------------------
+        | TEAM LEAD LOGIN
+        |--------------------------------------------------------------------------
+        */
+        if ($leader->type == 24) {
+
+            $followerTrainerIds = TrainerTeam::where('leader_id', $leader->id)
+                    ->pluck('follower_id');
+
+                // Include team lead's own ID
+                $serviceProviderIds = $followerTrainerIds->push($leader->id);
+
+               
+
+                $customerIds = Order::whereIn('service_provider_id', $serviceProviderIds)
+                    ->pluck('user_id')
+                    ->unique();
+
+                $query->whereIn('id', $customerIds);
+
+           
+        }
+
+        if (!empty($type)) {
+            $query->whereHas('serviceProviderProfile', function ($q) use ($type) {
+                $q->where('type', $type);
+            });
+        }
+
+        // team lead login 
+
+        $perPage = (int) $request->get('per_page', 20);
 
         
         if (isset($request->s_customer_name)) {
@@ -1171,14 +1223,14 @@ class UserAccountController extends ApiBaseController
             });
         }
 
-//        if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
-//
-//            $query->whereHas('orders', function ($q) {
-//                $q->where('order_status_id', 1)
-//                    ->whereDate('expiry_date', '>=', now()->toDateString())
-//                    ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString());
-//            });
-//        }
+        //  if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
+        //
+        //      $query->whereHas('orders', function ($q) {
+        //      $q->where('order_status_id', 1)
+        //      ->whereDate('expiry_date', '>=', now()->toDateString())
+        //      ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString());
+        //      });
+        //   }
 
         if ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') {
             $userIds = Order::where('order_status_id', 1)
@@ -1311,8 +1363,12 @@ class UserAccountController extends ApiBaseController
             $query->where('mobileno', $request->s_customer_mobile);
         }
 
-        if (!empty($request->s_status)) {
+        //  if (isset($request->s_status)) {
+        //
+        //      $query->where('status', $request->s_status);
+        //   }
 
+        if (!empty($request->s_status)) {
             $status = $request->s_status;
 
             if (!is_array($status)) {
@@ -1322,17 +1378,45 @@ class UserAccountController extends ApiBaseController
             $query->whereIn('status', $status);
         }
 
+
         if (isset($request->s_customer_mobile)) {
 
             $query->where('mobileno', $request->s_customer_mobile);
         }
 
 
-        if (isset($request->package_bought) && in_array($request->package_bought, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = $request->package_bought === 'sort_asc' ? 'ASC' : 'DESC';
+        // if (isset($request->package_bought) && in_array($request->package_bought, ['sort_asc', 'sort_dsc'])) {
+        //     $sortDirection = $request->package_bought === 'sort_asc' ? 'ASC' : 'DESC';
 
-            $query->withCount('orders')->orderBy('orders_count', $sortDirection);
+        //     $query->withCount('orders')->orderBy('orders_count', $sortDirection);
+
+
+        // }
+
+        if (isset($request->package_bought)) {
+
+            
+            $query->withCount([
+                'orders as orders_count' => function ($q) {
+                    $q->whereIn('payment_status_id', [2, 7]); // only successful
+                }
+            ]);
+
+            // If sorting
+            if (in_array($request->package_bought, ['sort_asc', 'sort_dsc'])) {
+                $sortDirection = $request->package_bought === 'sort_asc' ? 'ASC' : 'DESC';
+                $query->withCount('orders')->orderBy('orders_count', $sortDirection);
+            } 
+            // If numeric filter
+            elseif ($request->package_bought) {
+                
+                $query->withCount('orders')->orderBy('orders_count', $request->package_bought);
+            }
         }
+
+
+       
+
 
         if (isset($request->free_session) && in_array($request->free_session, ['sort_asc', 'sort_dsc'])) {
             $sortDirection = $request->free_session === 'sort_asc' ? 'ASC' : 'DESC';
@@ -1350,15 +1434,44 @@ class UserAccountController extends ApiBaseController
             ])->orderBy('purchased_product_count', $sortDirection);
         }
 
-        if (isset($request->taken_session) && in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
-            $sortDirection = ($request->taken_session === 'sort_asc') ? 'ASC' : 'DESC';
+        // if (isset($request->taken_session) && in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
+        //     $sortDirection = ($request->taken_session === 'sort_asc') ? 'ASC' : 'DESC';
 
+        //     $query->withCount([
+        //         'sessions as active_sessions_count' => function ($q) {
+        //             $q->where('status', '<>', 'cancelled');
+        //         }
+        //     ])->orderBy('active_sessions_count', $sortDirection);
+        // }
+
+        if (isset($request->taken_session)) {
+
+            // Always count active sessions
             $query->withCount([
                 'sessions as active_sessions_count' => function ($q) {
-                    $q->where('status', '<>', 'cancelled');
+                    $q->where('status', '<>', 'cancelled'); // only count non-cancelled sessions
                 }
-            ])->orderBy('active_sessions_count', $sortDirection);
+            ]);
+
+            // CASE 1: Sorting requested
+            if (in_array($request->taken_session, ['sort_asc', 'sort_dsc'])) {
+                $sortDirection = $request->taken_session === 'sort_asc' ? 'ASC' : 'DESC';
+                 $query->withCount([
+                    'sessions as active_sessions_count' => function ($q) {
+                        $q->where('status', '<>', 'cancelled');
+                    }
+                ])->orderBy('active_sessions_count', $sortDirection);
+            } 
+            // CASE 2: Numeric filter (taken_session=1,2,3...)
+            elseif (is_numeric($request->taken_session)) {
+                 $query->withCount([
+                    'sessions as active_sessions_count' => function ($q) {
+                        $q->where('status', '<>', 'cancelled');
+                    }
+                ])->orderBy('active_sessions_count', $request->taken_session);
+            }
         }
+
 
          if (isset($request->s_customer_mobile)) {
              $query->where('mobileno', $request->s_customer_mobile);
@@ -1402,31 +1515,29 @@ class UserAccountController extends ApiBaseController
         }
 
        
-if (isset($request->expired_amount) && in_array($request->expired_amount, ['sort_asc', 'sort_dsc'])) {
-    $sortDirection = $request->expired_amount === 'sort_asc' ? 'ASC' : 'DESC';
-    
-    // We'll need to get all users first to calculate and then sort
-    // This will be handled after the query execution
-    $shouldSortByExpiredAmount = true;
-    $expiredAmountSortDirection = $sortDirection;
-}
+        if (isset($request->expired_amount) && in_array($request->expired_amount, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->expired_amount === 'sort_asc' ? 'ASC' : 'DESC';
+            
+            // We'll need to get all users first to calculate and then sort
+            // This will be handled after the query execution
+            $shouldSortByExpiredAmount = true;
+            $expiredAmountSortDirection = $sortDirection;
+        }
 
-if (isset($request->expired_package_amount) && in_array($request->expired_package_amount, ['sort_asc', 'sort_dsc'])) {
-    $sortDirection = $request->expired_package_amount === 'sort_asc' ? 'ASC' : 'DESC';
-    
-    // We'll need to get all users first to calculate and then sort
-    // This will be handled after the query execution
-    $shouldSortByExpiredPackageAmount = true;
-    $expiredPackageAmountSortDirection = $sortDirection;
-}
+        if (isset($request->expired_package_amount) && in_array($request->expired_package_amount, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = $request->expired_package_amount === 'sort_asc' ? 'ASC' : 'DESC';
+            
+            // We'll need to get all users first to calculate and then sort
+            // This will be handled after the query execution
+            $shouldSortByExpiredPackageAmount = true;
+            $expiredPackageAmountSortDirection = $sortDirection;
+        }
 
 
         
     
 
         if ($request->export == 'yes') {
-
-
 
             $data = $query->get();
             $data->each(function ($data) {
@@ -1437,9 +1548,9 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
         }
 
         
-//        $data = $query
-//            ->orderBy('id', 'DESC')
-//            ->paginate(20);
+        //  $data = $query
+        //  ->orderBy('id', 'DESC')
+        //  ->paginate(20);
         if (
             ($request->has('s_fs_type') && $request->s_fs_type === 'true') ||
             ($request->has('s_weekly_exp') && $request->s_weekly_exp === 'true') ||
@@ -1452,9 +1563,9 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 
             $data = $query->whereIn('id', $latestIds)
                 ->orderBy('id', 'DESC')
-                ->paginate(20);
+                ->paginate($perPage);
         } else {
-            $data = $query->orderBy('id', 'DESC')->paginate(20);
+            $data = $query->orderBy('id', 'DESC')->paginate($perPage);
         }
 
 
@@ -1466,9 +1577,9 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
                 $user->expired_package_amount = 0;
                 $user->remaining_sessions_count = 0;
 
-                $user->totalAmountSpent = $user->orders()
-                ->where('order_status_id', 1)
-                ->sum('total_price');
+                $user->totalAmountSpent =  round((float) ($user->orders()
+                            ->where('order_status_id', 1)
+                            ->sum('total_price')), 2);
 
                 $user->age = null;
                 if (!empty($user->userprofile->dob)) {
@@ -1480,6 +1591,7 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
 
                     $user->age = "{$years}y, {$months}m";
                 }
+                $user->badge_name = $user->userprofile->badge->badge_name ?? null;
                 
                 $expiredSessions = $user->sessions()
                     ->where('date', '<', $today)
@@ -1534,29 +1646,58 @@ if (isset($request->expired_package_amount) && in_array($request->expired_packag
                 // $user->totalAmountSpent = $user->calculateTotalAmountSpent();
             });
 
+            if ($request->filled('spent_min') || $request->filled('spent_max')) {
+                $min = $request->filled('spent_min') ? (float)$request->spent_min : null;
+                $max = $request->filled('spent_max') ? (float)$request->spent_max : null;
+
+                // Filter the collection
+                $data = $data->filter(function ($user) use ($min, $max) {
+                    $spent = $user->totalAmountSpent;
+
+                    // Both min and max provided
+                    if (!is_null($min) && !is_null($max)) {
+                        return $spent >= $min && $spent <= $max;
+                    }
+
+                    // Only min provided
+                    if (!is_null($min)) {
+                        return $spent >= $min;
+                    }
+
+                    // Only max provided
+                    if (!is_null($max)) {
+                        return $spent <= $max;
+                    }
+
+                    // No filter, include all
+                    return true;
+                })->values(); // reset keys
+            }
+
+
                            
-        // Handle sorting by expired amounts if requested
+            // Handle sorting by expired amounts if requested
 
-if (isset($shouldSortByExpiredAmount)) {
-    $sorted = $data->getCollection()->sortBy('expired_amount', SORT_REGULAR, $expiredAmountSortDirection === 'DESC');
-    $data->setCollection($sorted);
-}
+            if (isset($shouldSortByExpiredAmount)) {
+                $sorted = $data->getCollection()->sortBy('expired_amount', SORT_REGULAR, $expiredAmountSortDirection === 'DESC');
+                $data->setCollection($sorted);
+            }
 
-if (isset($shouldSortByExpiredPackageAmount)) {
-    $sorted = $data->getCollection()->sortBy('expired_package_amount', SORT_REGULAR, $expiredPackageAmountSortDirection === 'DESC');
-    $data->setCollection($sorted);
-}
-  // Calculate totalAmountSpent and totalFreePackages for each user
-//   $data->each(function ($data) {
-//     $data->totalAmountSpent = $data->calculateTotalAmountSpent();
-// });     
-        return  $this->sendOk($data,'users fetched Successfully','304');                              
+            if (isset($shouldSortByExpiredPackageAmount)) {
+                $sorted = $data->getCollection()->sortBy('expired_package_amount', SORT_REGULAR, $expiredPackageAmountSortDirection === 'DESC');
+                $data->setCollection($sorted);
+            }
+              // Calculate totalAmountSpent and totalFreePackages for each user
+            //   $data->each(function ($data) {
+            //     $data->totalAmountSpent = $data->calculateTotalAmountSpent();
+            // });     
+            return  $this->sendOk($data,'users fetched Successfully','304');                              
 
       
-        $data->each(function ($data) {
-            $data->totalAmountSpent = $data->calculateTotalAmountSpent();
-        });
-        return  $this->sendOk($data,'users fetched Successfully','304');  
+            $data->each(function ($data) {
+                $data->totalAmountSpent = $data->calculateTotalAmountSpent();
+            });
+            return  $this->sendOk($data,'users fetched Successfully','304');  
 
 
     }
@@ -1739,6 +1880,58 @@ if (isset($shouldSortByExpiredPackageAmount)) {
           
            
            'status'        => 'in:active,inactive',
+          
+           
+       ]);
+
+        if($validator->fails())
+        {
+           return  $this->sendError('Validation Failed',$validator->messages());
+        }  
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        $user = User::find($id);
+        if(!$user){
+            return  $this->sendNotOk('Invalid ID','304');
+        }
+
+         $usertype = UserType::where('id',$loginuser->type)->first();
+        
+        $name = $usertype->name;
+
+        // Retrieve user permissions (assuming $permission is assigned somewhere)
+        $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
+
+  
+       if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true); // Convert JSON string to an array
+        } else {
+            $permissionsArray = [];
+        }
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.",'302');;
+        }
+
+
+            $user->status = $request->status;
+            $saved = $user->save();
+
+            if ($saved) {
+               return  $this->sendOk($user,'user status Updated Successfully','309');  
+            }
+
+            return  $this->sendNotOk('We Cannot Process Your Request','308');
+        
+
+    }
+
+     public function usersStatusUpdatetest(Request $request, $id)
+    {   
+       $validator = Validator::make($request->all(), [
+          
+           
+           'status'        => 'in:test,active',
           
            
        ]);
@@ -2103,79 +2296,9 @@ if (isset($shouldSortByExpiredPackageAmount)) {
     *
 
     */
-    public function userView1($id)
-    {   
-       
-      
-        $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal','userfilemedical','userfilebody')
-        ->find($id);
-  
-        if(!$user){
-           return  $this->sendNotOk('Invalid ID','304');
-       }
 
-      
-           return  $this->sendOk($user,'user fetched Successfully','309');  
-        
 
-    }
-
-    public function userView2($id)
-    {
-        $user = User::with('userprofile','user_address.areaDetails','countrycode', 'userprofile.city', 'userprofile.nationality', 'userGoals.goal','userfilemedical','userfilebody')
-        ->find($id);
-
-        if (!$user) {
-            return $this->sendNotOk('Invalid ID', '304');
-        }
-
-        // Latest order (can be null)
-        $order = Order::where('user_id', $id)
-                      ->latest('created_at')
-                      ->first();
-
-        $user_address = null;
-        $nearestZone = null;
-
-        if ($order) {
-            // Get address from latest order
-            $user_address = User_address::where('user_id', $id)
-                                        ->where('id', $order->address_id)
-                                        ->first();
-
-            if ($user_address && !empty($user_address->latitude) && !empty($user_address->longitude)) {
-                $userLat = $user_address->latitude;
-                $userLng = $user_address->longitude;
-
-                // Find nearest zone using Google Maps distance
-                $zones = Trainerzone::all();
-                $minDistance = PHP_FLOAT_MAX;
-
-                foreach ($zones as $zone) {
-                    $distance = $this->getGoogleMapsDistance(
-                        $userLat,
-                        $userLng,
-                        $zone->latitude,
-                        $zone->longitude
-                    );
-
-                    if ($distance !== null && $distance < $minDistance) {
-                        $minDistance = $distance;
-                        $nearestZone = $zone;
-                        $nearestZone->distance = $distance; // in km
-                    }
-                }
-            }
-        }
-
-        return $this->sendOk([
-            'user' => $user,
-            'latest_order' => $order,
-            'address' => $user_address,
-            'matching_zone' => $nearestZone
-        ], 'User fetched successfully', '309');
-    }
-
+   
     public function userView($id,Request $request)
     {
         $user = User::with(
@@ -2188,7 +2311,8 @@ if (isset($shouldSortByExpiredPackageAmount)) {
             'userGoals.goal',
             'userfilemedical',
             'userfilebody',
-            'healthProfiles'
+            'healthProfiles',
+            'wallet.transactions',
         )->find($id);
 
         if (!$user) {
@@ -2196,9 +2320,8 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         }
 
         // Latest order (can be null)
-        $order = Order::where('user_id', $id)
-                      ->latest('created_at')
-                      ->first();
+        $order = Order::with('serviceProvider.serviceProviderProfile')
+                ->where('user_id', $id)->latest('created_at')->first();
 
         if ($request->has('export') && $request->export == 'yes') {
             $healthProfiles = $user->healthProfiles;
@@ -2218,6 +2341,21 @@ if (isset($shouldSortByExpiredPackageAmount)) {
                 'latest_order' => $order
             ]
         ), 'User fetched successfully', '309');
+    }
+
+    public function freezehistroy($order_id)
+    {
+        $data = Freezehistroy::with([
+                'user:id,mobileno,email,type', 
+                'user.userprofile:user_id,name' 
+            ])
+            ->where('order_id', $order_id)
+            ->get();
+        
+
+        return  $this->sendOk($data,'Freezehistroy fetched Successfully','309');
+
+
     }
 
     public function downloadUserHealthProfiles($healthProfiles)
@@ -2331,7 +2469,196 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         ], 200);
     }
 
-	public function matchingZoneByAddress($id)
+    public function matchingZone($id)
+    {
+        $userAddresses = User_address::where('user_id', $id)->get();
+
+        if ($userAddresses->isEmpty()) {
+            return response()->json([
+                'status' => 'ok',
+                'statuscode' => 200,
+                'message' => 'User address not found, please add an address',
+                'data' => [
+                    'address' => null,
+                ]
+            ], 200);
+        }
+
+        $nearestZone = null;
+        $nearestDistance = null;
+        $nearestAddress = null;
+
+        foreach ($userAddresses as $address) {
+
+            $userLat = round($address->latitude, 5);
+            $userLng = round($address->longitude, 5);
+
+            $zone = Trainerzone::selectRaw("
+                    id, name, latitude, longitude, radius, status,
+                    (
+                        6371 * acos(
+                            cos(radians(?)) 
+                            * cos(radians(latitude)) 
+                            * cos(radians(longitude) - radians(?)) 
+                            + sin(radians(?)) 
+                            * sin(radians(latitude))
+                        )
+                    ) AS distance
+                ", [$userLat, $userLng, $userLat])
+                ->orderBy('distance', 'asc')
+                ->first();
+
+            if ($zone && ($nearestDistance === null || $zone->distance < $nearestDistance)) {
+                $nearestZone = $zone;
+                $nearestDistance = $zone->distance;
+                $nearestAddress = $address;
+            }
+        }
+
+        if (!$nearestZone) {
+            return response()->json([
+                'status' => 'error',
+                'statuscode' => 404,
+                'message' => 'No zone found',
+                'data' => null
+            ], 404);
+        }
+
+        // ✅ Update user profile with nearest zone
+        $userProfile = User_profile::where('user_id', $id)->first();
+        if ($userProfile) {
+            $userProfile->zone_id = $nearestZone->id;
+            $userProfile->save();
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => 200,
+            'message' => 'Nearest matching zone fetched successfully',
+            'data' => [
+                'matching_zone' => $nearestZone,
+                'address' => $nearestAddress,
+                'from_profile' => true
+            ]
+        ], 200);
+    }
+
+
+    public function matchingZoneByAddress1($id)
+    {
+        // Get existing mapped zones
+        $existingZones = UserMatchZone::with(['zone', 'address'])
+            ->where('user_id', $id)
+            ->get();
+
+        // Get user addresses
+        $addresses = User_address::where('user_id', $id)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('id', 'DESC')
+            ->get();
+
+        if ($addresses->isEmpty()) {
+            return $this->sendNotOk('No valid address found for this user', 304);
+        }
+
+        $allResults = [];
+
+        foreach ($addresses as $address) {
+
+            // If already exists in UserMatchZone
+            if ($existingZones->firstWhere('address_id', $address->id)) {
+                $zone = $existingZones->firstWhere('address_id', $address->id);
+                $allResults[] = [
+                    'address_id'  => $address->id,
+                    'address'     => $address->address,
+                    'latitude'    => $address->latitude,
+                    'longitude'   => $address->longitude,
+                    'zone_exists' => true,
+                    'zone' => [
+                        'id'        => $zone->zone->id,
+                        'name'      => $zone->zone->name,
+                        'latitude'  => $zone->zone->latitude,
+                        'longitude' => $zone->zone->longitude,
+                        'radius'    => $zone->zone->radius,
+                        'status'    => $zone->zone->status,
+                        'distance'  => $zone->distance ?? null,
+                    ]
+                ];
+                continue;
+            }
+
+            $userLat = $address->latitude;
+            $userLng = $address->longitude;
+
+            // Get nearest zones using Haversine only
+            $zones = Trainerzone::selectRaw("
+                id, name, latitude, longitude, radius, status,
+                (
+                    6371 * acos(
+                        cos(radians(?)) * cos(radians(latitude)) *
+                        cos(radians(longitude) - radians(?)) +
+                        sin(radians(?)) * sin(radians(latitude))
+                    )
+                ) AS distance
+            ", [$userLat, $userLng, $userLat])
+                ->orderBy('distance', 'asc')
+                ->limit(10)
+                ->get();
+
+            $nearestZone = null;
+
+            if (!$zones->isEmpty()) {
+                // Pick nearest zone (smallest distance)
+                $nearestZone = $zones->first();
+                $nearestZone->distance = round($nearestZone->distance, 2); // optional rounding
+
+                // Save mapping
+                UserMatchZone::create([
+                    'user_id'    => $id,
+                    'address_id' => $address->id,
+                    'zone_id'    => $nearestZone->id,
+                    'distance'   => $nearestZone->distance,
+                ]);
+            }
+
+            $allResults[] = [
+                'address_id'  => $address->id,
+                'address'     => $address->address,
+                'latitude'    => $address->latitude,
+                'longitude'   => $address->longitude,
+                'zone_exists' => $nearestZone ? true : false,
+                'zone'        => $nearestZone ? [
+                    'id'        => $nearestZone->id,
+                    'name'      => $nearestZone->name,
+                    'latitude'  => $nearestZone->latitude,
+                    'longitude' => $nearestZone->longitude,
+                    'radius'    => $nearestZone->radius,
+                    'status'    => $nearestZone->status,
+                    'distance'  => $nearestZone->distance,
+                ] : null
+            ];
+        }
+
+        // Update user profile with the nearest zone from latest address
+        if (!empty($allResults)) {
+            $latestZoneId = $allResults[0]['zone']['id'] ?? null;
+            if ($latestZoneId) {
+                User_profile::updateOrCreate(
+                    ['user_id' => $id],
+                    ['zone_id' => $latestZoneId]
+                );
+            }
+        }
+
+        return $this->sendOk(
+            ['zones' => $allResults],
+            'Zones fetched for all user addresses',
+            200
+        );
+    }
+
+    public function matchingZoneByAddress($id)
     {
         // Get existing mapped zones
         $existingZones = UserMatchZone::with(['zone', 'address'])
@@ -2450,326 +2777,6 @@ if (isset($shouldSortByExpiredPackageAmount)) {
         );
     }
 
-	
-    public function matchingZoneByAddress1($id)
-    {
-        // Get existing mapped zones
-        $existingZones = UserMatchZone::with(['zone', 'address'])
-            ->where('user_id', $id)
-            ->get();
-
-        // Get user addresses
-        $addresses = User_address::where('user_id', $id)
-            ->whereNotNull('latitude')
-            ->whereNotNull('longitude')
-            ->orderBy('id', 'DESC')
-            ->get();
-
-        if ($addresses->isEmpty()) {
-            return $this->sendNotOk('No valid address found for this user', 304);
-        }
-
-        $allResults = [];
-
-        foreach ($addresses as $address) {
-
-            // If already exists in UserMatchZone
-            if ($existingZones->firstWhere('address_id', $address->id)) {
-                $zone = $existingZones->firstWhere('address_id', $address->id);
-                $allResults[] = [
-                    'address_id'  => $address->id,
-                    'address'     => $address->address,
-                    'latitude'    => $address->latitude,
-                    'longitude'   => $address->longitude,
-                    'zone_exists' => true,
-                    'zone' => [
-                        'id'        => $zone->zone->id,
-                        'name'      => $zone->zone->name,
-                        'latitude'  => $zone->zone->latitude,
-                        'longitude' => $zone->zone->longitude,
-                        'radius'    => $zone->zone->radius,
-                        'status'    => $zone->zone->status,
-                        'distance'  => $zone->distance ?? null,
-                    ]
-                ];
-                continue;
-            }
-
-            $userLat = $address->latitude;
-            $userLng = $address->longitude;
-
-            // Get nearest zones using Haversine only
-            $zones = Trainerzone::selectRaw("
-                id, name, latitude, longitude, radius, status,
-                (
-                    6371 * acos(
-                        cos(radians(?)) * cos(radians(latitude)) *
-                        cos(radians(longitude) - radians(?)) +
-                        sin(radians(?)) * sin(radians(latitude))
-                    )
-                ) AS distance
-            ", [$userLat, $userLng, $userLat])
-                ->orderBy('distance', 'asc')
-                ->limit(10)
-                ->get();
-
-            $nearestZone = null;
-
-            if (!$zones->isEmpty()) {
-                // Pick nearest zone (smallest distance)
-                $nearestZone = $zones->first();
-                $nearestZone->distance = round($nearestZone->distance, 2); // optional rounding
-
-                // Save mapping
-                UserMatchZone::create([
-                    'user_id'    => $id,
-                    'address_id' => $address->id,
-                    'zone_id'    => $nearestZone->id,
-                    'distance'   => $nearestZone->distance,
-                ]);
-            }
-
-            $allResults[] = [
-                'address_id'  => $address->id,
-                'address'     => $address->address,
-                'latitude'    => $address->latitude,
-                'longitude'   => $address->longitude,
-                'zone_exists' => $nearestZone ? true : false,
-                'zone'        => $nearestZone ? [
-                    'id'        => $nearestZone->id,
-                    'name'      => $nearestZone->name,
-                    'latitude'  => $nearestZone->latitude,
-                    'longitude' => $nearestZone->longitude,
-                    'radius'    => $nearestZone->radius,
-                    'status'    => $nearestZone->status,
-                    'distance'  => $nearestZone->distance,
-                ] : null
-            ];
-        }
-
-        // Update user profile with the nearest zone from latest address
-        if (!empty($allResults)) {
-            $latestZoneId = $allResults[0]['zone']['id'] ?? null;
-            if ($latestZoneId) {
-                User_profile::updateOrCreate(
-                    ['user_id' => $id],
-                    ['zone_id' => $latestZoneId]
-                );
-            }
-        }
-
-        return $this->sendOk(
-            ['zones' => $allResults],
-            'Zones fetched for all user addresses',
-            200
-        );
-    }
-    /**
-     * Replace Google Distance with OSRM free routing
-     */
-    private function getOsrmDistances($originLat, $originLng, $zones)
-    {
-        $cacheKey = 'osrm_distance_' . md5("$originLat,$originLng|" . $zones->pluck('id')->implode(','));
-
-        if (cache()->has($cacheKey)) {
-            return cache()->get($cacheKey);
-        }
-
-        $distances = [];
-
-        $client = new \GuzzleHttp\Client(['timeout' => 5, 'connect_timeout' => 2]);
-
-        foreach ($zones as $zone) {
-            $zoneLat = $zone->latitude;
-            $zoneLng = $zone->longitude;
-
-            $url = "https://router.project-osrm.org/route/v1/driving/{$originLng},{$originLat};{$zoneLng},{$zoneLat}?overview=false";
-
-            try {
-                $response = $client->get($url);
-                $data = json_decode($response->getBody(), true);
-
-                if (!empty($data['routes'][0]['distance'])) {
-                    $distances[$zone->id] = round($data['routes'][0]['distance'] / 1000, 2); // KM
-                }
-
-            } catch (\Exception $e) {
-                \Log::error('OSRM Distance API error: ' . $e->getMessage());
-            }
-        }
-
-        cache()->put($cacheKey, $distances, now()->addMinutes(60));
-
-        return $distances;
-    }
-
-
-    public function matchingZoneByAddressUsingGoogle($id)
-    {
-        $existingZones = UserMatchZone::with(['zone', 'address'])
-            ->where('user_id', $id)
-            ->get();
-
-        $addresses = User_address::where('user_id', $id)
-            ->whereNotNull('latitude')
-            ->whereNotNull('longitude')
-            ->orderBy('id', 'DESC')
-            ->get();
-
-        if ($addresses->isEmpty()) {
-            return $this->sendNotOk('No valid address found for this user', 304);
-        }
-
-        $allResults = [];
-
-        foreach ($addresses as $address) {
-
-            // If already exists in UserMatchZone
-            if ($existingZones->firstWhere('address_id', $address->id)) {
-                $zone = $existingZones->firstWhere('address_id', $address->id);
-                $allResults[] = [
-                    'address_id'   => $address->id,
-                    'address'      => $address->address,
-                    'latitude'     => $address->latitude,
-                    'longitude'    => $address->longitude,
-                    'zone_exists'  => true,
-                    'zone'         => [
-                        'id'        => $zone->zone->id,
-                        'name'      => $zone->zone->name,
-                        'latitude'  => $zone->zone->latitude,
-                        'longitude' => $zone->zone->longitude,
-                        'radius'    => $zone->zone->radius,
-                        'status'    => $zone->zone->status,
-                        'distance'  => $zone->distance ?? null,
-                    ]
-                ];
-                continue;
-            }
-
-            $userLat = $address->latitude;
-            $userLng = $address->longitude;
-
-            $zones = Trainerzone::selectRaw("
-            id, name, latitude, longitude, radius, status,
-            (6371 * acos(
-                cos(radians(?)) * cos(radians(latitude)) *
-                cos(radians(longitude) - radians(?)) +
-                sin(radians(?)) * sin(radians(latitude))
-            )) AS haversine_distance
-        ", [$userLat, $userLng, $userLat])
-                ->orderBy("haversine_distance", "asc")
-                ->limit(10)
-                ->get();
-
-            $nearestZone = null;
-
-            if (!$zones->isEmpty()) {
-                $zoneDistances = $this->getGoogleMapsDistances($userLat, $userLng, $zones);
-
-                if (!empty($zoneDistances)) {
-                    $nearestZoneId = array_key_first(collect($zoneDistances)->sort()->toArray());
-                    $nearestZone   = $zones->firstWhere('id', $nearestZoneId);
-                    $nearestZone->distance = $zoneDistances[$nearestZoneId];
-
-                    UserMatchZone::create([
-                        'user_id'    => $id,
-                        'address_id' => $address->id,
-                        'zone_id'    => $nearestZone->id,
-                        'distance'   => $nearestZone->distance ?? null,
-                    ]);
-                }
-            }
-
-
-            $allResults[] = [
-                'address_id'   => $address->id,
-                'address'      => $address->address,
-                'latitude'     => $address->latitude,
-                'longitude'    => $address->longitude,
-                'zone_exists'  => $nearestZone ? true : false,
-                'zone'         => $nearestZone ? [
-                    'id'        => $nearestZone->id,
-                    'name'      => $nearestZone->name,
-                    'latitude'  => $nearestZone->latitude,
-                    'longitude' => $nearestZone->longitude,
-                    'radius'    => $nearestZone->radius,
-                    'status'    => $nearestZone->status,
-                    'distance'  => $nearestZone->distance,
-                ] : null
-            ];
-        }
-
-
-        if (!empty($allResults)) {
-            $latestZoneId = $allResults[0]['zone']['id'] ?? null;
-            if ($latestZoneId) {
-                User_profile::updateOrCreate(
-                    ['user_id' => $id],
-                    ['zone_id' => $latestZoneId]
-                );
-            }
-        }
-
-        return $this->sendOk(
-            ['zones' => $allResults],
-            'Zones fetched for all user addresses',
-            200
-        );
-    }
-
-
-    private function getGoogleMapsDistances($originLat, $originLng, $zones)
-    {
-
-        $apiKey = "AIzaSyB_TEVr7wHtBaNxxtcnDCtepFK45hO-I-s";
-
-        $destinations = $zones->map(function ($zone) {
-            return $zone->latitude . ',' . $zone->longitude;
-        })->implode('|');
-
-        $cacheKey = 'distance_matrix_' . md5("$originLat,$originLng|$destinations");
-
-        if (cache()->has($cacheKey)) {
-            return cache()->get($cacheKey);
-        }
-
-        $client = new \GuzzleHttp\Client();
-        $url = 'https://maps.googleapis.com/maps/api/distancematrix/json';
-
-        try {
-            $response = $client->request('GET', $url, [
-                'query' => [
-                    'origins'      => "$originLat,$originLng",
-                    'destinations' => $destinations,
-                    'key'          => $apiKey,
-                ],
-                'timeout' => 5,
-                'connect_timeout' => 2,
-            ]);
-
-            $body = json_decode($response->getBody(), true);
-            $distances = [];
-
-            if (!empty($body['rows'][0]['elements'])) {
-                foreach ($zones as $index => $zone) {
-                    if ($body['rows'][0]['elements'][$index]['status'] === 'OK') {
-                        $distances[$zone->id] =
-                            $body['rows'][0]['elements'][$index]['distance']['value'] / 1000; // KM
-                    }
-                }
-
-                // Cache for 1 hour
-                cache()->put($cacheKey, $distances, now()->addMinutes(60));
-                 // cache()->put($cacheKey, $distances, now()->addHours(24));
-            }
-
-            return $distances;
-        } catch (\Exception $e) {
-            \Log::error('Google Distance API error: ' . $e->getMessage());
-        }
-
-        return [];
-    }
 
 
 
@@ -2809,7 +2816,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
                 'name'    => 'required|max:255|string', // Name is required
                 'email'   => 'required|email',          // Email must be valid
                 'dob'     => 'required|date',           // DOB must be a valid date
-                'status'  => 'in:active,inactive',
+                'status'  => 'in:active,inactive,test',
                 'mobileno' => 'required',      // Mobile number is required
                 'country_code_id' => 'required', 
                 'goals'   => 'required|array|min:1',    // Goals must be an array with at least one element
@@ -2856,6 +2863,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
                 $user->mobileno = $request->mobileno;
                 $user->registration_step = 4;
                 $user->type = 6;
+                $user->user_type = $request->user_type;
                 $user->password = bcrypt(md5($request->password));
 
                 $country_code = $request->country_code_id;
@@ -2917,7 +2925,7 @@ if (isset($shouldSortByExpiredPackageAmount)) {
              $validator = Validator::make($request->all(), [
                  'name'   => 'max:255|string',
                  'email'  => 'email',
-                 'status' => 'in:active,inactive',
+                 'status' => 'in:active,inactive,test',
                  'dob'    => 'date',
              ]);
          
@@ -2971,6 +2979,10 @@ if (isset($shouldSortByExpiredPackageAmount)) {
              }
              if (isset($request->address)) {
                  $userprofile->address = $request->address;
+             }
+
+             if (isset($request->user_type)) {
+                 $user->user_type = $request->user_type;
              }
          
              // Notification Settings
@@ -4658,13 +4670,15 @@ if($country_codes_details->sms_provider_id ===8){
             
         //     return $this->sendNotOk('Already completed this step','303');
         // }
-        UserGoal::where('user_id', $user->id)->delete();
+        UserGoal::where('user_id', $user->id)->where('app_type',$request->app_type)->delete();
         foreach($request->goals as $goal) {
+
             $user_goal = new UserGoal;
             
             $user_goal->goal_id = $goal['id'];
             $user_goal->user_id = $user->id;
-            
+            $user_goal->app_type = $request->app_type;
+
             $user_goal->save();
         }
         
@@ -4694,6 +4708,7 @@ if($country_codes_details->sms_provider_id ===8){
               "latitude" => $request->latitude,
               "address" => $request->address,
               "map_link" => $request->map_link,
+              'app_type'=>$request->app_type,
             ]);
 
         $user->status="active";
@@ -4819,7 +4834,7 @@ if($country_codes_details->sms_provider_id ===8){
     public function userdetail($id)
     {
         
-        $user = User::with('userProfile')->find($id);
+        $user = User::with(['userProfile', 'serviceProviderProfile'])->find($id);
 
         if (!$user) {
             return $this->sendNotOk('User Type not found', '404');
@@ -4960,9 +4975,7 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendResponse('User added successfully', 200);
     }
 
-
-
-   public function viewuser(Request $request)
+    public function viewuser(Request $request)
     {
         $query = User::where('role','role')->whereNotIn('type', [1, 7])
             ->select('id', 'email', 'mobileno', 'type', 'status', 'role','created_at')
@@ -5344,7 +5357,7 @@ if($country_codes_details->sms_provider_id ===8){
         // 🔹 Find credential
         $credential = DB::table('user_credentials')
             ->where('public_key', $request->public_key)
-            ->where('user_id',$request->user_id)
+            // ->where('user_id',$request->user_id)
             ->first();
 
         if (!$credential) {
@@ -5513,5 +5526,204 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendOk($data, 'Latest key fetched successfully', 200);
     }
 
+    public function teacherDelete(Request $request){
+        $user = JWTAuth::parseToken()->toUser();
+
+        $service_provider_profile=$user->id;
+
+        $user_data=User::where('type', 25)->where('id',$user->id)->first();
+        if(!$user_data){
+            return  $this->sendNotOk('User not found','309');
+        }
+        $user_data->status='deleted';
+        $user_data->save();
+        return response()->json([
+            'status' => 'ok',
+            'statuscode'    => '302',
+            'message' => 'your account deleted Successfully',
+
+        ]);
+    }
+
+    public function supersearch(Request $request)
+    {
+        $search = $request->search;
+
+        $users = User::with([
+            'orderssearch.orderItems.product.categories',
+            'orderssearch.orderItems.product.addons',
+            'orderssearch.orderStatus',
+            'orderssearch.paymentStatus',
+            'orderssearch.sessions',
+            'sessions',
+            'userprofile',
+            'serviceProviderProfile',
+            'teacher'
+        ])
+        ->where(function ($query) use ($search) {
+
+            $query->where('email', $search)          // exact match for email
+                  ->orWhere('mobileno', $search)    // exact match for mobile number
+                  ->orWhere('id', $search)    // exact match for mobile number
+                  ->orWhereHas('userprofile', function ($q) use ($search) {
+                      $q->where('name', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('orderssearch', function ($q) use ($search) {
+                      $q->where('order_id', $search)
+                        ->orWhere('total_price', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('sessions', function ($q) use ($search) {
+                      $q->where('status', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('teacher', function ($q) use ($search) {
+                      $q->where('name', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('serviceProviderProfile', function ($q) use ($search) {
+                      $q->where('name', 'LIKE', "%{$search}%");
+                  });
+        })
+        ->get();
+
+        return $this->sendOk($users, 'Data Fetched successfully', 200);
+    }
+
+
+    public function dashboard()
+    {
+       
+        $user = User::where('status','active')->where('type',6)->count();
+        $pendinguser = User::where('status','verified')->where('type',6)->count();
+        $trainer = User::where('status','active')->where('type',7)->count();
+        $sales = Order::whereIn('payment_status_id',[2,7])->count();
+        $sessions = ServiceProviderSlot::whereIn('status',['completed','confirmed'])->count();
+
+        $totalpayment = Order::whereIn('payment_status_id', [2, 7])->sum('actual_total');
+        $totalpackages = Cake::where('status','active')->count();
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Dashboard data fetched successfully',
+            'data' => [
+                'active_users' => $user,
+                'pending_users' => $pendinguser,
+                'active_trainer' => $trainer,
+                'total_sales' => $sales,
+                'total_sessions' => $sessions,
+                'total_payment' => (float)$totalpayment,
+                'total_package' => $totalpackages,
+            ]
+        ], 200);
+
+
+    }
+
+    public function salemanage()
+    {
+        $currentMonth = Carbon::now();
+
+        // Total sales (successful) in current month
+        $sales = Order::whereIn('payment_status_id', [2, 7])
+            ->whereMonth('created_at', $currentMonth->month)
+            ->whereYear('created_at', $currentMonth->year)
+            ->count();
+
+        // Total payment (successful) in current month
+        $totalPayment = Order::whereIn('payment_status_id', [2, 7])
+            ->whereMonth('created_at', $currentMonth->month)
+            ->whereYear('created_at', $currentMonth->year)
+            ->sum('actual_total');
+
+        // Pending payments in current month
+        $pendingSale = Order::whereIn('payment_status_id', [0, 1])
+            ->whereMonth('created_at', $currentMonth->month)
+            ->whereYear('created_at', $currentMonth->year)
+            ->sum('actual_total');
+
+        // Average sale (successful) in current month
+        $avgSale = $sales > 0 ? round($totalPayment / $sales, 2) : 0;
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Sales Data fetched successfully',
+            'data' => [
+                'total_sales'     => $sales,
+                'total_payment'   => (float) $totalPayment,
+                'pending_payment' => (float) $pendingSale,
+                'avg_sale'        => (float) $avgSale,
+            ]
+        ], 200);
+    }
+
+    public function customermanage()
+    {
+        $user = User::where('status','active')->where('type',6)->count();
+        $pendinguser = User::where('status','inactive')->where('type',6)->count();
+        $totaluser = User::where('type',6)->count();
+        $thismonthusers = User::where('type', 6)
+                        ->whereMonth('created_at', Carbon::now()->month)
+                        ->whereYear('created_at', Carbon::now()->year)->count();
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Customer Data fetched successfully',
+            'data' => [
+                'total_users' => $totaluser,
+                'active_users' => $user,
+                'pending_users' => $pendinguser,
+                'current_month' => $thismonthusers,
+            ]
+        ], 200);
+    }
+
+    public function sessionmanage()
+    {
+        $completedsessions = ServiceProviderSlot::whereIn('status',['confirmed','completed'])->count();
+
+        $todaysessions = ServiceProviderSlot::where('status','scheduled')
+                        ->whereDate('date', Carbon::today())->count();
+
+        $activesessions = ServiceProviderSlot::where('status','scheduled')->count();
+
+        $avgduration = ServiceProviderSlot::whereIn('status', ['confirmed', 'completed'])
+                        ->avg('session_duration_minutes');
+        
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Sessions Data fetched successfully',
+            'data' => [
+                'completed_sessions' => $completedsessions,
+                'today_sessions' => $todaysessions,
+                'active_sessions' => $activesessions,
+                'avg_duration' => $avgduration,
+            ]
+        ], 200);
+    }
+
+    public function customernotes(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'notes' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $customernotes = new Customernote();
+        $customernotes->note = $request->note;
+        $customernotes->user_id = $request->user_id;
+        $customernotes->save();
+
+        return  $this->sendOK($customernotes, 'Note Added Successfully', 200);
+    }
+
+    public function customerviewnote($id)
+    {
+        $data = Customernote::where('user_id',$id)->get();
+
+        return  $this->sendOK($data, 'Note View Successfully', 200);
+
+    }
 }
 

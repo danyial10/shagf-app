@@ -80,7 +80,22 @@ class Order extends Model
     
     public function sessions()
     {
-        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled')->where('free_sessions','!=','free');
+    }
+
+    public function freesessions()
+    {
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled')->where('free_sessions','free');
+    }
+
+    public function freesessionstotal()
+    {
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled')->where('free_sessions','free');
+    }
+
+    public function sessionsteacher()
+    {
+        return $this->hasMany('App\TeacherSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
 
     public function sessionstotal()
@@ -96,6 +111,11 @@ class Order extends Model
     public function freesessionstotal()
     {
         return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled')->where('free_sessions','free');
+    } 
+    public function sessionstotalteacher() 
+
+    {
+        return $this->hasMany('App\TeacherSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
     
     public function parq()
@@ -170,6 +190,16 @@ class Order extends Model
     {
         return $this->hasMany(ServiceProviderSlot::class, 'order_id');
                    
+    }
+
+    public function teacher()
+    {
+        return $this->belongsTo(User::class, 'teacher_id','id');
+    }
+
+    public function teacherdetail()
+    {
+        return $this->belongsTo(Teacher::class, 'teacher_id', 'teacher_id');
     }
 
 }

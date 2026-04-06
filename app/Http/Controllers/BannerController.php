@@ -102,7 +102,7 @@ class BannerController extends ApiBaseController
 
         return $this->sendOk($banners->toArray(), 'Banners retrieved successfully.','301');
     }
-
+    
 
     /**
      * Display a listing of the cake banners
@@ -116,10 +116,11 @@ class BannerController extends ApiBaseController
      */
     public function BannersList(Request $request)
     {
+
         $country_code_id = $request->country_code_id ? $request->country_code_id : 3;
-        $query = Banner::orderBy('id', 'DESC')
+        $query = Banner::withCount('clickEvents')->orderBy('id', 'DESC')
         ->with('country')
-        ->where('country_code_id', $country_code_id);
+        ->where('country_code_id', $country_code_id)->where('app_type',$request->app_type);
         
         if($request->s_type)
             $query->where('destination_type', $request->s_type);
@@ -129,6 +130,7 @@ class BannerController extends ApiBaseController
         
         
         $banners = $query->get();
+
         if($banners->isEmpty())
         {
             $this->sendNotOk('No Banners added','302');
@@ -173,22 +175,8 @@ class BannerController extends ApiBaseController
             return  $this->sendError('Validation Failed',$validator->messages());
         }
 
-        $banner = new Banner;
-        $banner->type = $request->type;
-        // if ($request->has('image'))  {
-        //     $file = $request->file('image');
-        //     $fileName = time() . '.' . $file->getClientOriginalExtension();
-        //     $request->file('image')->storeAs("public/images/banners/", $fileName);
-        //     $banner->image = "images/banners/$fileName";
-        // }
-        $banner->image = "images/banners/" . $request->image;
-        $banner->status = $request->status;
-        $banner->layout = $request->layout;
-        $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
-        $banner->global_banner = $request->global_banner;
-        $banner->always = $request->always;
-        // $banner->from_date = $request->from_date;
-        // $banner->to_date = $request->to_date;
+        
+      
 
 
         $loginuser = JWTAuth::parseToken()->authenticate();
@@ -222,6 +210,8 @@ class BannerController extends ApiBaseController
             $banner->layout = $request->layout;
             $banner->country_code_id = $request->country_code_id ? $request->country_code_id : 0;
             $banner->global_banner = $request->global_banner;
+            $banner->app_type = $request->app_type;
+            $banner->user_type = $request->user_type;
             // $banner->from_date = $request->from_date;
             // $banner->to_date = $request->to_date;
 
@@ -338,6 +328,9 @@ class BannerController extends ApiBaseController
         if (isset($request->status)) {
             $banner->status = $request->status;
         }
+        if (isset($request->status)) {
+            $banner->user_type = $request->user_type;
+        }
         if (isset($request->layout)) {
             $banner->layout = $request->layout;
         }
@@ -354,6 +347,12 @@ class BannerController extends ApiBaseController
             $banner->country_code_id = $request->country_code_id ?: 0;
         }
 
+        if (isset($request->app_type)) {
+            $banner->app_type = $request->app_type;
+        }
+        if (isset($request->user_type)) {
+            $banner->user_type = $request->user_type;
+        }
         if (isset($request->destination_id)) {
             if ($request->type == "food") {
                 $banner->destination_id = "0";
@@ -515,21 +514,50 @@ class BannerController extends ApiBaseController
 
 
 
-    public function banners($type, $layout)
+    public function banners(Request $request ,$type, $layout)
     {
-        $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always')
-            ->where('type', $type)
-            ->where('layout', $layout)
-            ->where('status', 'active')
-            ->where(function ($query) {
-                $query->where('always', 'inactive_time') // Show all banners when always is inactive
-                      ->orWhere(function ($q) {
-                          $q->where('always', 'active_time')
-                            ->where('from_date', '<=', now()) 
-                            ->whereRaw("DATE(to_date) >= ?", [now()->format('Y-m-d')]); // Compare only date, ignoring time
-                      });
-            })
-            ->get();
+
+            if($layout=='app-2')
+            {
+                $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always','app_type','user_type')
+                ->where('type', $type)
+                ->where('layout', $layout)
+                ->where(function ($query) use ($request) {
+                    $query->whereNull('app_type')
+                          ->orWhere('app_type', "Fitness");
+                })
+                ->whereIn('status', ['active','test'])
+                ->where(function ($query) {
+                    $query->where('always', 'inactive_time')
+                          ->orWhere(function ($q) {
+                              $q->where('always', 'active_time')
+                                ->where('from_date', '<=', now()) 
+                                ->whereRaw("DATE(to_date) >= ?", [now()->format('Y-m-d')]);
+                          });
+                })
+                ->get();
+            }
+            elseif($layout=="app-1")
+            {
+                $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always','app_type','user_type')
+                    ->where('type', $type)
+                    ->where('layout', $layout)
+                    ->where('app_type','Fitness')
+                    ->whereIn('status', ['active','active'])
+                    ->where(function ($query) {
+                        $query->where('always', 'inactive_time') // Show all banners when always is inactive
+                              ->orWhere(function ($q) {
+                                  $q->where('always', 'active_time')
+                                    ->where('from_date', '<=', now()) 
+                                    ->whereRaw("DATE(to_date) >= ?", [now()->format('Y-m-d')]); // Compare only date, ignoring time
+                              });
+                    })
+                    ->get();
+            }
+            
+       
+           
+        
 
         if ($banners->isEmpty()) {
             return $this->sendNotOk('No Banners added', '3054');
@@ -538,6 +566,54 @@ class BannerController extends ApiBaseController
         return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
     }
 
+    public function edubanners(Request $request ,$type, $layout)
+    {
+
+            if($layout=='app-2')
+            {
+                $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always','app_type','user_type')
+                    ->where('type', $type)
+                    ->where('layout', $layout)
+                    ->where('app_type',"Education")
+                    ->whereIn('status', ['active','test'])
+                    ->where(function ($query) {
+                        $query->where('always', 'inactive_time') // Show all banners when always is inactive
+                              ->orWhere(function ($q) {
+                                  $q->where('always', 'active_time')
+                                    ->where('from_date', '<=', now()) 
+                                    ->whereRaw("DATE(to_date) >= ?", [now()->format('Y-m-d')]); // Compare only date, ignoring time
+                              });
+                    })
+                    ->get();
+            }
+            elseif($layout=="app-1")
+            {
+                $banners = Banner::select('id', 'type', 'image', 'destination_id', 'destination_type', 'layout', 'from_date', 'to_date', 'always','app_type','user_type')
+                    ->where('type', $type)
+                    ->where('layout', $layout)
+                    ->where('app_type','Education')
+                    ->whereIn('status', ['active','active'])
+                    ->where(function ($query) {
+                        $query->where('always', 'inactive_time') // Show all banners when always is inactive
+                              ->orWhere(function ($q) {
+                                  $q->where('always', 'active_time')
+                                    ->where('from_date', '<=', now()) 
+                                    ->whereRaw("DATE(to_date) >= ?", [now()->format('Y-m-d')]); // Compare only date, ignoring time
+                              });
+                    })
+                    ->get();
+            }
+            
+       
+           
+        
+
+        if ($banners->isEmpty()) {
+            return $this->sendNotOk('No Banners added', '3054');
+        }
+
+        return $this->sendOk($banners, 'Banners retrieved successfully.', '301');
+    }
 
 
 }

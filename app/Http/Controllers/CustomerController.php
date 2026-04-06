@@ -18,6 +18,7 @@ use App\User_files;
 use App\User_profile;
 use App\Notificationmessages;
 use App\ClickEvent;
+use App\Freezehistroy;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +30,7 @@ use App\Helpers\PlaceholderHelper;
 use DB;
 use App\ServiceProviderSlot;
 use App\Order_item;
+use App\PromotionalMessageFile;
 use App\Ticket;
 use Illuminate\Support\Facades\Hash;
 
@@ -920,22 +922,175 @@ class CustomerController extends ApiBaseController
         ], 200);
     }
 
+    public function sendMessagesOnCsvNumbers(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt',
+            'title' => 'required|string',
+            'description' => 'required|string',
+            'notification_types' => 'required|array|min:1', // At least one notification type required
+            'notification_types.*' => 'string|in:push,sms,email' // Valid notification types
+        ]);
+
+        $file = $request->file('file');
+        $numbers = [];
+
+        if (($handle = fopen($file->getRealPath(), 'r')) !== false) {
+            // Read header row
+            // Read header row
+            $header = fgetcsv($handle);
+
+            if (!$header) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'CSV file is empty or invalid.'
+                ]);
+            }
+
+            // Normalize headers: lowercase + trim spaces
+            $normalizedHeader = array_map(function ($col) {
+                return strtolower(trim($col));
+            }, $header);
+
+            // Find the index of the phone number column
+            $phoneIndex = array_search('phone number', $normalizedHeader);
+
+            if ($phoneIndex === false) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'CSV does not contain a \"phone number\" column.'
+                ]);
+            }
+
+
+            // Read each row and extract phone number
+            while (($data = fgetcsv($handle)) !== false) {
+                $line = trim($data[$phoneIndex] ?? '');
+                $cleanNumber = preg_replace('/\D/', '', $line); // remove non-digits
+
+                if (strlen($cleanNumber) > 9) {
+                    $cleanNumber = substr($cleanNumber, -9); // keep last 9 digits
+                }
+
+                if (!empty($cleanNumber)) {
+                    $numbers[] = $cleanNumber;
+                }
+            }
+
+            fclose($handle);
+        }
+
+        // Fetch only type 6 users whose phone exists
+        $users = User::whereIn('mobileno', $numbers)
+            ->where('type', 6)
+            ->get();
+
+        if ($users->isEmpty()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'No matching users found.'
+            ]);
+        }
+
+        foreach ($users as $user) {
+
+            // ---- Variables for placeholder replacement ----
+            $customerVariables = [
+                '{name}' => optional($user->userprofile)->name ?? '',
+                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . ($user->mobileno ?? ''),
+                '{dob}' => optional($user->userprofile)->dob ?? '',
+                '{package_name}' => optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '',
+                '{package_expiry_date}' => optional($user->orders->first())->expiry_date ?? '',
+                '{package_start_date}' => optional($user->orders->first())->created_at ?? '',
+                '{session_schedule_date}' => optional($user->sessions->first())->date ?? '',
+                '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed'
+                    ? optional($user->sessions->first())->date ?? ''
+                    : '',
+                '{customer_care_email}' => 'customercare@shagfapp.com',
+                '{customer_care_phone}' => '+966 55 130 9323',
+            ];
+
+            $finalMessage = PlaceholderHelper::replacePlaceholders($request->description, $customerVariables);
+            $finalTitle   = PlaceholderHelper::replacePlaceholders($request->title, $customerVariables);
+
+            /** --------------------------------------------
+             *  🔹 Send PUSH Notification
+             * ---------------------------------------------*/
+            if (in_array('push', $request->notification_types)) {
+                $tokens = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+
+                $sendData = [
+                    'customer_tokens' => $tokens,
+                    'push' => "active",
+                    'sms' => "",
+                    'email' => "",
+                    'customer' => $user,
+                    'message' => $finalMessage,
+                    'subject' => $finalTitle
+                ];
+
+                (new CommonController())->SendPromotionalNotification($sendData);
+            }
+
+            /** --------------------------------------------
+             *  🔹 Send SMS
+             * ---------------------------------------------*/
+            if (in_array('sms', $request->notification_types)) {
+                $countryCode = optional($user->countrycode)->country_code ?? '';
+                $mobile = $user->mobileno ?? '';
+
+                $mshastra = new \App\Helpers\MShastra();
+                $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $finalMessage, 0);
+
+                if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
+                    Log::info("SMS sent successfully to {$mobile}", $smsResponse);
+                } else {
+                    Log::error("Failed to send SMS to {$mobile}", $smsResponse);
+                }
+            }
+
+            /** --------------------------------------------
+             *  🔹 Send Email
+             * ---------------------------------------------*/
+            if (in_array('email', $request->notification_types)) {
+                $email = $user->email;
+
+                if ($email) {
+                    Mail::to($email)->send(new PromotionaMessagelMail($finalMessage, $email));
+                }
+            }
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Notifications sent successfully'
+        ]);
+    }
 
     public function uploadPromotionalMessage(Request $request)
     {
         try {
-            $request->validate([
+            $validator = Validator::make($request->all(), [
                 'file' => 'required|file|mimes:csv,txt|max:2048',
             ]);
 
-            if (!$request->hasFile('file')) {
+            if ($validator->fails()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'No file uploaded.',
-                ], 400);
+                    'message' => 'Validation failed',
+                    'errors' => $validator->errors(),
+                ], 422);
             }
 
             $file = $request->file('file');
+
+            // Save file first
+            $filePath = $file->store('promotional_messages_files', 'public');
+            $fileRecord = PromotionalMessageFile::create([
+                'file_name' => $file->getClientOriginalName(),
+                'file_path' => $filePath,
+            ]);
+
             $fileData = array_map('str_getcsv', file($file->getRealPath()));
             $header = array_map(fn($h) => strtolower(trim($h)), $fileData[0]);
             unset($fileData[0]);
@@ -968,39 +1123,29 @@ class CustomerController extends ApiBaseController
                     continue;
                 }
 
-                // Save message (only title + description)
+                // Check if message already exists
+                $exists = PromotionalMessage::where('title', $title)
+                    ->where('description', $description)
+                    ->exists();
+
+                if ($exists) continue;
+
+                // Save message with file ID
                 PromotionalMessage::create([
                     'title' => $title,
                     'description' => $description,
+                    'file_id' => $fileRecord->id, // assuming file_id column exists
                 ]);
 
-               $imported++;
-                // $fakeRequest = new \Illuminate\Http\Request([
-                //     'title' => $title,
-                //     'description' => $description,
-                //     'customer_ids' => (array) $request->input('customer_ids', []),
-                //     'type' => $request->input('type', 'all'), 
-                //     'filter' => $request->input('filter', 'all'), 
-                //     'notification_types' => (array) $request->input('notification_types', ['push']),
-                // ]);
-
-                // try {
-                //     $this->promotionalMessagedriectly($fakeRequest);
-                //     $imported++;
-                // } catch (\Illuminate\Validation\ValidationException $ex) {
-                //     $messages = implode(', ', $ex->validator->errors()->all());
-                //     $errors[] = "Row " . ($index + 2) . " failed validation: " . $messages;
-                // } catch (\Exception $ex) {
-                //     $errors[] = "Row " . ($index + 2) . " failed: " . $ex->getMessage();
-                // }
+                $imported++;
             }
 
             return response()->json([
                 'status' => 'ok',
                 'message' => "{$imported} messages imported and sent successfully.",
+                'errors' => $errors,
                 'statuscode' => 200,
             ], 200);
-
         } catch (\Exception $e) {
             Log::error('Upload promotional message failed', ['error' => $e->getMessage()]);
             return response()->json([
@@ -1010,7 +1155,109 @@ class CustomerController extends ApiBaseController
         }
     }
 
+    public function getPromotionlMessageFiles(Request $request)
+    {
+        $files = PromotionalMessageFile::withCount('promotionalMessages')->get();
 
+        $files = $files->map(function ($file) {
+            return [
+                'id' => $file->id,
+                'file_name' => $file->file_name,
+                'file_path' => $file->file_path,
+                'file_url' => asset('storage/' . $file->file_path), // public URL
+                'promotional_messages_count' => $file->promotional_messages_count,
+            ];
+        });
+
+        return response()->json([
+            'status' => 'ok',
+            'data' => $files,
+        ], 200);
+    }
+
+    public function downloadPromotionalFile($id)
+    {
+        $file = PromotionalMessageFile::findOrFail($id);
+
+        $fullPath = storage_path('app/public/' . $file->file_path);
+
+        if (!file_exists($fullPath)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'File not found: ' . $file->file_path
+            ], 404);
+        }
+
+        $downloadName = pathinfo($file->file_name, PATHINFO_FILENAME) . '.csv';
+
+        return response()->make(file_get_contents($fullPath), 200, [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="' . $downloadName . '"',
+            'Content-Length' => filesize($fullPath)
+        ]);
+    }
+
+
+
+
+
+
+    public function deletePromotionalMessageFile(Request $request, $id)
+    {
+        // Find file record
+        $file = PromotionalMessageFile::find($id);
+
+        if (! $file) {
+            return response()->json([
+                'status' => false,
+                'message' => 'File not found'
+            ], 404);
+        }
+
+        // Delete file from storage
+        if (\Storage::exists($file->file_path)) {
+            \Storage::delete($file->file_path);
+        }
+
+        // Delete all promotional messages that reference this file_id
+        PromotionalMessage::where('file_id', $id)->delete();
+
+        // Delete the file record
+        $file->delete();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'File and all promotional messages referencing it deleted successfully'
+        ]);
+    }
+
+
+    public function deletePromotionalMessage(Request $request, $id)
+    {
+        try {
+            $message = PromotionalMessage::find($id);
+
+            if (!$message) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Promotional message not found.',
+                ], 404);
+            }
+
+            $message->delete();
+
+            return response()->json([
+                'status' => 'ok',
+                'message' => 'Promotional message deleted successfully.',
+            ], 200);
+        } catch (\Exception $e) {
+            Log::error('Delete promotional message failed', ['error' => $e->getMessage()]);
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to delete promotional message: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
     public function promotionalMessagedriectly(Request $request)
     {
 
@@ -1431,7 +1678,10 @@ class CustomerController extends ApiBaseController
     public function getPromotionalMessages()
     {
 
-        $messages = PromotionalMessage::select('title', 'description','id')->get();
+        $messages = PromotionalMessage::select('id', 'title', 'description')
+            ->orderBy('id', 'desc')
+            ->get();
+
 
         // Return response as JSON
         return response()->json([
@@ -1526,7 +1776,7 @@ class CustomerController extends ApiBaseController
         );
     }
 
-     public function viewnotification(Request $request)
+    public function viewnotification(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -1706,6 +1956,7 @@ class CustomerController extends ApiBaseController
             'order_id' => 'required|integer|exists:orders,id',
             'action' => 'required|in:freeze,unfreeze',
             'freeze_session_end_date' => 'required_if:action,freeze|date',
+            'cancel_pending_sessions' => 'nullable|boolean',
         ], [
             'freeze_session_end_date.required_if' => $lang === 'ar'
                 ? 'يرجى تحديد تاريخ نهاية التجميد.'
@@ -1775,12 +2026,44 @@ class CustomerController extends ApiBaseController
 
         // Check for pending sessions (scheduled, arrived, enroute)
         $pendingSessions = ServiceProviderSlot::where('order_id', $request->order_id)
-            ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+            ->whereIn('status', ['arrived', 'enroute'])
             ->exists();
         if ($pendingSessions) {
             $needToCompletePendingSessionMessage = $this->getTranslations($page_id = 'page63', $label = 'needToCompletePendingSessionWiseFreeze', $lang);
             return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
         }
+        $pendingSessionsQuery = ServiceProviderSlot::where('order_id', $request->order_id)
+            ->whereIn('status', ['scheduled']);
+
+        $pendingSessionsExist = $pendingSessionsQuery->exists();
+
+        $cancelPending = filter_var(
+            $request->get('cancel_pending_sessions', false),
+            FILTER_VALIDATE_BOOLEAN
+        );
+
+        if ($pendingSessionsExist) {
+
+            if (!$cancelPending) {
+                $message = $lang === 'ar'
+                    ? 'لديك جلسات معلقة. هل تريد إلغاء جميع الجلسات المعلقة والمتابعة؟'
+                    : 'You have pending sessions. Do you want to cancel all pending sessions and continue freezing?';
+
+                return response()->json([
+                    'status' => 'confirmation_required',
+                    'message' => $message,
+                    'pending_sessions_count' => $pendingSessionsQuery->count(),
+                    'confirmation_key' => 'cancel_pending_sessions'
+                ], 409);
+            }
+
+            $pendingSessionsQuery->update([
+                'status' => 'free',
+                'updated_at' => now()
+            ]);
+        }
+
+
 
         // Check for complete sessions
         $completeSessions = ServiceProviderSlot::where('order_id', $request->order_id)
@@ -1996,6 +2279,285 @@ class CustomerController extends ApiBaseController
             'freeze_session_to_date.required_if' => 'The freeze end date is required.',
         ]);
 
+        $authuser = JWTAuth::parseToken()->toUser();
+
+
+        // Add manual validation for the date comparison
+        if ($request->action === 'freeze') {
+            $freezeFrom = Carbon::parse($request->freeze_session_from_date);
+            $freezeTo = Carbon::parse($request->freeze_session_to_date);
+
+            if ($freezeFrom->lessThan(Carbon::today())) {
+                return $this->sendNotOk("The freeze start date must be today or a future date", 302);
+            }
+
+            if ($freezeTo->lessThanOrEqualTo($freezeFrom)) {
+                return $this->sendNotOk("The freeze end date must be after the freeze start date", 302);
+            }
+        }
+
+
+        $user = User::find($request->user_id);
+        $today = Carbon::today();
+
+
+        // Fetch the specific order with order items and product
+        $order = Order::with(['orderitems.product'])
+            ->where('user_id', $user->id)
+            ->where('id', $request->order_id)
+            ->where('expiry_date', '>=', $today)
+            ->first();
+
+        // Check if order exists and is valid
+        if (!$order) {
+            $noOrderFoundMessage = "No Order Found";
+            return $this->sendNotOk($noOrderFoundMessage, 204);
+        }
+
+        if ($order->freeze_session_status === 'freeze' && $order->freeze_end_date) {
+            $freezeEndDate = Carbon::parse($order->freeze_end_date);
+            $order->freeze_days_count = $freezeEndDate->gte($today) ? $today->diffInDays($freezeEndDate) : 0; // NEW: Set freeze_days_count based on remaining days
+            $order->save();
+        }
+
+        if ($order->freeze_session_status === 'freeze' && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->lte($today)) {
+            $order->freeze_session_status = 'unfreeze';
+            $order->freeze_days_count = 0;
+            $order->freeze_end_date = 'NULL';
+            $order->save();
+        }
+
+        // Check if order has order items and a valid product
+        if ($order->orderitems->isEmpty() || !$order->orderitems[0]->product || !isset($order->orderitems[0]->product->sessions)) {
+            $noProductMessage = "No valid product with sessions found for this order";
+            return $this->sendNotOk($noProductMessage, 302);
+        }
+
+        // Check if order item is Free trial (one session)
+        $orderItem = Order_Item::where('order_id', $order->id)->first();
+        if ($orderItem && $orderItem->item_name === 'Free trial (one session)') {
+            $freePackageNotFreezeSessionWiseMessage = "You cannot freeze free trial packages";
+            return $this->sendNotOk($freePackageNotFreezeSessionWiseMessage, '302');
+        }
+
+        $product = $order->orderitems[0]->product;
+        $totalFreezeDays = $product->sessions; // Total freeze days based on sessions (8, 12, or 16)
+        $usedFreezeDays = $order->freeze_used_days ?? 0; // Track used freeze days
+        // $freezeUsedCount = $order->freeze_used_count ?? 0; // Track used freeze days
+        $remainingFreezeDays = $totalFreezeDays - $usedFreezeDays; // Calculate remaining freeze days
+
+        // Check for pending sessions (scheduled, arrived, enroute)
+        // $pendingSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+        //     ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+        //     ->exists();
+        // if ($pendingSessions) {
+        //     $needToCompletePendingSessionMessage = "Please complete all pending sessions before proceeding";
+        //     return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
+        // }
+
+        
+        $freezeFrom = Carbon::parse($request->freeze_session_from_date)->startOfDay();
+        $sevenDaysLater = $freezeFrom->copy()->addDays(6)->endOfDay();
+
+        // Check if any session exists in the next 7 days
+        $pendingSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+            ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+            ->whereBetween('date', [$freezeFrom, $sevenDaysLater])
+            ->exists();
+
+        if ($pendingSessions) {
+            return $this->sendNotOk(
+                "You cannot freeze the package because a session is already scheduled within the 7 days.",
+                302
+            );
+        }
+
+        // If no conflicting session, freeze is allowed
+
+        // If code reaches here, no sessions exist in next 7 days → freeze allowed
+
+
+
+        // Check for complete sessions
+        $completeSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+            ->whereIn('status', ['completed'])
+            ->exists();
+        if ($completeSessions) {
+            $needToConfirmOrRejectSessionMessage = "Please confirm or reject the completed session before proceeding";
+            return $this->sendNotOk($needToConfirmOrRejectSessionMessage, '302');
+        }
+
+        if ($request->action === 'freeze') {
+            $requestedFreezeDays = $freezeFrom->diffInDays($freezeTo) + 1;
+            $order->last_requested_freeze_days = $requestedFreezeDays;
+
+            if (!empty($order->starting_date) && strtotime($order->starting_date) !== false) {
+                $startingDate = Carbon::parse($order->starting_date);
+                if ($startingDate->gt($today)) {
+                    $cannotFreezeBeforeStartMessage = "You cannot freeze the session before the package start date";
+                    return $this->sendNotOk($cannotFreezeBeforeStartMessage, 302);
+                }
+            }
+
+            $dayUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
+            if ($dayUntilExpiry <= 3) {
+                $cannotFreezeWithinThreeDaysMessage = "You cannot freeze your package within 3 days of expiry";
+                return $this->sendNotOk($cannotFreezeWithinThreeDaysMessage, '302');
+            }
+            // Check if order is already in freeze status
+            if ($order->freeze_session_status === 'freeze') {
+                $alreadyInFreezeMessage = "You cannot freeze, you are already in a freeze session";
+                return $this->sendNotOk($alreadyInFreezeMessage, '302');
+            }
+
+            // Check if trying to freeze within 24 hours of last unfreeze
+            //        if ($order->last_freeze_unfreeze_action && $order->freeze_session_status === 'unfreeze' && Carbon::parse($order->last_freeze_unfreeze_action)->diffInHours($today) < 24) {
+            //            $cannotFreezeWithin24HoursMessage = $this->getTranslations('page63', 'cannotFreezeWithin24Hours', $lang);
+            //            return $this->sendNotOk($cannotFreezeWithin24HoursMessage, '302');
+            //        }
+
+            if ($requestedFreezeDays > $remainingFreezeDays) {
+                $maxAllowedDate = Carbon::parse($request->freeze_session_from_date)
+                    ->copy()
+                    ->addDays($remainingFreezeDays - 1)
+                    ->toDateString();
+
+                $dynamicMessage = "You can freeze your package until: $maxAllowedDate";
+                return $this->sendNotOk($dynamicMessage, 302);
+            }
+
+
+            $daysUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
+            if ($daysUntilExpiry < $requestedFreezeDays) {
+                $insufficientDaysMessage = "You don't have enough days remaining to freeze the session";
+                return $this->sendNotOk($insufficientDaysMessage, '302');
+            }
+            // Check if there are remaining freeze days
+            if ($remainingFreezeDays <= 0) {
+                $noFreezeDaysMessage = "No freeze days remaining for this order";
+                return $this->sendNotOk($noFreezeDaysMessage, '302');
+            }
+
+            // Check if order is already frozen
+            if ($order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
+                $alreadyFrozenMessage = "This order is already frozen";
+                return $this->sendNotOk($alreadyFrozenMessage, '302');
+            }
+
+            // Check if order was previously frozen and auto-unfreeze is needed
+            if ($order->freeze_end_date && Carbon::parse($order->freeze_end_date)->lt($today)) {
+                $order->freeze_session_status = 'unfreeze';
+                $order->freeze_end_date = 'NULL';
+                $order->save();
+            }
+
+            // Update expiry date and freeze end date
+            $extendDays = $requestedFreezeDays;
+            $newExpiryDate = Carbon::parse($order->expiry_date)->addDays($extendDays);
+            $order->expiry_date = Carbon::parse($order->expiry_date)->addDays($requestedFreezeDays);
+            $order->freeze_start_date = $freezeFrom;
+            $order->freeze_end_date = $freezeTo;
+            $order->freeze_used_days = $usedFreezeDays + $requestedFreezeDays;
+            $order->freeze_session_status = 'freeze';
+            $order->last_freeze_unfreeze_action = $today;
+            $order->freeze_days_count = $requestedFreezeDays;
+            $order->save();
+
+
+
+            Freezehistroy::create([
+                'user_id' => $authuser->id,
+                'order_id' => $order->id,
+                'app_type' => $order->app_type,
+                'freeze_start_date' => $freezeFrom,
+                'freeze_end_date' => $freezeTo,
+                'freeze_days' => $requestedFreezeDays,
+                'expiry_date_before' => Carbon::parse($order->expiry_date)->subDays($extendDays),
+                'expiry_date_after' => $newExpiryDate,
+                'action' => 'freeze'
+            ]);
+
+           
+
+            $data = [
+                'order_id' => $order->id,
+                'newExpiryDate' => $order->expiry_date->toDateString(),
+                'freezeFromDate' => $order->freeze_start_date->toDateString(),
+                'freezeToDate' => $order->freeze_end_date->toDateString(),
+                'freezeDuration' => $requestedFreezeDays,
+                'remainingFreezeDays' => $remainingFreezeDays - $requestedFreezeDays,
+                'freezeDaysCount' => $order->freeze_days_count
+            ];
+
+            // Get dynamic success message
+            $frozeSuccMessage = "Order frozen successfully";
+            // $frozeSuccMessage = str_replace(
+            //     ['{order_id}', '{expiry_date}', '{freeze_end_date}', '{freeze_duration}', '{remaining_freeze_days}'],
+            //     [$order->id, $data['newExpiryDate'], $data['freezeEndDate'], $remainingFreezeDays, 0],
+            //     $frozeSuccMessage
+            // );
+
+            return $this->sendOk($frozeSuccMessage, "frozeSuccMessage", 200);
+        } elseif ($request->action === 'unfreeze') {
+            if ($order->freeze_session_status === 'unfreeze' || is_null($order->freeze_session_status)) {
+                return $this->sendNotOk(["You cannot unfreeze, you are already in an unfreeze session"], 302);
+            }
+
+            if (!$order->freeze_end_date || Carbon::parse($order->freeze_end_date)->lt($today)) {
+                return $this->sendNotOk("The order is not currently frozen or the freeze period has already ended", '302');
+            }
+
+            $freezeEndDate   = Carbon::parse($order->freeze_end_date);
+            $freezeStartDate = Carbon::parse($order->freeze_start_date);
+            $requestedFreezeDays = $order->last_requested_freeze_days; // Get stored freeze days
+
+            if ($freezeStartDate->isSameDay($today) || $freezeStartDate->gt($today)) {
+                $daysUsed = 1;
+                $unusedFreezeDays = $requestedFreezeDays - $daysUsed;
+                $order->freeze_used_days = $usedFreezeDays - $unusedFreezeDays;
+                $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays);
+            } else {
+                $daysUsed = $freezeStartDate->diffInDays($today) + 1; // +1 to include both dates
+                $unusedFreezeDays = $requestedFreezeDays - $daysUsed;
+                $order->freeze_used_days = $usedFreezeDays - $unusedFreezeDays;
+                $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays);
+            }
+            $order->expiry_date = $newExpiryDate;
+            $order->freeze_end_date = "NULL";
+            $order->freeze_session_status = 'unfreeze';
+            $order->last_freeze_unfreeze_action = $today;
+            $order->last_requested_freeze_days = null;
+            $order->freeze_days_count = 0;
+            $order->save();
+
+            $data = [
+                'order_id' => $order->id,
+                'newExpiryDate' => $order->expiry_date->toDateString(),
+                'freezeEndDate' => null,
+                'daysUsed' => $daysUsed,
+                'remainingFreezeDays' => $totalFreezeDays - $order->freeze_used_days,
+                'freezeCyclesUsed' => $order->freeze_cycles ?? 0,
+                'freezeDaysCount' => $order->freeze_days_count
+            ];
+
+            return $this->sendOk("Order unfrozen successfully", "unfreezeSuccMessage", 200);
+        }
+
+    }
+
+    public function adminFreezePackageteacher(Request $request)
+    {
+
+        $request->validate([
+            'user_id' => 'required|exists:users,id',
+            'order_id' => 'required|integer|exists:orders,id',
+            'action' => 'required|in:freeze,unfreeze',
+            'freeze_session_from_date' => 'required_if:action,freeze|date',
+            'freeze_session_to_date' => 'required_if:action,freeze|date'
+        ], [
+            'freeze_session_to_date.required_if' => 'The freeze end date is required.',
+        ]);
+
         // Add manual validation for the date comparison
         if ($request->action === 'freeze') {
             $freezeFrom = Carbon::parse($request->freeze_session_from_date);
@@ -2060,16 +2622,39 @@ class CustomerController extends ApiBaseController
         $remainingFreezeDays = $totalFreezeDays - $usedFreezeDays; // Calculate remaining freeze days
 
         // Check for pending sessions (scheduled, arrived, enroute)
-        $pendingSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+        // $pendingSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+        //     ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+        //     ->exists();
+        // if ($pendingSessions) {
+        //     $needToCompletePendingSessionMessage = "Please complete all pending sessions before proceeding";
+        //     return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
+        // }
+
+        
+        $freezeFrom = Carbon::parse($request->freeze_session_from_date)->startOfDay();
+        $sevenDaysLater = $freezeFrom->copy()->addDays(6)->endOfDay();
+
+        // Check if any session exists in the next 7 days
+        $pendingSessions = TeacherSlot::where('order_id', $request->order_id)
             ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+            ->whereBetween('date', [$freezeFrom, $sevenDaysLater])
             ->exists();
+
         if ($pendingSessions) {
-            $needToCompletePendingSessionMessage = "Please complete all pending sessions before proceeding";
-            return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
+            return $this->sendNotOk(
+                "You cannot freeze the package because a session is already scheduled within the 7 days.",
+                302
+            );
         }
 
+        // If no conflicting session, freeze is allowed
+
+        // If code reaches here, no sessions exist in next 7 days → freeze allowed
+
+
+
         // Check for complete sessions
-        $completeSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+        $completeSessions = TeacherSlot::where('order_id', $request->order_id)
             ->whereIn('status', ['completed'])
             ->exists();
         if ($completeSessions) {
@@ -2101,10 +2686,10 @@ class CustomerController extends ApiBaseController
             }
 
             // Check if trying to freeze within 24 hours of last unfreeze
-//        if ($order->last_freeze_unfreeze_action && $order->freeze_session_status === 'unfreeze' && Carbon::parse($order->last_freeze_unfreeze_action)->diffInHours($today) < 24) {
-//            $cannotFreezeWithin24HoursMessage = $this->getTranslations('page63', 'cannotFreezeWithin24Hours', $lang);
-//            return $this->sendNotOk($cannotFreezeWithin24HoursMessage, '302');
-//        }
+            //        if ($order->last_freeze_unfreeze_action && $order->freeze_session_status === 'unfreeze' && Carbon::parse($order->last_freeze_unfreeze_action)->diffInHours($today) < 24) {
+            //            $cannotFreezeWithin24HoursMessage = $this->getTranslations('page63', 'cannotFreezeWithin24Hours', $lang);
+            //            return $this->sendNotOk($cannotFreezeWithin24HoursMessage, '302');
+            //        }
 
             if ($requestedFreezeDays > $remainingFreezeDays) {
                 $maxAllowedDate = Carbon::parse($request->freeze_session_from_date)

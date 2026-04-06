@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class UserMatchZone extends Model
 {
     protected $table = 'user_match_zones';
-    public $timestamps = false;
+     public $timestamps = false;
 
     protected $fillable = [
         'id',

@@ -11,7 +11,8 @@ class PromotionalMessage extends Model
     // Allow mass assignment for these fields
     protected $fillable = [
         'id',
-        'title', 
+        'title',
+        'file_id',
         'description'
     ];
 }

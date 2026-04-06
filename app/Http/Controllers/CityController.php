@@ -62,7 +62,7 @@ class CityController extends ApiBaseController
         $city = City::orderBy('id', 'DESC')
             ->where('country_id', $country_code_id)
             ->get();
-        return  $this->sendOk($city,'Cake Category fetched Successfully','304');  
+        return  $this->sendOk($city,'Cities fetched Successfully','304');  
 
     }
 
@@ -200,6 +200,7 @@ class CityController extends ApiBaseController
 
         $city = new City;
         $city->title = $request->title;
+        $city->title_ar = $request->title_ar;
         $city->latitude = $request->latitude;
         $city->longitude = $request->longitude;
         $city->status = $request->status;
@@ -299,6 +300,10 @@ class CityController extends ApiBaseController
         if(isset($request->country_id))
         {
             $city->country_id = $request->country_id;
+        }
+        if(isset($request->title_ar))
+        {
+            $city->title_ar = $request->title_ar;
         }
        $saved = $city->save();
 
