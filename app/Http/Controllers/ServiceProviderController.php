@@ -5774,6 +5774,7 @@ class ServiceProviderController extends ApiBaseController
         
         $employee = new LeaveType();
         $employee->name = $request->name;
+        $employee->name_ar = $request->name_ar;
         $employee->save();
         
         return $this->sendOk($employee,'Leave Type Saved Successfully','200');
@@ -5795,6 +5796,7 @@ class ServiceProviderController extends ApiBaseController
         
         $employee = LeaveType::where('id',$id)->first();
         $employee->name = $request->name;
+        $employee->name_ar = $request->name_ar;
         $employee->save();
         
         return $this->sendOk($employee,'Leave Type Updated Successfully','200');
