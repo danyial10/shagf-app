@@ -1365,10 +1365,12 @@ class ServiceProviderController extends ApiBaseController
         }
 
         $trainer = Assignzone::where('zone_id', $nearestZone->id ?? null)
-            ->whereHas('serviceprovider', function ($q) use ($followerIds) {
+            ->whereHas('serviceprovider.user', function ($q) use ($followerIds) {
                 if (!empty($followerIds)) {
-                    $q->whereIn('service_provider_id', $followerIds);
+                    $q->whereIn('id', $followerIds);
                 }
+
+                $q->where('status', 'active');
             })
             ->with('serviceprovider')
             ->get();
