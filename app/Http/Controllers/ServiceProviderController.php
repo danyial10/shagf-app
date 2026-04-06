@@ -1287,6 +1287,7 @@ class ServiceProviderController extends ApiBaseController
                 if (!empty($followerIds)) {
                     $q->whereIn('service_provider_id', $followerIds);
                 }
+				$q->where('status', 'active');
             })
             ->with('serviceprovider')
             ->get();
