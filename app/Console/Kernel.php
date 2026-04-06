@@ -29,6 +29,7 @@ class Kernel extends ConsoleKernel
         \App\Console\Commands\SendTrainerReport::class,
         \App\Console\Commands\DownloadTrainerList::class,
         \App\Console\Commands\SendPackageExpiryEmails::class,
+        \App\Console\Commands\AutoConfirmSessions::class,
     ];
 
     /**
@@ -42,6 +43,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('emails:send-expiry-alerts')->everyMinute();
         $schedule->job(new SendEventnotification)->everyMinute();
         $schedule->command('trainer:send-report')->hourly();
+        $schedule->command('autoconfirm:sessions')->everyMinute();
     }
 
 
