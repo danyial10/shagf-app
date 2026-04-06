@@ -43,7 +43,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('emails:send-expiry-alerts')->everyMinute();
         $schedule->job(new SendEventnotification)->everyMinute();
         $schedule->command('trainer:send-report')->hourly();
-        $schedule->command('autoconfirm:sessions')->hourly();
+        $schedule->command('autoconfirm:sessions')->everyMinute();
     }
 
 
