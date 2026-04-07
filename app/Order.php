@@ -102,7 +102,18 @@ class Order extends Model
     {
         return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
-    public function sessionstotalteacher()
+
+    public function freesessions()
+    {
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled')->where('free_sessions','free');
+    }
+
+    public function freesessionstotal()
+    {
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled')->where('free_sessions','free');
+    } 
+    public function sessionstotalteacher() 
+
     {
         return $this->hasMany('App\TeacherSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
