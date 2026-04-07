@@ -3196,7 +3196,7 @@ class CommonController extends ApiBaseController
             }
 
 
-        public function SendNotificationcronjob($data)
+        public function SendNotificationcronjob2($data)
         {
             
 
