@@ -2082,7 +2082,28 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
     
-    
+     public function freeSessionteacher() {
+        $user = JWTAuth::parseToken()->toUser();
+        
+        $order = Order::where('user_id', $user->id)->whereIn('order_status_id', [1,3, 4,5, 2])->where('app_type','Education')->where('package_id',383)->count();
+        
+        
+        $promo_session = Settings::where('attribute_name','promo_session_count')->first();
+        
+        Log::info("order count , settings count", [$order, $promo_session->attribute_value]);
+        
+        if($order >= $promo_session->attribute_value)
+            return $this->sendNotOk([], 'No Session available', '302');
+            
+        $data = array('package_id' => 383, 'image' => "storage/images/promo/promo-2.jpeg");
+
+        if($data) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No Session available', '302');
+        }
+    }
+
 
     public function cancelSession(Request $request)
     {
