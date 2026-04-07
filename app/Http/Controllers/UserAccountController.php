@@ -2403,7 +2403,7 @@ class UserAccountController extends ApiBaseController
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
 
-    public function matchingZone($id)
+    public function matchingZone3($id)
     {
         $userAddress = User_address::where('user_id', $id)->first();
 
