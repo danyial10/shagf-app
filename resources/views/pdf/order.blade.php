@@ -225,7 +225,23 @@
 					<td>Unit Price (SAR)<br><span class="ar">المبلغ</span></td>
 					<td>Amount <br>Excl. VAT (SAR)<br><span class="ar">المبلغ بدون الضريبة</span></td>
 				</tr>
-                @foreach ($orders as $order)
+                 <!-- @foreach ($orders as $order)
+                @foreach ($order->orderitems as $orderitem)
+                @foreach ($orderitem->order_item_addon_relation as $singleOption)
+				<tr class="item">
+				    <td>{{ $loop->index + 1 }}</td>
+					<td>{{$orderitem->product->title}} / {{$orderitem->product->title_ar}}</td>
+                    <td>{{$order->date_of_purchase}}</td>
+                    <td>{{$order->expiry_date}}</td>
+                    <td>{{$orderitem->product->sessions}}</td>
+                    <td>{{$singleOption->price}}</td>
+					<td>{{round($singleOption->price * (100 / 115), 2)}}</td>
+				</tr>
+				@endforeach
+                @endforeach
+                @endforeach  -->
+
+				 @foreach ($orders as $order)
 				    @foreach ($order->orderitems as $orderitem)
 				        @foreach ($orderitem->order_item_addon_relation as $singleOption)
 				            <tr class="item">

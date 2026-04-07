@@ -18,6 +18,7 @@ use App\Userpermissionspecific;
 use App\Admin;
 use App\Http\Requests;
 use App\User;
+use App\UserMatchZone;
 use App\UserExternal;
 use App\Country_code;
 use App\Http\Controllers\ApiBaseController as ApiBaseController;
@@ -2402,10 +2403,7 @@ class UserAccountController extends ApiBaseController
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
 
-
-   
-
-    public function matchingZone1($id)
+    public function matchingZone($id)
     {
         $userAddress = User_address::where('user_id', $id)->first();
 
@@ -4568,10 +4566,10 @@ if($country_codes_details->sms_provider_id ===8){
 
         $profile->dob=$request->dob;
         $profile->gender=$request->gender;
-        // $profile->longitude = $request->longitude;
-        // $profile->latitude = $request->latitude;
-        // $profile->address=$request->address;
-        // $profile->map_link=$request->map_link;
+        $profile->longitude = $request->longitude;
+        $profile->latitude = $request->latitude;
+        $profile->address=$request->address;
+        $profile->map_link=$request->map_link;
         $profile->city_id=$request->city_id;
         $profile->country_code_id= $request->country_code_id;
         $profile->govt_id= $request->govt_id;
@@ -5459,7 +5457,6 @@ if($country_codes_details->sms_provider_id ===8){
             'data'       => $user
         ], 200);
     }
-
 
 
     public function verifyBiometricLogin2(Request $request)
