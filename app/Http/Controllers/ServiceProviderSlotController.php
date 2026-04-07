@@ -7266,7 +7266,7 @@ class ServiceProviderSlotController extends ApiBaseController
         
     }
 
-    public function adminRescheduleSession(Request $request)
+     public function adminRescheduleSession(Request $request)
     {
         Log::info('Admin reschedule request', [$request->all()]);
 
