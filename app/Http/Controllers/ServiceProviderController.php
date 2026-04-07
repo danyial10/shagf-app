@@ -1479,10 +1479,11 @@ class ServiceProviderController extends ApiBaseController
         }
 
         $trainer = AssignzoneTeacher::where('zone_id', $nearestZone->id ?? null)
-            ->whereHas('teacherdetail', function ($q) use ($followerIds) {
+            ->whereHas('teacherdetail.user', function ($q) use ($followerIds) {
                 if (!empty($followerIds)) {
                     $q->whereIn('teacher_id', $followerIds);
                 }
+                $q->where('status', 'active');
             })
             ->with('teacherdetail')
             ->get();
