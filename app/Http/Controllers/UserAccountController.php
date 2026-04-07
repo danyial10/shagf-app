@@ -25,7 +25,6 @@ use App\User_address;
 use App\MobileNumberReset;
 use App\DeliveryArea;
 use App\Goal;
-use App\UserMatchZone;
 use App\UserGoal;
 use App\Order;
 use App\Mail\RegisterOtp;
