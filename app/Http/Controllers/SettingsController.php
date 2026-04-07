@@ -1074,7 +1074,7 @@ public function updateAndroidVersion(Request $request)
             'store_id' => 15,
             'enable_customer_care_chat' => 'no',
             'enable_customer_care_whatsapp' => 'yes',
-            'customerCareWhatsapp' => 'https://wa.me/message/IIONO2A52IABE1',
+            'customerCareWhatsapp' => 'https://wa.me/966551309323',
             'currency' => 'SAR',
             'currency_ar' => 'ريال',
             'footer' => 'no'
