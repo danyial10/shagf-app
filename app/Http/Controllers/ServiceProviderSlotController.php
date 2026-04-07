@@ -8,7 +8,6 @@ use App\TeacherSlot;
 use App\ServiceProviderProfile;
 use App\Subscription;
 use App\Settings;
-use App\Cake;
 use App\Http\Controllers\CommonController;
 use App\Jobs\CheckUserLocation;
 use App\User;
@@ -32,7 +31,6 @@ use App\ProductAddon;
 use App\Bookteacher;
 
 use App\TeacherTeam;
-use App\OrderItemListAddon;
 use App\QueueBookedTeacher;
 
 use App\SessionStatus;
@@ -2084,531 +2082,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
     
-    public function cancelSession(Request $request) {
-        $validator = Validator::make($request->all(), [
-            'slot_id' => 'required|integer'
-        ]);
- 
-        if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
-        }
-        
-        $user = JWTAuth::parseToken()->toUser();
-        $lang = $user->userprofile->language ?? 'en';
-
-        $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode', 'order', 'order.orderitems')->where('id', $request->slot_id)->first();
-        $old_date = $data->date;
-        $old_time = $data->time;
-
-        $trainer_id = $data->service_provider_id;
-        if($data->status == "confirmed" || $data->status == "completed" || $data->status == "enroute" || $data->status == "rejected" || $data->status == "cancelled")
-            return $this->sendNotOk('You cant cancel this session!', '302');
-        // Convert $data->date to a Carbon instance
-        $dateFromDB = Carbon::parse($data->date . ' ' . $data->time);
-        
-        // Subtract 24 hours from the date from the database
-        $twentyFourHoursAgo = $dateFromDB->subHours(24);
-        
-        // Check if the given date is before or equal to 24 hours ago
-        if (Carbon::now() >= $twentyFourHoursAgo) {
-            $berror1 = $this->getTranslations($page_id = 'page24', $label = 'berror1', $lang);
-            return $this->sendNotOk($berror1, '302');
-        }
-
-        $data->status = "cancelled";
-        if($data->save()) {
-            $new = new ServiceProviderSlot;
-            $new->service_provider_id = $trainer_id;
-            $new->date = $old_date;
-            $new->time = $old_time;
-            $new->status = "free";
-            $new->save();
-        }
-        
-        
-
-        if($data) {
-            // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
-            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
-
-
-            
-            $customer_name = $data['customer']['userprofile']['name'];
-            $dob = $data['customer']['userprofile']['dob'];
-            $trainer_name = $data['serviceProvider']['serviceProviderProfile']['name'];
-            $date = $data->date;
-            $time = $data->time;
-            $customer_care_email = "info@shagfapp.com";
-            $customer_care_phone = "+966 55 130 9323";
-            
-            // if($data['customer']['userprofile']['language'] == 'ar') {
-            //     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-            //     $message = "مرحبًا " . $customer_name . "، تم إلغاء جلسة التدريب الخاصة بك مع " . $trainer_name . " المحجوزة في " . $date . " و " . $time . ". للحصول على مزيد من المعلومات يرجى الاتصال بنا على " . $customer_care_email . ".";
-                
-            // } else {
-            //     $package_name = $data['order']['orderitems'][0]['product']['title'];
-            //     $message = "Hello $customer_name, Your training session with $trainer_name booked on $date at $time has been cancelled. For information please contact $customer_care_email";
-                
-            // }
-              $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-                $expiry_date = $data['order']['expiry_date'];
-                $purchase_date = $data['order']['date_of_purchase'];
-
-                // Fetch Arabic message dynamically
-                $message_ar = getTranslation(
-                    'cancel_session_message', // Translation key
-                    'ar', // Arabic language
-                    [
-                        'customer_name' => $customer_name,
-                        'trainer_name'  => $trainer_name,
-                        'date'          => $date,
-                        'time'          => $time,
-                        'customer_care_email' => $customer_care_email,
-                        'dob'=>$dob,
-                        'expiry_date'=>$expiry_date,
-                        'date_of_purchase'=> $purchase_date,
-                        'customer_care_phone'=> $customer_care_phone,
-                    ]
-                );
-
-                $message_ar = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
-                            "{package_start_date}",
-                            "{customer_care_phone}",
-                        ],
-                        [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time, 
-                            $date, 
-                            $time, 
-                            $customer_care_email, 
-                            $expiry_date, 
-                            $purchase_date,
-                            $customer_care_phone,
-                        ],
-                        $message_ar
-                    );
-
-
-                    // for eng
-
-                      $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-                $expiry_date = $data['order']['expiry_date'];
-                $purchase_date = $data['order']['date_of_purchase'];
-
-                // Fetch Arabic message dynamically
-                $message_en = getTranslation(
-                    'cancel_session_message', // Translation key
-                    'en', // Arabic language
-                    [
-                        'customer_name' => $customer_name,
-                        'trainer_name'  => $trainer_name,
-                        'date'          => $date,
-                        'time'          => $time,
-                        'customer_care_email' => $customer_care_email,
-                        'dob'=>$dob,
-                        'expiry_date'=>$expiry_date,
-                        'date_of_purchase'=> $purchase_date,
-                        'customer_care_phone'=> $customer_care_phone,
-                    ]
-                );
-
-                $message_en = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
-                            "{package_start_date}",
-                            "{customer_care_phone}",
-                        ],
-                        [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time, 
-                            $date, 
-                            $time, 
-                            $customer_care_email, 
-                            $expiry_date, 
-                            $purchase_date,
-                            $customer_care_phone,
-                        ],
-                        $message_en
-                    );
-
-
-                
-            if ($data['customer']['userprofile']['language'] == 'ar') {
-                $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-                $expiry_date = $data['order']['expiry_date'];
-                $purchase_date = $data['order']['date_of_purchase'];
-
-                // Fetch Arabic message dynamically
-                $message = getTranslation(
-                    'cancel_session_message', // Translation key
-                    'ar', // Arabic language
-                    [
-                        'customer_name' => $customer_name,
-                        'trainer_name'  => $trainer_name,
-                        'date'          => $date,
-                        'time'          => $time,
-                        'customer_care_email' => $customer_care_email,
-                        'dob'=>$dob,
-                        'expiry_date'=>$expiry_date,
-                        'date_of_purchase'=> $purchase_date,
-                        'customer_care_phone'=> $customer_care_phone,
-                    ]
-                );
-
-                $message = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
-                            "{package_start_date}",
-                            "{customer_care_phone}",
-                        ],
-                        [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time, 
-                            $date, 
-                            $time, 
-                            $customer_care_email, 
-                            $expiry_date, 
-                            $purchase_date,
-                            $customer_care_phone,
-                        ],
-                        $message
-                    );
-
-
-            } else {
-                $package_name = $data['order']['orderitems'][0]['product']['title'];
-                 $expiry_date = $data['order']['expiry_date'];
-                $purchase_date = $data['order']['date_of_purchase'];
-
-                // Fetch English message dynamically
-                $message = getTranslation(
-                    'cancel_session_message', // Translation key
-                    'en', // English language
-                    [
-                        'customer_name' => $customer_name,
-                        'trainer_name'  => $trainer_name,
-                        'date'          => $date,
-                        'time'          => $time,
-                        'customer_care_email' => $customer_care_email,
-                        'dob'=>$dob,
-                        'expiry_date'=>$expiry_date,
-                        'date_of_purchase'=> $purchase_date,
-                        'customer_care_phone'=> $customer_care_phone,
-                    ]
-                );
-
-                $message = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
-                            "{package_start_date}",
-                            "{customer_care_phone}",
-                        ],
-                        [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time, 
-                            $date, 
-                            $time, 
-                            $customer_care_email, 
-                            $expiry_date, 
-                            $purchase_date,
-                            $customer_care_phone,
-                        ],
-                        $message
-                    );
-            }
-            
-        
-            $sendData['sms'] = true;
-            $sendData['email'] = true;
-            $sendData['push'] = true;
-            $sendData['customer'] = $data['customer'];
-            $sendData['message_en'] = $message_en;
-
-
-            $sendData['message_ar'] = $message_ar;
-            $sendData['message'] = ($data['customer']['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
-            $sendData['subject'] = "Shagf - Session cancelled";
-            $sendData['subject_ar'] = "شغف - تم إلغاء الجلسة";
-            $data['notifications'] = (new CommonController())->SendNotification($sendData);
-            
-            $sendDataTrainer['mobile'] = $data['serviceProvider']['mobileno'];
-            $sendDataTrainer['sms'] = true;
-            $sendDataTrainer['email'] = false;
-            $sendDataTrainer['push'] = true;
-            $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
-            
-            // if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
-            //     $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-            //     $messageTrainer = "مرحبًا $trainer_name
-            // تم إلغاء الجلسة المحجوزة مع {اسم العميل} في $date / $time لباقة $package_name.
-
-            // يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
-            // ";
-                
-            // } else {
-            //     $package_name = $data['order']['orderitems'][0]['product']['title'];
-            //     $messageTrainer = "Hello $trainer_name, A session booked with $customer_name on $date at $time for $package_name has been cancelled. Please contact Customer Care for futher assistance.";
-                
-            // }
-
-            if ($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
-                $package_name = $data['order']['orderitems'][0]['product']['title_ar'];
-                $messageTrainer = getTranslation(
-                    'trainer_session_cancelled', // Translation key
-                    'ar', // Arabic language
-                    [
-                        'trainer_name'  => $trainer_name,
-                        'customer_name' => $customer_name,
-                        'date'          => $date,
-                        'time'          => $time,
-                        'package_name'  => $package_name,
-                        'customer_care_email' => $customer_care_email,
-                        'dob'=>$dob,
-                        'expiry_date'=>$expiry_date,
-                        'date_of_purchase'=> $purchase_date,
-                        'customer_care_phone'=> $customer_care_phone,
-                    ]
-                );
-                $message = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
-                            "{package_start_date}",
-                            "{customer_care_phone}",
-                        ],
-                        [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time, 
-                            $date, 
-                            $time, 
-                            $customer_care_email, 
-                            $expiry_date, 
-                            $purchase_date,
-                            $customer_care_phone,
-                        ],
-                        $message
-                    );
-            } else {
-                $package_name = $data['order']['orderitems'][0]['product']['title'];
-                $messageTrainer = getTranslation(
-                    'trainer_session_cancelled', // Translation key
-                    'en', // English language
-                    [
-                        'trainer_name'  => $trainer_name,
-                        'customer_name' => $customer_name,
-                        'date'          => $date,
-                        'time'          => $time,
-                        'package_name'  => $package_name,
-                        'customer_care_email' => $customer_care_email,
-                        'dob'=>$dob,
-                        'expiry_date'=>$expiry_date,
-                        'date_of_purchase'=> $purchase_date,
-                        'customer_care_phone'=> $customer_care_phone,
-                    ]
-                );
-
-                $message = str_replace(
-                        [
-                            "{customer_name}", 
-                            "{customer_dob}",  // Placeholder for customer_dob
-                            "{package_name}", 
-                            "{trainer_name}", 
-                            "{session_schedule_date}", 
-                            "{session_schedule_time}", 
-                            "{session_delivery_date}", 
-                            "{session_delivery_time}", 
-                            "{customer_care_email}", 
-                            "{package_expiry_date}", 
-                            "{package_start_date}",
-                            "{customer_care_phone}",
-                        ],
-                        [
-                            $customer_name, 
-                            $dob, 
-                            $package_name, 
-                            $trainer_name, 
-                            $date, 
-                            $time, 
-                            $date, 
-                            $time, 
-                            $customer_care_email, 
-                            $expiry_date, 
-                            $purchase_date,
-                            $customer_care_phone,
-                        ],
-                        $message
-                    );
-            }
-            
-            $sendDataTrainer['message'] = $messageTrainer;
-            $sendDataTrainer['subject'] = "Shagf - Session cancelled";
-            (new CommonController())->SendTrainerNotification($sendDataTrainer);
-            // send notification end
-            
-
-            $wishlistUsers = QueueBookedCustomer::with('user.userprofile')
-                            ->where('service_provider_slot_id', $request->slot_id)
-                            ->get();
-
-            foreach ($wishlistUsers as $wishlist) {
-                $wishlistUser = $wishlist->user;
-                if (!$wishlistUser) {
-                    continue;
-                }
-
-                $wishlistUserName = $wishlistUser->userprofile->name ?? '';
-                $wishlistLang     = $wishlistUser->userprofile->language ?? 'en';
-                $wishlistDob      = $wishlistUser->userprofile->dob ?? '';
-
-                $package_name = ($wishlistLang == 'ar')
-                    ? $data['order']['orderitems'][0]['product']['title_ar']
-                    : $data['order']['orderitems'][0]['product']['title'];
-
-                $expiry_date   = $data['order']['expiry_date'];
-                $purchase_date = $data['order']['date_of_purchase'];
-
-                // Dynamic translation for wishlist user
-                $wishlistMessage = getTranslation(
-                    'wishlist_session_cancelled',   // create a new translation key for wishlist users
-                    $wishlistLang,
-                    [
-                        'customer_name' => $customer_name,
-                        'wishlist_user' => $wishlistUserName,
-                        'trainer_name'  => $trainer_name,
-                        'date'          => $date,
-                        'time'          => $time,
-                        'package_name'  => $package_name,
-                        'customer_care_email' => $customer_care_email,
-                        'dob'           => $wishlistDob,
-                        'expiry_date'   => $expiry_date,
-                        'date_of_purchase' => $purchase_date,
-                        'customer_care_phone' => $customer_care_phone,
-                    ]
-                );
-
-                $wishlistMessage = str_replace(
-                    [
-                        "{wishlist_user}",
-                        "{customer_name}",
-                        "{customer_dob}",
-                        "{package_name}",
-                        "{trainer_name}",
-                        "{session_schedule_date}",
-                        "{session_schedule_time}",
-                        "{session_delivery_date}",
-                        "{session_delivery_time}",
-                        "{customer_care_email}",
-                        "{package_expiry_date}",
-                        "{package_start_date}",
-                        "{customer_care_phone}",
-                    ],
-                    [
-                        $wishlistUserName,
-                        $customer_name,
-                        $wishlistDob,
-                        $package_name,
-                        $trainer_name,
-                        $date,
-                        $time,
-                        $date,
-                        $time,
-                        $customer_care_email,
-                        $expiry_date,
-                        $purchase_date,
-                        $customer_care_phone,
-                    ],
-                    $wishlistMessage
-                );
-
-
-
-                $sendDataWishlist['sms'] = true;
-                $sendDataWishlist['email'] = true;
-                $sendDataWishlist['push'] = true;
-                $sendDataWishlist['customer'] = $wishlistUser;
-                $sendDataWishlist['customer_tokens'] = Device_token::where('user_id', $wishlistUser->id)->pluck('token')->toArray();
-                $sendDataWishlist['message'] = $wishlistMessage;
-                $sendDataWishlist['subject'] = ($wishlistLang == 'ar')
-                    ? "شغف - تم إلغاء الجلسة"
-                    : "Shagf - Session cancelled notify for wishlist user";
-                    
-                (new CommonController())->SendNotification($sendDataWishlist);
-
-                return $this->sendOk($data, 'Sessions fetched Successfully', '302');
-            }
-
-
-
-        } else {
-            return $this->sendNotOk('No Session available', '302');
-        }
-    }
+    
 
     public function cancelSession(Request $request)
     {
@@ -3419,7 +2893,7 @@ class ServiceProviderSlotController extends ApiBaseController
     
     // Admin 
     
-    public function adminBookingsList(Request $request) {
+    public function adminBookingsList1(Request $request) {
         $leader = auth()->user();
 
 
@@ -4698,6 +4172,864 @@ class ServiceProviderSlotController extends ApiBaseController
         $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
 
         if ($data) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No Session available', '302');
+        }
+    }
+
+
+    public function adminBookingsList(Request $request) {
+        $leader = auth()->user();
+
+
+        $perPage = (int) $request->get('per_page', 20);
+
+
+        // Fitness Query
+        $fitnessQuery = ServiceProviderSlot::with([
+            'order',
+            'order.orderitems',
+            'order.orderstatus',
+            'order.user.userprofile',
+            'order.user.countrycode',
+            'order.paymentStatus',
+            'order.orderitems.product',
+            'order.orderitems.product.categories',
+            'order.orderitems.product.addons',
+            'serviceProvider',
+            'serviceProvider.serviceProviderProfile',
+            'order.sessions',
+            'userAddress',
+            'customerslotadmin',
+        ])
+        ->where('service_provider_slots.status', '<>', 'free')
+        ->whereHas('order', function ($q) use ($request) {
+        if (!empty($request->app_type)) {
+            $q->where('app_type', $request->app_type); // fitness
+        }
+        });
+
+        if ($leader->type == 24) {
+            $ids = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
+            $fitnessQuery->whereIn('service_provider_id', $ids);
+        }
+
+        if (!empty($request->s_status)) {
+            $fitnessQuery->whereIn('service_provider_slots.status', explode(',', $request->s_status));
+        }
+
+        // Education Query
+        $educationQuery = TeacherSlot::with([
+            'order',
+            'order.orderitems',
+            'order.orderstatus',
+            'order.user.userprofile',
+            'order.user.countrycode',
+            'order.paymentStatus',
+            'order.orderitems.product',
+            'order.orderitems.product.categories',
+            'order.orderitems.product.addons',
+            'teacherdetail.teacher',
+            'teacherdetail.demoSessionteacher',
+            'order.sessionsteacher',
+            'userAddress',
+            'customerslotadminteacher'
+
+        ])
+        ->where('teacher_slot.status', '<>', 'free')
+        ->whereHas('order', function ($q) use ($request) {
+            if (!empty($request->app_type)) {
+                $q->where('app_type', $request->app_type); // fitness
+            }
+        });
+
+
+        if ($leader->type == 25) {
+            $ids = TeacherTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
+            $educationQuery->whereIn('teacher_id', $ids);
+        }
+
+        if (!empty($request->s_status)) {
+            $educationQuery->whereIn('teacher_slot.status', explode(',', $request->s_status));
+        }
+        
+
+        if (isset($request->s_customer_name)) {
+            $fitnessQuery->whereHas('order.user.userprofile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+            });
+            $educationQuery->whereHas('order.user.userprofile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+            });
+        }
+        
+        if (isset($request->s_customer_country_code_id) && isset($request->s_customer_mobile)) {
+           $fitnessQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+
+           $educationQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+
+        if (isset($request->s_customer_country_code_id)) {
+            $fitnessQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+            });
+
+            $educationQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_customer_country_code_id);
+            });
+        }
+
+        if (isset($request->s_customer_mobile)) {
+            $fitnessQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+
+            $educationQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_customer_mobile);
+            });
+        }
+        
+        if (isset($request->s_customer_email)) {
+            $fitnessQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('email', $request->s_customer_email);
+            });
+
+            $educationQuery->whereHas('order.user', function ($q) use ($request) {
+                $q->where('email', $request->s_customer_email);
+            });
+        }
+        if (isset($request->s_customer_id)) {
+            $fitnessQuery->where('user_id', $request->s_customer_id);
+            $educationQuery->where('user_id', $request->s_customer_id);
+        }
+        
+        if (isset($request->s_trainer_name)) {
+            $fitnessQuery->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
+            });
+            $educationQuery->whereHas('teacherdetail.teacher', function ($q) use ($request) {
+                $q->where('name', 'LIKE', "%{$request->s_trainer_name}%");
+            });
+        }
+        if (isset($request->s_trainer_country_code_id) && isset($request->s_trainer_mobile)) {
+            $fitnessQuery->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+
+            $educationQuery->whereHas('teacherdetail', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+        }
+
+        if (isset($request->s_package_type)) {
+            // filter by customer name
+            $fitnessQuery->whereHas('order.user.userprofile', function ($q) use ($request) {
+                if (!empty($request->s_customer_name)) {
+                    $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+                }
+            });
+
+            $educationQuery->whereHas('order.user.userprofile', function ($q) use ($request) {
+                if (!empty($request->s_customer_name)) {
+                    $q->where('name', 'LIKE', "%{$request->s_customer_name}%");
+                }
+            });
+
+            if ($request->s_package_type === 'free') {
+                $fitnessQuery->whereHas('order.orderitems.product', function ($q) {
+                    $q->whereIn('title', ['Free', 'Free trial (one session)']);
+                });
+
+                $educationQuery->whereHas('order.orderitems.product', function ($q) {
+                    $q->whereIn('title', ['Free', 'Free trial (one session)']);
+                });
+            } elseif ($request->s_package_type === 'paid') {
+                $fitnessQuery->whereHas('order.orderitems.product', function ($q) {
+                    $q->whereNotIn('title', ['Free', 'Free trial (one session)']);
+                });
+                $educationQuery->whereHas('order.orderitems.product', function ($q) {
+                    $q->whereNotIn('title', ['Free', 'Free trial (one session)']);
+                });
+            }
+            // if "all" → do nothing
+        }
+
+
+
+
+        if (isset($request->s_trainer_country_code_id)) {
+            $fitnessQuery->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+            });
+            $educationQuery->whereHas('teacherdetail', function ($q) use ($request) {
+                $q->where('country_code_id', $request->s_trainer_country_code_id);
+            });
+        }
+        if (isset($request->s_trainer_mobile)) {
+            $fitnessQuery->whereHas('serviceProvider', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+            $educationQuery->whereHas('teacherdetail', function ($q) use ($request) {
+                $q->where('mobileno', $request->s_trainer_mobile);
+            });
+        }
+        
+        if (isset($request->s_trainer_email)) {
+            $fitnessQuery->whereHas('serviceProvider.serviceProviderProfile', function ($q) use ($request) {
+                $q->where('email', 'LIKE', "%{$request->s_trainer_email}%");
+            });
+
+            $educationQuery->whereHas('teacherdetail.teacher', function ($q) use ($request) {
+                $q->where('email', 'LIKE', "%{$request->s_trainer_email}%");
+            });
+        }
+        if (isset($request->s_trainer_id)) {
+            $fitnessQuery->where('service_provider_id', $request->s_trainer_id);
+            $educationQuery->where('teacher_id', $request->s_trainer_id);
+        }
+
+
+        
+        if (isset($request->s_invoice_no)) {
+            $fitnessQuery->whereHas('order', function ($q) use ($request) {
+                $q->where('order_id', $request->s_invoice_no);
+            });
+
+             $educationQuery->whereHas('order', function ($q) use ($request) {
+                $q->where('order_id', $request->s_invoice_no);
+            });
+        }
+        if (isset($request->sort_by_invoice_no) && in_array($request->sort_by_invoice_no, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_invoice_no === 'sort_asc') ? 'ASC' : 'DESC';
+        
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderByRaw("CASE WHEN orders.order_id IS NULL THEN 1 ELSE 0 END, orders.order_id $sortDirection")
+                ->select('service_provider_slots.*');
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->orderByRaw("CASE WHEN orders.order_id IS NULL THEN 1 ELSE 0 END, orders.order_id $sortDirection")
+                ->select('teacher_slot.*');
+        }
+        
+        
+        if (isset($request->sort_by_invoice_date) && in_array($request->sort_by_invoice_date, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_invoice_date === 'sort_asc') ? 'ASC' : 'DESC';
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderBy('orders.created_at', $sortDirection)
+                ->select('service_provider_slots.*');
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->orderBy('orders.created_at', $sortDirection)
+                ->select('teacher_slot.*');
+        }
+        if (isset($request->sort_by_created_date) && in_array($request->sort_by_created_date, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_created_date === 'sort_asc') ? 'ASC' : 'DESC';
+        
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                  ->orderByRaw("
+                      CASE 
+                          WHEN orders.updated_at IS NULL THEN 2 
+                          ELSE 1 
+                      END, 
+                      DATE(orders.updated_at) $sortDirection
+                  ")
+                  ->select('service_provider_slots.*'); // Ensure correct selection
+             $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                  ->orderByRaw("
+                      CASE 
+                          WHEN orders.updated_at IS NULL THEN 2 
+                          ELSE 1 
+                      END, 
+                      DATE(orders.updated_at) $sortDirection
+                  ")
+                  ->select('teacher_slot.*');
+        }
+
+        if (isset($request->single_session_without_vat) && in_array($request->single_session_without_vat, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->single_session_without_vat === 'sort_asc') ? 'ASC' : 'DESC';
+            
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                  ->orderByRaw("(orders.actual_total - orders.discount_price) / NULLIF(cakes.sessions, 0) $sortDirection")
+                  ->select('service_provider_slots.*');
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                  ->orderByRaw("(orders.actual_total - orders.discount_price) / NULLIF(cakes.sessions, 0) $sortDirection")
+                  ->select('teacher_slot.*');
+        }
+        if (isset($request->single_vat) && in_array($request->single_vat, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->single_vat === 'sort_asc') ? 'ASC' : 'DESC';
+            
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                  ->orderByRaw("orders.tax / NULLIF(cakes.sessions, 0) $sortDirection")
+                  ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                  ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                  ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                  ->orderByRaw("orders.tax / NULLIF(cakes.sessions, 0) $sortDirection")
+                  ->select('teacher_slot.*');
+        }
+        if (isset($request->single_session) && in_array($request->single_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->single_session === 'sort_asc') ? 'ASC' : 'DESC';
+            
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                  ->orderByRaw("(orders.actual_total - orders.discount_price) $sortDirection")
+                  ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                  ->orderByRaw("(orders.actual_total - orders.discount_price) $sortDirection")
+                  ->select('teacher_slot.*');
+        }
+        
+        
+        if (isset($request->sort_by_address) && in_array($request->sort_by_address, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_address === 'sort_asc') ? 'ASC' : 'DESC';
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderBy('orders.address_other_details', $sortDirection)
+                ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->orderBy('orders.address_other_details', $sortDirection)
+                ->select('teacher_slot.*');
+        }
+        if (isset($request->sort_by_expiry_date) && in_array($request->sort_by_expiry_date, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_expiry_date === 'sort_asc') ? 'ASC' : 'DESC';
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->orderBy('orders.expiry_date', $sortDirection)
+                ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->orderBy('orders.expiry_date', $sortDirection)
+                ->select('teacher_slot.*');
+        }
+        if (isset($request->sort_by_customer) && in_array($request->sort_by_customer, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_customer === 'sort_asc') ? 'ASC' : 'DESC';
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('users', 'users.id', '=', 'orders.user_id')
+                ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('users', 'users.id', '=', 'orders.user_id')
+                ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('teacher_slot.*');
+        }
+        if (isset($request->sort_by_trainee) && in_array($request->sort_by_trainee, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_trainee === 'sort_asc') ? 'ASC' : 'DESC';
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('users', 'users.id', '=', 'orders.user_id')
+                ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('service_provider_slots.*');
+             $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('users', 'users.id', '=', 'orders.user_id')
+                ->join('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->orderBy('user_profiles.name', $sortDirection)
+                ->select('teacher_slot.*');
+        }
+        if (isset($request->sort_by_trainer) && in_array($request->sort_by_trainer, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_trainer === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $fitnessQuery->join('users', 'users.id', '=', 'service_provider_slots.service_provider_id')
+                ->join('service_provider_profiles', 'service_provider_profiles.service_provider_id', '=', 'users.id')
+                ->orderBy('service_provider_profiles.name', $sortDirection)
+                ->select('service_provider_slots.*');
+            $educationQuery->join('users', 'users.id', '=', 'teacher_slot.teacher_id')
+                ->join('teacherdetail', 'teacherdetail.teacher_id', '=', 'users.id')
+                ->orderBy('teacherdetail.name', $sortDirection)
+                ->select('teacher_slot.*');
+        }
+
+        if (isset($request->sort_by_category) && in_array($request->sort_by_category, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_category === 'sort_asc') ? 'ASC' : 'DESC';
+        
+            $fitnessQuery->join('order_items', 'order_items.order_id', '=', 'service_provider_slots.order_id') // Correcting join reference
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id') 
+                ->join('product_product_categories', 'cakes.id', '=', 'product_product_categories.cake_id') 
+                ->join('cake_categories', 'product_product_categories.cake_category_id', '=', 'cake_categories.id') 
+                ->orderByRaw("
+                    CASE 
+                        WHEN cake_categories.title IS NULL THEN 1 
+                        ELSE 0 
+                    END, 
+                    cake_categories.title $sortDirection
+                ")
+                ->select('service_provider_slots.*');
+
+            $educationQuery->join('order_items', 'order_items.order_id', '=', 'teacher_slot.order_id') // Correcting join reference
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id') 
+                ->join('product_product_categories', 'cakes.id', '=', 'product_product_categories.cake_id') 
+                ->join('cake_categories', 'product_product_categories.cake_category_id', '=', 'cake_categories.id') 
+                ->orderByRaw("
+                    CASE 
+                        WHEN cake_categories.title IS NULL THEN 1 
+                        ELSE 0 
+                    END, 
+                    cake_categories.title $sortDirection
+                ")
+                ->select('teacher_slot.*');
+        }
+        
+        
+
+        if (isset($request->sort_by_session_id)) {
+            if ($request->sort_by_session_id == 'sort_asc') {
+                $fitnessQuery->orderBy('id', 'asc');
+                $educationQuery->orderBy('id', 'asc');
+            } elseif ($request->sort_by_session_id == 'sort_dsc') {
+                $fitnessQuery->orderBy('id', 'desc');
+                $educationQuery->orderBy('id', 'desc');
+            }
+        }
+      
+        if (isset($request->sort_by_eta)) {
+            $sortDirection = $request->sort_by_eta == 'sort_asc' ? 'ASC' : 'DESC';
+        
+            $fitnessQuery->orderByRaw("
+                CASE 
+                    WHEN eta IS NULL OR TRIM(eta) = '' THEN 2 
+                    ELSE 1 
+                END, 
+                STR_TO_DATE(eta, '%h:%i %p') $sortDirection
+            ");
+            $educationQuery->orderByRaw("
+                CASE 
+                    WHEN eta IS NULL OR TRIM(eta) = '' THEN 2 
+                    ELSE 1 
+                END, 
+                STR_TO_DATE(eta, '%h:%i %p') $sortDirection
+            ");
+        }
+        
+    
+        if (isset($request->sort_by_scheduled_date)) {
+            $sortDirection = $request->sort_by_scheduled_date == 'sort_asc' ? 'ASC' : 'DESC';
+            $fitnessQuery->orderByRaw("date IS NULL, date $sortDirection");
+            $educationQuery->orderByRaw("date IS NULL, date $sortDirection");
+        }
+       
+        if (isset($request->sort_by_comments)) {
+            $sortDirection = $request->sort_by_comments == 'sort_asc' ? 'ASC' : 'DESC';
+        
+            $fitnessQuery->orderByRaw("
+                CASE 
+                    WHEN TRIM(comments) = '' OR comments IS NULL THEN 2 
+                    ELSE 1 
+                END, 
+                comments $sortDirection
+            ")
+            ->select('service_provider_slots.*');
+
+            $educationQuery->orderByRaw("
+                CASE 
+                    WHEN TRIM(comments) = '' OR comments IS NULL THEN 2 
+                    ELSE 1 
+                END, 
+                comments $sortDirection
+            ")
+            ->select('teacher_slot.*');
+        }
+        
+        if (isset($request->sort_by_rating)) {
+            $sortDirection = $request->sort_by_rating == 'sort_asc' ? 'ASC' : 'DESC';
+        
+            $fitnessQuery->orderByRaw("
+                CASE 
+                    WHEN TRIM(rating) = '' OR rating IS NULL THEN 2 
+                    ELSE 1 
+                END, 
+                rating $sortDirection
+            ");
+
+            $educationQuery->orderByRaw("
+                CASE 
+                    WHEN TRIM(rating) = '' OR rating IS NULL THEN 2 
+                    ELSE 1 
+                END, 
+                rating $sortDirection
+            ");
+        }
+        
+        
+        
+        if (isset($request->sort_by_note)) {
+            $sortDirection = $request->sort_by_note == 'sort_asc' ? 'ASC' : 'DESC';
+            $fitnessQuery->orderByRaw("note IS NULL, note $sortDirection");
+            $educationQuery->orderByRaw("note IS NULL, note $sortDirection");
+        }
+        
+        if (isset($request->sort_by_package_name) && in_array($request->sort_by_package_name, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_package_name === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->orderBy('order_items.item_name', $sortDirection)
+                ->select('service_provider_slots.*');
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->orderBy('order_items.item_name', $sortDirection)
+                ->select('teacher_slot.*');
+        }
+        if (isset($request->sort_by_sessions) && in_array($request->sort_by_sessions, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_sessions === 'sort_asc') ? 'ASC' : 'DESC';
+
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->orderBy('cakes.sessions', $sortDirection)
+                ->select('service_provider_slots.*');
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->orderBy('cakes.sessionsteacher', $sortDirection)
+                ->select('teacher_slot.*');
+        }
+
+        if (isset($request->sort_by_se) && in_array($request->sort_by_se, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_se === 'sort_asc') ? 'ASC' : 'DESC';
+        
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->select(
+                    'service_provider_slots.*',
+                    'cakes.sessions',
+                    DB::raw('SUM(CASE WHEN service_provider_slots.status IN ("enroute", "arrived", "scheduled") THEN 1 ELSE 0 END) as active_order_count'),
+                    DB::raw('(cakes.sessions - SUM(CASE WHEN orders.status IN ("enroute", "arrived", "scheduled") THEN 1 ELSE 0 END)) as remaining_sessions')
+                )
+                ->groupBy(
+                    'service_provider_slots.id', 
+                    'cakes.sessions', 
+                    'service_provider_slots.order_id', 
+                    'cakes.id'
+                ) // Ensure all non-aggregated columns are grouped
+                ->orderBy('remaining_sessions', $sortDirection);
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->select(
+                    'teacher_slot.*',
+                    'cakes.sessions',
+                    DB::raw('SUM(CASE WHEN teacher_slot.status IN ("enroute", "arrived", "scheduled") THEN 1 ELSE 0 END) as active_order_count'),
+                    DB::raw('(cakes.sessionsteacher - SUM(CASE WHEN orders.status IN ("enroute", "arrived", "scheduled") THEN 1 ELSE 0 END)) as remaining_sessions')
+                )
+                ->groupBy(
+                    'teacher_slot.id', 
+                    'cakes.sessions', 
+                    'teacher_slot.order_id', 
+                    'cakes.id'
+                ) // Ensure all non-aggregated columns are grouped
+                ->orderBy('remaining_sessions', $sortDirection);
+        }
+        if (isset($request->sort_by_remaning_session) && in_array($request->sort_by_remaning_session, ['sort_asc', 'sort_dsc'])) {
+            $sortDirection = ($request->sort_by_remaning_session === 'sort_asc') ? 'ASC' : 'DESC';
+        
+            $fitnessQuery->join('orders', 'orders.id', '=', 'service_provider_slots.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->leftJoin('service_provider_slots as filtered_slots', function ($join) {
+                    $join->on('filtered_slots.order_id', '=', 'orders.id')
+                        ->whereIn('filtered_slots.status', ['enroute', 'arrived', 'scheduled']);
+                })
+                ->selectRaw('service_provider_slots.*, cakes.sessions - COUNT(filtered_slots.id) AS remaining_sessions')
+                ->groupBy('service_provider_slots.id', 'cakes.sessions')
+                ->orderByRaw('remaining_sessions ' . $sortDirection);
+
+            $educationQuery->join('orders', 'orders.id', '=', 'teacher_slot.order_id')
+                ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+                ->join('cakes', 'order_items.product_id', '=', 'cakes.id')
+                ->leftJoin('teacher_slot as filtered_slots', function ($join) {
+                    $join->on('filtered_slots.order_id', '=', 'orders.id')
+                        ->whereIn('filtered_slots.status', ['enroute', 'arrived', 'scheduled']);
+                })
+                ->selectRaw('teacher_slot.*, cakes.sessionsteacher - COUNT(filtered_slots.id) AS remaining_sessions')
+                ->groupBy('teacher_slot.id', 'cakes.sessions')
+                ->orderByRaw('remaining_sessions ' . $sortDirection);
+        }
+
+        if (isset($request->sort_by_status)) {
+            $sortDirection = $request->sort_by_status == 'sort_asc' ? 'asc' : 'desc';
+            $fitnessQuery->orderBy('service_provider_slots.status', $sortDirection);
+            $educationQuery->orderBy('teacher_slot.status', $sortDirection);
+        }
+
+        if (isset($request->s_invoice_date_from) && isset($request->s_invoice_date_to)) {
+            $fitnessQuery->whereHas('order', function ($q) use ($request) {
+                $q->whereBetween('date_of_purchase', [$request->s_invoice_date_from, $request->s_invoice_date_to]);
+            });
+
+             $educationQuery->whereHas('order', function ($q) use ($request) {
+                $q->whereBetween('date_of_purchase', [$request->s_invoice_date_from, $request->s_invoice_date_to]);
+            });
+        }
+        
+        if (isset($request->s_created_date_from) && isset($request->s_created_date_to)) {
+            $fitnessQuery->whereBetween('updated_at', [$request->s_created_date_from, $request->s_created_date_to]);
+            $educationQuery->whereBetween('updated_at', [$request->s_created_date_from, $request->s_created_date_to]);
+        }
+        
+        if (isset($request->s_scheduled_date_from) && isset($request->s_scheduled_date_to)) {
+            $fitnessQuery->whereBetween('date', [$request->s_scheduled_date_from, $request->s_scheduled_date_to]);
+            $educationQuery->whereBetween('date', [$request->s_scheduled_date_from, $request->s_scheduled_date_to]);
+        }
+        
+        if (isset($request->s_slot_id)) {
+            $query->where('id', $request->s_slot_id);
+        }
+        
+        // if (isset($request->s_status) ) {
+        //     $query->orderBy('service_provider_slots.updated_at', 'DESC')
+        //     ->where('status',$request->s_status)
+        //     ->orderBy('service_provider_slots.id', 'DESC'); 
+        // }
+        
+        if (isset($request->s_sort)) {
+            if($request->s_sort == 'sort_1') {
+                $fitnessQuery->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'ASC');
+                });
+                $educationQuery->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'ASC');
+                });
+            } else if($request->s_sort == 'sort_2') {
+                 $fitnessQuery->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'DESC');
+                });
+                 $educationQuery->whereHas('order', function ($q) {
+                    $q->orderBy('date_of_purchase', 'DESC');
+                });
+            } else if($request->s_sort == 'sort_3') {
+                $fitnessQuery->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'ASC');
+                });
+
+                $educationQuery->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'ASC');
+                });
+            } else if($request->s_sort == 'sort_4') {
+               $fitnessQuery->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'DESC');
+                });
+               $educationQuery->whereHas('order', function ($q) {
+                    $q->orderBy('expiry_date', 'DESC');
+                });
+            } else if($request->s_sort == 'sort_5') {
+                $fitnessQuery->orderBy('rating', 'ASC');
+                $educationQuery->orderBy('rating', 'ASC');
+            } else if($request->s_sort == 'sort_6') {
+                $fitnessQuery->orderBy('rating', 'DESC');
+                $educationQuery->orderBy('rating', 'DESC');
+            } else if($request->s_sort == 'sort_7') {
+                $fitnessQuery->orderBy('date', 'ASC')->orderBy('time', 'ASC');
+                $educationQuery->orderBy('date', 'ASC')->orderBy('time', 'ASC');
+            } else if($request->s_sort == 'sort_8') {
+                $fitnessQuery->orderBy('date', 'DESC')->orderBy('time', 'DESC');
+                $educationQuery->orderBy('date', 'DESC')->orderBy('time', 'DESC');
+            } 
+            
+        }
+
+        if (isset($request->s_invoice_no)) {
+            if($request->s_invoice_no == 'sort_asc') {
+                $fitnessQuery->orderBy('order_id', 'ASC');
+                $educationQuery->orderBy('order_id', 'ASC');
+            }
+            else if($request->s_invoice_no == 'sort_dsc') {
+                $fitnessQuery->orderBy('order_id', 'DESC');
+                $educationQuery->orderBy('order_id', 'DESC');
+            }
+        }
+
+        if (isset($request->expiry_date)) {
+            if($request->expiry_date == 'sort_asc') {
+                $fitnessQuery->orderBy('expiry_date', 'ASC');
+                $educationQuery->orderBy('expiry_date', 'ASC');
+            }
+            else if($request->expiry_date == 'sort_dsc') {
+                $fitnessQuery->orderBy('expiry_date', 'DESC');
+                $educationQuery->orderBy('expiry_date', 'DESC');
+            }
+        }
+
+        if (isset($request->trainee_name)) {
+            if($request->trainee_name == 'sort_asc') {
+                $fitnessQuery->orderBy('name', 'ASC');
+                $educationQuery->orderBy('name', 'ASC');
+            }
+            else if($request->trainee_name == 'sort_dsc') {
+                $fitnessQuery->orderBy('name', 'DESC');
+                $educationQuery->orderBy('name', 'DESC');
+            }
+        }
+        if (isset($request->address)) {
+            if($request->address == 'sort_asc') {
+                $fitnessQuery->orderBy('address_other_details', 'ASC');
+                $educationQuery->orderBy('address_other_details', 'ASC');
+            }
+            else if($request->address == 'sort_dsc') {
+                $fitnessQuery->orderBy('address_other_details', 'DESC');
+                $educationQuery->orderBy('address_other_details', 'DESC');
+            }
+        }
+
+         if($request->export == 'yes') {
+            $fitnessData   = $fitnessQuery->get();
+            $educationData = $educationQuery->get();
+            $orders = $fitnessData->merge($educationData)->sortByDesc('id')->values();
+
+            $selectedColumns = $request->columns ? explode(',', $request->columns) : [];
+            // Export
+            return $this->downloadSessionsList($orders,$selectedColumns);
+        }
+
+        if (!isset($request->sort_by_invoice_no) && 
+    !isset($request->sort_by_invoice_date) && 
+    !isset($request->sort_by_created_date) &&
+    !isset($request->sort_by_address) &&
+    !isset($request->sort_by_expiry_date) &&
+    !isset($request->sort_by_customer) &&
+    !isset($request->sort_by_trainee) &&
+    !isset($request->sort_by_trainer) &&
+    !isset($request->sort_by_category) &&
+    !isset($request->sort_by_session_id) &&
+    !isset($request->sort_by_eta) &&
+    !isset($request->sort_by_scheduled_date) &&
+    !isset($request->sort_by_comments) &&
+    !isset($request->sort_by_rating) &&
+    !isset($request->sort_by_note) &&
+    !isset($request->sort_by_package_name) &&
+    !isset($request->sort_by_sessions) &&
+    !isset($request->sort_by_se) &&
+    !isset($request->sort_by_remaning_session) &&
+    !isset($request->sort_by_status)
+) {
+    $fitnessQuery->orderBy('id', 'DESC');
+    $educationQuery->orderBy('id', 'DESC');
+}
+        $fitnessData = $fitnessQuery->get();
+        $educationData = $educationQuery->get();
+
+    // Merge and sort
+    $data = $fitnessData->merge($educationData)->sortByDesc('updated_at')->values();
+            // First get paginated results
+
+            // $paginatedSlots = $fitnessQuery->paginate($perPage);
+            // $paginatedSlots = $educationQuery->paginate($perPage);
+           
+
+           $page = LengthAwarePaginator::resolveCurrentPage();
+
+    // Slice the merged collection for the current page
+    $currentPageItems = $data->slice(($page - 1) * $perPage, $perPage)->values();
+
+    // Create paginator
+    $paginatedSlots = new LengthAwarePaginator(
+        $currentPageItems,       // items for current page
+        $data->count(),          // total items
+        $perPage,                // per page
+        $page,                   // current page
+        [
+            'path' => request()->url(),
+            'query' => request()->query() // preserve query params
+        ]
+    );
+        // $paginatedSlots = $query->paginate(50);
+
+        // Then transform the collection
+        $paginatedSlots->getCollection()->transform(function ($slot) {
+            if ($slot->order && $slot->order->orderitems->isNotEmpty()) {
+                $product = $slot->order->orderitems->first()->product;
+                $totalSessions = $product->sessions ?? 1;
+        
+                // Calculate remaining sessions
+                $completedSessions = $slot->order->sessions->count();
+                $remainingSessions = max(0, $totalSessions - $completedSessions);
+                
+                // Get current date
+                $today = now()->format('Y-m-d');
+        
+                $slot->single_session_without_vat = round(($slot->order->actual_total - $slot->order->discount_price) / $totalSessions, 2);
+                $slot->single_vat = round($slot->order->tax / $totalSessions, 2);
+                $slot->total_vat = round($slot->order->tax, 2);
+                // $addonsTotal = 0;
+                // if ($product && $product->addons) {
+                //     $addonsTotal = $product->addons->sum('price');
+                // }
+               
+                // $slot->single_session =round($addonsTotal  / $totalSessions, 2);
+                $slot->single_session = round($slot->order->total_price / $totalSessions, 2);
+                $slot->total_exclude_vat = round($slot->order->actual_total-$slot->order->discount_price, 2);
+                // $slot->total_package = round($addonsTotal, 2);
+                $slot->total_package = round($slot->order->total_price, 2);
+                $slot->discount_price = round($slot->order->discount_price, 2);
+
+                // Apply multiplier if today > scheduled date
+        if ($slot->date && $today > $slot->date) {
+            $slot->remaining_single_session =  $slot->single_session;
+            $slot->remaining_total_exclude_vat =  $slot->single_session_without_vat;
+        }
+        
+        log::info("remaining ouside conf",[$remainingSessions]);
+        log::info("remaining ouside conf sesssss",[$slot->single_session]);
+        // Apply multiplier if today > expiry date
+        if ($slot->order->expiry_date && $today > $slot->order->expiry_date) {
+            log::info("remaining inside ",[$remainingSessions]);
+        
+            $slot->remaining_total = round(($remainingSessions * $slot->order->total_price) / $totalSessions, 2);
+            log::info("remaining out ",[ $slot->remaining_total]);
+        }
+               
+                // Calculate VAT percentage
+                if ($slot->order->total_price > 0) { // Avoid division by zero
+                    $slot->vat_percentage = round(($slot->order->tax / $slot->order->total_price) * 100, 2);
+                } else {
+                    $slot->vat_percentage = 0;
+                }
+               
+            } else {
+                $slot->single_session_without_vat = round(0, 2);
+                $slot->single_vat = round(0, 2);
+                $slot->single_session = round(0, 2);
+                $slot->total_vat = round(0, 2);
+                $slot->total_exclude_vat = round(0, 2);
+                $slot->total_package = round(0, 2);
+                $slot->discount_price = round(0, 2);
+                $slot->remaining_single_session = round(0, 2);
+                $slot->remaining_total_exclude_vat = round(0, 2);
+                $slot->remaining_total = round(0, 2);
+                $slot->vat_percentage = round(0, 2);
+            }
+            
+            return $slot;
+        });
+
+        
+       
+        
+       
+        // $sql = $query->toSql();
+        // $bindings = $query->getBindings();
+        // Log:info('query', ['sql' => $sql, 'bindings' => $bindings]);
+    //    $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+    $data = $paginatedSlots->toArray();
+
+        // $data = $query->orderBy('id', 'DESC')->paginate(50)->toArray();
+
+        if($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         } else {
             return $this->sendNotOk('No Session available', '302');
@@ -7159,7 +7491,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
     
-    public function adminRescheduleSession(Request $request) {
+    public function adminRescheduleSession1(Request $request) {
         Log::info('reschedule request', [$request->all()]);
         $validator = Validator::make($request->all(), [
             'session_id' => 'required|integer',
@@ -7792,7 +8124,7 @@ class ServiceProviderSlotController extends ApiBaseController
         
     }
 
-    public function adminRescheduleSession(Request $request)
+     public function adminRescheduleSession(Request $request)
     {
         Log::info('Admin reschedule request', [$request->all()]);
 
