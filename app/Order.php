@@ -78,9 +78,14 @@ class Order extends Model
         return $this->belongsTo('App\User','service_provider_id');
     }
     
-    public function sessions()
+     public function sessions()
     {
-        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled')->where('free_sessions','!=','free');
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
+    }
+
+    public function sessionstotal()
+    {
+        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
 
     public function sessionsteacher()
@@ -88,10 +93,6 @@ class Order extends Model
         return $this->hasMany('App\TeacherSlot', 'order_id')->where('status', '!=', 'cancelled');
     }
 
-    public function sessionstotal()
-    {
-        return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled');
-    }
 
     public function freesessions()
     {
