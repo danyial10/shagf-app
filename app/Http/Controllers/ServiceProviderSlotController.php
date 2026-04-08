@@ -4337,6 +4337,16 @@ class ServiceProviderSlotController extends ApiBaseController
         return $slot;
     });
 
+    if($request->export == 'yes') {
+            $fitnessData   = $fitnessQuery->get();
+            $educationData = $educationQuery->get();
+            $orders = $fitnessData->merge($educationData)->sortByDesc('id')->values();
+
+            $selectedColumns = $request->columns ? explode(',', $request->columns) : [];
+            // Export
+            return $this->downloadSessionsList($orders,$selectedColumns);
+        }
+
     $data = $paginatedSlots->toArray();
 
     return $data
