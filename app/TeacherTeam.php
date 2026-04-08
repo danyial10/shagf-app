@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class TeacherTeam extends Model
 {
+    protected $table = "teacher_team";
+
     // app/Models/TrainerTeam.php
     protected $fillable = [
         'follower_id',
