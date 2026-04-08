@@ -11896,6 +11896,38 @@ public function getRecipientDetails(Request $request, $phone_number)
         
     }
 
+    public function adminslotsteacher(Request $request, $teacher_id) {
+
+       
+        $query  = TeacherSlot::where('teacher_id', $teacher_id)
+                ->where('date', '>=', Carbon::today())
+                ->where(function ($query) {
+                    $query->where('date', '>', Carbon::today())
+                          ->orWhere(function ($query) {
+                              $query->where('date', '=', Carbon::today())
+                                    ->where('time', '>', Carbon::now()->toTimeString());
+                          });
+                })
+                ->where('status', 'free');
+
+       
+        if($request->date) {
+            $query->where('date', $request->date);
+        } else {
+            $query->groupBy('date');
+        }
+            
+        $data = $query->get();
+       
+
+
+        if($data->isNotEmpty()) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No Session available', '302');
+        }
+    }
+
     public function adminDeleteSlotteacher($slot_id) { 
         $data = TeacherSlot::where('id',$slot_id)->first();
         
