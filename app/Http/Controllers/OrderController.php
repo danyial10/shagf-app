@@ -166,6 +166,7 @@ class OrderController extends ApiBaseController
              // Fetch product price
             $product_item = Cake::find($cakeId);
             $product_addon = ProductAddon::where('cake_id', $cakeId)->first();
+            $app_type = $product_item->app_type ?? null;
 
             if ($store->city->country->tax_included == 'no') {
                 $product_item = Cake::find($cakeId);
@@ -220,6 +221,7 @@ class OrderController extends ApiBaseController
             $order->package_id = $product_item->id;
             $order->remaining_sessions = $product_item->sessions;
             $order->address_id = $request->user_address_id;
+            $order->app_type = $app_type;
 
 
             $order->save();
