@@ -4200,7 +4200,7 @@ class ServiceProviderSlotController extends ApiBaseController
     }
 
 
- public function adminBookingsList3(Request $request)
+public function adminBookingsList(Request $request)
 {
     $leader = auth()->user();
     $perPage = (int) $request->get('per_page', 20);
@@ -4355,7 +4355,7 @@ class ServiceProviderSlotController extends ApiBaseController
 }
 
 
-public function adminBookingsList(Request $request)
+public function adminBookingsList3(Request $request)
 {
     $leader = auth()->user();
     $perPage = (int) $request->get('per_page', 10);
