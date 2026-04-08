@@ -87,15 +87,31 @@ class GoalController extends CommonController
         //
     }
     
-    public function goals()
+    public function goals(Request $request)
     {
-        $goals = Goal::where('status', 'active')->get();
+        $goals = Goal::where('status', 'active')
+                ->where(function ($query) {
+                    $query->whereNull('app_type')
+                          ->orWhere('app_type', 'Fitness');
+                })
+                ->get();
+       
+        
+        return  $this->sendOk($goals,'Goals fetched Successfully', '200');
+    }
+     public function edugoals(Request $request)
+    {
+        $goals = Goal::where('status', 'active')
+                 ->where('app_type', 'Education')
+                 ->get();
+       
         
         return  $this->sendOk($goals,'Goals fetched Successfully', '200');
     }
     
     public function adminGoalsList(Request $request) {
-        $goals = Goal::where('status', '<>', 'pending')->get();
+        $goals = Goal::where('status', '<>', 'pending')->where('app_type',$request->app_type)->get();
+
         
         return  $this->sendOk($goals,'Goals fetched Successfully', '200');
     }
@@ -146,6 +162,7 @@ class GoalController extends CommonController
         $goal->title_ar = $request->title_ar;
         $goal->image = $request->image;
         $goal->status = $request->status;
+        $goal->app_type = $request->app_type;
         $saved = $goal->save();
         
         if ($saved) {
@@ -241,6 +258,7 @@ class GoalController extends CommonController
         $goal->title_ar = $request->title_ar;
         $goal->image = $request->image;
         $goal->status = $request->status;
+        $goal->app_type = $request->app_type;
         $saved = $goal->save();
 
        

@@ -59,6 +59,20 @@ class ServiceProviderSlot extends Model
         return $this->hasMany(QueueBookedCustomer::class, 'service_provider_slot_id', 'id');
     }
 
+    public function customercancelsession()
+    {
+        return $this->hasMany(ServiceProviderSlot::class, 'user_id', 'user_id')->where('status','cancelled');
+    }
+
+    public function customerslotadmin()
+    {
+        return $this->hasMany(
+            QueueBookedCustomer::class,
+            'service_provider_slot_id', // FK in queue table
+            'id'                        // PK in slots table
+        );
+    }
+
 
 
 }

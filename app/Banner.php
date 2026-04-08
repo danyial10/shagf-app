@@ -20,4 +20,7 @@ class Banner extends Model
     public function country() {
         return $this->belongsTo(Country_code::class, 'country_code_id');
     }
+    public function clickEvents(){
+        return $this->hasMany(ClickEvent::class);
+    }
 }

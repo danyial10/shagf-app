@@ -9,8 +9,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use JWTAuth;
 use Auth;
+use DB;
 use App\User;
+use App\Child;
 use App\Country_code;
+use App\Question;
 use App\UserReferral;
 use App\LoyaltyPointsLog;
 use Validator;
@@ -61,7 +64,7 @@ class UserProfileController extends OtpLogController
             }
         ])
         ->where('id', $userid)
-        ->where('status', 'active')
+        ->whereIn('status', ['active','test'])
         ->get(); // Using `first()` to return a single user instead of a collection
 
         if (!$userdetails) {
@@ -349,6 +352,190 @@ class UserProfileController extends OtpLogController
         $file = $prescription->file;
         
         return Storage::download("public/$file");
+    }
+
+
+    public function addQuestion(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $questions = $request->input('questions', []);
+
+        $result = [];
+
+        foreach ($questions as $q) {
+
+            $options = isset($q['options']) && is_array($q['options'])
+                ? $q['options']
+                : [];
+
+            // Convert all option values to boolean
+            foreach ($options as $key => $value) {
+                $options[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+            }
+
+            $question = Question::updateOrCreate(
+                [
+                    'user_id' => $user->id,
+                    'title'   => $q['title'],
+                ],
+                [
+                    'description' => $q['description'] ?? null,
+                    'answer'      => $q['answer'] ?? null,
+                    'options'     => $options,
+                    'user_type'   => $q['user_type'] ?? null, // ✅ FIX
+                    'gender'      => $q['gender'] ?? null,    // ✅ FIX
+                ]
+            );
+
+            $result[] = $question;
+        }
+
+        return $this->sendOk($result, 'Questions saved successfully', 200);
+    }
+
+    public function addQuestion1(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $questions = $request->input('questions', []);
+        $children  = $request->input('children', []);
+
+        $result = [];
+
+        DB::beginTransaction();
+
+        try {
+
+            // ✅ Save Questions
+            foreach ($questions as $q) {
+
+                $options = isset($q['options']) && is_array($q['options'])
+                    ? array_map(fn($v) => filter_var($v, FILTER_VALIDATE_BOOLEAN), $q['options'])
+                    : [];
+
+                $question = Question::updateOrCreate(
+                    [
+                        'user_id' => $user->id,
+                        'title'   => $q['title'],
+                    ],
+                    [
+                        'description' => $q['description'] ?? null,
+                        'answer'      => $q['answer'] ?? null,
+                        'options'     => $options,
+                        'user_type'   => $q['user_type'] ?? null,
+                        'gender'      => $q['gender'] ?? null,
+                    ]
+                );
+
+                $result['questions'][] = $question;
+            }
+
+            // ✅ Save Children
+            Child::where('user_id', $user->id)->delete(); // optional: reset
+
+            foreach ($children as $child) {
+
+                if (!isset($child['name'], $child['age'])) {
+                    continue;
+                }
+
+                $result['children'][] = Child::create([
+                    'user_id' => $user->id,
+                    'name'    => $child['name'],
+                    'age'     => (int) $child['age'],
+                ]);
+            }
+
+            DB::commit();
+
+            return $this->sendOk($result, 'Questions and children saved successfully', 200);
+
+        } catch (\Exception $e) {
+
+            DB::rollBack();
+            return $this->sendError('Something went wrong', $e->getMessage());
+        }
+    }
+
+
+    
+
+    public function viewquestion()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        $questions = Question::where('user_id', $user->id)->get();
+
+        $formattedQuestions = $questions->map(function ($q) {
+            return [
+                'id' => $q->id,
+                'title' => $q->title,
+                'answer' => $q->answer,
+                'options' => $q->options, // now a proper array
+                'user_id' => $q->user_id,
+                'user_type' => $q->user_type,
+                'gender' => $q->gender,
+                'created_at' => $q->created_at->toDateTimeString(),
+                'updated_at' => $q->updated_at->toDateTimeString(),
+            ];
+        });
+
+        return response()->json([
+            "status" => "ok",
+            "statuscode" => 200,
+            "message" => "Questions fetched successfully",
+            "data" => $formattedQuestions
+        ]);
+    }
+
+    public function viewquestion1()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // Get questions
+        $questions = Question::where('user_id', $user->id)->get();
+
+        $formattedQuestions = $questions->map(function ($q) {
+            return [
+                'id'         => $q->id,
+                'title'      => $q->title,
+                'answer'     => $q->answer,
+                'options'    => $q->options,
+                'user_id'    => $q->user_id,
+                'user_type'  => $q->user_type,
+                'gender'     => $q->gender,
+                'created_at' => $q->created_at->toDateTimeString(),
+                'updated_at' => $q->updated_at->toDateTimeString(),
+            ];
+        });
+
+        // ✅ Get children for this user
+        $children = Child::where('user_id', $user->id)->get()->map(function ($child) {
+            return [
+                'id'   => $child->id,
+                'name' => $child->name,
+                'age'  => $child->age,
+            ];
+        });
+
+        return response()->json([
+            "status"     => "ok",
+            "statuscode" => 200,
+            "message"    => "Questions fetched successfully",
+            "data"       => [
+                "questions" => $formattedQuestions,
+                "children"  => $children
+            ]
+        ]);
+    }
+
+    public function viewallquestion()
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $questions = Child::where('user_id', $user->id)->get();
+
+        return $this->sendOk($questions, 'Questions fetched successfully', 200);
+
     }
 
 

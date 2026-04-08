@@ -12,7 +12,7 @@ class Country_code extends Model
     const DELIVERABLE_YES = "yes";
 
     protected $dates = ['deleted_at'];
-    protected $fillable = ['country_code', 'status', 'country_name', 'short_code', 'currency', 'sms_provider_id', 'deliverable'];
+    protected $fillable = ['country_code', 'status', 'country_name', 'short_code', 'currency', 'sms_provider_id', 'deliverable','country_name_arabic'];
 
 
     protected $appends = [
