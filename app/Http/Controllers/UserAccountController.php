@@ -5546,6 +5546,61 @@ if($country_codes_details->sms_provider_id ===8){
 
     public function supersearch(Request $request)
     {
+        $search = trim($request->search);
+        $perPage = (int) $request->get('per_page', 50);
+
+        $query = User::query()->with([
+            'userprofile:id,user_id,name',
+            'serviceProviderProfile:id,user_id,name',
+            'teacher:id,name'
+        ]);
+
+        $query->where(function ($q) use ($search) {
+
+            if (is_numeric($search)) {
+                $q->orWhere('id', $search)
+                    ->orWhere('mobileno', $search);
+
+                $q->orWhereHas('orderssearch', function ($sub) use ($search) {
+                    $sub->where('order_id', $search);
+                });
+            }
+
+            if (filter_var($search, FILTER_VALIDATE_EMAIL)) {
+                $q->orWhere('email', $search);
+            }
+            $q->orWhereHas('userprofile', function ($sub) use ($search) {
+                $sub->where('name', 'LIKE', "{$search}%");
+            });
+
+            $q->orWhereHas('teacher', function ($sub) use ($search) {
+                $sub->where('name', 'LIKE', "{$search}%");
+            });
+
+            $q->orWhereHas('serviceProviderProfile', function ($sub) use ($search) {
+                $sub->where('name', 'LIKE', "{$search}%");
+            });
+            
+            $q->orWhereHas('orderssearch', function ($sub) use ($search) {
+                $sub->where('order_id', $search)
+                    ->orWhere('total_price', 'LIKE', "{$search}%");
+            });
+
+            $q->orWhereHas('sessions', function ($sub) use ($search) {
+                $sub->where('status', 'LIKE', "{$search}%");
+            });
+        });
+
+        $users = $query
+            ->select('id', 'email', 'mobileno') // reduce payload
+            ->orderBy('id', 'DESC')
+            ->paginate($perPage);
+
+        return $this->sendOk($users, 'Data Fetched successfully', 200);
+    }
+
+    public function supersearch1(Request $request)
+    {
         $search = $request->search;
 
         $users = User::with([
