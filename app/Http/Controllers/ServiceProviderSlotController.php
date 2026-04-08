@@ -4358,7 +4358,7 @@ class ServiceProviderSlotController extends ApiBaseController
 public function adminBookingsList(Request $request)
 {
     $leader = auth()->user();
-    $perPage = (int) $request->get('per_page', 20);
+    $perPage = (int) $request->get('per_page', 10);
     $page = LengthAwarePaginator::resolveCurrentPage();
 
     // Helper to apply filters
