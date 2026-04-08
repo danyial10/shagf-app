@@ -4562,8 +4562,11 @@ class ServiceProviderSlotController extends ApiBaseController
         $fitnessQuery = $applyFilters($fitnessQuery, 'fitness');
         $educationQuery = $applyFilters($educationQuery, 'education');
 
-        $fitnessPaginated = $fitnessQuery->paginate($perPage, ['*'], 'fitness_page', $page);
-        $educationPaginated = $educationQuery->paginate($perPage, ['*'], 'education_page', $page);
+//        $fitnessPaginated = $fitnessQuery->paginate($perPage, ['*'], 'fitness_page', $page);
+//        $educationPaginated = $educationQuery->paginate($perPage, ['*'], 'education_page', $page);
+
+        $fitnessPaginated = (clone $fitnessQuery)->paginate($perPage, ['*'], 'fitness_page', $page);
+        $educationPaginated = (clone $educationQuery)->paginate($perPage, ['*'], 'education_page', $page);
 
         // --------------------------
         // MERGE + PAGINATION
@@ -4581,11 +4584,21 @@ class ServiceProviderSlotController extends ApiBaseController
             ['path' => request()->url(), 'query' => request()->query()]
         );
 
+//        if ($request->export == 'yes') {
+//            $fitnessData = $fitnessQuery->get();
+//            $educationData = $educationQuery->get();
+//            $orders = $fitnessData->merge($educationData)->sortByDesc('id')->values();
+//            $selectedColumns = $request->columns ? explode(',', $request->columns) : [];
+//            return $this->downloadSessionsList($orders, $selectedColumns);
+//        }
         if ($request->export == 'yes') {
-            $fitnessData = $fitnessQuery->get();
-            $educationData = $educationQuery->get();
+            $fitnessData = (clone $fitnessQuery)->get();
+            $educationData = (clone $educationQuery)->get();
+
             $orders = $fitnessData->merge($educationData)->sortByDesc('id')->values();
+
             $selectedColumns = $request->columns ? explode(',', $request->columns) : [];
+
             return $this->downloadSessionsList($orders, $selectedColumns);
         }
 
