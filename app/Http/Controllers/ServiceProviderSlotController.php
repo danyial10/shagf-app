@@ -9421,7 +9421,7 @@ public function adminBookingsList(Request $request)
         }
     }
 
-    public function spSessions2(Request $request)
+    public function spSessions(Request $request)
     {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
@@ -9484,7 +9484,7 @@ public function adminBookingsList(Request $request)
         return $this->sendOk($paginator, 'Sessions fetched Successfully', '302');
     }
 
-    public function spSessions(Request $request)
+    public function spSessions2(Request $request)
     {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
