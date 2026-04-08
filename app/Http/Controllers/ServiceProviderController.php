@@ -1739,7 +1739,7 @@ class ServiceProviderController extends ApiBaseController
 
                 return $this->sendOk([
                     'matching_zones' => [$nearestZoneData],
-                    'trainers'       => $trainers,
+                    'teachers'       => $trainers,
                     'from_profile'   => true,
                 ], 'Matching trainers fetched successfully (from profile)', 309);
             }
@@ -1830,7 +1830,7 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk([
             'matching_zones' => [$nearestZoneData],
-            'trainers'       => $trainers,
+            'teachers'       => $trainers,
             'from_profile'   => false,
         ], 'Matching trainers fetched successfully', 309);
     }
