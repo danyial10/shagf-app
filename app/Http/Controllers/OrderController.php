@@ -2683,16 +2683,21 @@ class OrderController extends ApiBaseController
 
         if ($request->export == 'yes') {
 
+
             $orders = $query->get();
 
-           $selectedColumns = [];
+            return $this->downloadOrderList($orders);
+//            $orders = $query->get();
 
-            if ($request->has('columns')) {
-                $selectedColumns = explode(',', $request->columns);
-            } elseif ($request->has('cloumns')) { // 👈 typo support
-                $selectedColumns = explode(',', $request->cloumns);
-            }
-            return $this->downloadOrderList($orders,$selectedColumns);
+
+//           $selectedColumns = [];
+//
+//            if ($request->has('columns')) {
+//                $selectedColumns = explode(',', $request->columns);
+//            } elseif ($request->has('cloumns')) { // 👈 typo support
+//                $selectedColumns = explode(',', $request->cloumns);
+//            }
+//            return $this->downloadOrderList($orders,$selectedColumns);
         }
 
         $orders = $query
