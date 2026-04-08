@@ -4200,9 +4200,159 @@ class ServiceProviderSlotController extends ApiBaseController
     }
 
 
-
-
     public function adminBookingsList(Request $request) {
+    $leader = auth()->user();
+    $perPage = (int) $request->get('per_page', 10);
+
+    // Helper to build query for fitness or education
+    $buildQuery = function($type) use ($request, $leader) {
+        if ($type === 'fitness') {
+            $query = ServiceProviderSlot::with([
+                'order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile',
+                'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product',
+                'order.orderitems.product.categories', 'order.orderitems.product.addons',
+                'serviceProvider', 'serviceProvider.serviceProviderProfile',
+                'order.sessions', 'userAddress', 'customerslotadmin',
+            ])->where('service_provider_slots.status', '<>', 'free');
+            
+            if ($leader->type == 24) {
+                $ids = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
+                $query->whereIn('service_provider_id', $ids);
+            }
+
+        } else { // education
+            $query = TeacherSlot::with([
+                'order', 'order.orderitems', 'order.orderstatus', 'order.user.userprofile',
+                'order.user.countrycode', 'order.paymentStatus', 'order.orderitems.product',
+                'order.orderitems.product.categories', 'order.orderitems.product.addons',
+                'teacherdetail.teacher', 'teacherdetail.demoSessionteacher', 
+                'order.sessionsteacher', 'userAddress', 'customerslotadminteacher'
+            ])->where('teacher_slot.status', '<>', 'free');
+            
+            if ($leader->type == 25) {
+                $ids = TeacherTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
+                $query->whereIn('teacher_id', $ids);
+            }
+        }
+
+        // Shared filters
+        if (!empty($request->app_type)) {
+            $query->whereHas('order', fn($q) => $q->where('app_type', $request->app_type));
+        }
+
+        if (!empty($request->s_status)) {
+            $column = $type === 'fitness' ? 'service_provider_slots.status' : 'teacher_slot.status';
+            $query->whereIn($column, explode(',', $request->s_status));
+        }
+
+        // Customer filters
+        $customerFilters = [
+            's_customer_name' => 'userprofile.name',
+            's_customer_email' => 'user.email',
+            's_customer_mobile' => 'user.mobileno',
+            's_customer_country_code_id' => 'user.country_code_id'
+        ];
+
+        foreach ($customerFilters as $key => $relation) {
+            if (isset($request->$key)) {
+                $query->whereHas('order.user.' . explode('.', $relation)[1], fn($q) => $q->where(explode('.', $relation)[0], 'LIKE', $request->$key));
+            }
+        }
+
+        // Trainer filters
+        $trainerFilters = [
+            's_trainer_name' => $type === 'fitness' ? 'serviceProvider.serviceProviderProfile.name' : 'teacherdetail.teacher.name',
+            's_trainer_email' => $type === 'fitness' ? 'serviceProvider.serviceProviderProfile.email' : 'teacherdetail.teacher.email',
+            's_trainer_mobile' => $type === 'fitness' ? 'serviceProvider.mobileno' : 'teacherdetail.mobileno',
+            's_trainer_country_code_id' => $type === 'fitness' ? 'serviceProvider.country_code_id' : 'teacherdetail.country_code_id'
+        ];
+
+        foreach ($trainerFilters as $key => $relation) {
+            if (isset($request->$key)) {
+                $query->whereHas($relation, fn($q) => $q->where($relation, $request->$key));
+            }
+        }
+
+        // Package filter
+        if (isset($request->s_package_type)) {
+            $query->whereHas('order.orderitems.product', function($q) use ($request) {
+                if ($request->s_package_type === 'free') {
+                    $q->whereIn('title', ['Free', 'Free trial (one session)']);
+                } elseif ($request->s_package_type === 'paid') {
+                    $q->whereNotIn('title', ['Free', 'Free trial (one session)']);
+                }
+            });
+        }
+
+        return $query;
+    };
+
+    $fitnessQuery = $buildQuery('fitness');
+    $educationQuery = $buildQuery('education');
+
+    // Execute queries
+    $fitnessData = $fitnessQuery->get();
+    $educationData = $educationQuery->get();
+
+    // Merge, sort, and paginate
+    $data = $fitnessData->merge($educationData)->sortByDesc('updated_at')->values();
+    $page = LengthAwarePaginator::resolveCurrentPage();
+    $currentPageItems = $data->slice(($page - 1) * $perPage, $perPage)->values();
+
+    $paginatedSlots = new LengthAwarePaginator(
+        $currentPageItems,
+        $data->count(),
+        $perPage,
+        $page,
+        ['path' => request()->url(), 'query' => request()->query()]
+    );
+
+    // Transform collection
+    $paginatedSlots->getCollection()->transform(function ($slot) {
+        if ($slot->order && $slot->order->orderitems->isNotEmpty()) {
+            $product = $slot->order->orderitems->first()->product;
+            $totalSessions = $product->sessions ?? 1;
+            $completedSessions = $slot->order->sessions->count();
+            $remainingSessions = max(0, $totalSessions - $completedSessions);
+
+            $slot->single_session_without_vat = round(($slot->order->actual_total - $slot->order->discount_price) / $totalSessions, 2);
+            $slot->single_vat = round($slot->order->tax / $totalSessions, 2);
+            $slot->total_vat = round($slot->order->tax, 2);
+            $slot->single_session = round($slot->order->total_price / $totalSessions, 2);
+            $slot->total_exclude_vat = round($slot->order->actual_total - $slot->order->discount_price, 2);
+            $slot->total_package = round($slot->order->total_price, 2);
+            $slot->discount_price = round($slot->order->discount_price, 2);
+
+            // Remaining totals after expiry/scheduled date
+            $today = now()->format('Y-m-d');
+            if ($slot->date && $today > $slot->date) {
+                $slot->remaining_single_session = $slot->single_session;
+                $slot->remaining_total_exclude_vat = $slot->single_session_without_vat;
+            }
+            if ($slot->order->expiry_date && $today > $slot->order->expiry_date) {
+                $slot->remaining_total = round(($remainingSessions * $slot->order->total_price) / $totalSessions, 2);
+            }
+
+            $slot->vat_percentage = $slot->order->total_price > 0 
+                ? round(($slot->order->tax / $slot->order->total_price) * 100, 2) 
+                : 0;
+        } else {
+            foreach (['single_session_without_vat','single_vat','single_session','total_vat','total_exclude_vat','total_package','discount_price','remaining_single_session','remaining_total_exclude_vat','remaining_total','vat_percentage'] as $field) {
+                $slot->$field = 0;
+            }
+        }
+
+        return $slot;
+    });
+
+    $data = $paginatedSlots->toArray();
+
+    return $data ? $this->sendOk($data, 'Sessions fetched Successfully', '302') : $this->sendNotOk('No Session available', '302');
+}
+
+
+
+    public function adminBookingsList2(Request $request) {
         $leader = auth()->user();
 
 
