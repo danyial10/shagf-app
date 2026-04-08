@@ -2036,32 +2036,44 @@ class CustomerController extends ApiBaseController
             ->whereIn('status', ['scheduled']);
 
         $pendingSessionsExist = $pendingSessionsQuery->exists();
-
-        $cancelPending = filter_var(
-            $request->get('cancel_pending_sessions', false),
-            FILTER_VALIDATE_BOOLEAN
-        );
+        $pendingSessionsMessage = null;
 
         if ($pendingSessionsExist) {
-
-            if (!$cancelPending) {
-                $message = $lang === 'ar'
-                    ? 'لديك جلسات معلقة. هل تريد إلغاء جميع الجلسات المعلقة والمتابعة؟'
-                    : 'You have pending sessions. Do you want to cancel all pending sessions and continue freezing?';
-
-                return response()->json([
-                    'status' => 'confirmation_required',
-                    'message' => $message,
-                    'pending_sessions_count' => $pendingSessionsQuery->count(),
-                    'confirmation_key' => 'cancel_pending_sessions'
-                ], 409);
-            }
+            $pendingSessionsMessage = $lang === 'ar'
+                ? 'لديك جلسات معلقة. هل تريد إلغاء جميع الجلسات المعلقة والمتابعة؟'
+                : 'You have pending sessions. Do you want to cancel all pending sessions and continue freezing?';
 
             $pendingSessionsQuery->update([
                 'status' => 'free',
                 'updated_at' => now()
             ]);
         }
+
+//        $cancelPending = filter_var(
+//            $request->get('cancel_pending_sessions', false),
+//            FILTER_VALIDATE_BOOLEAN
+//        );
+//
+//        if ($pendingSessionsExist) {
+//
+//            if (!$cancelPending) {
+//                $message = $lang === 'ar'
+//                    ? 'لديك جلسات معلقة. هل تريد إلغاء جميع الجلسات المعلقة والمتابعة؟'
+//                    : 'You have pending sessions. Do you want to cancel all pending sessions and continue freezing?';
+//
+//                return response()->json([
+//                    'status' => 'confirmation_required',
+//                    'message' => $message,
+//                    'pending_sessions_count' => $pendingSessionsQuery->count(),
+//                    'confirmation_key' => 'cancel_pending_sessions'
+//                ], 409);
+//            }
+//
+//            $pendingSessionsQuery->update([
+//                'status' => 'free',
+//                'updated_at' => now()
+//            ]);
+//        }
 
 
 
