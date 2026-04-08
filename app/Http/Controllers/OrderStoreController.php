@@ -3037,6 +3037,7 @@ class OrderStoreController extends ApiBaseController
                 $order->instant_delivery = $request->instant_delivery;
                 $order->instant_delivery_charge = $instant_delivery_charge;
                 $order->transaction_type = $request->transaction_type;
+                $order->remaining_sessions = $product_item->sessions;
 
                 if ($payment_option == "cod") {
                     $order->order_status_id = 1;
