@@ -1828,6 +1828,7 @@ class OrderStoreController extends ApiBaseController
                 $order = new Order;
                 $order->remarks = $remarks;
                 $order->package_id = $product_item->id;
+                $order->remaining_sessions = $product_item->sessions;
                 $order->instant_delivery = $request->instant_delivery;
                 $order->instant_delivery_charge = $instant_delivery_charge;
                 $order->transaction_type = $request->transaction_type;
