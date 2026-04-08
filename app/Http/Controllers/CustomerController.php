@@ -2194,7 +2194,31 @@ class CustomerController extends ApiBaseController
             //     $frozeSuccMessage
             // );
 
-            return $this->sendOk($frozeSuccMessage,"frozeSuccMessage", 200);
+//            return $this->sendOk($frozeSuccMessage,"frozeSuccMessage", 200);
+            $pendingHandled = false;
+
+            if (!empty($pendingSessionsMessage)) {
+                $pendingHandled = true;
+            }
+
+            return response()->json([
+                'status' => 'ok',
+                'message' => $frozeSuccMessage,
+
+                // 🔥 NEW FIELDS (STRUCTURED)
+                'pending_sessions_handled' => $pendingHandled,
+                'pending_sessions_message' => $pendingSessionsMessage,
+
+                // optional but useful
+                'data' => [
+                    'order_id' => $order->id,
+                    'newExpiryDate' => $order->expiry_date->toDateString(),
+                    'freezeEndDate' => $order->freeze_end_date->toDateString(),
+                    'freezeDuration' => $requestedFreezeDays,
+                    'remainingFreezeDays' => 0,
+                    'freezeDaysCount' => $order->freeze_days_count
+                ]
+            ], 200);
         } elseif ($request->action === 'unfreeze') {
             // Check if order is already in unfreeze status
             if ($order->freeze_session_status === 'unfreeze' || is_null($order->freeze_session_status)) {
