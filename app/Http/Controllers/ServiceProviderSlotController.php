@@ -4200,162 +4200,397 @@ class ServiceProviderSlotController extends ApiBaseController
     }
 
 
-public function adminBookingsList(Request $request)
-{
-    $leader = auth()->user();
-    $perPage = (int) $request->get('per_page', 20);
-    $page = LengthAwarePaginator::resolveCurrentPage();
+    public function adminBookingsList3(Request $request)
+    {
+        $leader = auth()->user();
+        $perPage = (int) $request->get('per_page', 20);
+        $page = LengthAwarePaginator::resolveCurrentPage();
 
-    // Apply filters helper
-    $applyFilters = function ($query, $type) use ($request, $leader) {
-        // Leader-specific filter
-        if ($type === 'fitness' && $leader->type == 24) {
-            $ids = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
-            $query->whereIn('service_provider_id', $ids);
-        }
-        if ($type === 'education' && $leader->type == 25) {
-            $ids = TeacherTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
-            $query->whereIn('teacher_id', $ids);
-        }
+        // Recursive filter helper
+        $applyFilters = function ($query, $type) use ($request, $leader) {
+            // Leader-specific filter
+            if ($type === 'fitness' && $leader->type == 24) {
+                $ids = TrainerTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
+                $query->whereIn('service_provider_id', $ids);
+            }
+            if ($type === 'education' && $leader->type == 25) {
+                $ids = TeacherTeam::where('leader_id', $leader->id)->pluck('follower_id')->push($leader->id)->toArray();
+                $query->whereIn('teacher_id', $ids);
+            }
 
-        // Status filter
-        if (!empty($request->s_status)) {
-            $statusField = $type === 'fitness' ? 'service_provider_slots.status' : 'teacher_slot.status';
-            $query->whereIn($statusField, explode(',', $request->s_status));
-        }
+            // Status filter
+            if (!empty($request->s_status)) {
+                $statusField = $type === 'fitness' ? 'service_provider_slots.status' : 'teacher_slot.status';
+                $query->whereIn($statusField, explode(',', $request->s_status));
+            }
 
-        // Customer & Trainer filters
-        $filters = [
-            's_customer_name' => 'userprofile.name',
-            's_customer_email' => 'user.email',
-            's_customer_mobile' => 'user.mobileno',
-            's_customer_country_code_id' => 'user.country_code_id',
-            's_trainer_name' => $type === 'fitness' ? 'serviceProvider.serviceProviderProfile.name' : 'teacherdetail.teacher.name',
-            's_trainer_email' => $type === 'fitness' ? 'serviceProvider.serviceProviderProfile.email' : 'teacherdetail.teacher.email',
-            's_trainer_mobile' => $type === 'fitness' ? 'serviceProvider.mobileno' : 'teacherdetail.mobileno',
-            's_trainer_country_code_id' => $type === 'fitness' ? 'serviceProvider.country_code_id' : 'teacherdetail.country_code_id',
-        ];
+            // Customer & Trainer filters
+            $filters = [
+                's_customer_id' => 'order.user.id',
+                's_customer_name' => 'order.user.userprofile.name',
+                's_customer_email' => 'order.user.email',
+                's_customer_mobile' => 'order.user.mobileno',
+                's_customer_country_code_id' => 'order.user.country_code_id',
+                's_trainer_name' => $type === 'fitness' ? 'serviceProvider.serviceProviderProfile.name' : 'teacherdetail.teacher.name',
+                's_trainer_id' => $type === 'fitness' ? 'serviceProvider.serviceProviderProfile.service_provider_id' : 'teacherdetail.teacher.teacher_id',
+                's_trainer_email' => $type === 'fitness' ? 'serviceProvider.serviceProviderProfile.email' : 'teacherdetail.teacher.email',
+                's_trainer_mobile' => $type === 'fitness' ? 'serviceProvider.mobileno' : 'teacherdetail.mobileno',
+                's_trainer_country_code_id' => $type === 'fitness' ? 'serviceProvider.country_code_id' : 'teacherdetail.country_code_id',
+            ];
 
-        foreach ($filters as $requestField => $relationField) {
-            if (isset($request->$requestField)) {
-                $query->whereHas(explode('.', $relationField)[0], function ($q) use ($request, $requestField, $relationField) {
-                    $fieldParts = explode('.', $relationField);
-                    $column = end($fieldParts);
-                    $q->where($column, 'LIKE', "%{$request->$requestField}%");
+            foreach ($filters as $requestField => $relationField) {
+                if ($request->filled($requestField)) {
+                    $value = $request->$requestField;
+                    $relations = explode('.', $relationField);
+                    $column = array_pop($relations);
+
+                    $query->whereHas(array_shift($relations), function ($q) use ($relations, $column, $value) {
+                        $current = $q;
+                        foreach ($relations as $rel) {
+                            $current->whereHas($rel, function ($q2) use (&$current) {
+                                $current = $q2;
+                            });
+                        }
+                        if (in_array($column, ['id', 'country_code_id'])) {
+                            $current->where($column, $value);
+                        } else {
+                            $current->where($column, 'LIKE', "%{$value}%");
+                        }
+                    });
+                }
+            }
+
+            // Package type filter
+            if ($request->filled('s_package_type') && in_array($request->s_package_type, ['free', 'paid'])) {
+                $query->whereHas('order.orderitems.product', function ($q) use ($request) {
+                    $titles = ['Free', 'Free trial (one session)'];
+                    if ($request->s_package_type === 'free') {
+                        $q->whereIn('title', $titles);
+                    } else {
+                        $q->whereNotIn('title', $titles);
+                    }
                 });
             }
-        }
 
-        // Package type filter
-        if (isset($request->s_package_type) && in_array($request->s_package_type, ['free', 'paid'])) {
-            $query->whereHas('order.orderitems.product', function ($q) use ($request) {
-                $titles = ['Free', 'Free trial (one session)'];
-                if ($request->s_package_type === 'free') {
-                    $q->whereIn('title', $titles);
-                } else {
-                    $q->whereNotIn('title', $titles);
-                }
-            });
-        }
+            return $query;
+        };
 
-        return $query;
-    };
+        // Sorting helper
+        $applySorting = function ($query, $type) {
+            $slotTable = $type === 'fitness' ? 'service_provider_slots' : 'teacher_slot';
+            return $query->orderBy("{$slotTable}.id", 'DESC');
+        };
 
-    // Sorting helper
-    $applySorting = function ($query, $type) {
-        $slotTable = $type === 'fitness' ? 'service_provider_slots' : 'teacher_slot';
-        return $query->orderBy("{$slotTable}.id", 'DESC');
-    };
+        // Fitness Query
+        $fitnessQuery = ServiceProviderSlot::with([
+            'order.orderitems.product.categories',
+            'order.user.userprofile',
+            'serviceProvider.serviceProviderProfile',
+            'userAddress',
+            'customerslotadmin'
+        ])->where('service_provider_slots.status', '<>', 'free');
 
-    // Paginate each query
-    $fitnessQuery = ServiceProviderSlot::with([
-        'order.orderitems.product.categories',
-        'order.user.userprofile',
-        'serviceProvider.serviceProviderProfile',
-        'userAddress',
-        'customerslotadmin'
-    ])->where('service_provider_slots.status', '<>', 'free');
+        $fitnessQuery = $applyFilters($fitnessQuery, 'fitness');
+        $fitnessQuery = $applySorting($fitnessQuery, 'fitness');
+        $fitnessPaginated = $fitnessQuery->paginate($perPage, ['*'], 'fitness_page', $page);
 
-    $fitnessQuery = $applyFilters($fitnessQuery, 'fitness');
-    $fitnessQuery = $applySorting($fitnessQuery, 'fitness');
-    $fitnessPaginated = $fitnessQuery->paginate($perPage, ['*'], 'fitness_page', $page);
+        // Education Query
+        $educationQuery = TeacherSlot::with([
+            'order.orderitems.product.categories',
+            'order.user.userprofile',
+            'teacherdetail.teacher',
+            'userAddress',
+            'customerslotadminteacher'
+        ])->where('teacher_slot.status', '<>', 'free');
 
-    $educationQuery = TeacherSlot::with([
-        'order.orderitems.product.categories',
-        'order.user.userprofile',
-        'teacherdetail.teacher',
-        'userAddress',
-        'customerslotadminteacher'
-    ])->where('teacher_slot.status', '<>', 'free');
+        $educationQuery = $applyFilters($educationQuery, 'education');
+        $educationQuery = $applySorting($educationQuery, 'education');
+        $educationPaginated = $educationQuery->paginate($perPage, ['*'], 'education_page', $page);
 
-    $educationQuery = $applyFilters($educationQuery, 'education');
-    $educationQuery = $applySorting($educationQuery, 'education');
-    $educationPaginated = $educationQuery->paginate($perPage, ['*'], 'education_page', $page);
+        // Merge collections from current page only
+        $mergedData = $fitnessPaginated->getCollection()
+            ->merge($educationPaginated->getCollection())
+            ->sortByDesc('updated_at')
+            ->values();
 
-    // Merge collections from current page only
-    $mergedData = $fitnessPaginated->getCollection()
-        ->merge($educationPaginated->getCollection())
-        ->sortByDesc('updated_at')
-        ->values();
+        // Manual pagination
+        $paginatedSlots = new LengthAwarePaginator(
+            $mergedData,
+            $fitnessPaginated->total() + $educationPaginated->total(),
+            $perPage,
+            $page,
+            ['path' => request()->url(), 'query' => request()->query()]
+        );
 
-    // Paginate merged collection manually
-    $paginatedSlots = new LengthAwarePaginator(
-        $mergedData,
-        $fitnessPaginated->total() + $educationPaginated->total(),
-        $perPage,
-        $page,
-        ['path' => request()->url(), 'query' => request()->query()]
-    );
+        // Transform data
+        $paginatedSlots->getCollection()->transform(function ($slot) {
+            if ($slot->order && $slot->order->orderitems->isNotEmpty()) {
+                $product = $slot->order->orderitems->first()->product;
+                $totalSessions = $product->sessions ?? 1;
+                $completedSessions = $slot->order->sessions->count();
+                $remainingSessions = max(0, $totalSessions - $completedSessions);
+                $today = now()->format('Y-m-d');
 
-    // Transform
-    $paginatedSlots->getCollection()->transform(function ($slot) {
-        if ($slot->order && $slot->order->orderitems->isNotEmpty()) {
-            $product = $slot->order->orderitems->first()->product;
-            $totalSessions = $product->sessions ?? 1;
-            $completedSessions = $slot->order->sessions->count();
-            $remainingSessions = max(0, $totalSessions - $completedSessions);
-            $today = now()->format('Y-m-d');
+                $slot->single_session_without_vat = round(($slot->order->actual_total - $slot->order->discount_price) / $totalSessions, 2);
+                $slot->single_vat = round($slot->order->tax / $totalSessions, 2);
+                $slot->total_vat = round($slot->order->tax, 2);
+                $slot->single_session = round($slot->order->total_price / $totalSessions, 2);
+                $slot->total_exclude_vat = round($slot->order->actual_total - $slot->order->discount_price, 2);
+                $slot->total_package = round($slot->order->total_price, 2);
+                $slot->discount_price = round($slot->order->discount_price, 2);
+                $slot->remaining_total = ($slot->order->expiry_date && $today > $slot->order->expiry_date)
+                    ? round(($remainingSessions * $slot->order->total_price) / $totalSessions, 2)
+                    : 0;
+                $slot->vat_percentage = $slot->order->total_price > 0
+                    ? round(($slot->order->tax / $slot->order->total_price) * 100, 2)
+                    : 0;
+            } else {
+                $slot->single_session_without_vat = $slot->single_vat = $slot->single_session = 0;
+                $slot->total_vat = $slot->total_exclude_vat = $slot->total_package = 0;
+                $slot->discount_price = $slot->remaining_total = $slot->vat_percentage = 0;
+            }
+            return $slot;
+        });
 
-            $slot->single_session_without_vat = round(($slot->order->actual_total - $slot->order->discount_price) / $totalSessions, 2);
-            $slot->single_vat = round($slot->order->tax / $totalSessions, 2);
-            $slot->total_vat = round($slot->order->tax, 2);
-            $slot->single_session = round($slot->order->total_price / $totalSessions, 2);
-            $slot->total_exclude_vat = round($slot->order->actual_total - $slot->order->discount_price, 2);
-            $slot->total_package = round($slot->order->total_price, 2);
-            $slot->discount_price = round($slot->order->discount_price, 2);
-            $slot->remaining_total = ($slot->order->expiry_date && $today > $slot->order->expiry_date)
-                ? round(($remainingSessions * $slot->order->total_price) / $totalSessions, 2)
-                : 0;
-            $slot->vat_percentage = $slot->order->total_price > 0
-                ? round(($slot->order->tax / $slot->order->total_price) * 100, 2)
-                : 0;
-        } else {
-            $slot->single_session_without_vat = $slot->single_vat = $slot->single_session = 0;
-            $slot->total_vat = $slot->total_exclude_vat = $slot->total_package = 0;
-            $slot->discount_price = $slot->remaining_total = $slot->vat_percentage = 0;
-        }
-        return $slot;
-    });
-
-    if($request->export == 'yes') {
-            $fitnessData   = $fitnessQuery->get();
+        // Export
+        if ($request->export == 'yes') {
+            $fitnessData = $fitnessQuery->get();
             $educationData = $educationQuery->get();
             $orders = $fitnessData->merge($educationData)->sortByDesc('id')->values();
-
             $selectedColumns = $request->columns ? explode(',', $request->columns) : [];
-            // Export
-            return $this->downloadSessionsList($orders,$selectedColumns);
+            return $this->downloadSessionsList($orders, $selectedColumns);
         }
 
-    $data = $paginatedSlots->toArray();
+        $data = $paginatedSlots->toArray();
 
-    return $data
-        ? $this->sendOk($data, 'Sessions fetched Successfully', '302')
-        : $this->sendNotOk('No Session available', '302');
-}
+        return $data
+            ? $this->sendOk($data, 'Sessions fetched Successfully', '302')
+            : $this->sendNotOk('No Session available', '302');
+    }
 
+    public function adminBookingsList(Request $request)
+    {
+        $leader = auth()->user();
+        $perPage = (int) $request->get('per_page', 10);
+        $page = LengthAwarePaginator::resolveCurrentPage();
 
+        // Recursive whereHas helper
+        $applyNestedWhereHas = function ($query, $relations, $column, $value) use (&$applyNestedWhereHas) {
+            $relation = array_shift($relations);
 
+            $query->whereHas($relation, function ($q) use ($relations, $column, $value, $applyNestedWhereHas) {
+                if (count($relations) > 0) {
+                    $applyNestedWhereHas($q, $relations, $column, $value);
+                } else {
+                    in_array($column, ['id', 'country_code_id'])
+                        ? $q->where($column, $value)
+                        : $q->where($column, 'LIKE', "%{$value}%");
+                }
+            });
+        };
+
+        // MAIN FILTER + SORT HELPER
+        $applyFilters = function ($query, $type) use ($request, $leader, $applyNestedWhereHas) {
+
+            // Leader filter
+            if ($type === 'fitness' && $leader->type == 24) {
+                $ids = TrainerTeam::where('leader_id', $leader->id)
+                    ->pluck('follower_id')->push($leader->id)->toArray();
+                $query->whereIn('service_provider_id', $ids);
+            }
+
+            if ($type === 'education' && $leader->type == 25) {
+                $ids = TeacherTeam::where('leader_id', $leader->id)
+                    ->pluck('follower_id')->push($leader->id)->toArray();
+                $query->whereIn('teacher_id', $ids);
+            }
+
+            // --------------------------
+            // SIMPLE CUSTOMER FILTERS
+            // --------------------------
+            if ($request->filled('s_customer_name')) {
+                $applyNestedWhereHas($query, ['order','user','userprofile'], 'name', $request->s_customer_name);
+            }
+
+            if ($request->filled('s_customer_email')) {
+                $applyNestedWhereHas($query, ['order','user'], 'email', $request->s_customer_email);
+            }
+
+            if ($request->filled('s_customer_mobile')) {
+                $applyNestedWhereHas($query, ['order','user'], 'mobileno', $request->s_customer_mobile);
+            }
+
+            if ($request->filled('s_customer_country_code_id')) {
+                $applyNestedWhereHas($query, ['order','user'], 'country_code_id', $request->s_customer_country_code_id);
+            }
+
+            if ($request->filled('s_customer_id')) {
+                $query->where('user_id', $request->s_customer_id);
+            }
+
+            // --------------------------
+            // TRAINER FILTERS
+            // --------------------------
+            if ($request->filled('s_trainer_name')) {
+                $relation = $type === 'fitness'
+                    ? ['serviceProvider','serviceProviderProfile']
+                    : ['teacherdetail','teacher'];
+
+                $applyNestedWhereHas($query, $relation, 'name', $request->s_trainer_name);
+            }
+
+            if ($request->filled('s_trainer_email')) {
+                $relation = $type === 'fitness'
+                    ? ['serviceProvider','serviceProviderProfile']
+                    : ['teacherdetail','teacher'];
+
+                $applyNestedWhereHas($query, $relation, 'email', $request->s_trainer_email);
+            }
+
+            if ($request->filled('s_trainer_mobile')) {
+                $relation = $type === 'fitness'
+                    ? ['serviceProvider']
+                    : ['teacherdetail'];
+
+                $applyNestedWhereHas($query, $relation, 'mobileno', $request->s_trainer_mobile);
+            }
+
+            if ($request->filled('s_trainer_country_code_id')) {
+                $relation = $type === 'fitness'
+                    ? ['serviceProvider']
+                    : ['teacherdetail'];
+
+                $applyNestedWhereHas($query, $relation, 'country_code_id', $request->s_trainer_country_code_id);
+            }
+
+            if ($request->filled('s_trainer_id')) {
+                $type === 'fitness'
+                    ? $query->where('service_provider_id', $request->s_trainer_id)
+                    : $query->where('teacher_id', $request->s_trainer_id);
+            }
+
+            // --------------------------
+            // PACKAGE FILTER
+            // --------------------------
+            if ($request->filled('s_package_type')) {
+                $query->whereHas('order.orderitems.product', function ($q) use ($request) {
+                    $titles = ['Free', 'Free trial (one session)'];
+
+                    if ($request->s_package_type === 'free') {
+                        $q->whereIn('title', $titles);
+                    } elseif ($request->s_package_type === 'paid') {
+                        $q->whereNotIn('title', $titles);
+                    }
+                });
+            }
+
+            // --------------------------
+            // INVOICE FILTER
+            // --------------------------
+            if ($request->filled('s_invoice_no')) {
+                $query->whereHas('order', function ($q) use ($request) {
+                    $q->where('order_id', $request->s_invoice_no);
+                });
+            }
+
+            // --------------------------
+            // DATE FILTERS
+            // --------------------------
+            if ($request->filled('s_invoice_date_from') && $request->filled('s_invoice_date_to')) {
+                $query->whereHas('order', function ($q) use ($request) {
+                    $q->whereBetween('date_of_purchase', [
+                        $request->s_invoice_date_from,
+                        $request->s_invoice_date_to
+                    ]);
+                });
+            }
+
+            if ($request->filled('s_created_date_from') && $request->filled('s_created_date_to')) {
+                $query->whereBetween('updated_at', [
+                    $request->s_created_date_from,
+                    $request->s_created_date_to
+                ]);
+            }
+
+            if ($request->filled('s_scheduled_date_from') && $request->filled('s_scheduled_date_to')) {
+                $query->whereBetween('date', [
+                    $request->s_scheduled_date_from,
+                    $request->s_scheduled_date_to
+                ]);
+            }
+
+            // --------------------------
+            // STATUS FILTER
+            // --------------------------
+            if ($request->filled('s_status')) {
+                $statusField = $type === 'fitness'
+                    ? 'service_provider_slots.status'
+                    : 'teacher_slot.status';
+
+                $query->whereIn($statusField, explode(',', $request->s_status));
+            }
+
+            // --------------------------
+            // DEFAULT SORT
+            // --------------------------
+            $slotTable = $type === 'fitness'
+                ? 'service_provider_slots'
+                : 'teacher_slot';
+
+            return $query->orderBy("{$slotTable}.id", 'DESC');
+        };
+
+        // --------------------------
+        // QUERIES
+        // --------------------------
+        $fitnessQuery = ServiceProviderSlot::with([
+            'order.orderitems.product.categories',
+            'order.user.userprofile',
+            'serviceProvider.serviceProviderProfile',
+            'userAddress',
+            'customerslotadmin'
+        ])->where('service_provider_slots.status', '<>', 'free');
+
+        $educationQuery = TeacherSlot::with([
+            'order.orderitems.product.categories',
+            'order.user.userprofile',
+            'teacherdetail.teacher',
+            'userAddress',
+            'customerslotadminteacher'
+        ])->where('teacher_slot.status', '<>', 'free');
+
+        $fitnessQuery = $applyFilters($fitnessQuery, 'fitness');
+        $educationQuery = $applyFilters($educationQuery, 'education');
+
+        $fitnessPaginated = $fitnessQuery->paginate($perPage, ['*'], 'fitness_page', $page);
+        $educationPaginated = $educationQuery->paginate($perPage, ['*'], 'education_page', $page);
+
+        // --------------------------
+        // MERGE + PAGINATION
+        // --------------------------
+        $mergedData = $fitnessPaginated->getCollection()
+            ->merge($educationPaginated->getCollection())
+            ->sortByDesc('updated_at')
+            ->values();
+
+        $paginatedSlots = new LengthAwarePaginator(
+            $mergedData,
+            $fitnessPaginated->total() + $educationPaginated->total(),
+            $perPage,
+            $page,
+            ['path' => request()->url(), 'query' => request()->query()]
+        );
+
+        if ($request->export == 'yes') {
+            $fitnessData = $fitnessQuery->get();
+            $educationData = $educationQuery->get();
+            $orders = $fitnessData->merge($educationData)->sortByDesc('id')->values();
+            $selectedColumns = $request->columns ? explode(',', $request->columns) : [];
+            return $this->downloadSessionsList($orders, $selectedColumns);
+        }
+
+        return $this->sendOk($paginatedSlots->toArray(), 'Sessions fetched Successfully', '302');
+    }
 
 
 
@@ -9422,65 +9657,65 @@ public function adminBookingsList(Request $request)
     }
 
     public function spSessions(Request $request)
-{
-    Log::info('sessions trainers', [$request->all()]);
-    $user = JWTAuth::parseToken()->toUser();
+    {
+        Log::info('sessions trainers', [$request->all()]);
+        $user = JWTAuth::parseToken()->toUser();
 
-    $query = ServiceProviderSlot::with([
-        'order.user.userprofile',
-        'userAddress',
-        'order.orderitems',
-        'order.orderitems.product',
-        'serviceProvider.countryCode',
-        'order.user.userGoals.goal'
-    ])
-    ->where('service_provider_id', $user->id)
-    ->whereNotIn('status', ['free','cancelled','confirmed','completed','rejected'])
-    ->where('date', '>=', Carbon::today());
+        $query = ServiceProviderSlot::with([
+            'order.user.userprofile',
+            'userAddress',
+            'order.orderitems',
+            'order.orderitems.product',
+            'serviceProvider.countryCode',
+            'order.user.userGoals.goal'
+        ])
+        ->where('service_provider_id', $user->id)
+        ->whereNotIn('status', ['free','cancelled','confirmed','completed','rejected'])
+        ->where('date', '>=', Carbon::today());
 
-    // Date filter
-    if ($request->date && $request->end_date) {
-        $inputDate1 = Carbon::parse($request->date);
-        $inputDate2 = Carbon::parse($request->end_date);
+        // Date filter
+        if ($request->date && $request->end_date) {
+            $inputDate1 = Carbon::parse($request->date);
+            $inputDate2 = Carbon::parse($request->end_date);
 
-        if ($inputDate1->isToday() && $inputDate2->isToday()) {
-            $query->where('date', '>=', Carbon::now()->format('Y-m-d'));
-        } else {
-            $query->whereBetween('date', [$inputDate1->format('Y-m-d'), $inputDate2->format('Y-m-d')]);
-        }
-    }
-
-    // Pagination
-    $perPage = $request->input('per_page', 15);
-    $page = $request->input('page', 1);
-
-    $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
-    
-    // Get paginated data
-    $paginator = $query->orderBy('date')->orderBy('time')->paginate($perPage, ['*'], 'page', $page);
-
-    // Map over collection safely
-    $sessions = $paginator->getCollection()->transform(function ($item) use ($contact_trainer_restriction) {
-        $item['limit'] = $contact_trainer_restriction->attribute_value ?? 0;
-
-        if (isset($item->order) && isset($item->order->user) && isset($item->order->user->userprofile)) {
-            if (empty($item->order->name)) {
-                $item->order->name = $item->order->user->userprofile->name;
-            }
-            if (empty($item->order->mobile)) {
-                $item->order->mobile = $item->order->user->mobileno;
+            if ($inputDate1->isToday() && $inputDate2->isToday()) {
+                $query->where('date', '>=', Carbon::now()->format('Y-m-d'));
+            } else {
+                $query->whereBetween('date', [$inputDate1->format('Y-m-d'), $inputDate2->format('Y-m-d')]);
             }
         }
-        return $item;
-    });
 
-    if ($sessions->isEmpty()) {
-        return $this->sendNotOk('No sessions', '302');
+        // Pagination
+        $perPage = $request->input('per_page', 15);
+        $page = $request->input('page', 1);
+
+        $contact_trainer_restriction = Settings::where('attribute_name','contact_trainer_restriction')->first();
+        
+        // Get paginated data
+        $paginator = $query->orderBy('date')->orderBy('time')->paginate($perPage, ['*'], 'page', $page);
+
+        // Map over collection safely
+        $sessions = $paginator->getCollection()->transform(function ($item) use ($contact_trainer_restriction) {
+            $item['limit'] = $contact_trainer_restriction->attribute_value ?? 0;
+
+            if (isset($item->order) && isset($item->order->user) && isset($item->order->user->userprofile)) {
+                if (empty($item->order->name)) {
+                    $item->order->name = $item->order->user->userprofile->name;
+                }
+                if (empty($item->order->mobile)) {
+                    $item->order->mobile = $item->order->user->mobileno;
+                }
+            }
+            return $item;
+        });
+
+        if ($sessions->isEmpty()) {
+            return $this->sendNotOk('No sessions', '302');
+        }
+
+        // Return only the sessions array
+        return $this->sendOk($sessions->values(), 'Sessions fetched Successfully', '302');
     }
-
-    // Return only the sessions array
-    return $this->sendOk($sessions->values(), 'Sessions fetched Successfully', '302');
-}
 
     public function spSessions2(Request $request)
     {
