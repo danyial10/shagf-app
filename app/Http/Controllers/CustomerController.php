@@ -2032,8 +2032,13 @@ class CustomerController extends ApiBaseController
             $needToCompletePendingSessionMessage = $this->getTranslations($page_id = 'page63', $label = 'needToCompletePendingSessionWiseFreeze', $lang);
             return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
         }
+//        $pendingSessionsQuery = ServiceProviderSlot::where('order_id', $request->order_id)
+//            ->whereIn('status', ['scheduled']);
+        $freezeEndDate = Carbon::parse($request->freeze_session_end_date);
+
         $pendingSessionsQuery = ServiceProviderSlot::where('order_id', $request->order_id)
-            ->whereIn('status', ['scheduled']);
+            ->whereIn('status', ['scheduled'])
+            ->whereDate('date', '<=', $freezeEndDate);
 
         $pendingSessionsExist = $pendingSessionsQuery->exists();
         $pendingSessionsMessage = null;
