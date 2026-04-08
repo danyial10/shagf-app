@@ -11152,7 +11152,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $newOrder = $order->replicate();
             $newOrder->user_id = $recipient->id;
             $newOrder->share_user_id = $user_id;
-            $newOrder->transfer_type = "NULL";
+            $newOrder->transfer_type = "Recieved";
             $newOrder->created_at = now();
             $newOrder->updated_at = now();
             $newOrder->order_id = $order->order_id . '-T' . time(); // Unique order_id for new order
