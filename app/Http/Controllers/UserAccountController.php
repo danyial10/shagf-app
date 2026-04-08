@@ -5544,7 +5544,7 @@ if($country_codes_details->sms_provider_id ===8){
         ]);
     }
 
-    public function supersearch(Request $request)
+    public function supersearch1(Request $request)
     {
         $search = trim($request->search);
         $perPage = (int) $request->get('per_page', 50);
@@ -5580,7 +5580,7 @@ if($country_codes_details->sms_provider_id ===8){
             $q->orWhereHas('serviceProviderProfile', function ($sub) use ($search) {
                 $sub->where('name', 'LIKE', "{$search}%");
             });
-            
+
             $q->orWhereHas('orderssearch', function ($sub) use ($search) {
                 $sub->where('order_id', $search)
                     ->orWhere('total_price', 'LIKE', "{$search}%");
@@ -5599,7 +5599,7 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendOk($users, 'Data Fetched successfully', 200);
     }
 
-    public function supersearch1(Request $request)
+    public function supersearch(Request $request)
     {
         $search = $request->search;
 
