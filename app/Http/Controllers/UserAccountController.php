@@ -5544,7 +5544,7 @@ if($country_codes_details->sms_provider_id ===8){
         ]);
     }
 
-    public function supersearch(Request $request)
+    public function supersearch1(Request $request)
     {
         $search = $request->search;
 
@@ -5586,6 +5586,56 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendOk($users, 'Data Fetched successfully', 200);
     }
 
+    public function supersearch(Request $request)
+    {
+        $search = $request->search;
+
+        $users = User::with([
+            'orderssearch.orderItems.product.categories',
+            'orderssearch.orderItems.product.addons',
+            'orderssearch.orderStatus',
+            'orderssearch.paymentStatus',
+            'orderssearch.sessions',
+            'sessions',
+            'userprofile',
+            'serviceProviderProfile',
+            'teacher'
+        ])// limit columns
+            ->where(function ($query) use ($search) {
+
+                if (is_numeric($search)) {
+                    $query->where('id', $search)
+                          ->orWhere('mobileno', $search)
+                          ->orWhereHas('orderssearch', function ($q) use ($search) {
+                              $q->where('order_id', $search);
+                          });
+                } else {
+                    $query->where('email', $search)
+                          ->orWhereHas('userprofile', function ($q) use ($search) {
+                              $q->where('name', 'LIKE', "%{$search}%");
+                          });
+                }
+            })
+            ->paginate(20);
+
+        // ✅ Custom clean response
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => 200,
+            'message' => 'Data Fetched successfully',
+
+            // ✅ actual data only
+            'data' => $users->items(),
+
+            // ✅ pagination separately
+            'pagination' => [
+                'current_page' => $users->currentPage(),
+                'last_page' => $users->lastPage(),
+                'per_page' => $users->perPage(),
+                'total' => $users->total(),
+            ]
+        ]);
+    }
 
     public function dashboard()
     {
