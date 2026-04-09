@@ -333,6 +333,7 @@ Route::prefix('service-provider')->group(function() {
         Route::post('update-expo-token', 'ServiceProviderController@updateExpoToken');
         Route::get('/next-session', 'ServiceProviderSlotController@spNextSession');
         Route::get('/sessions', 'ServiceProviderSlotController@spSessions');
+        Route::get('/sessions2', 'ServiceProviderSlotController@spSessions2');
         Route::get('/slots', 'ServiceProviderSlotController@spGetSlots');
         Route::post('/update-session-status', 'ServiceProviderSlotController@spUpdateSessionStatus');
         Route::post('/spUpdateSessionnotes', 'ServiceProviderSlotController@spUpdateSessionnotes');

@@ -5545,6 +5545,7 @@ if($country_codes_details->sms_provider_id ===8){
     }
 
     public function supersearch1(Request $request)
+
     {
         $search = $request->search;
 
