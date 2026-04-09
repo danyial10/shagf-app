@@ -5605,8 +5605,11 @@ if($country_codes_details->sms_provider_id ===8){
             ->where(function ($query) use ($search) {
 
                 if (is_numeric($search)) {
-                    $query->where('id', $search)
-                          ->orWhere('mobileno', $search)
+                    // search by numeric ID
+                    $query->where('id', $search);
+
+                    // search by mobile number stored as string
+                    $query->orWhere('mobileno', (string)$search)
                           ->orWhereHas('orderssearch', function ($q) use ($search) {
                               $q->where('order_id', $search);
                           });
@@ -5616,6 +5619,19 @@ if($country_codes_details->sms_provider_id ===8){
                               $q->where('name', 'LIKE', "%{$search}%");
                           });
                 }
+
+                // if (is_numeric($search)) {
+                //     $query->where('id', $search)
+                //           ->orWhere('mobileno', $search)
+                //           ->orWhereHas('orderssearch', function ($q) use ($search) {
+                //               $q->where('order_id', $search);
+                //           });
+                // } else {
+                //     $query->where('email', $search)
+                //           ->orWhereHas('userprofile', function ($q) use ($search) {
+                //               $q->where('name', 'LIKE', "%{$search}%");
+                //           });
+                // }
             })
             ->paginate(20);
 

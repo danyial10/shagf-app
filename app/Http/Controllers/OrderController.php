@@ -3064,6 +3064,7 @@ class OrderController extends ApiBaseController
             'item' => ['Item Bought', fn($v) => $get($v,['orderitems',0,'item_name'])],
             'sales_type' => ['Sales Type', fn() => 'Package'],
             'category' => ['Category', fn($v) => $get($v,['orderitems',0,'product','categories',0,'title'])],
+            
             'trainee' => ['Trainee', fn($v) => $get($v,['user','userprofile','name'])],
             'expiry_date' => ['Expiry Date', fn($v) => $v->expiry_date ?? ''],
             'trainer_name' => ['Trainer Name', fn($v) => $get($v,['serviceProvider','serviceProviderProfile','name'])],
