@@ -5641,10 +5641,10 @@ if($country_codes_details->sms_provider_id ===8){
     public function supersearch(Request $request)
     {
         $search = $request->search;
-        $perPage = $request->input('per_page', 20);
+        $perPage = $request->input('per_page', 10); // smaller page size prevents timeout
 
         // Step 1: Base query
-        $query = User::query();
+        $query = User::select('id', 'email', 'mobileno','type');
 
         // Step 2: Conditional search
         $query->where(function ($q) use ($search) {
@@ -5660,26 +5660,26 @@ if($country_codes_details->sms_provider_id ===8){
             }
         });
 
-        // Step 3: Paginate first (small page size reduces memory/time)
+        // Step 3: Paginate first
         $usersPaginator = $query->orderBy('id', 'desc')->paginate($perPage);
 
-        // Step 4: Lazy load nested relations with correct column names
+        // Step 4: Lazy load all related data for only the paginated users
         $users = $usersPaginator->getCollection()->load([
-            'orderssearch:id,user_id,order_id,total_price', // orders
-            'orderssearch.orderItems:id,order_id,product_id', // order items
-            'orderssearch.orderItems.product:id,title', // correct column 'title' instead of 'name'
-            'orderssearch.orderItems.product.categories:title,status',
-            'orderssearch.orderItems.product.addons:id,price',
-            'orderssearch.orderStatus:id',
-            'orderssearch.paymentStatus:id',
-            'orderssearch.sessions:id,status',
-            'sessions:id,status',
-            'userprofile:id,user_id,name,email',
+            'userprofile:id,user_id,name,email,dob,gender',
+            'teacher:id,id,teacher_id,name',
             'serviceProviderProfile:id,service_provider_id,name',
-            'teacher:id,teacher_id,name'
+            'orderssearch:id,user_id,order_id,total_price,payment_status_id',
+            'orderssearch.orderItems:id,order_id,product_id,price',
+            'orderssearch.orderItems.product:id,title,price',
+            'orderssearch.orderItems.product.categories:title',
+            'orderssearch.orderItems.product.addons:id',
+            'orderssearch.orderStatus:id,title',
+            'orderssearch.paymentStatus:id,title',
+            'orderssearch.sessions:id,order_id,status',
+            'sessions:id,user_id,status'
         ]);
 
-        // Step 5: Return clean JSON
+        // Step 5: Return clean JSON with pagination
         return response()->json([
             'status' => 'ok',
             'statuscode' => 200,
