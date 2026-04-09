@@ -3052,6 +3052,83 @@ class OrderController extends ApiBaseController
         }
 
         
+        $allColumns1 = [
+            'invoice_no' => ['Invoice No', fn($v) => $v->order_id ?? ''],
+            'customer_name' => ['Customer Name', fn($v) => $get($v, ['user','userprofile','name'])],
+            'customer_mobile' => ['Customer Mobile', fn($v) =>
+                ($c=$get($v,['user','countrycode','country_code'])) &&
+                ($m=$get($v,['user','mobileno'])) ? "+$c$m" : ''
+            ],
+            'customer_email' => ['Customer Email', fn($v) => $get($v,['user','email'])],
+            'address' => ['Address', fn($v) => $v->address_other_details ?? ''],
+            'item' => ['Item Bought', fn($v) => $get($v,['orderitems',0,'item_name'])],
+            'sales_type' => ['Sales Type', fn() => 'Package'],
+            'category' => ['Category', fn($v) => $get($v,['orderitems',0,'product','categories',0,'title'])],
+            
+            'trainee' => ['Trainee', fn($v) => $get($v,['user','userprofile','name'])],
+            'expiry_date' => ['Expiry Date', fn($v) => $v->expiry_date ?? ''],
+            'trainer_name' => ['Trainer Name', fn($v) => $get($v,['serviceProvider','serviceProviderProfile','name'])],
+            'trainer_mobile' => ['Trainer Mobile', fn($v) =>
+                ($c=$get($v,['serviceProvider','countrycode','country_code'])) &&
+                ($m=$get($v,['serviceProvider','mobileno'])) ? "+$c$m" : ''
+            ],
+            'trainer_email' => ['Trainer Email', fn($v) => $get($v,['serviceProvider','email'])],
+            'sessions' => ['Sessions', fn($v) => (int)$get($v,['orderitems',0,'product','sessions'],0)],
+            'date_of_purchase' => ['Purchase Date', fn($v) => $v->date_of_purchase ?? ''],
+            'actual_total' => ['Invoice Amount', fn($v) => number_format(($v->actual_total ?? 0) + ($v->discount_price ?? 0), 2)],
+            'discount_price' => ['Discount Amount', fn($v) => number_format($v->discount_price ?? 0, 2)],
+            'coupon' => ['Coupon Code', fn($v) => $v->discount_code == '0' ? 'NA' : $v->discount_code],
+            'tax' => ['Tax', fn($v) => number_format($v->tax ?? 0, 2)],
+            'payment_mode' => ['Payment Mode', fn($v) => $v->payment_option === 'online-payment' ? 'Online Payment' : 'Free'],
+            'active_sessions' => ['Active Sessions', fn($v) =>
+                ServiceProviderSlot::where('order_id',$v->id)->whereIn('status',['scheduled','enroute','arrived'])->count()
+            ],
+            'remaining_sessions' => ['Remaining Sessions', fn($v) =>
+                max((int)$get($v,['orderitems',0,'product','sessions'],0) -
+                    ServiceProviderSlot::where('order_id',$v->id)
+                        ->whereIn('status',['confirmed','completed','rejected'])->count(), 0)
+            ],
+            'subscription_status' => ['Subscription Status', fn($v) =>
+                ($v->expiry_date && now()->startOfDay()->lte($v->expiry_date) &&
+                 ServiceProviderSlot::where('order_id',$v->id)->whereIn('status',['scheduled','enroute','arrived'])->exists())
+                 ? 'Active' : 'Inactive'
+            ],
+            'subscription_type' => ['Subscription Type', function($v) {
+                $orderItem = $v->orderitems[0] ?? null;
+                $productId = $orderItem->product_id ?? null;
+
+                if ($productId && $productId != 384) {
+                    $previousOrder = Order::where('user_id', $v->user_id)
+                        ->where('id','<',$v->id)
+                        ->whereIn('order_status_id',[1,2,3,4,5,6])
+                        ->whereHas('orderitems', function($q){ $q->where('product_id','!=',384); })
+                        ->orderBy('id','desc')
+                        ->first();
+
+                    if (!$previousOrder) return 'New';
+
+                    $prevEnd = Carbon::parse($previousOrder->expiry_date);
+                    $start   = Carbon::parse($v->date_of_purchase);
+                    $gap     = $prevEnd->diffInDays($start,false);
+
+                    return ($start->lte($prevEnd) || $gap <= 20) ? 'Renewal' : 'New';
+                }
+
+                return $productId == 384 ? '' : 'New';
+            }],
+            'previous_package' => ['Previous Subscription Type', function($v){
+                $prevOrder = Order::with('orderitems.product')
+                    ->where('user_id',$v->user_id)
+                    ->where('id','<',$v->id)
+                    ->orderBy('id','desc')
+                    ->first();
+
+                if (!$prevOrder) return 'NA';
+                $prevProduct = $prevOrder->orderitems[0]->product ?? null;
+                return $prevProduct->title ?? 'NA';
+            }],
+        ];
+
         $allColumns = [
             'invoice_no' => ['Invoice No', fn($v) => $v->order_id ?? ''],
             'customer_name' => ['Customer Name', fn($v) => $get($v, ['user','userprofile','name'])],
@@ -3074,14 +3151,11 @@ class OrderController extends ApiBaseController
             ],
             'trainer_email' => ['Trainer Email', fn($v) => $get($v,['serviceProvider','email'])],
             'sessions' => ['Sessions', fn($v) => (int)$get($v,['orderitems',0,'product','sessions'],0)],
-            'purchase_date' => ['Purchase Date', fn($v) => $v->created_at ?? ''],
-            'package_price' => ['Package Price', fn($v) => number_format(($v->total_price ?? 0) + ($v->discount_price ?? 0), 2)],
-            'discount' => ['Discount Amount', fn($v) => number_format($v->discount_price ?? 0, 2)],
+            'date_of_purchase' => ['Purchase Date', fn($v) => $v->date_of_purchase ?? ''],
+            'actual_total' => ['Invoice Amount', fn($v) => number_format(($v->actual_total ?? 0) + ($v->discount_price ?? 0), 2)],
+            'discount_price' => ['Discount Amount', fn($v) => number_format($v->discount_price ?? 0, 2)],
             'coupon' => ['Coupon Code', fn($v) => $v->discount_code == '0' ? 'NA' : $v->discount_code],
-            'invoice_amount' => ['Invoice Amount', fn($v) => number_format($v->total_price ?? 0, 2)],
             'tax' => ['Tax', fn($v) => number_format($v->tax ?? 0, 2)],
-            'subtotal' => ['Subtotal', fn($v) => number_format(($v->total_price ?? 0) - ($v->tax ?? 0), 2)],
-            'paid' => ['Paid Amount', fn($v) => number_format($v->total_price ?? 0, 2)],
             'payment_mode' => ['Payment Mode', fn($v) => $v->payment_option === 'online-payment' ? 'Online Payment' : 'Free'],
             'active_sessions' => ['Active Sessions', fn($v) =>
                 ServiceProviderSlot::where('order_id',$v->id)->whereIn('status',['scheduled','enroute','arrived'])->count()
