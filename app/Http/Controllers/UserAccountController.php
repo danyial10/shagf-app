@@ -5642,25 +5642,14 @@ if($country_codes_details->sms_provider_id ===8){
     {
         $search = $request->search;
 
-        // Base query with all eager loads
-        $query = User::with([
-            'orderssearch.orderItems.product.categories',
-            'orderssearch.orderItems.product.addons',
-            'orderssearch.orderStatus',
-            'orderssearch.paymentStatus',
-            'orderssearch.sessions',
-            'sessions',
-            'userprofile',
-            'serviceProviderProfile',
-            'teacher'
-        ]);
+        // Base query without eager loading first
+        $query = User::query();
 
         // Conditional search
         $query->where(function ($q) use ($search) {
             if (is_numeric($search)) {
                 $q->where('id', $search)
                   ->orWhere('mobileno', $search)
-                  // Only search orders if necessary
                   ->orWhereHas('orderssearch', function ($oq) use ($search) {
                       $oq->where('order_id', $search);
                   });
@@ -5678,23 +5667,36 @@ if($country_codes_details->sms_provider_id ===8){
             }
         });
 
-        // Pagination (prevent timeout)
-        $perPage = $request->input('per_page', 10); // smaller page size
-        $users = $query->orderBy('id', 'desc')->paginate($perPage);
+        // Pagination settings (smaller page size to prevent timeout)
+        $perPage = $request->input('per_page', 10);
+        $usersPaginator = $query->orderBy('id', 'desc')->paginate($perPage);
 
-        // Return full eager-loaded data with pagination
+        // Lazy load all relations only for paginated users
+        $users = $usersPaginator->getCollection()->load([
+            'orderssearch.orderItems.product.categories',
+            'orderssearch.orderItems.product.addons',
+            'orderssearch.orderStatus',
+            'orderssearch.paymentStatus',
+            'orderssearch.sessions',
+            'sessions',
+            'userprofile',
+            'serviceProviderProfile',
+            'teacher'
+        ]);
+
+        // Return paginated results with full eager-loaded data
         return response()->json([
             'status' => 'ok',
             'statuscode' => 200,
             'message' => 'Data Fetched successfully',
-            'data' => $users->items(),
+            'data' => $users, // fully loaded collection
             'pagination' => [
-                'current_page' => $users->currentPage(),
-                'last_page' => $users->lastPage(),
-                'per_page' => $users->perPage(),
-                'total' => $users->total(),
-                'next_page_url' => $users->nextPageUrl(),
-                'prev_page_url' => $users->previousPageUrl()
+                'current_page' => $usersPaginator->currentPage(),
+                'last_page' => $usersPaginator->lastPage(),
+                'per_page' => $usersPaginator->perPage(),
+                'total' => $usersPaginator->total(),
+                'next_page_url' => $usersPaginator->nextPageUrl(),
+                'prev_page_url' => $usersPaginator->previousPageUrl()
             ]
         ]);
     }
