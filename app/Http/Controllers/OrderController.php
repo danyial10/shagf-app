@@ -3041,6 +3041,8 @@ class OrderController extends ApiBaseController
             return $obj;
         };
 
+
+
         // Excel column helper
         function excelCol($i) {
             $s = '';
@@ -3050,6 +3052,7 @@ class OrderController extends ApiBaseController
             }
             return $s;
         }
+
 
         
         $allColumns1 = [
@@ -3129,6 +3132,8 @@ class OrderController extends ApiBaseController
             }],
         ];
 
+      $abc = ['Item Bought', fn($v) => $get($v,['orderitems',0,'item_name'])];
+     
         $allColumns = [
             'invoice_no' => ['Invoice No', fn($v) => $v->order_id ?? ''],
             'customer_name' => ['Customer Name', fn($v) => $get($v, ['user','userprofile','name'])],
@@ -3150,12 +3155,13 @@ class OrderController extends ApiBaseController
                 ($m=$get($v,['serviceProvider','mobileno'])) ? "+$c$m" : ''
             ],
             'trainer_email' => ['Trainer Email', fn($v) => $get($v,['serviceProvider','email'])],
-            'remaining_sessions' => ['Sessions', fn($v) => $v->remaining_sessions ?? ''],
+            'sessions' => ['Sessions', fn($v) => $v->remaining_sessions ?? ''],
             'date_of_purchase' => ['Purchase Date', fn($v) => $v->date_of_purchase ?? ''],
             'total_price' => ['Invoice Amount', fn($v) => number_format($v->total_price ?? 0, 2)],
            'discount_code' => ['Coupon Code', fn($v) => $v->discount_code ?? ''],
-            'tax' => ['Tax', fn($v) => number_format($v->tax ?? 0, 2)],
-            'payment_option' => ['Payment Option', fn($v) => $v->payment_option ?? ''],
+            'vat' => ['Tax', fn($v) => number_format($v->tax ?? 0, 2)],
+            'vat' => ['Tax', fn($v) => number_format($v->tax ?? 0, 2)],
+            'paid_amount' => ['Paid Amount', fn($v) => $v->total_price ?? ''],
             'active_sessions' => ['Active Sessions', fn($v) =>
                 ServiceProviderSlot::where('order_id',$v->id)->whereIn('status',['scheduled','enroute','arrived'])->count()
             ],
@@ -3205,6 +3211,7 @@ class OrderController extends ApiBaseController
             }],
         ];
 
+
         // Determine final columns based on selected
         if (empty($selectedColumns) || in_array('all', $selectedColumns)) {
             $finalColumns = array_keys($allColumns);
@@ -3222,6 +3229,8 @@ class OrderController extends ApiBaseController
             $finalColumns = array_values(array_unique($finalColumns));
         }
 
+
+
         // Export
         return Excel::create('orders_export', function($excel) use($data, $finalColumns, $allColumns){
             $excel->sheet('Sheet1', function($sheet) use($data, $finalColumns, $allColumns){
@@ -3233,10 +3242,14 @@ class OrderController extends ApiBaseController
                 // Rows
                 $rowIndex = 2;
                 foreach(collect($data)->sortByDesc('id') as $item){
+
                     foreach($finalColumns as $i => $key){
-                        $sheet->cell(excelCol($i).$rowIndex, (string)($allColumns[$key][1])($item));
+                      $abc =  $sheet->cell(excelCol($i).$rowIndex, (string)($allColumns[$key][1])($item));
+
                     }
                     $rowIndex++;
+
+
                 }
             });
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
