@@ -5587,7 +5587,7 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendOk($users, 'Data Fetched successfully', 200);
     }
 
-    public function supersearch(Request $request)
+    public function supersearch2(Request $request)
     {
         $search = $request->search;
 
@@ -5638,24 +5638,22 @@ if($country_codes_details->sms_provider_id ===8){
         ]);
     }
 
-    public function supersearch3(Request $request)
+    public function supersearch(Request $request)
     {
         $search = $request->search;
 
-        // Base query (no eager loading yet)
+        // Step 1: Base query without eager loading
         $query = User::query();
 
-        // Conditional search
+        // Step 2: Apply search conditions
         $query->where(function ($q) use ($search) {
             if (is_numeric($search)) {
-                // Numeric search: id, mobile, order_id
                 $q->where('id', $search)
                   ->orWhere('mobileno', $search)
                   ->orWhereHas('orderssearch', function ($oq) use ($search) {
                       $oq->where('order_id', $search);
                   });
             } else {
-                // String search: email, name, teacher, service provider
                 $q->where('email', $search)
                   ->orWhereHas('userprofile', function ($uq) use ($search) {
                       $uq->where('name', 'LIKE', "%{$search}%");
@@ -5669,11 +5667,11 @@ if($country_codes_details->sms_provider_id ===8){
             }
         });
 
-        // Pagination: smaller page size prevents timeout
-        $perPage = $request->input('per_page', 10);
+        // Step 3: Pagination (small page size to prevent timeout)
+        $perPage = $request->input('per_page', 20);
         $usersPaginator = $query->orderBy('id', 'desc')->paginate($perPage);
 
-        // Lazy load heavy nested relations only for current page
+        // Step 4: Lazy load nested relations for the current page only
         $users = $usersPaginator->getCollection()->load([
             'orderssearch.orderItems.product.categories',
             'orderssearch.orderItems.product.addons',
@@ -5686,7 +5684,7 @@ if($country_codes_details->sms_provider_id ===8){
             'teacher'
         ]);
 
-        // Return paginated results
+        // Step 5: Return clean JSON
         return response()->json([
             'status' => 'ok',
             'statuscode' => 200,
