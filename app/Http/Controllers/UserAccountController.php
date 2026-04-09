@@ -5642,18 +5642,20 @@ if($country_codes_details->sms_provider_id ===8){
     {
         $search = $request->search;
 
-        // Base query without eager loading first
+        // Base query (no eager loading yet)
         $query = User::query();
 
         // Conditional search
         $query->where(function ($q) use ($search) {
             if (is_numeric($search)) {
+                // Numeric search: id, mobile, order_id
                 $q->where('id', $search)
                   ->orWhere('mobileno', $search)
                   ->orWhereHas('orderssearch', function ($oq) use ($search) {
                       $oq->where('order_id', $search);
                   });
             } else {
+                // String search: email, name, teacher, service provider
                 $q->where('email', $search)
                   ->orWhereHas('userprofile', function ($uq) use ($search) {
                       $uq->where('name', 'LIKE', "%{$search}%");
@@ -5667,11 +5669,11 @@ if($country_codes_details->sms_provider_id ===8){
             }
         });
 
-        // Pagination settings (smaller page size to prevent timeout)
+        // Pagination: smaller page size prevents timeout
         $perPage = $request->input('per_page', 10);
         $usersPaginator = $query->orderBy('id', 'desc')->paginate($perPage);
 
-        // Lazy load all relations only for paginated users
+        // Lazy load heavy nested relations only for current page
         $users = $usersPaginator->getCollection()->load([
             'orderssearch.orderItems.product.categories',
             'orderssearch.orderItems.product.addons',
@@ -5684,12 +5686,12 @@ if($country_codes_details->sms_provider_id ===8){
             'teacher'
         ]);
 
-        // Return paginated results with full eager-loaded data
+        // Return paginated results
         return response()->json([
             'status' => 'ok',
             'statuscode' => 200,
             'message' => 'Data Fetched successfully',
-            'data' => $users, // fully loaded collection
+            'data' => $users->values(), // fully loaded collection
             'pagination' => [
                 'current_page' => $usersPaginator->currentPage(),
                 'last_page' => $usersPaginator->lastPage(),
