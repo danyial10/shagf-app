@@ -308,6 +308,7 @@ Route::prefix('customer')->group(function() {
     Route::get('featured-categories-edu/{id}/{store_id}', 'CakeCategoryController@listAllProductCategoryNewedu');
     Route::get('categories/{store_id}', 'CakeCategoryController@listAllCakeCategoryNew');
     Route::get('educategories/{store_id}', 'CakeCategoryController@edulistAllCakeCategoryNewedu');
+    Route::get('viewcategories','CakeCategoryController@viewcategories');
 });
 
 
