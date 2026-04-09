@@ -77,6 +77,18 @@ class CakeCategoryController extends ApiBaseController
 
         return  $this->sendOk($cake_category, 'Food categories fetched Successfully', '304');
     }
+
+    public function viewcategories()
+    {
+        $cake_category = Cake_category::where('status', 'active')
+            ->where(function ($query) {
+                $query->where('app_type', 'Fitness')
+                      ->orWhereNull('app_type');
+            })
+            ->get();
+        return  $this->sendOk($cake_category, 'Food categories fetched Successfully', '304');
+
+    }
     public function edulistAllCakeCategoryNewedu($store_id, Request $request)
     {
         Log::info("menu categories type " . $request->type);
