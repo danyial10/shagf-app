@@ -3150,10 +3150,10 @@ class OrderController extends ApiBaseController
                 ($m=$get($v,['serviceProvider','mobileno'])) ? "+$c$m" : ''
             ],
             'trainer_email' => ['Trainer Email', fn($v) => $get($v,['serviceProvider','email'])],
-            'sessions' => ['Sessions', fn($v) => (int)$get($v,['orderitems',0,'product','sessions'],0)],
+            'remaining_sessions' => ['Sessions', fn($v) => $v->remaining_sessions ?? ''],
             'date_of_purchase' => ['Purchase Date', fn($v) => $v->date_of_purchase ?? ''],
             'total_price' => ['Invoice Amount', fn($v) => number_format($v->total_price ?? 0, 2)],
-            'discount_code' => ['Coupon Code', fn($v) => $v->discount_code == '0' ? 'NA' : $v->discount_code],
+           'discount_code' => ['Coupon Code', fn($v) => $v->discount_code ?? ''],
             'tax' => ['Tax', fn($v) => number_format($v->tax ?? 0, 2)],
             'payment_option' => ['Payment Option', fn($v) => $v->payment_option ?? ''],
             'active_sessions' => ['Active Sessions', fn($v) =>
