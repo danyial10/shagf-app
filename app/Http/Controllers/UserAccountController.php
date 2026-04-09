@@ -5587,7 +5587,7 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendOk($users, 'Data Fetched successfully', 200);
     }
 
-    public function supersearch(Request $request)
+    public function supersearch2(Request $request)
     {
         $search = $request->search;
 
@@ -5634,6 +5634,67 @@ if($country_codes_details->sms_provider_id ===8){
                 'last_page' => $users->lastPage(),
                 'per_page' => $users->perPage(),
                 'total' => $users->total(),
+            ]
+        ]);
+    }
+
+    public function supersearch(Request $request)
+    {
+        $search = $request->search;
+
+        // Base query with all eager loads
+        $query = User::with([
+            'orderssearch.orderItems.product.categories',
+            'orderssearch.orderItems.product.addons',
+            'orderssearch.orderStatus',
+            'orderssearch.paymentStatus',
+            'orderssearch.sessions',
+            'sessions',
+            'userprofile',
+            'serviceProviderProfile',
+            'teacher'
+        ]);
+
+        // Conditional search
+        $query->where(function ($q) use ($search) {
+            if (is_numeric($search)) {
+                $q->where('id', $search)
+                  ->orWhere('mobileno', $search)
+                  // Only search orders if necessary
+                  ->orWhereHas('orderssearch', function ($oq) use ($search) {
+                      $oq->where('order_id', $search);
+                  });
+            } else {
+                $q->where('email', $search)
+                  ->orWhereHas('userprofile', function ($uq) use ($search) {
+                      $uq->where('name', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('teacher', function ($tq) use ($search) {
+                      $tq->where('name', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('serviceProviderProfile', function ($spq) use ($search) {
+                      $spq->where('name', 'LIKE', "%{$search}%");
+                  });
+            }
+        });
+
+        // Pagination (prevent timeout)
+        $perPage = $request->input('per_page', 10); // smaller page size
+        $users = $query->orderBy('id', 'desc')->paginate($perPage);
+
+        // Return full eager-loaded data with pagination
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => 200,
+            'message' => 'Data Fetched successfully',
+            'data' => $users->items(),
+            'pagination' => [
+                'current_page' => $users->currentPage(),
+                'last_page' => $users->lastPage(),
+                'per_page' => $users->perPage(),
+                'total' => $users->total(),
+                'next_page_url' => $users->nextPageUrl(),
+                'prev_page_url' => $users->previousPageUrl()
             ]
         ]);
     }
