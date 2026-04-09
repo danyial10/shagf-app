@@ -9669,7 +9669,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function spSessions3(Request $request)
+    public function spSessions(Request $request)
     {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
@@ -9730,7 +9730,7 @@ class ServiceProviderSlotController extends ApiBaseController
         return $this->sendOk($sessions->values(), 'Sessions fetched Successfully', '302');
     }
 
-    public function spSessions(Request $request)
+    public function spSessions3(Request $request)
     {
         Log::info('sessions trainers', [$request->all()]);
         $user = JWTAuth::parseToken()->toUser();
