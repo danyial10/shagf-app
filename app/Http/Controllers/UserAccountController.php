@@ -5587,7 +5587,7 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendOk($users, 'Data Fetched successfully', 200);
     }
 
-    public function supersearch2(Request $request)
+    public function supersearch(Request $request)
     {
         $search = $request->search;
 
@@ -5638,7 +5638,7 @@ if($country_codes_details->sms_provider_id ===8){
         ]);
     }
 
-    public function supersearch(Request $request)
+    public function supersearch2(Request $request)
     {
         $search = $request->search;
         $perPage = $request->input('per_page', 10); // smaller page size prevents timeout
