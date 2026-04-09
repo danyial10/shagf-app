@@ -10603,57 +10603,6 @@ class ServiceProviderSlotController extends ApiBaseController
     {
         $user = JWTAuth::parseToken()->toUser();
 
-        // Validate status param
-        $request->validate([
-            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute,rejected,all'
-        ]);
-
-        $query = ServiceProviderSlot::with([
-            'customer' => function ($q) {
-                $q->with('userprofile');
-            },
-            'serviceProviderProfile',
-            'order.cakepackage:id,title'
-        ])
-            ->where('service_provider_id', $user->id)
-            ->where('status', $request->status)
-            ->orderBy('date', 'desc');
-
-        //Only apply date filter if both are provided and not "null"
-        if (
-            $request->filled('date') &&
-            $request->filled('end_date') &&
-            strtolower($request->date) !== 'null' &&
-            strtolower($request->end_date) !== 'null'
-        ) {
-            $query->whereBetween('date', [$request->date, $request->end_date]);
-        }
-
-        $slots = $query->get();
-
-        if ($slots->isEmpty()) {
-            return $this->sendNotOk("No {$request->status} sessions found", 204);
-        }
-
-        $totalCustomers = $slots->pluck('user_id')->unique()->count();
-        $totalOrders = $slots->pluck('order_id')->unique()->count();
-
-        $response = [
-            'status' => 'ok',
-            'statuscode' => 200,
-            'message' => ucfirst($request->status) . ' sessions fetched successfully',
-            'total_customers' => $totalCustomers,
-            'total_orders' => $totalOrders,
-            'data' => $slots
-        ];
-
-        return response()->json($response, 200);
-    }
-
-    public function getSpSlotsByStatusDetail(Request $request)
-    {
-        $user = JWTAuth::parseToken()->toUser();
-
         // ✅ Validate status param
         $request->validate([
             'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute,rejected,all'
@@ -10707,6 +10656,68 @@ class ServiceProviderSlotController extends ApiBaseController
             'total_customers' => $totalCustomers,
             'total_orders' => $totalOrders,
             'data' => $slots
+        ], 200);
+    }
+
+    public function getSpSlotsByStatusDetail(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        // ✅ Validate status param
+        $request->validate([
+            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute,rejected,all',
+            'per_page' => 'sometimes|integer|min:1|max:100' // optional pagination size
+        ]);
+
+        $query = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+        ->where('service_provider_id', $user->id);
+
+        if ($request->status !== 'all') {
+            $query->where('status', $request->status);
+        } else {
+            $query->whereIn('status', ['scheduled','enroute','arrived','completed','cancelled','rejected','confirmed']);
+        }
+
+        if (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        ) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $perPage = $request->input('per_page', 10); // default 10 items per page
+        $slots = $query->orderBy('date', 'desc')->paginate($perPage);
+
+        if ($slots->isEmpty()) {
+            return $this->sendNotOk("No data found", 204);
+        }
+
+        $totalCustomers = $slots->pluck('user_id')->unique()->count();
+        $totalOrders = $slots->pluck('order_id')->unique()->count();
+
+        $message = $request->status === 'all'
+            ? 'All sessions fetched successfully'
+            : ucfirst($request->status) . ' sessions fetched successfully';
+
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => 200,
+            'message' => $message,
+            'total_customers' => $totalCustomers,
+            'total_orders' => $totalOrders,
+            'data' => $slots->items(), // only current page data
+            'pagination' => [
+                'current_page' => $slots->currentPage(),
+                'last_page' => $slots->lastPage(),
+                'per_page' => $slots->perPage(),
+                'total' => $slots->total(),
+            ]
         ], 200);
     }
 
