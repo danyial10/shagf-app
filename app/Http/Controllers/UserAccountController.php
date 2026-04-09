@@ -5587,7 +5587,7 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendOk($users, 'Data Fetched successfully', 200);
     }
 
-    public function supersearch2(Request $request)
+    public function supersearch(Request $request)
     {
         $search = $request->search;
 
@@ -5638,63 +5638,63 @@ if($country_codes_details->sms_provider_id ===8){
         ]);
     }
 
-    public function supersearch(Request $request)
-{
-    $search = $request->search;
-    $perPage = $request->input('per_page', 20);
+    public function supersearch2(Request $request)
+    {
+        $search = $request->search;
+        $perPage = $request->input('per_page', 20);
 
-    // Step 1: Base query
-    $query = User::query();
+        // Step 1: Base query
+        $query = User::query();
 
-    // Step 2: Conditional search
-    $query->where(function ($q) use ($search) {
-        if (is_numeric($search)) {
-            $q->where('id', $search)
-              ->orWhere('mobileno', $search)
-              ->orWhereHas('orderssearch', fn($oq) => $oq->where('order_id', $search));
-        } else {
-            $q->where('email', $search)
-              ->orWhereHas('userprofile', fn($uq) => $uq->where('name', 'LIKE', "%{$search}%"))
-              ->orWhereHas('teacher', fn($tq) => $tq->where('name', 'LIKE', "%{$search}%"))
-              ->orWhereHas('serviceProviderProfile', fn($spq) => $spq->where('name', 'LIKE', "%{$search}%"));
-        }
-    });
+        // Step 2: Conditional search
+        $query->where(function ($q) use ($search) {
+            if (is_numeric($search)) {
+                $q->where('id', $search)
+                  ->orWhere('mobileno', $search)
+                  ->orWhereHas('orderssearch', fn($oq) => $oq->where('order_id', $search));
+            } else {
+                $q->where('email', $search)
+                  ->orWhereHas('userprofile', fn($uq) => $uq->where('name', 'LIKE', "%{$search}%"))
+                  ->orWhereHas('teacher', fn($tq) => $tq->where('name', 'LIKE', "%{$search}%"))
+                  ->orWhereHas('serviceProviderProfile', fn($spq) => $spq->where('name', 'LIKE', "%{$search}%"));
+            }
+        });
 
-    // Step 3: Paginate first (small page size reduces memory/time)
-    $usersPaginator = $query->orderBy('id', 'desc')->paginate($perPage);
+        // Step 3: Paginate first (small page size reduces memory/time)
+        $usersPaginator = $query->orderBy('id', 'desc')->paginate($perPage);
 
-    // Step 4: Lazy load nested relations with correct column names
-    $users = $usersPaginator->getCollection()->load([
-        'orderssearch:id,user_id,order_id,total_price', // orders
-        'orderssearch.orderItems:id,order_id,product_id', // order items
-        'orderssearch.orderItems.product:id,title', // correct column 'title' instead of 'name'
-        'orderssearch.orderItems.product.categories',
-        'orderssearch.orderItems.product.addons:id,price',
-        'orderssearch.orderStatus:id',
-        'orderssearch.paymentStatus:id',
-        'orderssearch.sessions:id,status',
-        'sessions',
-        'userprofile:id,user_id,name,email',
-        'serviceProviderProfile:id,service_provider_id,name',
-        'teacher:id,teacher_id,name'
-    ]);
+        // Step 4: Lazy load nested relations with correct column names
+        $users = $usersPaginator->getCollection()->load([
+            'orderssearch:id,user_id,order_id,total_price', // orders
+            'orderssearch.orderItems:id,order_id,product_id', // order items
+            'orderssearch.orderItems.product:id,title', // correct column 'title' instead of 'name'
+            'orderssearch.orderItems.product.categories',
+            'orderssearch.orderItems.product.addons:id,price',
+            'orderssearch.orderStatus:id',
+            'orderssearch.paymentStatus:id',
+            'orderssearch.sessions:id,status',
+            'sessions',
+            'userprofile:id,user_id,name,email',
+            'serviceProviderProfile:id,service_provider_id,name',
+            'teacher:id,teacher_id,name'
+        ]);
 
-    // Step 5: Return clean JSON
-    return response()->json([
-        'status' => 'ok',
-        'statuscode' => 200,
-        'message' => 'Data Fetched successfully',
-        'data' => $users->values(),
-        'pagination' => [
-            'current_page' => $usersPaginator->currentPage(),
-            'last_page' => $usersPaginator->lastPage(),
-            'per_page' => $usersPaginator->perPage(),
-            'total' => $usersPaginator->total(),
-            'next_page_url' => $usersPaginator->nextPageUrl(),
-            'prev_page_url' => $usersPaginator->previousPageUrl()
-        ]
-    ]);
-}
+        // Step 5: Return clean JSON
+        return response()->json([
+            'status' => 'ok',
+            'statuscode' => 200,
+            'message' => 'Data Fetched successfully',
+            'data' => $users->values(),
+            'pagination' => [
+                'current_page' => $usersPaginator->currentPage(),
+                'last_page' => $usersPaginator->lastPage(),
+                'per_page' => $usersPaginator->perPage(),
+                'total' => $usersPaginator->total(),
+                'next_page_url' => $usersPaginator->nextPageUrl(),
+                'prev_page_url' => $usersPaginator->previousPageUrl()
+            ]
+        ]);
+    }
 
     public function dashboard()
     {
