@@ -5587,7 +5587,7 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendOk($users, 'Data Fetched successfully', 200);
     }
 
-	 public function supersearch(Request $request)
+	public function supersearch(Request $request)
     {
         $search = $request->search;
 
@@ -5601,45 +5601,50 @@ if($country_codes_details->sms_provider_id ===8){
             'userprofile',
             'serviceProviderProfile',
             'teacher'
-        ])
-        ->where(function ($query) use ($search) {
+        ])// limit columns
+            ->where(function ($query) use ($search) {
 
-            if (is_numeric($search)) {
-                // Numeric search
-                $query->where('id', $search)
-                      ->orWhere('mobileno', (string)$search)
-                      ->orWhereHas('orderssearch', function ($q) use ($search) {
-                          $q->where('order_id', $search);
-                      });
-            } else {
-                // Text search
-                $query->where('email', $search)
-                      ->orWhereHas('userprofile', function ($q) use ($search) {
-                          $q->where('name', 'LIKE', "%{$search}%");
-                      })
-                      ->orWhereHas('orderssearch', function ($q) use ($search) {
-                          $q->where('order_id', $search)
-                            ->orWhere('total_price', 'LIKE', "%{$search}%");
-                      })
-                      ->orWhereHas('sessions', function ($q) use ($search) {
-                          $q->where('status', 'LIKE', "%{$search}%");
-                      })
-                      ->orWhereHas('teacher', function ($q) use ($search) {
-                          $q->where('name', 'LIKE', "%{$search}%");
-                      })
-                      ->orWhereHas('serviceProviderProfile', function ($q) use ($search) {
-                          $q->where('name', 'LIKE', "%{$search}%");
-                      });
-            }
+                if (is_numeric($search)) {
+                    // search by numeric ID
+                    $query->where('id', $search);
 
-        })
-        ->paginate(20);
+                    // search by mobile number stored as string
+                    $query->orWhere('mobileno', (string)$search)
+                          ->orWhereHas('orderssearch', function ($q) use ($search) {
+                              $q->where('order_id', $search);
+                          });
+                } else {
+                    $query->where('email', $search)
+                          ->orWhereHas('userprofile', function ($q) use ($search) {
+                              $q->where('name', 'LIKE', "%{$search}%");
+                          });
+                }
 
+                // if (is_numeric($search)) {
+                //     $query->where('id', $search)
+                //           ->orWhere('mobileno', $search)
+                //           ->orWhereHas('orderssearch', function ($q) use ($search) {
+                //               $q->where('order_id', $search);
+                //           });
+                // } else {
+                //     $query->where('email', $search)
+                //           ->orWhereHas('userprofile', function ($q) use ($search) {
+                //               $q->where('name', 'LIKE', "%{$search}%");
+                //           });
+                // }
+            })
+            ->paginate(20);
+
+        // ✅ Custom clean response
         return response()->json([
             'status' => 'ok',
             'statuscode' => 200,
             'message' => 'Data Fetched successfully',
+
+            // ✅ actual data only
             'data' => $users->items(),
+
+            // ✅ pagination separately
             'pagination' => [
                 'current_page' => $users->currentPage(),
                 'last_page' => $users->lastPage(),
