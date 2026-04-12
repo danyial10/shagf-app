@@ -222,6 +222,7 @@ class OrderController extends ApiBaseController
             $order->remaining_sessions = $product_item->sessions;
             $order->address_id = $request->user_address_id;
             $order->app_type = $app_type;
+            $order->mobile = $customer->countrycode->country_code . $customer->mobileno;
 
 
             $order->save();
