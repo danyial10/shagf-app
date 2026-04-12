@@ -2686,18 +2686,18 @@ class OrderController extends ApiBaseController
 
             $orders = $query->get();
 
-            // return $this->downloadOrderList($orders);
+            return $this->downloadOrderList($orders);
 //            $orders = $query->get();
 
 
-          $selectedColumns = [];
+          // $selectedColumns = [];
 
-           if ($request->has('columns')) {
-               $selectedColumns = explode(',', $request->columns);
-           } elseif ($request->has('cloumns')) { // 👈 typo support
-               $selectedColumns = explode(',', $request->cloumns);
-           }
-           return $this->downloadOrderList($orders,$selectedColumns);
+          //  if ($request->has('columns')) {
+          //      $selectedColumns = explode(',', $request->columns);
+          //  } elseif ($request->has('cloumns')) { // 👈 typo support
+          //      $selectedColumns = explode(',', $request->cloumns);
+          //  }
+          //  return $this->downloadOrderList($orders,$selectedColumns);
         }
 
         $orders = $query
@@ -2833,7 +2833,7 @@ class OrderController extends ApiBaseController
 
         return $this->sendOk($orders, 'Orders fetched Successfully', '304');
     }
-    public function downloadOrderList1($data,$selectedColumns = [])
+    public function downloadOrderList($data,$selectedColumns = [])
     {
         return Excel::create('odds', function ($excel) use ($data) {
             $excel->sheet('mySheet', function ($sheet) use ($data) {
@@ -3025,7 +3025,7 @@ class OrderController extends ApiBaseController
         })->download('csv', ['Access-Control-Allow-Origin' => '*']);
     }
 
-    public function downloadOrderList($data, $selectedColumns = [])
+    public function downloadOrderList1($data, $selectedColumns = [])
     {
         // Safe nested getter
         $get = function ($obj, $keys, $default = '') {
