@@ -2072,7 +2072,225 @@ class ServiceProviderController extends ApiBaseController
     }
 
 
-    public function adminViewServiceProvider(Request $request, $id)
+	public function adminViewServiceProvider(Request $request, $id)
+{
+    // =========================
+    // 1. GET SERVICE PROVIDER
+    // =========================
+    $service_provider = User::with([
+        'serviceProviderProfile',
+        'serviceProviderProfile.nationality',
+        'serviceProviderProfile.trainergoal.goal',
+        'serviceProviderProfile.trainerzone.zone',
+        'serviceProviderProfile.trainercity.cities',
+        'serviceProviderfollowers.teamleader.serviceProviderProfile' => function ($q) {
+            $q->select('id', 'service_provider_id', 'name');
+        },
+        'countrycode'
+    ])->find($id);
+
+    // =========================
+    // 2. DATE FILTER (ONLY IF PROVIDED)
+    // =========================
+    $startDate = $request->input('date_from');
+    $endDate   = $request->input('date_to');
+
+    $query = Order::with('user.userProfile', 'orderItems.cake')
+        ->where('service_provider_id', $id)
+        ->where('order_status_id', 1);
+
+    if (!empty($startDate) && !empty($endDate)) {
+        $query->whereBetween('date_of_purchase', [$startDate, $endDate]);
+    } elseif (!empty($startDate)) {
+        $query->whereDate('date_of_purchase', '>=', $startDate);
+    } elseif (!empty($endDate)) {
+        $query->whereDate('date_of_purchase', '<=', $endDate);
+    }
+
+    $ordersCollection = $query->get();
+
+    // =========================
+    // 3. GROUP BY USER
+    // =========================
+    $orders = $ordersCollection->groupBy('user_id');
+
+    // =========================
+    // 4. PRELOAD USERS (OPTIMIZATION)
+    // =========================
+    $users = User::with('userProfile')
+        ->whereIn('id', $orders->keys())
+        ->get()
+        ->keyBy('id');
+
+    // =========================
+    // 5. INITIAL COUNTERS
+    // =========================
+    $total_orders = 0;
+    $total_free_sessions = 0;
+    $total_paid_sessions = 0;
+
+    $total_renewed_users = 0;
+    $total_expired_users = 0;
+    $users_with_free_sessions = 0;
+
+    // =========================
+    // 6. MAIN MAPPING
+    // =========================
+    $service_provider->orders = $orders->map(function ($user_orders, $user_id) use (
+        $service_provider, $startDate, $endDate, $users,
+        &$total_orders, &$total_free_sessions, &$total_paid_sessions,
+        &$total_renewed_users, &$total_expired_users, &$users_with_free_sessions
+    ) {
+
+        $user = $users[$user_id] ?? null;
+        if (!$user) return null;
+
+        $user_free_sessions = 0;
+        $user_paid_sessions = 0;
+
+        // =========================
+        // 6.1 RENEWED USERS
+        // =========================
+        $paid_order_count = $user_orders->filter(function ($order) {
+            return $order->orderItems->contains(function ($item) {
+                return $item->cake && $item->cake->title !== 'Free trial (one session)';
+            });
+        })->count();
+
+        if ($paid_order_count > 1) {
+            $total_renewed_users++;
+        }
+
+        // =========================
+        // 6.2 ACTIVE / EXPIRED USER
+        // =========================
+        $hasActivePackage = Order::where('user_id', $user_id)
+            ->where('service_provider_id', $service_provider->id)
+            ->where('order_status_id', 1)
+            ->where('expiry_date', '>=', now())
+            ->exists();
+
+        if (!$hasActivePackage) {
+            $total_expired_users++;
+        }
+
+        // =========================
+        // 6.3 SESSION COUNTERS
+        // =========================
+        $scheduled_free_sessions = 0;
+        $booked_free_sessions = 0;
+        $delivered_free_sessions = 0;
+        $cancelled_free_sessions = 0;
+        $rejected_free_sessions = 0;
+
+        $scheduled_paid_sessions = 0;
+        $booked_paid_sessions = 0;
+        $delivered_paid_sessions = 0;
+        $cancelled_paid_sessions = 0;
+        $rejected_paid_sessions = 0;
+
+        // =========================
+        // 6.4 ORDERS LOOP
+        // =========================
+        $mapped_orders = $user_orders->map(function ($order) use (
+            $service_provider, $startDate, $endDate,
+            &$user_free_sessions, &$user_paid_sessions,
+            &$total_free_sessions, &$total_paid_sessions,
+            &$scheduled_free_sessions, &$booked_free_sessions, &$delivered_free_sessions,
+            &$cancelled_free_sessions, &$rejected_free_sessions,
+            &$scheduled_paid_sessions, &$booked_paid_sessions, &$delivered_paid_sessions,
+            &$cancelled_paid_sessions, &$rejected_paid_sessions
+        ) {
+
+            $free_sessions = $this->getFreeSessionsForUser(
+                $order->user_id,
+                $order->service_provider_id,
+                $startDate,
+                $endDate
+            );
+
+            $used_sessions_data = $this->getUsedSessionsForUser(
+                $order->user_id,
+                $order->id,
+                $order->service_provider_id,
+                $startDate,
+                $endDate
+            );
+
+            $order->user_name = $order->user->userProfile->name ?? 'N/A';
+            $order->free_sessions = $free_sessions;
+            $order->paid_sessions = $used_sessions_data['total_sessions'] ?? 0;
+
+            // accumulate session stats
+            foreach ($used_sessions_data as $key => $value) {
+                if (isset($$key)) {
+                    $$key += $value;
+                }
+            }
+
+            $user_free_sessions += (int)$free_sessions;
+            $total_free_sessions += (int)$free_sessions;
+
+            $user_paid_sessions += $used_sessions_data['total_sessions'] ?? 0;
+            $total_paid_sessions += $used_sessions_data['total_sessions'] ?? 0;
+
+            return $order;
+        })->filter();
+
+        // =========================
+        // 6.5 FINAL USER DATA
+        // =========================
+        $total_orders += $user_orders->count();
+
+        if ($user_free_sessions > 0) {
+            $users_with_free_sessions++;
+        }
+
+        return [
+            'user_id' => $user->id,
+            'user_name' => $user->userProfile->name ?? 'N/A',
+            'orders' => $mapped_orders,
+            'user_count' => $user_orders->count(),
+            'free_sessions' => $user_free_sessions,
+            'paid_sessions' => $user_paid_sessions,
+            'scheduled_free_sessions' => $scheduled_free_sessions,
+            'booked_free_sessions' => $booked_free_sessions,
+            'delivered_free_sessions' => $delivered_free_sessions,
+            'cancelled_free_sessions' => $cancelled_free_sessions,
+            'rejected_free_sessions' => $rejected_free_sessions,
+            'scheduled_paid_sessions' => $scheduled_paid_sessions,
+            'booked_paid_sessions' => $booked_paid_sessions,
+            'delivered_paid_sessions' => $delivered_paid_sessions,
+            'cancelled_paid_sessions' => $cancelled_paid_sessions,
+            'rejected_paid_sessions' => $rejected_paid_sessions,
+        ];
+    })->filter()->values();
+
+    // =========================
+    // 7. EXTRA DATA
+    // =========================
+    $service_provider->total_orders = $total_orders;
+    $service_provider->total_free_sessions = $total_free_sessions;
+    $service_provider->total_paid_sessions = $total_paid_sessions;
+    $service_provider->total_renewed_users = $total_renewed_users;
+    $service_provider->total_expired_users = $total_expired_users;
+    $service_provider->users_with_free_sessions = $users_with_free_sessions;
+
+    // =========================
+    // 8. EXPORT
+    // =========================
+    if ($request->export == 'yes') {
+        return $this->downloadTrainerList($service_provider, $startDate, $endDate);
+    }
+
+    // =========================
+    // 9. RESPONSE
+    // =========================
+    return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
+}
+
+
+    public function adminViewServiceProvider1(Request $request, $id)
     {
         $service_provider = User::with([
             'serviceProviderProfile',
