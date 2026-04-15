@@ -655,7 +655,7 @@ class ServiceProviderSlotController extends ApiBaseController
                     Transaction::create([
                         'user_id'     => $user->id,
                         'amount'      => $finalAmount,
-                        'type'        => 'credit',
+                        'type'        => 'Free Trail',
                         'description' => 'Wallet amount added based on registration days rule',
                         'status'      => 'Success',
                         'reference_id'=> 'TRX-' . time() . '-' . $user->id
