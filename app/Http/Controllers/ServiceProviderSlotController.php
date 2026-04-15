@@ -659,6 +659,7 @@ class ServiceProviderSlotController extends ApiBaseController
                         'title'        => 'Free Trail',
                         'title_ar'        => 'تجربة مجانية',
                         'description' => 'Wallet amount added based on registration days rule',
+                        'description_ar' => 'تمت إضافة مبلغ المحفظة بناءً على قاعدة أيام التسجيل',
                         'status'      => 'Success',
                         'reference_id'=> 'TRX-' . time() . '-' . $user->id
                     ]);
