@@ -47,6 +47,8 @@ Route::get('/PaymentStatus/failed', function () {
 // });
 
 Route::get('/myfatoorah', 'MyFatoorahController@index')->name('myfatoorah.pay');
+Route::get('/wallet/callback', 'WalletController@fatoorahCallback')->name('wallet.fatoorahCallback');
+Route::get('/wallet/error', 'WalletController@fatoorahError')->name('wallet.fatoorahError');
 
 
 Route::get('/Payment/{id}', 'CommonController@paymentview');
