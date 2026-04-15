@@ -126,8 +126,7 @@ Route::prefix('customer')->group(function() {
     
     Route::get('banners/{type}/{layout}', 'BannerController@banners');
     Route::get('edu-banners/{type}/{layout}', 'BannerController@edubanners');
-    Route::get('/wallet/fatoorah/callback', 'WalletController@fatoorahCallback')->name('wallet.fatoorahCallback');
-    Route::get('/wallet/myfatoorah/error', 'WalletController@fatoorahError')->name('wallet.fatoorahError');
+   
     Route::post('/login-page/impression', 'AnalyticsController@recordImpression');
     Route::post('/login-page/banner-click', 'AnalyticsController@recordClick');
     Route::get('/login-page/stats', 'AnalyticsController@getStats');
