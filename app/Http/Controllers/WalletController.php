@@ -19,10 +19,12 @@ use DB;
 class WalletController extends ApiBaseController
 {
     protected $walletService;
+    protected $fatrooahService;
 
     public function __construct(WalletService $walletService, FatrooahService $fatrooahService)
     {
         $this->walletService = $walletService;
+        $this->fatrooahService=$fatrooahService;
 
         $this->mfObj = new PaymentMyfatoorahApiV2(
             config('myfatoorah.api_key'),
