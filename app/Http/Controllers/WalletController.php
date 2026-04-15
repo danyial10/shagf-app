@@ -15,6 +15,7 @@ use App\Transaction;
 use App\PaymentsDetail;
 use App\Order;
 use DB;
+use Illuminate\Support\Facades\Log;
 
 class WalletController extends ApiBaseController
 {
@@ -51,12 +52,14 @@ class WalletController extends ApiBaseController
     
     public function credit(Request $request)
     {
+        log::info("credit start");
         $request->validate([
             'amount' => 'required|numeric|min:1',
             'description' => 'nullable|string',
         ]);
 
         $user = $request->user();
+        log::info("credit user",[$user]);
         $wallet = $user->wallet ?? $user->wallet()->create();
         $profile = User_profile::where('user_id', $wallet->user_id)->first();
 
@@ -90,6 +93,7 @@ class WalletController extends ApiBaseController
 
             // Step 3️⃣ Create invoice via MyFatoorah SDK
             $payment = $this->mfObj->getInvoiceURL($data);
+            log::info("credit payment",[$payment]);
            
 
             // Step 4️⃣ Save invoice info
@@ -130,8 +134,10 @@ class WalletController extends ApiBaseController
 
     public function fatoorahCallback(Request $request)
     {
+        log::info("myf callback start");
         try {
             $paymentId = $request->get('paymentId') ?? $request->get('PaymentId');
+            log::info("credit paymentId",[$paymentId]);
 
             if (!$paymentId) {
                 return response()->json([
@@ -267,7 +273,10 @@ class WalletController extends ApiBaseController
 
             // 🔹 Check status from MyFatoorah
             $paymentStatus = $this->mfObj->getPaymentStatus($transaction->invoice_id, 'InvoiceId');
+            log::info("payment status",[$paymentStatus]);
+
             $invoiceStatus = $paymentStatus['InvoiceStatus'] ?? null;
+            log::info("payment invoice",[$invoiceStatus]);
 
             // 🔹 Auto-update transaction and wallet
             if ($invoiceStatus === 'Paid' && $transaction->status !== 'success') {
