@@ -653,15 +653,15 @@ class ServiceProviderSlotController extends ApiBaseController
                     }
 
                     Transaction::create([
-                        'user_id'     => $user->id,
-                        'amount'      => $finalAmount,
-                        'type'        => 'Credit',
-                        'title'        => 'Free Trail',
-                        'title_ar'        => 'تجربة مجانية',
-                        'description' => 'Wallet amount added based on registration days rule',
+                        'user_id'        => $user->id,
+                        'amount'         => $finalAmount,
+                        'type'           => 'Credit',
+                        'title'          => 'Free Trial',
+                        'title_ar'       => 'تجربة مجانية',
+                        'description'    => 'Wallet amount added based on registration days rule',
                         'description_ar' => 'تمت إضافة مبلغ المحفظة بناءً على قاعدة أيام التسجيل',
-                        'status'      => 'Success',
-                        'reference_id'=> 'TRX-' . time() . '-' . $user->id
+                        'status'         => 'Success',
+                        'reference_id'   => 'TRX-' . time() . '-' . $user->id,
                     ]);
 
                     DB::commit();
