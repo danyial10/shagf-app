@@ -4441,6 +4441,9 @@ class ServiceProviderSlotController extends ApiBaseController
 
                 $applyNestedWhereHas($query, $relation, 'name', $request->s_trainer_name);
             }
+            if ($request->filled('s_slot_id')) {
+                $query->where('id', $request->s_slot_id);
+            }
 
             if ($request->filled('s_trainer_email')) {
                 $relation = $type === 'fitness'
