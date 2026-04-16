@@ -120,7 +120,7 @@ class WalletController extends ApiBaseController
 
         } catch (\Exception $e) {
             // dd($e);
-            \Log::error('MyFatoorah init failed', ['error' => $e->getMessage()]);
+            log::error('MyFatoorah init failed', ['error' => $e->getMessage()]);
 
             return response()->json([
                 'status'  => 'error',
@@ -132,7 +132,7 @@ class WalletController extends ApiBaseController
     }
     public function fatoorahCallback(Request $request)
     {
-        \Log::info("myf callback start");
+        log::info("myf callback start");
 
         try {
             $paymentId = $request->get('paymentId') ?? $request->get('PaymentId');
