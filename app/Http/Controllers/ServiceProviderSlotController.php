@@ -2107,7 +2107,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function nextSessionteacher() {
+     public function nextSessionteacher() {
         $user = JWTAuth::parseToken()->toUser();
         
         $data = TeacherSlot::with('teacherdetail.teacher', 'userAddress',  'order.orderitems', 'order.orderitems.product','teacherdetail.countryCode')
@@ -2123,8 +2123,8 @@ class ServiceProviderSlotController extends ApiBaseController
 
         if($data) {
             if($data->status == 'enroute') {
-                $data->serviceProvider->serviceProviderProfile->name = $data->serviceProvider->serviceProviderProfile->name . ' (ETA : ' . $data->eta . ')';
-                $data->serviceProvider->serviceProviderProfile->name_ar = $data->serviceProvider->serviceProviderProfile->name_ar . ' (' . $data->eta . ' : إيتا)';
+                $data->teacherdetail->teacher->name = $data->teacherdetail->teacher->name . ' (ETA : ' . $data->eta . ')';
+                $data->teacherdetail->teacher->name_ar = $data->teacherdetail->teacher->name_ar . ' (' . $data->eta . ' : إيتا)';
             }
                 
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
