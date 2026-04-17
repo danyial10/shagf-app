@@ -2929,6 +2929,381 @@ class ServiceProviderSlotController extends ApiBaseController
         return $this->sendOk($slot, 'Session rated successfully', '200');
     }
 
+    public function rateSessionteacher(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'slot_id' => 'required|integer',
+            'rating' => 'required|integer',
+            'comment' => 'nullable|string',
+            'change_trainer' => 'nullable|in:yes,no',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $user = JWTAuth::parseToken()->toUser();
+        $slot = TeacherSlot::find($request->slot_id);
+
+        if (!$slot) {
+            return $this->sendNotOk('No Session available', '302');
+        }
+
+        // Update rating and comments
+        $slot->rating = $request->rating;
+        $slot->comments = $request->comment;
+        $slot->change_trainer = $request->change_trainer ?? 'No';
+        $slot->save();
+
+        if ($request->change_trainer === 'yes') {
+            $order = Order::find($slot->order_id);
+            if ($order) {
+                DB::beginTransaction();
+                try {
+                    Ticket::create([
+                        'user_id' => $user->id,
+                        'order_id' => $order->id,
+                        'session_id' =>  $request->slot_id,
+                        'priority' =>  "normal",
+                        'user_name' => $order->teacher_id,
+                        'title' => 'Request to Change Teacher for Invoice ID #' . $order->order_id,
+                        'description' => $request->comment ?? 'Requested Teacher change after rating session',
+                        'status' => 'pending'
+                    ]);
+                    DB::commit();
+                } catch (\Exception $e) {
+                    Log::error('Error creating trainer change ticket', [$e->getMessage()]);
+                    DB::rollBack();
+                }
+            }
+        }
+        return $this->sendOk($slot, 'Session rated successfully', '200');
+    }
+    public function confirmSessionteacher(Request $request) {
+        log::info("confirm new api");
+        $validator = Validator::make($request->all(), [
+            'slot_id' => 'required|integer'
+        ]);
+ 
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+        
+        $user = JWTAuth::parseToken()->toUser();
+
+        $data = TeacherSlot::with('teacherdetail.teacher', 'customer.userprofile', 'customer.countrycode')->where('id', $request->slot_id)->first();
+        $data->status = "confirmed";
+        $data->save();
+        
+        $order_details = Order::with('orderitems.product')->where('id', $data->order_id)->first();
+        Log::info('order', [$order_details]);
+        Log::info('confirm', [$order_details->orderitems]);
+        $no_of_sessions = $order_details->orderitems[0]->product->sessions;
+        $no_of_sessions_availed = TeacherSlot::where('order_id', $data->order_id)->whereIn('status',['confirmed', 'rejected'])->count();
+        
+        if($no_of_sessions == $no_of_sessions_availed) {
+            $order_details->order_status_id = 5;
+            $order_details->save();
+        }
+
+        if($data) {
+            // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+            
+            $customer_name = $data['customer']['userprofile']['name'];
+            $dob = $data['customer']['userprofile']['dob'];
+            $trainer_name = $data['teacherdetail']['teacher']['name'];
+            $date = $data->date;
+            $time = $data->time;
+            $customer_care_email = "info@shagfapp.com";
+            $customer_care_phone = "+966 55 130 9323";
+            
+            // if($data['customer']['userprofile']['language'] == 'ar') {
+            //     $message = "مرحبًا " . $customer_name . "، شكرًا لتأكيدك الجلسة التي قدمها " . $trainer_name . " في " . $date . " و " . $time . ". لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email . ".";
+
+            // } else {
+            //     $message = "Hello $customer_name , Thank you for confirming the session delivered by $trainer_name on $date at $time. For any assistance, please contact $customer_care_email";
+            // }
+            $message_ar = getTranslation(
+                    'session_confirmation', // Translation key for Arabic
+                    'ar', // Arabic language
+                    [
+                        'customer_name' => $customer_name,
+                        'trainer_name'  => $trainer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'customer_care_email' => $customer_care_email,
+                        'dob' => $dob,
+
+                    ]
+                );
+
+                $message_ar = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            
+                        ],
+                        $message_ar
+                    );
+
+
+
+                    // for eng
+
+                    $message_en = getTranslation(
+                    'session_confirmation', // Translation key for Arabic
+                    'en', // Arabic language
+                    [
+                        'customer_name' => $customer_name,
+                        'trainer_name'  => $trainer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'customer_care_email' => $customer_care_email,
+                        'dob' => $dob,
+
+                    ]
+                );
+
+                $message_en = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            
+                        ],
+                        $message_en
+                    );
+
+                    log::info("rrrb",[$message_ar]);
+                    log::info("ennnnn",[$message_en]);
+
+            if ($data['customer']['userprofile']['language'] == 'ar') {
+                // Fetch Arabic message dynamically
+                $message = getTranslation(
+                    'session_confirmation', // Translation key for Arabic
+                    'ar', // Arabic language
+                    [
+                        'customer_name' => $customer_name,
+                        'trainer_name'  => $trainer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'customer_care_email' => $customer_care_email,
+                        'dob' => $dob,
+
+                    ]
+                );
+
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            
+                        ],
+                        $message
+                    );
+
+            } else {
+                // Fetch English message dynamically
+                $message = getTranslation(
+                    'session_confirmation', // Translation key for English
+                    'en', // English language
+                    [
+                        'customer_name' => $customer_name,
+                        'trainer_name'  => $trainer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'customer_care_email' => $customer_care_email,
+                        'dob' => $dob,
+                    ]
+                );
+
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $dob, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            
+                        ],
+                        $message
+                    );
+            }
+            
+        
+            $sendData['sms'] = true;
+            $sendData['email'] = true;
+            $sendData['push'] = "active";
+            $sendData['customer'] = $data['customer'];
+            $sendData['message_en'] = $message_en;
+            $sendData['message_ar'] = $message_ar;
+            $sendData['message'] =($data['customer']['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
+            $sendData['subject'] = "Shagf - Session confirmed";
+            $sendData['subject_ar'] = "شغف - تم تأكيد الجلسة";
+            $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            
+            $sendDataTrainer['mobile'] = $data['teacherdetail']['mobileno'];
+            $sendDataTrainer['sms'] = true;
+            $sendDataTrainer['email'] = false;
+            $sendDataTrainer['push'] = true;
+            $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $data['service_provider_id'])->pluck('token')->toArray();
+            
+            // if($data['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
+            //     $messageTrainer = "مرحبًا $trainer_name
+            //     أكد العميل: $customer_name الجلسة التي قمت بتقديمها في $date / $time.
+
+            //     يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
+            //     ";
+            // } else {
+            //     $messageTrainer = "Hello $trainer_name, Client: $customer_name has confirm the session delivered by you on on $date at $time. Please contact Customer Care for futher assistance.";
+            // }
+
+            if ($data['teacherdetail']['teacher']['language'] == 'ar') {
+                $messageTrainer = getTranslation(
+                    'trainer_confirmation_message', // Arabic translation key
+                    'ar', // Language
+                    [
+                        'trainer_name'  => $trainer_name,
+                        'customer_name' => $customer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'customer_care_email' => $customer_care_email,
+                        'dob' => $dob,
+                    ]
+                );
+
+                $message = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            
+                        ],
+                        $message
+                    );
+
+            } else {
+                $messageTrainer = getTranslation(
+                    'trainer_confirmation_message', // English translation key
+                    'en', // Language
+                    [
+                        'trainer_name'  => $trainer_name,
+                        'customer_name' => $customer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'customer_care_email' => $customer_care_email,
+                        'dob' => $dob,
+                    ]
+                );
+
+                $messageTrainer = str_replace(
+                        [
+                            "{customer_name}", 
+                            "{customer_dob}", 
+                            "{trainer_name}", 
+                            "{session_schedule_date}", 
+                            "{session_schedule_time}", 
+                            "{session_delivery_date}", 
+                            "{session_delivery_time}", 
+                            "{customer_care_email}", 
+                           
+                        ],
+                        [
+                            $customer_name, 
+                            $trainer_name, 
+                            $date, 
+                            $time, 
+                            $customer_care_email, 
+                            
+                        ],
+                        $messageTrainer
+                    );
+            }
+
+            
+            
+            $sendDataTrainer['message'] = $messageTrainer;
+            $sendDataTrainer['subject'] = "Shagf - Session confirmed";
+            (new CommonController())->SendTrainerNotification($sendDataTrainer);
+            
+            // send notification end
+            
+            return $this->sendOk($data, 'Sessions updated Successfully', '302');
+        } else {
+            return $this->sendNotOk('No Session available', '302');
+        }
+    }
+
     public function rateSession1(Request $request) {
         $validator = Validator::make($request->all(), [
             'slot_id' => 'required|integer',
