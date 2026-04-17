@@ -21,7 +21,7 @@ class Transaction extends Model
     "user_id",
     "title_ar",
     "title",
-    "description"
+    "description_ar"
     
     ];
 
