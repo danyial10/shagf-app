@@ -2107,6 +2107,30 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
+    public function nextSessionteacher() {
+        $user = JWTAuth::parseToken()->toUser();
+        
+        $data = TeacherSlot::with('teacherdetail.teacher', 'userAddress',  'order.orderitems', 'order.orderitems.product','teacherdetail.countryCode')
+            ->where('user_id', $user->id)
+            ->where('status', '<>', 'free')
+            ->where('status', '<>', 'cancelled')
+            ->where('status', '<>', 'confirmed')
+            ->where('status', '<>', 'rejected')
+            ->where('date', '>=', Carbon::today())
+            ->orderBy('date')
+            ->orderBy('time')
+            ->first();
+
+        if($data) {
+            if($data->status == 'enroute') {
+                $data->serviceProvider->serviceProviderProfile->name = $data->serviceProvider->serviceProviderProfile->name . ' (ETA : ' . $data->eta . ')';
+                $data->serviceProvider->serviceProviderProfile->name_ar = $data->serviceProvider->serviceProviderProfile->name_ar . ' (' . $data->eta . ' : إيتا)';
+            }
+                
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        }
+    }
+
 
     public function cancelSession(Request $request)
     {
