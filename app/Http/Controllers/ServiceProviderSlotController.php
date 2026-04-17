@@ -2375,6 +2375,20 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
         }
     }
+
+     public function pendingSessionsteacher(Request $request) {
+        $user = JWTAuth::parseToken()->toUser();
+        
+        $data = TeacherSlot::with('teacherdetail.teacher', 'userAddress',  'order.orderitems')
+            ->where('user_id', $user->id)
+            ->where('status', 'completed')
+            ->where('date', '>=', Carbon::today())
+            ->first();
+
+        if($data) {
+            return $this->sendOk($data, 'Sessions fetched Successfully', '302');
+        }
+    }
     
     public function confirmSession(Request $request) {
         log::info("confirm new api");
