@@ -193,6 +193,7 @@ Route::prefix('customer')->group(function() {
         Route::get('free-session-teacher', 'ServiceProviderSlotController@freeSessionteacher');
         Route::get('next-session-teacher', 'ServiceProviderSlotController@nextSessionteacher');
         Route::get('session-confirmation-pending', 'ServiceProviderSlotController@pendingSessions');
+        Route::get('session-confirmation-pending-teacher', 'ServiceProviderSlotController@pendingSessionsteacher');
         Route::post('confirm-session', 'ServiceProviderSlotController@confirmSession');
         Route::post('rate-session', 'ServiceProviderSlotController@rateSession');
         Route::post('reject-session', 'ServiceProviderSlotController@rejectSession');
