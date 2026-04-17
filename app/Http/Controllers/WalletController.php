@@ -72,7 +72,8 @@ class WalletController extends ApiBaseController
                 'amount'       => $request->amount,
                 'status'       => 'pending',
                 'type'         => 'credit',
-                'description'  => $request->description ?? 'Wallet top-up',
+                'description'  => "added wallet amount from app",
+                'description_ar'  => "تمت إضافة مبلغ المحفظة من التطبيق",
                 'reference_id' => $referenceId,
             ]);
 
