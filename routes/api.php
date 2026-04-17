@@ -197,6 +197,8 @@ Route::prefix('customer')->group(function() {
         Route::post('confirm-session', 'ServiceProviderSlotController@confirmSession');
         Route::post('rate-session', 'ServiceProviderSlotController@rateSession');
         Route::post('reject-session', 'ServiceProviderSlotController@rejectSession');
+        Route::post('confirm-session-teacher', 'ServiceProviderSlotController@confirmSessionteacher');
+        Route::post('rate-session-teacher', 'ServiceProviderSlotController@rateSessionteacher');
         
         // products
         Route::get('products/{id}/{branch_id?}', 'CakeCategoryController@listCakesByCategoryAndStore');
