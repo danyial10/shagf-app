@@ -9,20 +9,20 @@ class Transaction extends Model
     protected $table = "transactions";
 
     protected $fillable = [
-    'amount',
-    'type',
-    'description',
-    "wallet_id",
-    "payment_id",
-    "reference_id",
-    "status",
-    "payment_url",
-    "invoice_id",
-    "user_id",
-    "title_ar",
-    "title",
-    "description_ar"
-    
+        'amount',
+        'type',
+        'description',
+        "wallet_id",
+        "payment_id",
+        "reference_id",
+        "status",
+        "payment_url",
+        "invoice_id",
+        "user_id",
+        "title_ar",
+        "title",
+        "description_ar"
+
     ];
 
     public function wallet()
