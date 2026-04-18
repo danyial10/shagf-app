@@ -2098,7 +2098,7 @@ class ServiceProviderSlotController extends ApiBaseController
         if($order >= $promo_session->attribute_value)
             return $this->sendNotOk([], 'No Session available', '302');
             
-        $data = array('package_id' => 383, 'image' => "storage/images/promo/promo-1.jpeg");
+        $data = array('package_id' => 383, 'image' => "storage/images/cakes/20240322022001_1711063201.jpg");
 
         if($data) {
             return $this->sendOk($data, 'Sessions fetched Successfully', '302');
