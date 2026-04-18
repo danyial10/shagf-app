@@ -386,6 +386,19 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);
+        $requestedDate = Carbon::parse($data->date)->toDateString();
+
+      // NEW RULE: check if user already has a session on SAME DATE (any status scheduled)
+        $existingSessionOnDate = ServiceProviderSlot::where('user_id', $user->id)
+            ->where('status', 'scheduled')
+            ->whereDate('date', $requestedDate)
+            ->exists();
+
+        if ($existingSessionOnDate) {
+            $oneSessionDay = $this->getTranslations($page_id = 'page24', $label = 'oneSessionDay', $lang);
+             return $this->sendNotOk($oneSessionDay, '302');
+        }
+
         if ($session_status->starting_date) {
             $slotDate = Carbon::parse($data->date);
             $startingDate = Carbon::parse($session_status->starting_date);
