@@ -1671,7 +1671,7 @@ class CakeController extends ApiBaseController
             ->where('id', '!=', $request->cake_id)
             ->count();
 
-        if ($slugexist > 0) {
+        if ($slugexist > 5) {
             return $this->sendNotOk('Slug Already exist', '308');
         }
 
