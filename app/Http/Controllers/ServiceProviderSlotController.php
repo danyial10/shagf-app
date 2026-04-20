@@ -15749,7 +15749,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         // Base query
         $query = TeacherSlot::with([
             'customer.userprofile',
-            'Teacher',
+            'teacherdetail',
             'order.cakepackage:id,title'
         ])->where('teacher_id', $user->id);
     
