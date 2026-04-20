@@ -153,9 +153,122 @@ class WalletController extends ApiBaseController
         }
     }
 
-
-
     public function fatoorahCallback(Request $request)
+    {
+        Log::info("start fatoorahCallback api", [$request]);
+
+        try {
+
+            $paymentId = $request->get('paymentId') ?? $request->get('PaymentId');
+            Log::info("paymentID", [$paymentId]);
+
+            if (!$paymentId) {
+                return redirect()->away(url('/fatoorah/cancelled')); // NEW CHANGE
+            }
+
+            // Verify payment from MyFatoorah
+            $response = $this->mfObj->getPaymentStatus($paymentId, 'PaymentId');
+
+            Log::info('MF CALLBACK RESPONSE', (array)$response);
+
+            $referenceId = $response->CustomerReference ?? null;
+            $invoiceId   = $response->InvoiceId ?? null;
+            $status      = strtolower($response->InvoiceStatus ?? '');
+
+            // Find transaction
+            $transaction = null;
+
+            if ($referenceId) {
+                $transaction = Transaction::where('reference_id', $referenceId)->first();
+            }
+
+            if (!$transaction && $invoiceId) {
+                $transaction = Transaction::where('invoice_id', $invoiceId)->first();
+            }
+
+            if (!$transaction) {
+                $transaction = Transaction::where('payment_id', $paymentId)->first();
+            }
+
+            if (!$transaction) {
+                return redirect()->away(url('/fatoorah/cancelled')); // NEW CHANGE
+            }
+
+            $wallet = $transaction->wallet;
+
+            if (!$wallet) {
+                return redirect()->away(url('/fatoorah/cancelled')); // NEW CHANGE
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | SUCCESS FLOW
+            |--------------------------------------------------------------------------
+            */
+            if ($status === 'paid') {
+
+                DB::beginTransaction();
+
+                if ($transaction->status !== 'success') {
+
+                    $transaction->update([
+                        'status'     => 'success',
+                        'payment_id' => $paymentId,
+                        'invoice_id' => $invoiceId ?? $transaction->invoice_id,
+                    ]);
+
+                    $wallet->increment('balance', $transaction->amount);
+                }
+
+                DB::commit();
+
+                // NEW CHANGE: WebView redirect (like package buying)
+                return redirect()->away(url('/fatoorah/success'));
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | FAILURE FLOW
+            |--------------------------------------------------------------------------
+            */
+            if (in_array($status, ['failed', 'expired', 'cancelled'])) {
+
+                if ($transaction->status === 'pending') {
+                    $transaction->update([
+                        'status'     => 'failed',
+                        'payment_id' => $paymentId
+                    ]);
+                }
+
+                // NEW CHANGE: redirect instead of JSON error
+                return redirect()->away(url('/fatoorah/cancelled'));
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | UNKNOWN STATUS
+            |--------------------------------------------------------------------------
+            */
+
+            // NEW CHANGE: redirect instead of JSON error
+            return redirect()->away(url('/fatoorah/cancelled'));
+
+        } catch (\Exception $e) {
+
+            // NEW CHANGE: safer rollback
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            Log::error('Callback Error', [
+                'error' => $e->getMessage()
+            ]);
+
+            return redirect()->away(url('/fatoorah/cancelled')); // NEW CHANGE
+        }
+    }
+
+    public function fatoorahCallback1(Request $request)
     {
         log::info("start fatoorahCallback api",[$request]);
         try {
