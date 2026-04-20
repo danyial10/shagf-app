@@ -15942,9 +15942,9 @@ public function getRecipientDetails(Request $request, $phone_number)
         $uniqueOrderIds = $slots->pluck('order_id')->filter()->unique();
 
         // Load orders with user and userprofile
-        $orders = \App\Order::with([
+        $orders = Order::with([
             'orderitems.product',
-            'TeacherSlot',
+            'teacherSlots',
             'user.userprofile'
         ])
             ->whereIn('id', $uniqueOrderIds)
