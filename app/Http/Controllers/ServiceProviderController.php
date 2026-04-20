@@ -8274,7 +8274,7 @@ class ServiceProviderController extends ApiBaseController
         $days = $start->diffInDays($end) + 1; 
         
         $employee = new LeaveRequestTeacher();
-        $employee->service_provider_id = $loginuser->id;
+        $employee->teacher_id = $loginuser->id;
         $employee->type = $request->type;
         $employee->start_date = $request->start_date;
         $employee->end_date = $request->end_date;
