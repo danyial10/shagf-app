@@ -203,23 +203,54 @@ class WalletController extends ApiBaseController
 
         try {
 
+//            if ($status === 'paid') {
+//
+//                $transaction->update([
+//                    'status'      => 'success',
+//                    'payment_id'  => $invoiceId
+//                ]);
+//
+//                $wallet->increment('balance', $transaction->amount);
+//
+//                DB::commit();
+//
+//                Log::info("wallet credited success");
+//
+//                return response()->json([
+//                    'status' => 'ok',
+//                    'message' => 'wallet credited',
+//                    'balance' => $wallet->balance
+//                ]);
+//            }
             if ($status === 'paid') {
+
+                $amount = $transaction->amount ?? $data->InvoiceValue ?? 0;
+
+                if ($amount <= 0) {
+                    Log::error("wallet amount invalid", [$transaction->amount, $data->InvoiceValue]);
+                    throw new \Exception('Invalid amount');
+                }
 
                 $transaction->update([
                     'status'      => 'success',
-                    'payment_id'  => $invoiceId
+                    'payment_id'  => $invoiceId,
+                    'amount'      => $amount
                 ]);
 
-                $wallet->increment('balance', $transaction->amount);
+                $wallet = Wallet::where('id', $transaction->wallet_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                $wallet->increment('balance', $amount);
 
                 DB::commit();
 
-                Log::info("wallet credited success");
+                Log::info("wallet credited success", [$amount]);
 
                 return response()->json([
                     'status' => 'ok',
                     'message' => 'wallet credited',
-                    'balance' => $wallet->balance
+                    'balance' => $wallet->fresh()->balance
                 ]);
             }
 

@@ -10,6 +10,9 @@ class Wallet extends Model
     protected $fillable = [
         'user_id',
         'balance',
+        'description',
+        'type',
+        'amount',
     ];
 
     public function user()
