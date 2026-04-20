@@ -15738,38 +15738,46 @@ public function getRecipientDetails(Request $request, $phone_number)
     public function getSpSlotsByStatusDetailteacher(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
-
-        // ✅ Validate status param
+    
+        // ✅ Validation
         $request->validate([
-            'status' => 'required', // can be string "all" or array
+            'status' => 'required',
             'status.*' => 'in:scheduled,completed,confirmed,arrived,cancelled,enroute,rejected,all',
             'per_page' => 'sometimes|integer|min:1|max:100'
         ]);
-
+    
+        // Base query
         $query = TeacherSlot::with([
-            'customer' => function ($q) {
-                $q->with('userprofile');
-            },
+            'customer.userprofile',
             'Teacher',
             'order.cakepackage:id,title'
-        ])
-            ->where('teacher_id', $user->id)
-            ->where('status', $request->status)
-            ->orderBy('date', 'desc');
-
-        // If status is 'all', get all predefined statuses
-        if ($request->status === 'all') {
-            $query->whereIn('status', ['scheduled','enroute','arrived','completed','cancelled','rejected','confirmed']);
-        } 
-        // If status is array, filter by provided statuses
-        else if (is_array($request->status)) {
-            $query->whereIn('status', $request->status);
-        } 
-        // If status is single string
-        else {
-            $query->where('status', $request->status);
+        ])->where('teacher_id', $user->id);
+    
+        // ✅ Normalize status input
+        $statuses = $request->status;
+    
+        // convert to array if string
+        if (!is_array($statuses)) {
+            $statuses = [$statuses];
         }
-
+    
+        // handle "all"
+        if (in_array('all', $statuses)) {
+            $statuses = [
+                'scheduled',
+                'enroute',
+                'arrived',
+                'completed',
+                'cancelled',
+                'rejected',
+                'confirmed'
+            ];
+        }
+    
+        // apply filter
+        $query->whereIn('status', $statuses);
+    
+        // date filter
         if (
             $request->filled('date') &&
             $request->filled('end_date') &&
@@ -15778,25 +15786,22 @@ public function getRecipientDetails(Request $request, $phone_number)
         ) {
             $query->whereBetween('date', [$request->date, $request->end_date]);
         }
-
+    
+        // pagination
         $perPage = $request->input('per_page', 10);
         $slots = $query->orderBy('date', 'desc')->paginate($perPage);
-
+    
+        // empty response
         if ($slots->isEmpty()) {
             return $this->sendNotOk("No data found", 204);
         }
-
-        $totalCustomers = $slots->pluck('user_id')->unique()->count();
-        $totalOrders = $slots->pluck('order_id')->unique()->count();
-
-        $message = 'Sessions fetched successfully';
-
+    
         return response()->json([
             'status' => 'ok',
             'statuscode' => 200,
-            'message' => $message,
-            'total_customers' => $totalCustomers,
-            'total_orders' => $totalOrders,
+            'message' => 'Sessions fetched successfully',
+            'total_customers' => $slots->pluck('user_id')->unique()->count(),
+            'total_orders' => $slots->pluck('order_id')->unique()->count(),
             'data' => $slots->items(),
             'pagination' => [
                 'current_page' => $slots->currentPage(),
