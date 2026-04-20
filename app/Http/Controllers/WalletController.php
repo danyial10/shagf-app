@@ -135,7 +135,7 @@ class WalletController extends ApiBaseController
         }
     }
 
-    public function callback(Request $request)
+    public function fatoorahCallback(Request $request)
     {
         Log::info("wallet callback hit", [$request->all()]);
 
