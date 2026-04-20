@@ -193,4 +193,9 @@ class Order extends Model
         return $this->belongsTo(Teacher::class, 'teacher_id', 'teacher_id');
     }
 
+    public function teacherSlots()
+    {
+        return $this->hasMany(TeacherSlot::class, 'order_id');
+    }
+
 }
