@@ -88,8 +88,8 @@ class WalletController extends ApiBaseController
                 'InvoiceValue'       => (float) $request->amount,
                 'DisplayCurrencyIso' => 'SAR',
                 'CustomerEmail'      => $user->email,
-                'CallBackUrl'        => route('wallet.callback'),
-                'ErrorUrl'           => route('wallet.callback'),
+                'CallBackUrl'        => route('wallet.fatoorahCallback'),
+                'ErrorUrl'           => route('wallet.fatoorahCallback'),
 
                 'MobileCountryCode'  => $countryCode,
                 'CustomerMobile'     => $user->mobileno,
