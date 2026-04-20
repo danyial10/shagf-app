@@ -15739,9 +15739,11 @@ public function getRecipientDetails(Request $request, $phone_number)
     {
         $user = JWTAuth::parseToken()->toUser();
 
-        // Validate status param
+        // ✅ Validate status param
         $request->validate([
-            'status' => 'required|in:scheduled,completed,confirmed,arrived,cancelled,enroute,rejected'
+            'status' => 'required', // can be string "all" or array
+            'status.*' => 'in:scheduled,completed,confirmed,arrived,cancelled,enroute,rejected,all',
+            'per_page' => 'sometimes|integer|min:1|max:100'
         ]);
 
         $query = TeacherSlot::with([
@@ -15755,7 +15757,19 @@ public function getRecipientDetails(Request $request, $phone_number)
             ->where('status', $request->status)
             ->orderBy('date', 'desc');
 
-        //Only apply date filter if both are provided and not "null"
+        // If status is 'all', get all predefined statuses
+        if ($request->status === 'all') {
+            $query->whereIn('status', ['scheduled','enroute','arrived','completed','cancelled','rejected','confirmed']);
+        } 
+        // If status is array, filter by provided statuses
+        else if (is_array($request->status)) {
+            $query->whereIn('status', $request->status);
+        } 
+        // If status is single string
+        else {
+            $query->where('status', $request->status);
+        }
+
         if (
             $request->filled('date') &&
             $request->filled('end_date') &&
@@ -15765,25 +15779,32 @@ public function getRecipientDetails(Request $request, $phone_number)
             $query->whereBetween('date', [$request->date, $request->end_date]);
         }
 
-        $slots = $query->get();
+        $perPage = $request->input('per_page', 10);
+        $slots = $query->orderBy('date', 'desc')->paginate($perPage);
 
         if ($slots->isEmpty()) {
-            return $this->sendNotOk("No {$request->status} sessions found", 204);
+            return $this->sendNotOk("No data found", 204);
         }
 
         $totalCustomers = $slots->pluck('user_id')->unique()->count();
         $totalOrders = $slots->pluck('order_id')->unique()->count();
 
-        $response = [
+        $message = 'Sessions fetched successfully';
+
+        return response()->json([
             'status' => 'ok',
             'statuscode' => 200,
-            'message' => ucfirst($request->status) . ' sessions fetched successfully',
+            'message' => $message,
             'total_customers' => $totalCustomers,
             'total_orders' => $totalOrders,
-            'data' => $slots
-        ];
-
-        return response()->json($response, 200);
+            'data' => $slots->items(),
+            'pagination' => [
+                'current_page' => $slots->currentPage(),
+                'last_page' => $slots->lastPage(),
+                'per_page' => $slots->perPage(),
+                'total' => $slots->total(),
+            ]
+        ], 200);
     }
 
     public function getSpSlotsBymembershipDetailteacher(Request $request)
