@@ -120,8 +120,10 @@ class WalletController extends ApiBaseController
 
             return response()->json([
                 'status'       => 'ok',
-                'invoice_url'  => $response['invoiceURL'],
-                'reference_id' => $referenceId,
+                'data' => [
+                    'payment_url'  => $response['invoiceURL'],
+                    'reference_id' => $referenceId,
+                ],
             ]);
 
         } catch (\Exception $e) {
