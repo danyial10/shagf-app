@@ -437,6 +437,10 @@ class OrderStoreController extends ApiBaseController
                     $order->order_status_id = 0;
                     $order->payment_status_id = "1";
                 }
+                elseif ($payment_option == "tamara") {
+                    $order->order_status_id = 0;
+                    $order->payment_status_id = "1";
+                }
 
 
 
