@@ -1538,7 +1538,9 @@ class UserAccountController extends ApiBaseController
 
         if ($request->export == 'yes') {
 
-            $data = $query->get();
+            $data = $query->orderBy('id', 'desc')
+                ->limit(3000)
+                ->get();
             $data->each(function ($data) {
                 $data->totalAmountSpent = $data->calculateTotalAmountSpent();
             });
