@@ -5027,7 +5027,7 @@ class ServiceProviderSlotController extends ApiBaseController
             $fitnessData = (clone $fitnessQuery)->get();
             $educationData = (clone $educationQuery)->get();
 
-            $orders = $fitnessData->merge($educationData)->sortByDesc('id')->values();
+            $orders = $fitnessData->merge($educationData)->sortByDesc('id')->take(1000)->values();
 
             $selectedColumns = $request->columns ? explode(',', $request->columns) : [];
 
