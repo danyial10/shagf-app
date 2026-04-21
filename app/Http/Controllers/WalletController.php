@@ -115,7 +115,7 @@ class WalletController extends ApiBaseController
 
             $transaction->update([
                 'invoice_id'  => $response['invoiceId'] ?? null,
-                'invoice_url' => $response['invoiceURL'] ?? null,
+                'payment_url' => $response['invoiceURL'] ?? null,
             ]);
 
             return response()->json([
