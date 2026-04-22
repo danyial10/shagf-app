@@ -375,39 +375,112 @@ class CartController extends ApiBaseController
                 // }
 
 
-               if (
-                    $request->filled('question_type') &&
-                    $request->question_type === 'parent' &&
-                    $request->filled('children') &&
-                    is_array($request->children)
-                ) {
+               // if (
+               //      $request->filled('question_type') &&
+               //      $request->question_type === 'parent' &&
+               //      $request->filled('children') &&
+               //      is_array($request->children)
+               //  ) {
+
+               //      $questionType = $request->question_type;
+               //      $selectedChildName = $request->selected_child['name'] ?? null; // get selected child name
+
+               //      foreach ($request->children as $child) {
+
+               //          if (empty($child['name']) || empty($child['age'])) {
+               //              continue;
+               //          }
+
+               //          Child::updateOrCreate(
+               //              [
+               //                  'cart_id' => $cart->id,
+               //                  'user_id' => auth()->id(),
+               //                  'name'    => $child['name'],
+               //              ],
+               //              [
+               //                  'age'            => $child['age'],
+               //                  'gender'         => $child['gender'] ?? null,
+               //                  'grade'          => $child['grade'] ?? null,
+               //                  'school'          => $child['school'] ?? null,
+               //                  'question_type'  => $questionType,
+               //                  'selected_child' => $child['name'] === $selectedChildName ? $child['name'] : null,
+               //              ]
+               //          );
+               //      }
+               //  }
+
+
+                 if ($request->filled('question_type')) {
+                    
 
                     $questionType = $request->question_type;
-                    $selectedChildName = $request->selected_child['name'] ?? null; // get selected child name
 
-                    foreach ($request->children as $child) {
+                    // ✅ Parent case (multiple children)
+                    if (
+                        $questionType === 'parent' &&
+                        $request->filled('children') &&
+                        is_array($request->children)
+                    ) {
 
-                        if (empty($child['name']) || empty($child['age'])) {
-                            continue;
+
+                        $selectedChildName = $request->selected_child['name'] ?? null;
+
+                        foreach ($request->children as $child) {
+
+                            if (empty($child['name']) || empty($child['age'])) {
+                                continue;
+                            }
+
+                            Child::updateOrCreate(
+                                [
+                                    'cart_id' => $cart->id,
+                                    'user_id' => auth()->id(),
+                                    'name'    => $child['name'],
+                                ],
+                                [
+                                    'age'            => $child['age'],
+                                    'gender'         => $child['gender'] ?? null,
+                                    'grade'          => $child['grade'] ?? null,
+                                    'school'         => $child['school'] ?? null,
+                                    'question_type'  => $questionType,
+                                    'selected_child' => $child['name'] === $selectedChildName ? $child['name'] : null,
+                                ]
+                            );
                         }
+                    }
 
-                        Child::updateOrCreate(
-                            [
-                                'cart_id' => $cart->id,
-                                'user_id' => auth()->id(),
-                                'name'    => $child['name'],
-                            ],
-                            [
-                                'age'            => $child['age'],
-                                'gender'         => $child['gender'] ?? null,
-                                'grade'          => $child['grade'] ?? null,
-                                'school'          => $child['school'] ?? null,
-                                'question_type'  => $questionType,
-                                'selected_child' => $child['name'] === $selectedChildName ? $child['name'] : null,
-                            ]
-                        );
+                    // ✅ Student case (single child)
+                    elseif ($questionType === 'student') {
+                        
+                       
+
+                        $selectedChildName = $request->selected_child['name'] ?? null;
+
+                        foreach ($request->children as $child) {
+
+                            if (empty($child['name']) || empty($child['age'])) {
+                                continue;
+                            }
+
+                            Child::updateOrCreate(
+                                [
+                                    'cart_id' => $cart->id,
+                                    'user_id' => auth()->id(),
+                                    'name'    => $child['name'],
+                                ],
+                                [
+                                    'age'            => $child['age'],
+                                    'gender'         => $child['gender'] ?? null,
+                                    'grade'          => $child['grade'] ?? null,
+                                    'school'         => $child['school'] ?? null,
+                                    'question_type'  => $questionType,
+                                    'selected_child' => $child['name'] === $selectedChildName ? $child['name'] : null,
+                                ]
+                            );
+                        }
                     }
                 }
+
 
 
             }
