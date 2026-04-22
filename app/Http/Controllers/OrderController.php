@@ -2364,7 +2364,26 @@ class OrderController extends ApiBaseController
         // )
         //     ->whereIn('order_status_id', [1, 2, 3, 4, 5]);
 
-       $query = Order::with(
+       // $query = Order::with(
+       //          'orderitems',
+       //          'orderstatus',
+       //          'user.userprofile',
+       //          'user.countrycode',
+       //          'paymentStatus',
+       //          'orderitems.product',
+       //          'orderitems.product.categories',
+       //          'serviceProvider',
+       //          'serviceProvider.serviceProviderProfile',
+       //          'paymentDetails',
+       //          'sessions',
+       //          'teacherdetail',
+       //          'teacher',
+       //          'freesessions'
+       //      )
+       //      ->whereIn('order_status_id', [1, 2, 3, 4, 5])
+       //      ->whereIn('payment_status_id', [2, 7]);
+
+        $query = Order::with(
                 'orderitems',
                 'orderstatus',
                 'user.userprofile',
@@ -2381,7 +2400,10 @@ class OrderController extends ApiBaseController
                 'freesessions'
             )
             ->whereIn('order_status_id', [1, 2, 3, 4, 5])
-            ->whereIn('payment_status_id', [2, 7]);
+            ->whereIn('payment_status_id', [2, 7])
+            ->when($request->filled('app_type'), function ($q) use ($request) {
+                $q->where('app_type', $request->app_type);
+            });;
 
         if ($leader->type == 24) {
             $followerIds = TrainerTeam::where('leader_id', $leader->id)
