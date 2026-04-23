@@ -490,7 +490,11 @@ class OrderStoreController extends ApiBaseController
                 $order->order_id = $generated_order_id;
                 $order->total_price = $calculated_amount;
                 $order->actual_total = $original_amount;
-                $order->payment_option = $payment_option == 'cod' ? 'Free' : $payment_option;
+                if ($request->wallet == 'YES' && $calculated_amount == 0) {
+                    $order->payment_option = 'Applied Wallet'; // or 'Free'
+                } else {
+                    $order->payment_option = $payment_option == 'cod' ? 'Free' : $payment_option;
+                }
                 $order->address_type = $address_type;
                 $order->is_favorite = $is_favorite;
                 $order->date_of_purchase = $date_of_purchase;
@@ -3021,7 +3025,11 @@ class OrderStoreController extends ApiBaseController
                 $order->order_id = $generated_order_id;
                 $order->total_price = $calculated_amount;
                 $order->actual_total = $original_amount;
-                $order->payment_option = $payment_option == 'cod' ? 'Free' : $payment_option;
+                if ($request->wallet == 'YES' && $calculated_amount == 0) {
+                    $order->payment_option = 'Applied Wallet'; // or 'Free'
+                } else {
+                    $order->payment_option = $payment_option == 'cod' ? 'Free' : $payment_option;
+                }
                 $order->address_type = $address_type;
                 $order->is_favorite = $is_favorite;
                 $order->date_of_purchase = $date_of_purchase;
