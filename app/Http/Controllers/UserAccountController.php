@@ -4671,7 +4671,7 @@ if($country_codes_details->sms_provider_id ===8){
             
         //     return $this->sendNotOk('Already completed this step','303');
         // }
-        UserGoal::where('user_id', $user->id)->where('app_type',$request->app_type)->get();
+        UserGoal::where('user_id', $user->id)->where('app_type',$request->app_type)->delete();
         foreach($request->goals as $goal) {
 
             $user_goal = new UserGoal;
