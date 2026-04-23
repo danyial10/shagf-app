@@ -872,10 +872,21 @@ class OrderStoreController extends ApiBaseController
                         return NetworkPayment::networkPaymentIntent($order->id, $user, $request->source);
                     } else if ($store->payment_gateway_id == 3) {
                         return $this->sendStatus('pending', env("APP_URL", NULL) . 'ccavenue-india/process/' . $order->id, 'Order Added Successfully,Payment pending', '308');
-                    } else if ($store->payment_gateway_id == 8) {
-                        Log::info('OrderStoreController - payment url myfatoorah', [env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id]);
-                        return $this->sendStatus('pending', env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id, 'Order Added Successfully,Payment pending', '308');
-                    } else if ($store->payment_gateway_id == 6) {
+                    } 
+                    else if ($store->payment_gateway_id == 8) {
+
+                        if($calculated_amount==0)
+                        {
+                            return $this->sendOk($data_array, 'Order Added Successfully', '301');
+                        }
+                        else
+                        {
+                            Log::info('OrderStoreController - payment url myfatoorah', [env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id]);
+                            return $this->sendStatus('pending', env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id, 'Order Added Successfully,Payment pending', '308'); 
+                        }
+                        
+                    }
+                    else if ($store->payment_gateway_id == 6) {
                         return $this->sendStatus('pending', env("APP_URL", NULL) . 'ccavenue-uae/process/' . $order->id, 'Order Added Successfully,Payment pending', '308');
                     }
                 }
@@ -3360,10 +3371,21 @@ class OrderStoreController extends ApiBaseController
                         return NetworkPayment::networkPaymentIntent($order->id, $user, $request->source);
                     } else if ($store->payment_gateway_id == 3) {
                         return $this->sendStatus('pending', env("APP_URL", NULL) . 'ccavenue-india/process/' . $order->id, 'Order Added Successfully,Payment pending', '308');
-                    } else if ($store->payment_gateway_id == 8) {
-                        Log::info('OrderStoreController - payment url myfatoorah', [env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id]);
-                        return $this->sendStatus('pending', env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id, 'Order Added Successfully,Payment pending', '308');
-                    } else if ($store->payment_gateway_id == 6) {
+                    } 
+                    else if ($store->payment_gateway_id == 8) {
+
+                        if($calculated_amount==0)
+                        {
+                            return $this->sendOk($data_array, 'Order Added Successfully', '301');
+                        }
+                        else
+                        {
+                            Log::info('OrderStoreController - payment url myfatoorah', [env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id]);
+                            return $this->sendStatus('pending', env("APP_URL", NULL) . 'myfatoorah?order_id=' . $order->id, 'Order Added Successfully,Payment pending', '308'); 
+                        }
+                        
+                    }
+                    else if ($store->payment_gateway_id == 6) {
                         return $this->sendStatus('pending', env("APP_URL", NULL) . 'ccavenue-uae/process/' . $order->id, 'Order Added Successfully,Payment pending', '308');
                     }
                 }
