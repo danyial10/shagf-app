@@ -271,6 +271,10 @@ class MyFatoorahController extends Controller {
             Log::info('myfatoorah no response');
             return redirect(URL::secure('fatoorah/cancelled'));
         }
+        $invoiceStatus = strtolower(trim($data->InvoiceStatus ?? ''));
+        $transactionStatus = strtolower(trim($data->focusTransaction->TransactionStatus ?? ''));
+
+        $isPaid = ($invoiceStatus === 'paid' || $transactionStatus === 'succss' || $transactionStatus === 'success');
 
         Log::info('myfatoorah response for order_id ' . $data->CustomerReference, [$data]);
 
@@ -299,12 +303,24 @@ class MyFatoorahController extends Controller {
         ]);
 
         // Update order status based on invoice status
-        switch ($data->InvoiceStatus) {
+        switch ($isPaid ? 'Paid' : $data->InvoiceStatus) {
             case 'Paid':
                 $order->payment_status_id = 2; // Completed
                 $order->order_status_id = 1;   // Active
                 $order->payment_option = $data->PaymentGateway ?? $order->payment_option; // Store actual gateway (Tamara, MyFatoorah, etc.)
                 $order->save();
+                DB::table('orders')
+                    ->where('id', $order->id)
+                    ->update([
+                        'payment_status_id' => 2,
+                        'order_status_id' => 1,
+                        'payment_option' => $data->PaymentGateway ?? $order->payment_option,
+                        'updated_at' => now()
+                    ]);
+                log::info('ORDER UPDATED SUCCESSFULLY TAMARA', [
+                    'order_id' => $order->id,
+                    'payment_status_id' => $order->payment_status_id
+                ]);
 
                 // Update any other pending orders with same order_id
                 try {
