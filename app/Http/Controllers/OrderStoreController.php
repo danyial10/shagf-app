@@ -315,14 +315,38 @@ class OrderStoreController extends ApiBaseController
 
 
 
-            if ($request->wallet == 'yes') {
-                $wallet_balance = 0;
-                $wallet_amount = User_profile::where('user_id', Auth::user()->id)->first();
-                if ($wallet_amount->wallet) {
-                    $amount = round(($wallet_amount->wallet > $calculated_amount) ? $calculated_amount : $calculated_amount - $wallet_amount->wallet, 2);
-                    $wallet_balance = round(($wallet_amount->wallet < $calculated_amount) ? 0 : $wallet_amount->wallet - $calculated_amount, 2);
-                    $calculated_amount = round(($wallet_amount->wallet > $calculated_amount) ? 0 : $calculated_amount - $wallet_amount->wallet, 2);
+            // if ($request->wallet == 'yes') {
+            //     $wallet_balance = 0;
+            //     $wallet_amount = User_profile::where('user_id', Auth::user()->id)->first();
+            //     if ($wallet_amount->wallet) {
+            //         $amount = round(($wallet_amount->wallet > $calculated_amount) ? $calculated_amount : $calculated_amount - $wallet_amount->wallet, 2);
+            //         $wallet_balance = round(($wallet_amount->wallet < $calculated_amount) ? 0 : $wallet_amount->wallet - $calculated_amount, 2);
+            //         $calculated_amount = round(($wallet_amount->wallet > $calculated_amount) ? 0 : $calculated_amount - $wallet_amount->wallet, 2);
+            //     }
+            // }
+
+            $wallet_used = 0;
+
+            if ($request->wallet == 'YES') {
+
+                $walletData = Wallet::where('user_id', Auth::user()->id)->lockForUpdate()->first();
+
+                if (!$walletData || $walletData->balance <= 0) {
+                    return $this->sendNotOk('Your wallet is empty', 400);
                 }
+
+                if ($walletData->balance >= $calculated_amount) {
+                    // full wallet
+                    $wallet_used = $calculated_amount;
+                    $calculated_amount = 0;
+                } else {
+                    // partial wallet
+                    $wallet_used = $walletData->balance;
+                    $calculated_amount = $calculated_amount - $wallet_used;
+                }
+
+                $walletData->balance -= $wallet_used;
+                $walletData->save();
             }
 
             ///VALUE CARD CHECK
@@ -430,12 +454,31 @@ class OrderStoreController extends ApiBaseController
                 $order->instant_delivery_charge = $instant_delivery_charge;
                 $order->transaction_type = $request->transaction_type;
 
-                if ($payment_option == "cod") {
+               if ($payment_option == "cod") {
                     $order->order_status_id = 1;
                     $order->payment_status_id = "7";
                 } elseif ($payment_option == "online-payment") {
-                    $order->order_status_id = 0;
-                    $order->payment_status_id = "1";
+
+                    if($request->wallet=="YES")
+                    {
+                        if ($calculated_amount == 0) {
+                            
+                            // FULL wallet payment
+                            $order->order_status_id = 1;
+                            $order->payment_status_id = "7";
+                        } else {
+                           
+                            // PARTIAL wallet → still needs payment
+                            $order->order_status_id = 0;
+                            $order->payment_status_id = "1";
+                        }
+                    }
+                    else
+                    {
+                        
+                        $order->order_status_id = 0;
+                        $order->payment_status_id = "1";
+                    }
                 }
                 elseif ($payment_option == "tamara") {
                     $order->order_status_id = 0;
@@ -471,6 +514,7 @@ class OrderStoreController extends ApiBaseController
                 $order->tax = $tax;
                 $order->packing_charge = $packing_charge;
                 $order->source = $request->source;
+                $order->wallet_amount = $wallet_used;
                 $order->app_type = "Fitness";
                 $order->address_id = $request->user_address_id;
                 $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
@@ -2792,14 +2836,38 @@ class OrderStoreController extends ApiBaseController
 
 
 
-            if ($request->wallet == 'yes') {
-                $wallet_balance = 0;
-                $wallet_amount = User_profile::where('user_id', Auth::user()->id)->first();
-                if ($wallet_amount->wallet) {
-                    $amount = round(($wallet_amount->wallet > $calculated_amount) ? $calculated_amount : $calculated_amount - $wallet_amount->wallet, 2);
-                    $wallet_balance = round(($wallet_amount->wallet < $calculated_amount) ? 0 : $wallet_amount->wallet - $calculated_amount, 2);
-                    $calculated_amount = round(($wallet_amount->wallet > $calculated_amount) ? 0 : $calculated_amount - $wallet_amount->wallet, 2);
+            // if ($request->wallet == 'yes') {
+            //     $wallet_balance = 0;
+            //     $wallet_amount = User_profile::where('user_id', Auth::user()->id)->first();
+            //     if ($wallet_amount->wallet) {
+            //         $amount = round(($wallet_amount->wallet > $calculated_amount) ? $calculated_amount : $calculated_amount - $wallet_amount->wallet, 2);
+            //         $wallet_balance = round(($wallet_amount->wallet < $calculated_amount) ? 0 : $wallet_amount->wallet - $calculated_amount, 2);
+            //         $calculated_amount = round(($wallet_amount->wallet > $calculated_amount) ? 0 : $calculated_amount - $wallet_amount->wallet, 2);
+            //     }
+            // }
+
+            $wallet_used = 0;
+
+            if ($request->wallet == 'YES') {
+
+                $walletData = Wallet::where('user_id', Auth::user()->id)->lockForUpdate()->first();
+
+                if (!$walletData || $walletData->balance <= 0) {
+                    return $this->sendNotOk('Your wallet is empty', 400);
                 }
+
+                if ($walletData->balance >= $calculated_amount) {
+                    // full wallet
+                    $wallet_used = $calculated_amount;
+                    $calculated_amount = 0;
+                } else {
+                    // partial wallet
+                    $wallet_used = $walletData->balance;
+                    $calculated_amount = $calculated_amount - $wallet_used;
+                }
+
+                $walletData->balance -= $wallet_used;
+                $walletData->save();
             }
 
             ///VALUE CARD CHECK
@@ -2912,6 +2980,29 @@ class OrderStoreController extends ApiBaseController
                     $order->order_status_id = 1;
                     $order->payment_status_id = "7";
                 } elseif ($payment_option == "online-payment") {
+
+                    if($request->wallet=="YES")
+                    {
+                        if ($calculated_amount == 0) {
+                            
+                            // FULL wallet payment
+                            $order->order_status_id = 1;
+                            $order->payment_status_id = "7";
+                        } else {
+                           
+                            // PARTIAL wallet → still needs payment
+                            $order->order_status_id = 0;
+                            $order->payment_status_id = "1";
+                        }
+                    }
+                    else
+                    {
+                        
+                        $order->order_status_id = 0;
+                        $order->payment_status_id = "1";
+                    }
+                }
+                elseif ($payment_option == "tamara") {
                     $order->order_status_id = 0;
                     $order->payment_status_id = "1";
                 }
@@ -2944,6 +3035,7 @@ class OrderStoreController extends ApiBaseController
                 $order->packing_charge = $packing_charge;
                 $order->source = $request->source;
                 $order->app_type = "Education";
+                $order->wallet_amount = $wallet_used;
                 $order->address_id = $request->user_address_id;
                 $order->expiry_date = Carbon::now()->addDays($cartItem->cake->validity_days);
                 $order->created_at = $created_at;
