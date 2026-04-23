@@ -40,7 +40,7 @@ class AutoConfirmSessions extends Command
      */
     public function handle()
     {
-        Log::info('Auto confirm sessions cron started');
+        Log::info('Auto confirm sessions every 6 hours');
 
         $sessions = ServiceProviderSlot::where('status', 'completed')
             ->whereNotNull('completed_at')
