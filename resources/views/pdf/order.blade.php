@@ -300,8 +300,7 @@
 					</td>
 				</tr>
 				<tr class="information right">
-				    <td colspan="2"></td>
-				    <td></td>
+				     <td colspan="3"><strong>Wallet Used</strong> / <span class="ar">تالمحفظة مستعملة </span> : </strong><br>{{$orders[0]->wallet_amount}}  </td>
 					<td colspan="3">Coupon Code / <span class="ar">رمز القسيمة</td>
 						
 					<td colspan="3">@if(isset($orders[0]->discount_percentage) && $orders[0]->discount_percentage > 0)
