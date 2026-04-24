@@ -327,7 +327,7 @@ class OrderStoreController extends ApiBaseController
 
             $wallet_used = 0;
 
-            if ($request->wallet === 'YES') {
+           if ($request->wallet === 'YES') {
 
                 DB::beginTransaction();
 
@@ -362,6 +362,8 @@ class OrderStoreController extends ApiBaseController
                         'user_id'      => $user->id,
                         'wallet_id'    => $walletData->id,
                         'amount'       => $wallet_used,
+                        'title'       => "Package Purchased",
+                        'title_ar'       => "تم شراء الحزمة",
                         'type'         => 'debit',
                         'status'       => 'success',
                         'description'  => 'Amount used from wallet',
@@ -2890,7 +2892,7 @@ class OrderStoreController extends ApiBaseController
 
             $wallet_used = 0;
 
-            if ($request->wallet === 'YES') {
+           if ($request->wallet === 'YES') {
 
                 DB::beginTransaction();
 
@@ -2925,6 +2927,8 @@ class OrderStoreController extends ApiBaseController
                         'user_id'      => $user->id,
                         'wallet_id'    => $walletData->id,
                         'amount'       => $wallet_used,
+                        'title'       => "Package Purchased",
+                        'title_ar'       => "تم شراء الحزمة",
                         'type'         => 'debit',
                         'status'       => 'success',
                         'description'  => 'Amount used from wallet',
