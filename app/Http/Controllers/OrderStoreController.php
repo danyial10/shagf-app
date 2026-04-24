@@ -327,26 +327,53 @@ class OrderStoreController extends ApiBaseController
 
             $wallet_used = 0;
 
-            if ($request->wallet == 'YES') {
+            if ($request->wallet === 'YES') {
 
-                $walletData = Wallet::where('user_id', Auth::user()->id)->lockForUpdate()->first();
+                DB::beginTransaction();
 
-                if (!$walletData || $walletData->balance <= 0) {
-                    return $this->sendNotOk('Your wallet is empty', 400);
+                try {
+                    $user = Auth::user();
+
+                    $walletData = Wallet::where('user_id', $user->id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$walletData || $walletData->balance <= 0) {
+                        DB::rollBack();
+                        return $this->sendNotOk('Your wallet is empty', 400);
+                    }
+
+                    if ($walletData->balance >= $calculated_amount) {
+                        // full wallet usage
+                        $wallet_used = $calculated_amount;
+                        $calculated_amount = 0;
+                    } else {
+                        // partial wallet usage
+                        $wallet_used = $walletData->balance;
+                        $calculated_amount -= $wallet_used;
+                    }
+
+                    // Deduct safely
+                    $walletData->balance -= $wallet_used;
+                    $walletData->save();
+
+                    // Create transaction (DEBIT because money is used)
+                    Transaction::create([
+                        'user_id'      => $user->id,
+                        'wallet_id'    => $walletData->id,
+                        'amount'       => $wallet_used,
+                        'type'         => 'debit',
+                        'status'       => 'success',
+                        'description'  => 'Amount used from wallet',
+                        'description_ar'  => 'المبلغ المستخدم من المحفظة',
+                    ]);
+
+                    DB::commit();
+
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    return $this->sendNotOk($e->getMessage(), 500);
                 }
-
-                if ($walletData->balance >= $calculated_amount) {
-                    // full wallet
-                    $wallet_used = $calculated_amount;
-                    $calculated_amount = 0;
-                } else {
-                    // partial wallet
-                    $wallet_used = $walletData->balance;
-                    $calculated_amount = $calculated_amount - $wallet_used;
-                }
-
-                $walletData->balance -= $wallet_used;
-                $walletData->save();
             }
 
             ///VALUE CARD CHECK
@@ -2863,26 +2890,53 @@ class OrderStoreController extends ApiBaseController
 
             $wallet_used = 0;
 
-            if ($request->wallet == 'YES') {
+            if ($request->wallet === 'YES') {
 
-                $walletData = Wallet::where('user_id', Auth::user()->id)->lockForUpdate()->first();
+                DB::beginTransaction();
 
-                if (!$walletData || $walletData->balance <= 0) {
-                    return $this->sendNotOk('Your wallet is empty', 400);
+                try {
+                    $user = Auth::user();
+
+                    $walletData = Wallet::where('user_id', $user->id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$walletData || $walletData->balance <= 0) {
+                        DB::rollBack();
+                        return $this->sendNotOk('Your wallet is empty', 400);
+                    }
+
+                    if ($walletData->balance >= $calculated_amount) {
+                        // full wallet usage
+                        $wallet_used = $calculated_amount;
+                        $calculated_amount = 0;
+                    } else {
+                        // partial wallet usage
+                        $wallet_used = $walletData->balance;
+                        $calculated_amount -= $wallet_used;
+                    }
+
+                    // Deduct safely
+                    $walletData->balance -= $wallet_used;
+                    $walletData->save();
+
+                    // Create transaction (DEBIT because money is used)
+                    Transaction::create([
+                        'user_id'      => $user->id,
+                        'wallet_id'    => $walletData->id,
+                        'amount'       => $wallet_used,
+                        'type'         => 'debit',
+                        'status'       => 'success',
+                        'description'  => 'Amount used from wallet',
+                        'description_ar'  => 'المبلغ المستخدم من المحفظة',
+                    ]);
+
+                    DB::commit();
+
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    return $this->sendNotOk($e->getMessage(), 500);
                 }
-
-                if ($walletData->balance >= $calculated_amount) {
-                    // full wallet
-                    $wallet_used = $calculated_amount;
-                    $calculated_amount = 0;
-                } else {
-                    // partial wallet
-                    $wallet_used = $walletData->balance;
-                    $calculated_amount = $calculated_amount - $wallet_used;
-                }
-
-                $walletData->balance -= $wallet_used;
-                $walletData->save();
             }
 
             ///VALUE CARD CHECK
