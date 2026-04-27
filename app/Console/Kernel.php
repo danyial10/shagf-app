@@ -40,9 +40,9 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        $schedule->command('emails:send-expiry-alerts')->everyMinute();
-        $schedule->job(new SendEventnotification)->everyMinute();
-        $schedule->command('trainer:send-report')->hourly();
+        $schedule->command('emails:send-expiry-alerts')->->daily();
+        $schedule->job(new SendEventnotification)->->daily();
+        $schedule->command('trainer:send-report')->->daily();
         $schedule->command('autoconfirm:sessions')->cron('0 */6 * * *');
     }
 
