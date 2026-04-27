@@ -337,6 +337,72 @@ class WalletController extends ApiBaseController
         return  $this->sendOk($data,'Wallet Histroy fetched Successfully','309');
 
     }
+
+    public function walletcredit(Request $request, $id)
+    {
+        $wallet = Wallet::where('user_id', $id)->first();
+
+        if ($wallet) {
+
+            if ($request->hasFile('file')) {
+                $file = $request->file('file');
+                $fileName = time() . 'file' . uniqid() . '.' . $file->getClientOriginalExtension();
+                $destinationPath = public_path('images/wallet');
+
+                if (!file_exists($destinationPath)) {
+                    mkdir($destinationPath, 0755, true);
+                }
+
+                $file->move($destinationPath, $fileName);
+                $wallet->file = "images/wallet/$fileName";
+            }
+
+            $wallet->type = $request->type;
+            $wallet->balance += $request->amount;
+            $wallet->description = $request->description;
+            $wallet->save();
+
+            Transaction::create([
+                'user_id'     => $id,
+                'wallet_id'   => $wallet->id,
+                'amount'      => $request->amount,
+                'type'        => 'credit', // or $request->type
+                'description' => $request->description,
+                'file'        => $wallet->file ?? null,
+                'status'        => "Success",
+            ]);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Wallet Data Save Successfully.',
+                'balance' => $wallet->balance,
+            ]);
+
+        } else {
+
+            // Create wallet if not exists
+            $wallet = Wallet::create([
+                'user_id' => $id,
+                'balance' => $request->amount,
+            ]);
+
+
+            Transaction::create([
+                'user_id'     => $id,
+                'wallet_id'   => $wallet->id,
+                'amount'      => $request->amount,
+                'type'        => 'credit',
+                'description' => $request->description ?? 'Initial credit',
+                'status'        => "Success",
+            ]);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Wallet created and credited successfully.',
+                'balance' => $wallet->balance,
+            ]);
+        }
+    }
 }
 
 ?>
