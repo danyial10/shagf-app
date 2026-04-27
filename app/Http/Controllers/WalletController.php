@@ -89,8 +89,8 @@ class WalletController extends ApiBaseController
                 'InvoiceValue'       => (float) $request->amount,
                 'DisplayCurrencyIso' => 'SAR',
                 'CustomerEmail'      => $user->email,
-                'CallBackUrl'        => URL::secure('wallet.fatoorahCallback'),
-                'ErrorUrl'           => URL::secure('wallet.fatoorahCallback'),
+                'CallBackUrl' => URL::secure('wallet/fatoorah/callback'),
+                'ErrorUrl'    => URL::secure('wallet/fatoorah/callback'),
 
                 'MobileCountryCode'  => $countryCode,
                 'CustomerMobile'     => $user->mobileno,
