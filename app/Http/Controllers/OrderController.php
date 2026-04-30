@@ -171,11 +171,10 @@ class OrderController extends ApiBaseController
             if ($store->city->country->tax_included == 'no') {
                 $product_item = Cake::find($cakeId);
                 $product_addon = ProductAddon::where('cake_id', $cakeId)->first();
-                $tax = ($product_addon->price * $store->city->country->tax_percentage) / 100;
                 $tax = number_format($tax, 2);
                 $calculated_amount = $product_addon->price + $tax;
             } else {
-                $tax = ($product_addon->price * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage);
+                $tax = $product_addon->price-$product_addon->price * (1 - ($store->city->country->tax_percentage / 100));
                 $original_amount = round($product_addon->price + $discount_value - $tax, 2);
             }
             if (!$product_item || !$product_addon) {
