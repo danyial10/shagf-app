@@ -84,7 +84,7 @@ class MyFatoorahController extends Controller {
         
         return [
             'CustomerName'       => $order->user->userprofile->name,
-            'InvoiceValue'       => $order->total_price,
+            'InvoiceValue'       => $order->actual_price,
             'DisplayCurrencyIso' => 'SAR',
             'CustomerEmail'      => $order->user->email,
             'CallBackUrl'        => $callbackURL,
