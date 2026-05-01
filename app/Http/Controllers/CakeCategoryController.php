@@ -1091,7 +1091,7 @@ class CakeCategoryController extends ApiBaseController
             'status'        => 'in:active,inactive',
             'slug'        => 'max:255|string',
             'featured'        => 'string',
-			'app_type'        => 'reguired|string',
+			'app_type'        => 'required|string',
 
 
         ]);
