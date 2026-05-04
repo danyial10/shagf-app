@@ -1010,7 +1010,7 @@ class OrderController extends ApiBaseController
             return $this->sendNotOk('Package or price not found', 204);
         }
 
-        $total_amount = $product_addon->price;
+        $total_amount = $product_addon->price * 0.85 ;
 
        
 
