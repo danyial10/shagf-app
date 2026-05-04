@@ -315,7 +315,7 @@
 				    </td>
 				    <td></td>
 					<td colspan="3">Net Amount Due Exclusive VAT (SAR) <br><span class="ar">المبلغ المستحق بدون ضريبة القيمة المضافة</span></td>
-					<td>{{number_format($orders[0]->actual_total / 1.15,2)}}</td>
+					<td>{{$orders[0]->actual_total / 1.15}}</td>
 				</tr>
 				<tr class="information right">
 				    <td colspan="2"></td>
