@@ -428,11 +428,11 @@ class OrderStoreController extends ApiBaseController
             }
 
             if ($store->city->country->tax_included == 'no') {
-                $tax = $calculated_amount * (1 - ($store->city->country->tax_percentage / 100));
+                $tax = ($calculated_amount * $store->city->country->tax_percentage) / 100;
                 $tax = number_format($tax, 2);
                 $calculated_amount = $calculated_amount + $tax;
             } else {
-                $tax = $calculated_amount * (1 - ($store->city->country->tax_percentage / 100));
+                $tax = ($calculated_amount * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage);
                 $original_amount = round($calculated_amount + $discount_value - $tax, 2);
             }
 

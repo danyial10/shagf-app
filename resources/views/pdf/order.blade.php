@@ -268,9 +268,9 @@
 				                </td>
 
 				                <td>
-				                    {{ $order->gift_session > 0
-				                        ? 0
-				                        : round($singleOption->price * 0.85, 2)
+				                    {{ $order->gift_session > 0 
+				                        ? 0 
+				                        : round($singleOption->price * (100 / 115), 2) 
 				                    }}
 				                </td>
 				            </tr>
