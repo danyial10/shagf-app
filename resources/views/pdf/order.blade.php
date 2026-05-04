@@ -315,13 +315,13 @@
 				    </td>
 				    <td></td>
 					<td colspan="3">Net Amount Due Exclusive VAT (SAR) <br><span class="ar">المبلغ المستحق بدون ضريبة القيمة المضافة</span></td>
-					<td>{{$orders[0]->total_price}}</td>
+					<td>{{number_format($orders[0]->actual_total / 1.15,2)}}</td>
 				</tr>
 				<tr class="information right">
 				    <td colspan="2"></td>
 				    <td></td>
 					<td colspan="3">VAT Amount (15%) <br><span class="ar">ضريبة القيمة المضافة (٪15)</span></td>
-					<td>{{$orders[0]->tax}}</td>
+					<td>{{ number_format($orders[0]->actual_total - ($orders[0]->actual_total / 1.15), 2) }}</td>
 					<br><br><br>
 				</tr>
 				<tr class="information right">
