@@ -433,7 +433,8 @@ class OrderStoreController extends ApiBaseController
                 $calculated_amount = $calculated_amount + $tax;
             } else {
                 $tax = ($calculated_amount * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage);
-                $original_amount = round($calculated_amount + $discount_value - $tax, 2);
+                // $original_amount = round($calculated_amount + $discount_value - $tax, 2);
+                $original_amount = round($calculated_amount, 2);
             }
 
 
@@ -2998,7 +2999,9 @@ class OrderStoreController extends ApiBaseController
                 $calculated_amount = $calculated_amount + $tax;
             } else {
                 $tax = ($calculated_amount * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage);
-                $original_amount = round($calculated_amount + $discount_value - $tax, 2);
+                // $original_amount = round($calculated_amount + $discount_value - $tax, 2);
+
+                $original_amount = round($calculated_amount, 2);
             }
 
 
