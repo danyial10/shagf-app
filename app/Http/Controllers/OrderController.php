@@ -176,7 +176,9 @@ class OrderController extends ApiBaseController
                 $calculated_amount = $product_addon->price + $tax;
             } else {
                 $tax = ($product_addon->price * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage);
-                $original_amount = round($product_addon->price + $discount_value - $tax, 2);
+                // $original_amount = round($product_addon->price + $discount_value - $tax, 2);
+
+                $original_amount = round($product_addon->price, 2);
             }
             if (!$product_item || !$product_addon) {
                 return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
