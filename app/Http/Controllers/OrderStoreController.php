@@ -199,6 +199,9 @@ class OrderStoreController extends ApiBaseController
             $cart_product_ids = array();
             foreach ($cart as $cartItem) {
                 $product_item = Cake::find($cartItem->cake_id);
+                $product_addon = ProductAddon::where('cake_id', $cartItem->cake_id)->first();
+
+                $amount_total = $product_addon->price;
 
                 // Check if the product is active
                 if (!$product_item || $product_item->status != 'active') {
@@ -434,7 +437,7 @@ class OrderStoreController extends ApiBaseController
             } else {
                 $tax = ($calculated_amount * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage);
                 // $original_amount = round($calculated_amount + $discount_value - $tax, 2);
-                $original_amount = round($calculated_amount, 2);
+                $original_amount = round($amount_total, 2);
             }
 
 
@@ -519,7 +522,7 @@ class OrderStoreController extends ApiBaseController
 
                 $order->order_id = $generated_order_id;
                 $order->total_price = $calculated_amount;
-                $order->actual_total = $original_amount;
+                $order->actual_total = $amount_total;
                 if ($request->wallet == 'YES' && $calculated_amount == 0) {
                     $order->payment_option = 'Applied Wallet'; // or 'Free'
                 } else {
