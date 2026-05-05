@@ -270,7 +270,7 @@
 				                <td>
 				                    {{ $order->gift_session > 0
 				                        ? 0
-				                        : round($singleOption->price * 0.85, 2)
+				                        : round($singleOption->price /1.15, 2)
 				                    }}
 				                </td>
 				            </tr>
@@ -321,7 +321,7 @@
 				    <td colspan="2"></td>
 				    <td></td>
 					<td colspan="3">VAT Amount (15%) <br><span class="ar">ضريبة القيمة المضافة (٪15)</span></td>
-					<td>{{ number_format($orders[0]->actual_total - ($orders[0]->actual_total / 1.15), 2) }}</td>
+					<td>{{ number_format($orders[0]->tax,2) }}</td>
 					<br><br><br>
 				</tr>
 				<tr class="information right">
