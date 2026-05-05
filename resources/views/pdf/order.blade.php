@@ -328,7 +328,7 @@
 				    <td colspan="2"><img src="{!! $qr !!}" width="100"></td>
 				    <td></td>
 					<td colspan="3"><strong>Amount Due Inclusive VAT (SAR)<br><span class="ar"> المبلغ المستحق مع ضريبة القيمة المضافة</span></strong></td>
-					<td>{{$orders[0]->actual_total - $orders[0]->discount_price}}</td>
+					<td>{{$orders[0]->total_price}}</td>
 				</tr>
 			</table>
 		</div>
