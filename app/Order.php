@@ -90,7 +90,7 @@ class Order extends Model
 
     public function sessionsteacher()
     {
-        return $this->hasMany('App\TeacherSlot', 'order_id')->where('status', '!=', 'cancelled');
+        return $this->hasMany('App\TeacherSlot', 'order_id')->where('status', '!=', 'cancelled')->where('status','!=','free');
     }
 
 
