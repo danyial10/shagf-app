@@ -175,10 +175,22 @@ class OrderController extends ApiBaseController
                 $tax = number_format($tax, 2);
                 $calculated_amount = $product_addon->price + $tax;
             } else {
-                $tax = ($product_addon->price * $store->city->country->tax_percentage) / (100 + $store->city->country->tax_percentage);
+
+                $taxRate = $store->city->country->tax_percentage;
+
+                if (isset($price_after_discount) && is_numeric($price_after_discount) && $price_after_discount >= 0) {
+                    // Formula to calculate tax difference
+                    $tax = round(($price_after_discount) * $taxRate / (100 + $taxRate),2);
+                    
+                } else {
+                   
+                    // Standard tax extraction formula
+                    $tax = ($product_addon->price * $taxRate) / (100 + $taxRate);
+                }
+                
                 // $original_amount = round($product_addon->price + $discount_value - $tax, 2);
 
-                $original_amount = round($product_addon->price, 2);
+                $original_amount = round($product_addon->price,2);
             }
             if (!$product_item || !$product_addon) {
                 return response()->json(['status' => 'error', 'message' => 'Package or price not found.'], 404);
