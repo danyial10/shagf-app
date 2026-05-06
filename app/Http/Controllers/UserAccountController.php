@@ -5723,8 +5723,23 @@ if($country_codes_details->sms_provider_id ===8){
         $sales = Order::whereIn('payment_status_id',[2,7])->count();
         $sessions = ServiceProviderSlot::whereIn('status',['completed','confirmed'])->count();
 
-        $totalpayment = Order::whereIn('payment_status_id', [2, 7])->sum('actual_total');
+        $freeTrialSessionOrders = Order::where('package_id',384)->count();
+
+        $freesessionCompleted = ServiceProviderSlot::where('status', 'completed')
+                        ->whereHas('order', function ($q) {
+                            $q->where('package_id', 384);
+                        })
+                        ->count();
+        $expiredSales = Order::whereIn('payment_status_id', [2, 7])
+                        ->where('expiry_date', '<=', Carbon::now())
+                        ->count();
+
+        $totalpayment = Order::whereIn('payment_status_id', [2, 7])->sum('total_price');
         $totalpackages = Cake::where('status','active')->count();
+
+        $activeSales = Order::whereIn('payment_status_id', [2, 7])
+                        ->where('expiry_date', '>=', Carbon::now())
+                        ->count();
 
         return response()->json([
             'status' => 200,
@@ -5737,12 +5752,16 @@ if($country_codes_details->sms_provider_id ===8){
                 'total_sessions' => $sessions,
                 'total_payment' => (float)$totalpayment,
                 'total_package' => $totalpackages,
+                'free_package' => $freeTrialSessionOrders,
+                'free_session_completed' => $freesessionCompleted,
+                'expire_sale' => $expiredSales,
+                'active_sale' => $activeSales,
+                'active_member' => $activeSales,
             ]
         ], 200);
 
 
     }
-
     public function salemanage()
     {
         $currentMonth = Carbon::now();
