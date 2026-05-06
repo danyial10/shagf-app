@@ -5721,12 +5721,11 @@ if($country_codes_details->sms_provider_id ===8){
         $pendinguser = User::where('status','verified')->where('type',6)->count();
         $trainer = User::where('status','active')->where('type',7)->count();
         $sales = Order::whereIn('payment_status_id',[2,7])->count();
-        $sessions = ServiceProviderSlot::whereIn('status',['completed','confirmed'])->count();
+        $sessions = ServiceProviderSlot::whereIn('status',['scheduled'])->count();
 
         $freeTrialSessionOrders = Order::where('package_id',384)->count();
 
-        $freesessionCompleted = ServiceProviderSlot::where('status', 'completed')
-                        ->whereHas('order', function ($q) {
+        $freesessionCompleted = ServiceProviderSlot::whereIn('status', ['completed', 'confirmed'])->whereHas('order', function ($q) {
                             $q->where('package_id', 384);
                         })
                         ->count();
