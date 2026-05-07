@@ -2732,15 +2732,15 @@ class CustomerController extends ApiBaseController
             //            return $this->sendNotOk($cannotFreezeWithin24HoursMessage, '302');
             //        }
 
-            if ($requestedFreezeDays > $remainingFreezeDays) {
-                $maxAllowedDate = Carbon::parse($request->freeze_session_from_date)
-                    ->copy()
-                    ->addDays($remainingFreezeDays - 1)
-                    ->toDateString();
+            // if ($requestedFreezeDays > $remainingFreezeDays) {
+            //     $maxAllowedDate = Carbon::parse($request->freeze_session_from_date)
+            //         ->copy()
+            //         ->addDays($remainingFreezeDays - 1)
+            //         ->toDateString();
 
-                $dynamicMessage = "You can freeze your package until: $maxAllowedDate";
-                return $this->sendNotOk($dynamicMessage, 302);
-            }
+            //     $dynamicMessage = "You can freeze your package until: $maxAllowedDate";
+            //     return $this->sendNotOk($dynamicMessage, 302);
+            // }
 
 
             $daysUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
