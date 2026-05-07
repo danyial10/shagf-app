@@ -2594,8 +2594,14 @@ class OrderController extends ApiBaseController
                     $q->whereIn('title', ['Free', 'Free trial (one session)']);
                 });
             } elseif ($request->s_package_type === 'paid') {
+
                 $query->whereHas('orderitems.product', function ($q) {
                     $q->whereNotIn('title', ['Free', 'Free trial (one session)']);
+                });
+
+                $query->where(function ($q) {
+                    $q->whereNull('payment_option')
+                        ->orWhere('payment_option', '!=', 'Free');
                 });
             }
             elseif ($request->s_package_type === 'gift') {
