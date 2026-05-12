@@ -11243,6 +11243,8 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         $slots = $query->get();
+        $scheduledSessions = $slots->where('status', 'scheduled')->values();
+        $scheduledSessionsCount = $scheduledSessions->count();
 
         if ($slots->isEmpty()) {
             return $this->sendNotOk("No membership sessions found", 204);
@@ -11262,19 +11264,41 @@ class ServiceProviderSlotController extends ApiBaseController
         // Free & Paid Packages
         $freePackages = 0;
         $paidPackages = 0;
+        $freePackagesList = [];
+        $paidPackagesList = [];
 
         foreach ($orders as $order) {
             foreach ($order->orderitems as $item) {
+                $packageData = [
+                    'order_id'    => $order->id,
+                    'user_id'     => $order->user_id,
+                    'package_id'  => $item->product_id,
+                    'package_name'=> optional($order->cakepackage)->title,
+                    'expiry_date' => $order->expiry_date,
+                ];
                 if ($item->product_id == 384) {
                     $freePackages++;
+                    $freePackagesList[] = $packageData;
                 } else {
                     $paidPackages++;
+                    $paidPackagesList[] = $packageData;
+
                 }
             }
         }
 
         $activeCustomers = $orders->where('expiry_date', '>=', now())->pluck('user_id')->unique();
         $inactiveCustomers = $orders->where('expiry_date', '<', now())->pluck('user_id')->unique();
+
+        // Fetch detailed active customers
+        $activeCustomerDetails = User::with('userprofile')
+            ->whereIn('id', $activeCustomers)
+            ->get();
+
+// Fetch detailed inactive customers
+        $inactiveCustomerDetails = User::with('userprofile')
+            ->whereIn('id', $inactiveCustomers)
+            ->get();
 
         $customersWithNoSessions = \App\Order::whereNotIn('user_id', $uniqueCustomerIds)
             ->whereNotNull('package_id')
@@ -11294,10 +11318,16 @@ class ServiceProviderSlotController extends ApiBaseController
             'inactive_packages'  => $inactivePackages,
             'free_packages'      => $freePackages,
             'paid_packages'      => $paidPackages,
+            'free_packages_detail' => $freePackagesList,
+            'paid_packages_detail' => $paidPackagesList,
             'active_customers'   => $activeCustomers->count(),
             'inactive_customers' => $inactiveCustomers->count(),
+            'active_customers_detail'   => $activeCustomerDetails,
+            'inactive_customers_detail' => $inactiveCustomerDetails,
             'orders'             => $orders,
             'data'               => $slots,
+            'scheduled_sessions'        => $scheduledSessionsCount,
+            'scheduled_sessions_detail' => $scheduledSessions,
         ];
 
         return response()->json($response, 200);
@@ -15850,16 +15880,29 @@ public function getRecipientDetails(Request $request, $phone_number)
         $activePackages = $orders->where('expiry_date', '>=', now())->count();
         $inactivePackages = $orders->where('expiry_date', '<', now())->count();
 
-        // Free & Paid Packages
         $freePackages = 0;
         $paidPackages = 0;
 
+        $freePackagesList = [];
+        $paidPackagesList = [];
+
         foreach ($orders as $order) {
             foreach ($order->orderitems as $item) {
+
+                $packageData = [
+                    'order_id'     => $order->id,
+                    'user_id'      => $order->user_id,
+                    'package_id'   => $item->product_id,
+                    'package_name' => optional($order->cakepackage)->title,
+                    'expiry_date'  => $order->expiry_date,
+                ];
+
                 if ($item->product_id == 384) {
                     $freePackages++;
+                    $freePackagesList[] = $packageData;
                 } else {
                     $paidPackages++;
+                    $paidPackagesList[] = $packageData;
                 }
             }
         }
@@ -15874,6 +15917,17 @@ public function getRecipientDetails(Request $request, $phone_number)
 
         $inactiveCustomers = $inactiveCustomers->merge($customersWithNoSessions)->unique();
 
+        $activeCustomerDetails = User::with('userprofile')
+            ->whereIn('id', $activeCustomers)
+            ->get();
+
+        $inactiveCustomerDetails = User::with('userprofile')
+            ->whereIn('id', $inactiveCustomers)
+            ->get();
+
+        $scheduledSessions = $slots->where('status', 'scheduled')->values();
+        $scheduledSessionsCount = $scheduledSessions->count();
+
         $response = [
             'status'             => 'ok',
             'statuscode'         => 200,
@@ -15885,10 +15939,16 @@ public function getRecipientDetails(Request $request, $phone_number)
             'inactive_packages'  => $inactivePackages,
             'free_packages'      => $freePackages,
             'paid_packages'      => $paidPackages,
+            'free_packages_detail' => $freePackagesList,
+            'paid_packages_detail' => $paidPackagesList,
             'active_customers'   => $activeCustomers->count(),
             'inactive_customers' => $inactiveCustomers->count(),
-            'orders'             => $orders,
-            'data'               => $slots,
+            'active_customers_detail'   => $activeCustomerDetails,
+            'inactive_customers_detail' => $inactiveCustomerDetails,
+            'scheduled_sessions'        => $scheduledSessionsCount,
+            'scheduled_sessions_detail' => $scheduledSessions,
+            'orders' => $orders,
+            'data'   => $slots,
         ];
 
         return response()->json($response, 200);
