@@ -5714,7 +5714,101 @@ if($country_codes_details->sms_provider_id ===8){
         ]);
     }
 
-    public function dashboard()
+    public function dashboard(Request $request)
+    {
+        $startDate = $request->start_date;
+        $endDate = $request->end_date;
+
+        $userQuery = User::where('type', 6);
+        $trainerQuery = User::where('type', 7);
+        $orderQuery = Order::query();
+        $slotQuery = ServiceProviderSlot::query();
+        $cakeQuery = Cake::query();
+
+        // Date filter
+        if ($startDate && $endDate) {
+            $userQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $trainerQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $orderQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $slotQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $cakeQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+        } elseif ($startDate) {
+            $userQuery->whereDate('created_at', '>=', $startDate);
+            $trainerQuery->whereDate('created_at', '>=', $startDate);
+            $orderQuery->whereDate('created_at', '>=', $startDate);
+            $slotQuery->whereDate('created_at', '>=', $startDate);
+            $cakeQuery->whereDate('created_at', '>=', $startDate);
+        } elseif ($endDate) {
+            $userQuery->whereDate('created_at', '<=', $endDate);
+            $trainerQuery->whereDate('created_at', '<=', $endDate);
+            $orderQuery->whereDate('created_at', '<=', $endDate);
+            $slotQuery->whereDate('created_at', '<=', $endDate);
+            $cakeQuery->whereDate('created_at', '<=', $endDate);
+        }
+
+        $user = (clone $userQuery)->where('status', 'active')->count();
+
+        $pendinguser = (clone $userQuery)->where('status', 'verified')->count();
+
+        $trainer = (clone $trainerQuery)->where('status', 'active')->count();
+
+        $sales = (clone $orderQuery)
+            ->whereIn('payment_status_id', [2, 7])
+            ->count();
+
+        $sessions = (clone $slotQuery)
+            ->whereIn('status', ['scheduled'])
+            ->count();
+
+        $freeTrialSessionOrders = (clone $orderQuery)
+            ->where('package_id', 384)
+            ->count();
+
+        $freesessionCompleted = (clone $slotQuery)
+            ->whereIn('status', ['completed', 'confirmed'])
+            ->whereHas('order', function ($q) {
+                $q->where('package_id', 384);
+            })
+            ->count();
+
+        $expiredSales = (clone $orderQuery)
+            ->whereIn('payment_status_id', [2, 7])
+            ->where('expiry_date', '<=', Carbon::now())
+            ->count();
+
+        $totalpayment = (clone $orderQuery)
+            ->whereIn('payment_status_id', [2, 7])
+            ->sum('total_price');
+
+        $totalpackages = (clone $cakeQuery)
+            ->where('status', 'active')
+            ->count();
+
+        $activeSales = (clone $orderQuery)
+            ->whereIn('payment_status_id', [2, 7])
+            ->where('expiry_date', '>=', Carbon::now())
+            ->count();
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Dashboard data fetched successfully',
+            'data' => [
+                'active_users' => $user,
+                'pending_users' => $pendinguser,
+                'active_trainer' => $trainer,
+                'total_sales' => $sales,
+                'total_sessions' => $sessions,
+                'total_payment' => (float) $totalpayment,
+                'total_package' => $totalpackages,
+                'free_package' => $freeTrialSessionOrders,
+                'free_session_completed' => $freesessionCompleted,
+                'expire_sale' => $expiredSales,
+                'active_sale' => $activeSales,
+                'active_member' => $activeSales,
+            ]
+        ], 200);
+    }
+    public function dashboard11()
     {
        
         $user = User::where('status','active')->where('type',6)->count();
