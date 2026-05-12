@@ -672,7 +672,10 @@ class ServiceProviderController extends ApiBaseController
         }
 
         $country_code = $request->country_code_id;
-        $mobile = $request->mobileno;
+		$mobile = (int)$request->mobileno;
+        if($request->country_code_id == 3 && strlen($mobile) > 9) {
+            $mobile = ltrim($mobile, '1');
+        }
         $otp = $request->otp_sms;
 
         $country_codes_details = Country_code::find($country_code);
