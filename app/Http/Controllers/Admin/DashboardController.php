@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use App\User;
 use App\Order;
+use Carbon\Carbon;
 use App\ServiceProviderSlot;
 use Illuminate\Support\Facades\Log;
 
@@ -91,6 +92,107 @@ class DashboardController extends Controller
         } catch (\Exception $e) {
 
             Log::error("recentActivities error : " . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function quickStats(Request $request)
+    {
+        try {
+
+            $startDate = $request->start_date;
+            $endDate   = $request->end_date;
+
+            $trainerQuery = User::query();
+            $pendingOrderQuery = Order::query();
+            $leadQuery = User::query();
+            $packageQuery = Order::query();
+
+            if ($startDate && $endDate) {
+
+                $trainerQuery->whereBetween(
+                    'created_at',
+                    [$startDate . ' 00:00:00', $endDate . ' 23:59:59']
+                );
+
+                $pendingOrderQuery->whereBetween(
+                    'created_at',
+                    [$startDate . ' 00:00:00', $endDate . ' 23:59:59']
+                );
+
+                $leadQuery->whereBetween(
+                    'created_at',
+                    [$startDate . ' 00:00:00', $endDate . ' 23:59:59']
+                );
+
+                $packageQuery->whereBetween(
+                    'created_at',
+                    [$startDate . ' 00:00:00', $endDate . ' 23:59:59']
+                );
+
+            } elseif ($startDate) {
+
+                $trainerQuery->whereDate('created_at', '>=', $startDate);
+                $pendingOrderQuery->whereDate('created_at', '>=', $startDate);
+                $leadQuery->whereDate('created_at', '>=', $startDate);
+                $packageQuery->whereDate('created_at', '>=', $startDate);
+
+            } elseif ($endDate) {
+
+                $trainerQuery->whereDate('created_at', '<=', $endDate);
+                $pendingOrderQuery->whereDate('created_at', '<=', $endDate);
+                $leadQuery->whereDate('created_at', '<=', $endDate);
+                $packageQuery->whereDate('created_at', '<=', $endDate);
+            }
+
+            $activeTrainers = $trainerQuery
+                ->where('type', 7)
+                ->where('status', 'active')
+                ->count();
+
+            $pendingRequests = $pendingOrderQuery
+                ->whereNull('service_provider_id')
+                ->where('order_status_id', 1)
+                ->count();
+
+            $newLeads = $leadQuery
+                ->where('type', 24)
+                ->where('status', 'active')
+                ->count();
+
+            $totalPackages = $packageQuery
+                ->where('order_status_id', 1)
+                ->whereDate('expiry_date', '>=', Carbon::today())
+                ->count();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Quick stats fetched successfully',
+                'data' => [
+                    [
+                        'title' => 'Active Trainers',
+                        'count' => $activeTrainers
+                    ],
+                    [
+                        'title' => 'Pending Requests',
+                        'count' => $pendingRequests
+                    ],
+                    [
+                        'title' => 'New Leads',
+                        'count' => $newLeads
+                    ],
+                    [
+                        'title' => 'Total Packages',
+                        'count' => $totalPackages
+                    ]
+                ]
+            ]);
+
+        } catch (\Exception $e) {
 
             return response()->json([
                 'success' => false,
