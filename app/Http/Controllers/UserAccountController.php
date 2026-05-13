@@ -32,6 +32,7 @@ use App\Mail\RegisterOtp;
 use App\Device_token;
 use App\ServiceProviderSlot;
 use App\CustomerHealthProfile;
+use App\CustomerHealthProfileTeacher;
 use App\Usermanagment;
 use App\Trainerzone;
 use App\TrainerTeam;
@@ -5964,6 +5965,82 @@ if($country_codes_details->sms_provider_id ===8){
         return  $this->sendOK($data, 'Note View Successfully', 200);
 
     }
+
+	public function addhealtprofile(Request $request)
+    {
+        // 1. Validation
+        $validator = Validator::make($request->all(), [
+            
+            'right_arm_circumference'     => 'nullable|numeric',
+            'left_arm_circumference'      => 'nullable|numeric',
+            'chest_circumference'         => 'nullable|numeric',
+            'waistline'                   => 'nullable|numeric',
+            'abdominal_circumference'     => 'nullable|numeric',
+            'hip_or_pelvis_circumference' => 'nullable|numeric',
+            'left_thigh_circumference'    => 'nullable|numeric',
+            'right_thigh_circumference'   => 'nullable|numeric',
+            'height'                      => 'nullable|numeric',
+            'weight'                      => 'nullable|numeric',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // 2. Create New Profile Instance
+        $healthProfile = new CustomerHealthProfile();
+
+        // 3. Fill Data
+        $healthProfile->user_id = $request->user_id;
+        $healthProfile->service_provider_id = $request->service_provider_id;
+        
+        $healthProfile->fill($request->only([
+            'right_arm_circumference', 'left_arm_circumference', 'chest_circumference',
+            'waistline', 'abdominal_circumference', 'hip_or_pelvis_circumference',
+            'left_thigh_circumference', 'right_thigh_circumference', 'height', 'weight'
+        ]));
+
+        // 4. Initial Save (to get an ID for the PDF filename)
+        if ($healthProfile->save()) {
+            
+            // --- START PDF GENERATION ---
+            
+            // Refresh with user relationship for the PDF view
+            $healthProfile->load('user.userprofile');
+            $user = $healthProfile->user;
+            
+            // Calculate Age
+            $age = null;
+            if ($user && $user->userprofile && $user->userprofile->dob) {
+                $dob = \Carbon\Carbon::parse($user->userprofile->dob);
+                $now = \Carbon\Carbon::now();
+                $age = $dob->diffInYears($now) . " y, " . $dob->copy()->addYears($dob->diffInYears($now))->diffInMonths($now) . " m";
+            }
+
+            // Generate PDF
+            $pdf = \PDF::loadView('pdf.customer_health_profile', [
+                'user'          => $user,
+                'age'           => $age,
+                'healthProfile' => $healthProfile
+            ]);
+
+            $directoryPath = 'customers/';
+            $pdfFileName = 'health_profile_' . $healthProfile->id . '_' . time() . '.pdf';
+
+            // Save PDF to storage
+            \Storage::disk('public')->put($directoryPath . $pdfFileName, $pdf->output());
+
+            // Update DB with the generated path
+            $healthProfile->pdf_path = asset('storage/' . $directoryPath . $pdfFileName);
+            $healthProfile->save();
+            
+            // --- END PDF GENERATION ---
+
+            return $this->sendResponse($healthProfile, 'Health profile created and PDF generated successfully');
+        }
+
+        return $this->sendNotOk('Failed to create health profile.', '500');
+    }
 	public function updatehealtprofile(Request $request, $id)
     {
         // 1. Validation
@@ -6044,5 +6121,161 @@ if($country_codes_details->sms_provider_id ===8){
 
         return $this->sendNotOk('Failed to update health profile.', '500');
     }
+	public function addhealtprofileedu(Request $request)
+    {
+        // 1. Validation
+        $validator = Validator::make($request->all(), [
+            'right_arm_circumference'     => 'nullable|numeric',
+            'left_arm_circumference'      => 'nullable|numeric',
+            'chest_circumference'         => 'nullable|numeric',
+            'waistline'                   => 'nullable|numeric',
+            'abdominal_circumference'     => 'nullable|numeric',
+            'hip_or_pelvis_circumference' => 'nullable|numeric',
+            'left_thigh_circumference'    => 'nullable|numeric',
+            'right_thigh_circumference'   => 'nullable|numeric',
+            'height'                      => 'nullable|numeric',
+            'weight'                      => 'nullable|numeric',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // 2. Create New Profile Instance
+        $healthProfile = new CustomerHealthProfileTeacher();
+
+        // 3. Fill Data
+        $healthProfile->user_id = $request->user_id;
+        $healthProfile->teacher_id = $request->teacher_id;
+        
+        $healthProfile->fill($request->only([
+            'right_arm_circumference', 'left_arm_circumference', 'chest_circumference',
+            'waistline', 'abdominal_circumference', 'hip_or_pelvis_circumference',
+            'left_thigh_circumference', 'right_thigh_circumference', 'height', 'weight'
+        ]));
+
+        // 4. Initial Save (to get an ID for the PDF filename)
+        if ($healthProfile->save()) {
+            
+            // --- START PDF GENERATION ---
+            
+            // Refresh with user relationship for the PDF view
+            $healthProfile->load('user.userprofile');
+            $user = $healthProfile->user;
+            
+            // Calculate Age
+            $age = null;
+            if ($user && $user->userprofile && $user->userprofile->dob) {
+                $dob = \Carbon\Carbon::parse($user->userprofile->dob);
+                $now = \Carbon\Carbon::now();
+                $age = $dob->diffInYears($now) . " y, " . $dob->copy()->addYears($dob->diffInYears($now))->diffInMonths($now) . " m";
+            }
+
+            // Generate PDF
+            $pdf = \PDF::loadView('pdf.customer_health_profile', [
+                'user'          => $user,
+                'age'           => $age,
+                'healthProfile' => $healthProfile
+            ]);
+
+            $directoryPath = 'customers/';
+            $pdfFileName = 'health_profile_' . $healthProfile->id . '_' . time() . '.pdf';
+
+            // Save PDF to storage
+            \Storage::disk('public')->put($directoryPath . $pdfFileName, $pdf->output());
+
+            // Update DB with the generated path
+            $healthProfile->pdf_path = asset('storage/' . $directoryPath . $pdfFileName);
+            $healthProfile->save();
+            
+            // --- END PDF GENERATION ---
+
+            return $this->sendResponse($healthProfile, 'Health profile created and PDF generated successfully');
+        }
+
+        return $this->sendNotOk('Failed to create health profile.', '500');
+    }
+
+    public function updatehealtprofileedu(Request $request, $id)
+    {
+        // 1. Validation
+        $validator = Validator::make($request->all(), [
+            'right_arm_circumference'     => 'nullable|numeric',
+            'left_arm_circumference'      => 'nullable|numeric',
+            'chest_circumference'         => 'nullable|numeric',
+            'waistline'                   => 'nullable|numeric',
+            'abdominal_circumference'     => 'nullable|numeric',
+            'hip_or_pelvis_circumference' => 'nullable|numeric',
+            'left_thigh_circumference'    => 'nullable|numeric',
+            'right_thigh_circumference'   => 'nullable|numeric',
+            'height'                      => 'nullable|numeric',
+            'weight'                      => 'nullable|numeric',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // 2. Find Profile
+        $healthProfile = CustomerHealthProfileTeacher::with('user.userprofile')->find($id);
+
+        if (!$healthProfile) {
+            return $this->sendNotOk('Health profile not found.', '404');
+        }
+
+        // 3. Update Fields
+        $healthProfile->fill($request->only([
+            'right_arm_circumference', 'left_arm_circumference', 'chest_circumference',
+            'waistline', 'abdominal_circumference', 'hip_or_pelvis_circumference',
+            'left_thigh_circumference', 'right_thigh_circumference', 'height', 'weight'
+        ]));
+
+        if ($healthProfile->save()) {
+            // --- START PDF REGENERATION ---
+            
+            // A. Delete Old PDF File if it exists
+            if ($healthProfile->pdf_path) {
+                // Extract the relative path from the URL
+                // asset('storage/customers/file.pdf') -> 'customers/file.pdf'
+                $oldFilePath = str_replace(asset('storage/'), '', $healthProfile->pdf_path);
+                
+                if (\Storage::disk('public')->exists($oldFilePath)) {
+                    \Storage::disk('public')->delete($oldFilePath);
+                }
+            }
+
+            // B. Generate New Data
+            $user = $healthProfile->user;
+            $age = null;
+            if ($user && $user->userprofile && $user->userprofile->dob) {
+                $dob = \Carbon\Carbon::parse($user->userprofile->dob);
+                $now = \Carbon\Carbon::now();
+                $age = $dob->diffInYears($now) . " y, " . $dob->copy()->addYears($dob->diffInYears($now))->diffInMonths($now) . " m";
+            }
+
+            $pdf = \PDF::loadView('pdf.customer_health_profile', [
+                'user'          => $user,
+                'age'           => $age,
+                'healthProfile' => $healthProfile
+            ]);
+
+            $directoryPath = 'customers/';
+            $pdfFileName = 'health_profile_' . $healthProfile->id . '_' . time() . '.pdf'; // Added time() to avoid browser caching issues
+
+            // C. Save New PDF
+            \Storage::disk('public')->put($directoryPath . $pdfFileName, $pdf->output());
+
+            // D. Update Path in DB
+            $healthProfile->pdf_path = asset('storage/' . $directoryPath . $pdfFileName);
+            $healthProfile->save();
+            
+            // --- END PDF REGENERATION ---
+
+            return $this->sendResponse($healthProfile, 'Health profile and PDF updated successfully');
+        }
+
+        return $this->sendNotOk('Failed to update health profile.', '500');
+    }
+	
 }
 
