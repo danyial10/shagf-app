@@ -813,6 +813,9 @@ Route::prefix('admin')->group( function () {
     Route::get('addressdelete/{id}', 'UserAccountController@addressdelete');
     Route::post('addressadd/{id}', 'UserAccountController@addressadd');
     Route::post('updatehealtprofile/{id}', 'UserAccountController@updatehealtprofile');
+     Route::post('addhealtprofile', 'UserAccountController@addhealtprofile');
+    Route::post('addhealtprofileedu', 'UserAccountController@addhealtprofileedu');
+    Route::post('updatehealtprofileedu/{id}', 'UserAccountController@updatehealtprofileedu');
 
     //image upload
 
