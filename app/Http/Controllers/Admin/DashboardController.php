@@ -69,7 +69,7 @@ class DashboardController extends Controller
                 $activities->push([
                     'type'          => 'payment',
                     'title'         => 'Payment Received',
-                    'message'       => 'Payment of SAR' . $amount . ' received from ' . $customerName,
+                    'message'       => 'Payment of SAR ' . $amount . ' received from ' . $customerName,
                     'customer_name' => $customerName,
                     'amount'        => $amount,
                     'time'          => $latestPayment->created_at->diffForHumans(),
