@@ -6036,7 +6036,7 @@ if($country_codes_details->sms_provider_id ===8){
             
             // --- END PDF GENERATION ---
 
-            return $this->sendResponse($healthProfile, 'Health profile created and PDF generated successfully');
+            return  $this->sendOK($healthProfile, 'Health profile created and PDF generated successfully', 200);
         }
 
         return $this->sendNotOk('Failed to create health profile.', '500');
@@ -6116,7 +6116,7 @@ if($country_codes_details->sms_provider_id ===8){
             
             // --- END PDF REGENERATION ---
 
-            return $this->sendResponse($healthProfile, 'Health profile and PDF updated successfully');
+             return  $this->sendOK($healthProfile, 'Health profile and PDF updated successfully', 200);
         }
 
         return $this->sendNotOk('Failed to update health profile.', '500');
@@ -6190,7 +6190,7 @@ if($country_codes_details->sms_provider_id ===8){
             
             // --- END PDF GENERATION ---
 
-            return $this->sendResponse($healthProfile, 'Health profile created and PDF generated successfully');
+            return  $this->sendOK($healthProfile, 'Health profile created and PDF generated successfully', 200);
         }
 
         return $this->sendNotOk('Failed to create health profile.', '500');
@@ -6271,7 +6271,7 @@ if($country_codes_details->sms_provider_id ===8){
             
             // --- END PDF REGENERATION ---
 
-            return $this->sendResponse($healthProfile, 'Health profile and PDF updated successfully');
+            return  $this->sendOK($healthProfile, 'Health profile and PDF updated successfully', 200);
         }
 
         return $this->sendNotOk('Failed to update health profile.', '500');
