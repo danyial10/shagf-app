@@ -57,7 +57,8 @@ class DashboardController extends Controller
 
             $latestPayment = Order::with('user.userprofile')
                 ->where('payment_option', 'online-payment')
-                ->latest('date_of_purchase')
+                ->where('order_status_id', 1)
+                ->orderBy('id', 'desc')
                 ->first();
 
             if ($latestPayment) {
