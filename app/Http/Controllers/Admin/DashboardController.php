@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Cake;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use App\User;
@@ -312,5 +313,283 @@ class DashboardController extends Controller
                 'message' => $e->getMessage()
             ], 500);
         }
+    }
+    public function salemanage()
+    {
+        $currentMonth = Carbon::now();
+
+        // Total sales (successful) in current month
+        $sales = Order::whereIn('payment_status_id', [2, 7])
+            ->whereMonth('created_at', $currentMonth->month)
+            ->whereYear('created_at', $currentMonth->year)
+            ->count();
+
+        // Total payment (successful) in current month
+        $totalPayment = Order::whereIn('payment_status_id', [2, 7])
+            ->whereMonth('created_at', $currentMonth->month)
+            ->whereYear('created_at', $currentMonth->year)
+            ->sum('actual_total');
+
+        // Pending payments in current month
+        $pendingSale = Order::whereIn('payment_status_id', [0, 1])
+            ->whereMonth('created_at', $currentMonth->month)
+            ->whereYear('created_at', $currentMonth->year)
+            ->sum('actual_total');
+
+        // Average sale (successful) in current month
+        $avgSale = $sales > 0 ? round($totalPayment / $sales, 2) : 0;
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Sales Data fetched successfully',
+            'data' => [
+                'total_sales'     => $sales,
+                'total_payment'   => (float) $totalPayment,
+                'pending_payment' => (float) $pendingSale,
+                'avg_sale'        => (float) $avgSale,
+            ]
+        ], 200);
+    }
+
+    public function customermanage()
+    {
+        $user = User::where('status','active')->where('type',6)->count();
+        $pendinguser = User::where('status','inactive')->where('type',6)->count();
+        $totaluser = User::where('type',6)->count();
+        $thismonthusers = User::where('type', 6)
+            ->whereMonth('created_at', Carbon::now()->month)
+            ->whereYear('created_at', Carbon::now()->year)->count();
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Customer Data fetched successfully',
+            'data' => [
+                'total_users' => $totaluser,
+                'active_users' => $user,
+                'pending_users' => $pendinguser,
+                'current_month' => $thismonthusers,
+            ]
+        ], 200);
+    }
+
+    public function sessionmanage()
+    {
+        $completedsessions = ServiceProviderSlot::whereIn('status',['confirmed','completed'])->count();
+
+        $todaysessions = ServiceProviderSlot::where('status','scheduled')
+            ->whereDate('date', Carbon::today())->count();
+
+        $activesessions = ServiceProviderSlot::where('status','scheduled')->count();
+
+        $avgduration = ServiceProviderSlot::whereIn('status', ['confirmed', 'completed'])
+            ->avg('session_duration_minutes');
+
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Sessions Data fetched successfully',
+            'data' => [
+                'completed_sessions' => $completedsessions,
+                'today_sessions' => $todaysessions,
+                'active_sessions' => $activesessions,
+                'avg_duration' => $avgduration,
+            ]
+        ], 200);
+    }
+    public function dashboard(Request $request)
+    {
+        $startDate = $request->start_date;
+        $endDate = $request->end_date;
+
+        $userQuery = User::where('type', 6);
+        $trainerQuery = User::where('type', 7);
+        $orderQuery = Order::query();
+        $slotQuery = ServiceProviderSlot::query();
+        $cakeQuery = Cake::query();
+
+        // Date filter
+        if ($startDate && $endDate) {
+            $userQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $trainerQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $orderQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $slotQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $cakeQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+        } elseif ($startDate) {
+            $userQuery->whereDate('created_at', '>=', $startDate);
+            $trainerQuery->whereDate('created_at', '>=', $startDate);
+            $orderQuery->whereDate('created_at', '>=', $startDate);
+            $slotQuery->whereDate('created_at', '>=', $startDate);
+            $cakeQuery->whereDate('created_at', '>=', $startDate);
+        } elseif ($endDate) {
+            $userQuery->whereDate('created_at', '<=', $endDate);
+            $trainerQuery->whereDate('created_at', '<=', $endDate);
+            $orderQuery->whereDate('created_at', '<=', $endDate);
+            $slotQuery->whereDate('created_at', '<=', $endDate);
+            $cakeQuery->whereDate('created_at', '<=', $endDate);
+        }
+
+        $user = (clone $userQuery)->where('status', 'active')->count();
+
+        $pendinguser = (clone $userQuery)->where('status', 'verified')->count();
+
+        $trainer = (clone $trainerQuery)->where('status', 'active')->count();
+
+        // ✅ TOTAL SALES (WITH FILTER)
+        $sales = (clone $orderQuery)
+            ->where('order_status_id', 1)
+            ->whereIn('payment_status_id', [2, 7])
+            ->count();
+
+        $sessions = (clone $slotQuery)
+            ->whereIn('status', ['scheduled'])
+            ->count();
+
+        // ✅ FREE PACKAGE (WITH FILTER)
+        $freeTrialSessionOrders = (clone $orderQuery)
+            ->where('package_id', 384)
+            ->count();
+
+        $freesessionCompleted = (clone $slotQuery)
+            ->whereIn('status', ['completed', 'confirmed'])
+            ->whereHas('order', function ($q) {
+                $q->where('package_id', 384);
+            })
+            ->count();
+
+        // ✅ EXPIRED SALES (WITH FILTER)
+        $expiredSales = (clone $orderQuery)
+            ->where('order_status_id', 1)
+            ->whereIn('payment_status_id', [2, 7])
+            ->where('expiry_date', '<=', Carbon::now())
+            ->count();
+
+        $totalpayment = (clone $orderQuery)
+            ->where('order_status_id', 1)
+            ->whereIn('payment_status_id', [2, 7])
+            ->sum('total_price');
+
+        $totalpackages = (clone $cakeQuery)
+            ->where('status', 'active')
+            ->count();
+
+        // ✅ ACTIVE SALES (WITH FILTER)
+        $activeSales = (clone $orderQuery)
+            ->where('order_status_id', 1)
+            ->whereIn('payment_status_id', [2, 7])
+            ->where('expiry_date', '>=', Carbon::now())
+            ->count();
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Dashboard data fetched successfully',
+            'data' => [
+                'active_users' => $user,
+                'pending_users' => $pendinguser,
+                'active_trainer' => $trainer,
+                'total_sales' => $sales,
+                'total_sessions' => $sessions,
+                'total_payment' => (float) $totalpayment,
+                'total_package' => $totalpackages,
+                'free_package' => $freeTrialSessionOrders,
+                'free_session_completed' => $freesessionCompleted,
+                'expire_sale' => $expiredSales,
+                'active_sale' => $activeSales,
+                'active_member' => $activeSales,
+            ]
+        ], 200);
+    }
+    public function dashboard11(Request $request)
+    {
+        $startDate = $request->start_date;
+        $endDate = $request->end_date;
+
+        $userQuery = User::where('type', 6);
+        $trainerQuery = User::where('type', 7);
+        $orderQuery = Order::query();
+        $slotQuery = ServiceProviderSlot::query();
+        $cakeQuery = Cake::query();
+
+        // Date filter
+        if ($startDate && $endDate) {
+            $userQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $trainerQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $orderQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $slotQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $cakeQuery->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+        } elseif ($startDate) {
+            $userQuery->whereDate('created_at', '>=', $startDate);
+            $trainerQuery->whereDate('created_at', '>=', $startDate);
+            $orderQuery->whereDate('created_at', '>=', $startDate);
+            $slotQuery->whereDate('created_at', '>=', $startDate);
+            $cakeQuery->whereDate('created_at', '>=', $startDate);
+        } elseif ($endDate) {
+            $userQuery->whereDate('created_at', '<=', $endDate);
+            $trainerQuery->whereDate('created_at', '<=', $endDate);
+            $orderQuery->whereDate('created_at', '<=', $endDate);
+            $slotQuery->whereDate('created_at', '<=', $endDate);
+            $cakeQuery->whereDate('created_at', '<=', $endDate);
+        }
+
+        $user = (clone $userQuery)->where('status', 'active')->count();
+
+        $pendinguser = (clone $userQuery)->where('status', 'verified')->count();
+
+        $trainer = (clone $trainerQuery)->where('status', 'active')->count();
+
+        $sales = (clone $orderQuery)
+            ->whereIn('payment_status_id', [2, 7])
+            ->count();
+
+        $sessions = (clone $slotQuery)
+            ->whereIn('status', ['scheduled'])
+            ->count();
+
+        $freeTrialSessionOrders = (clone $orderQuery)
+            ->where('package_id', 384)
+            ->count();
+
+        $freesessionCompleted = (clone $slotQuery)
+            ->whereIn('status', ['completed', 'confirmed'])
+            ->whereHas('order', function ($q) {
+                $q->where('package_id', 384);
+            })
+            ->count();
+
+        $expiredSales = (clone $orderQuery)
+            ->whereIn('payment_status_id', [2, 7])
+            ->where('expiry_date', '<=', Carbon::now())
+            ->count();
+
+        $totalpayment = (clone $orderQuery)
+            ->whereIn('payment_status_id', [2, 7])
+            ->sum('total_price');
+
+        $totalpackages = (clone $cakeQuery)
+            ->where('status', 'active')
+            ->count();
+
+        $activeSales = (clone $orderQuery)
+            ->whereIn('payment_status_id', [2, 7])
+            ->where('expiry_date', '>=', Carbon::now())
+            ->count();
+
+        return response()->json([
+            'status' => 200,
+            'message' => 'Dashboard data fetched successfully',
+            'data' => [
+                'active_users' => $user,
+                'pending_users' => $pendinguser,
+                'active_trainer' => $trainer,
+                'total_sales' => $sales,
+                'total_sessions' => $sessions,
+                'total_payment' => (float) $totalpayment,
+                'total_package' => $totalpackages,
+                'free_package' => $freeTrialSessionOrders,
+                'free_session_completed' => $freesessionCompleted,
+                'expire_sale' => $expiredSales,
+                'active_sale' => $activeSales,
+                'active_member' => $activeSales,
+            ]
+        ], 200);
     }
 }
