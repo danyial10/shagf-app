@@ -247,10 +247,6 @@ class DashboardController extends Controller
                 ];
             });
 
-            Log::info('Final Response Data', [
-                'data' => $data
-            ]);
-
             return response()->json([
                 'success' => true,
                 'message' => 'Top trainers fetched successfully',
@@ -258,12 +254,6 @@ class DashboardController extends Controller
             ], 200);
 
         } catch (\Exception $e) {
-
-            Log::error('topTrainers API Error', [
-                'message' => $e->getMessage(),
-                'line' => $e->getLine(),
-                'file' => $e->getFile()
-            ]);
 
             return response()->json([
                 'success' => false,
