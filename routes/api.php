@@ -943,7 +943,7 @@ Route::prefix('admin')->group( function () {
 
     Route::post('supersearch','UserAccountController@supersearch');
 
-    Route::get('dashboard','UserAccountController@dashboard');
+    Route::get('dashboard','Admin\DashboardController@dashboard');
     Route::get('recent-activities', 'Admin\DashboardController@recentActivities');
     Route::get('quick-stats', 'Admin\DashboardController@quickStats');
     Route::get('top-trainers', 'Admin\DashboardController@topTrainers');
