@@ -460,6 +460,7 @@ class DashboardController extends Controller
         $expiredSales = (clone $orderQuery)
             ->where('order_status_id', 1)
             ->whereIn('payment_status_id', [2, 7])
+            ->where('payment_option', '!=', 'Free')
             ->where('expiry_date', '<=', Carbon::now())
             ->count();
 
@@ -473,10 +474,27 @@ class DashboardController extends Controller
             ->count();
 
         // ✅ ACTIVE SALES (WITH FILTER)
+//        $activeSales = (clone $orderQuery)
+//            ->where('order_status_id', 1)
+//            ->whereIn('payment_status_id', [2, 7])
+//            ->where('expiry_date', '>=', Carbon::now())
+//            ->count();
         $activeSales = (clone $orderQuery)
             ->where('order_status_id', 1)
             ->whereIn('payment_status_id', [2, 7])
             ->where('expiry_date', '>=', Carbon::now())
+            ->when($startDate && $endDate, function ($q) use ($startDate, $endDate) {
+                $q->whereBetween('date_of_purchase', [
+                    $startDate . ' 00:00:00',
+                    $endDate . ' 23:59:59'
+                ]);
+            })
+            ->when($startDate && !$endDate, function ($q) use ($startDate) {
+                $q->whereDate('date_of_purchase', '>=', $startDate);
+            })
+            ->when(!$startDate && $endDate, function ($q) use ($endDate) {
+                $q->whereDate('date_of_purchase', '<=', $endDate);
+            })
             ->count();
 
         return response()->json([
@@ -494,7 +512,6 @@ class DashboardController extends Controller
                 'free_session_completed' => $freesessionCompleted,
                 'expire_sale' => $expiredSales,
                 'active_sale' => $activeSales,
-                'active_member' => $activeSales,
             ]
         ], 200);
     }
