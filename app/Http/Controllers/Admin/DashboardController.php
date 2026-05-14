@@ -8,6 +8,7 @@ use App\User;
 use App\Order;
 use Carbon\Carbon;
 use App\ServiceProviderSlot;
+use DB;
 use Illuminate\Support\Facades\Log;
 
 class DashboardController extends Controller
@@ -193,6 +194,106 @@ class DashboardController extends Controller
             ]);
 
         } catch (\Exception $e) {
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function topTrainers(Request $request)
+    {
+        try {
+
+            Log::info('topTrainers API Start');
+
+            $month = $request->month ?? Carbon::now()->month;
+            $year  = $request->year ?? Carbon::now()->year;
+
+            Log::info('Month and Year', [
+                'month' => $month,
+                'year'  => $year
+            ]);
+
+            // Check total completed sessions
+            $completedSessions = ServiceProviderSlot::where('status', 'completed')->count();
+
+            Log::info('Total completed sessions count', [
+                'count' => $completedSessions
+            ]);
+
+            // Check completed sessions month wise
+            $monthlyCompletedSessions = ServiceProviderSlot::where('status', 'completed')
+                ->whereMonth('date', $month)
+                ->whereYear('date', $year)
+                ->count();
+
+            Log::info('Monthly completed sessions count', [
+                'count' => $monthlyCompletedSessions
+            ]);
+
+            // Main Query
+            $topTrainers = ServiceProviderSlot::with([
+                'serviceProvider.serviceProviderProfile'
+            ])
+                ->select(
+                    'service_provider_id',
+                    DB::raw('COUNT(id) as total_sessions')
+                )
+                ->whereNotNull('service_provider_id')
+                ->where('status', 'completed')
+                ->whereMonth('date', $month)
+                ->whereYear('date', $year)
+                ->groupBy('service_provider_id')
+                ->orderByDesc('total_sessions')
+                ->take(10)
+                ->get();
+
+            Log::info('Top Trainers Raw Data', [
+                'data' => $topTrainers->toArray()
+            ]);
+
+            $data = $topTrainers->map(function ($trainer, $index) use ($month) {
+
+                Log::info('Single Trainer Data', [
+                    'trainer_id' => $trainer->service_provider_id,
+                    'total_sessions' => $trainer->total_sessions
+                ]);
+
+                $profile = optional($trainer->serviceProvider)->serviceProviderProfile;
+
+                Log::info('Trainer Profile Data', [
+                    'profile' => $profile
+                ]);
+
+                return [
+                    'rank' => $index + 1,
+                    'trainer_id' => $trainer->service_provider_id,
+                    'trainer_name' => optional($profile)->name ?? '',
+                    'sessions_completed' => $trainer->total_sessions,
+                    'month' => Carbon::create()->month($month)->format('F'),
+                    'rating' => (float) (optional($profile)->rating ?? 0)
+                ];
+            });
+
+            Log::info('Final Response Data', [
+                'data' => $data
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Top trainers fetched successfully',
+                'data' => $data
+            ], 200);
+
+        } catch (\Exception $e) {
+
+            Log::error('topTrainers API Error', [
+                'message' => $e->getMessage(),
+                'line' => $e->getLine(),
+                'file' => $e->getFile()
+            ]);
 
             return response()->json([
                 'success' => false,
