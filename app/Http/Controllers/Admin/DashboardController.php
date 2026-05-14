@@ -206,32 +206,17 @@ class DashboardController extends Controller
     {
         try {
 
-            Log::info('topTrainers API Start');
-
             $month = $request->month ?? Carbon::now()->month;
             $year  = $request->year ?? Carbon::now()->year;
 
-            Log::info('Month and Year', [
-                'month' => $month,
-                'year'  => $year
-            ]);
-
             // Check total completed sessions
             $completedSessions = ServiceProviderSlot::where('status', 'completed')->count();
-
-            Log::info('Total completed sessions count', [
-                'count' => $completedSessions
-            ]);
 
             // Check completed sessions month wise
             $monthlyCompletedSessions = ServiceProviderSlot::where('status', 'completed')
                 ->whereMonth('date', $month)
                 ->whereYear('date', $year)
                 ->count();
-
-            Log::info('Monthly completed sessions count', [
-                'count' => $monthlyCompletedSessions
-            ]);
 
             // Main Query
             $topTrainers = ServiceProviderSlot::with([
@@ -247,39 +232,20 @@ class DashboardController extends Controller
                 ->whereYear('date', $year)
                 ->groupBy('service_provider_id')
                 ->orderByDesc('total_sessions')
-                ->take(10)
+                ->take(5)
                 ->get();
 
-            Log::info('Top Trainers Raw Data', [
-                'data' => $topTrainers->toArray()
-            ]);
-
             $data = $topTrainers->map(function ($trainer, $index) use ($month) {
-
-                Log::info('Single Trainer Data', [
-                    'trainer_id' => $trainer->service_provider_id,
-                    'total_sessions' => $trainer->total_sessions
-                ]);
-
                 $profile = optional($trainer->serviceProvider)->serviceProviderProfile;
-
-                Log::info('Trainer Profile Data', [
-                    'profile' => $profile
-                ]);
 
                 return [
                     'rank' => $index + 1,
                     'trainer_id' => $trainer->service_provider_id,
                     'trainer_name' => optional($profile)->name ?? '',
                     'sessions_completed' => $trainer->total_sessions,
-                    'month' => Carbon::create()->month($month)->format('F'),
-                    'rating' => (float) (optional($profile)->rating ?? 0)
+                    'month' => Carbon::create()->month($month)->format('F')
                 ];
             });
-
-            Log::info('Final Response Data', [
-                'data' => $data
-            ]);
 
             return response()->json([
                 'success' => true,
@@ -288,12 +254,6 @@ class DashboardController extends Controller
             ], 200);
 
         } catch (\Exception $e) {
-
-            Log::error('topTrainers API Error', [
-                'message' => $e->getMessage(),
-                'line' => $e->getLine(),
-                'file' => $e->getFile()
-            ]);
 
             return response()->json([
                 'success' => false,
