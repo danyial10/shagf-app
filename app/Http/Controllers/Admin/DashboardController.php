@@ -496,6 +496,12 @@ class DashboardController extends Controller
                 $q->whereDate('date_of_purchase', '<=', $endDate);
             })
             ->count();
+        $pendingRequests = (clone $orderQuery)
+            ->where('order_status_id', 1)
+            ->where('payment_status_id', 1)
+            ->where('payment_option', '!=', 'Free')
+            ->whereNull('service_provider_id')
+            ->count();
 
         return response()->json([
             'status' => 200,
@@ -512,6 +518,7 @@ class DashboardController extends Controller
                 'free_session_completed' => $freesessionCompleted,
                 'expire_sale' => $expiredSales,
                 'active_sale' => $activeSales,
+                'pending_requests' => $pendingRequests,
             ]
         ], 200);
     }
