@@ -265,13 +265,7 @@ class DashboardController extends Controller
     public function revenueOverview(Request $request)
     {
         try {
-
-            Log::info('Revenue Overview API Start');
-
             $year = $request->year ?? Carbon::now()->year;
-
-            Log::info('Year Selected', ['year' => $year]);
-
             $months = range(1, 12);
 
             $revenueData = [];
@@ -290,12 +284,6 @@ class DashboardController extends Controller
                     ->whereMonth('created_at', $month)
                     ->count();
 
-                Log::info("Month Debug", [
-                    'month' => $month,
-                    'revenue' => $revenue,
-                    'sessions' => $sessions
-                ]);
-
                 $revenueData[] = (float) $revenue;
                 $sessionData[] = (int) $sessions;
             }
@@ -305,8 +293,6 @@ class DashboardController extends Controller
                 'revenue' => $revenueData,
                 'sessions' => $sessionData
             ];
-
-            Log::info('Revenue Overview Final Response', $response);
 
             return response()->json([
                 'success' => true,
