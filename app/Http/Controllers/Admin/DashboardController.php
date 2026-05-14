@@ -261,4 +261,70 @@ class DashboardController extends Controller
             ], 500);
         }
     }
+
+    public function revenueOverview(Request $request)
+    {
+        try {
+
+            Log::info('Revenue Overview API Start');
+
+            $year = $request->year ?? Carbon::now()->year;
+
+            Log::info('Year Selected', ['year' => $year]);
+
+            $months = range(1, 12);
+
+            $revenueData = [];
+            $sessionData = [];
+
+            foreach ($months as $month) {
+
+                $revenue = Order::where('order_status_id', 1)
+                    ->where('payment_option', 'online-payment')
+                    ->whereYear('created_at', $year)
+                    ->whereMonth('created_at', $month)
+                    ->sum('total_price');
+
+                $sessions = ServiceProviderSlot::where('status', 'completed')
+                    ->whereYear('created_at', $year)
+                    ->whereMonth('created_at', $month)
+                    ->count();
+
+                Log::info("Month Debug", [
+                    'month' => $month,
+                    'revenue' => $revenue,
+                    'sessions' => $sessions
+                ]);
+
+                $revenueData[] = (float) $revenue;
+                $sessionData[] = (int) $sessions;
+            }
+
+            $response = [
+                'labels' => ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+                'revenue' => $revenueData,
+                'sessions' => $sessionData
+            ];
+
+            Log::info('Revenue Overview Final Response', $response);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Revenue overview fetched successfully',
+                'data' => $response
+            ]);
+
+        } catch (\Exception $e) {
+
+            Log::error('Revenue Overview Error', [
+                'message' => $e->getMessage(),
+                'line' => $e->getLine()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
 }
