@@ -948,9 +948,9 @@ Route::prefix('admin')->group( function () {
     Route::get('quick-stats', 'Admin\DashboardController@quickStats');
     Route::get('top-trainers', 'Admin\DashboardController@topTrainers');
     Route::get('revenue-overview', 'Admin\DashboardController@revenueOverview');
-    Route::get('salemanage','UserAccountController@salemanage');
-    Route::get('customermanage','UserAccountController@customermanage');
-    Route::get('sessionmanage','UserAccountController@sessionmanage');
+    Route::get('salemanage','Admin\DashboardController@salemanage');
+    Route::get('customermanage','Admin\DashboardController@customermanage');
+    Route::get('sessionmanage','Admin\DashboardController@sessionmanage');
 
 
 
