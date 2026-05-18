@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\PromoCode;
 use App\Cakepromocodeproduct;
 use App\Cake;
+use App\Coupontrack;
 use App\Order;
 use App\CartGroup;
 use App\CartNew;
@@ -499,7 +500,7 @@ class PromoCodeController extends ApiBaseController
 }
 
 
-    public function PromoCodeShow(PromoCode $promoCode, Request $request)
+    public function PromoCodeShow1(PromoCode $promoCode, Request $request)
     {
         $query = PromoCode::query();
         if (isset($request->search_by_promo_code)) {
@@ -557,6 +558,71 @@ $promoCodes->getCollection()->transform(function ($promo) {
     }
     return $promo;
 });
+
+    public function PromoCodeShow(PromoCode $promoCode, Request $request)
+    {
+        $query = PromoCode::query();
+        if (isset($request->search_by_promo_code)) {
+            $query->where('code', 'LIKE', "%{$request->search_by_promo_code}%");
+        }
+        if (isset($request->sort_by_promo_code)) {
+            if ($request->sort_by_promo_code === 'sort_asc') {
+                $query->orderBy('code', 'ASC');
+            } elseif ($request->sort_by_promo_code === 'sort_dsc') {
+                $query->orderBy('code', 'DESC');
+            }
+        }
+        if (isset($request->description)) {
+            if ($request->description === 'sort_asc') {
+                $query->orderBy('type', 'ASC');
+            } elseif ($request->description === 'sort_dsc') {
+                $query->orderBy('type', 'DESC');
+            }
+        }
+        if(isset($request->search_by_created_on_date))
+        {
+            $query->whereDate('created_at', $request->search_by_created_on_date);
+        }
+        if (isset($request->sort_by_created_on_date)) {
+            if ($request->sort_by_created_on_date === 'sort_asc') {
+                $query->orderBy('created_at', 'ASC');
+            } elseif ($request->sort_by_created_on_date === 'sort_dsc') {
+                $query->orderBy('created_at', 'DESC');
+            }
+        }
+        $promoCodes = $query->with([
+            'children' => function ($q) {
+                $q->withCount([
+                    'orders as times_used' => function ($q2) {
+                        $q2->whereNotNull('discount_code')
+                            ->where('order_status_id', 1);
+                    }
+                ]);
+            },
+        ])
+        ->withCount([
+            'orders as times_used' => function ($q) {
+                $q->whereNotNull('discount_code')
+                    ->where('order_status_id', 1);
+            },
+            'children',
+            'couponTracks as tracks_count' 
+        ])
+        ->orderBy('id', 'DESC')
+        ->paginate(30);
+
+        $promoCodes->getCollection()->transform(function ($promo) {
+            if ($promo->bundel_key === 'bundle' && $promo->children->count() > 0) {
+                $childUsageTotal = $promo->children->sum('times_used');
+                $promo->times_used += $childUsageTotal; // combine parent + children
+            }
+            return $promo;
+        });
+
+
+        return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
+
+    }
 
 
 return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
@@ -1329,6 +1395,14 @@ return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully',
             return $this->sendNotOk('Promo code has already been used', '306');
         }
 
+        // --- ADDED COUPON TRACK CODE START ---
+        Coupontrack::create([
+            'user_id'       => $user->id,
+            'promo_code_id' => $promocode->id,
+            'product_id'    => implode(',', $cartProductIds),
+        ]);
+        // --- ADDED COUPON TRACK CODE END ---
+
 
         return $this->sendOk([], 'Promo code applied successfully', '200');
     }
@@ -1565,6 +1639,19 @@ return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully',
             'statuscode' => '404',
             'message' => 'Promo Code or File Not Found',
         ]);
+    }
+
+     public function coupontrack($id)
+    {
+        $data = Coupontrack::with(['user.userprofile', 'promocode','product'])
+            ->where('promo_code_id', $id)
+            ->get();
+
+        if ($data->isEmpty()) {
+             return  $this->sendNotOk('No coupon track data found','306');
+        }
+
+        return  $this->sendOk($data,'Coupon track view successfully','200'); 
     }
 
 }
