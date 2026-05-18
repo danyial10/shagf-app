@@ -728,6 +728,7 @@ Route::prefix('admin')->group( function () {
     Route::post('saveColumnPreferences','OrderController@saveColumnPreferences')->middleware('jwt.auth');
     Route::post('getSelectedColumns','OrderController@getSelectedColumns')->middleware('jwt.auth');
     Route::get('PromoCodeShow', 'PromoCodeController@PromoCodeShow');
+    Route::get('coupontrack/{id}', 'PromoCodeController@coupontrack');
     Route::get('PromoCodeDestroy/{id}', 'PromoCodeController@PromoCodeDestroy');
     Route::get('foodCategoriesList', 'CakeCategoryController@foodCategoriesList');
     Route::get('fullCitiesList', 'CityController@fullCitiesList');
