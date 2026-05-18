@@ -498,7 +498,7 @@ class DashboardController extends Controller
             ->count();
         $pendingRequests = (clone $orderQuery)
             ->where('order_status_id', 1)
-            ->where('payment_status_id', 1)
+            ->whereIn('payment_status_id', [2, 7])
             ->where('payment_option', '!=', 'Free')
             ->whereNull('service_provider_id')
             ->count();
