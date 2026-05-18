@@ -434,7 +434,6 @@ class DashboardController extends Controller
 
         $trainer = (clone $trainerQuery)->where('status', 'active')->count();
 
-        // ✅ TOTAL SALES (WITH FILTER)
         $sales = (clone $orderQuery)
             ->where('order_status_id', 1)
             ->whereIn('payment_status_id', [2, 7])
@@ -444,7 +443,6 @@ class DashboardController extends Controller
             ->whereIn('status', ['scheduled'])
             ->count();
 
-        // ✅ FREE PACKAGE (WITH FILTER)
         $freeTrialSessionOrders = (clone $orderQuery)
             ->where('package_id', 384)
             ->count();
@@ -456,7 +454,6 @@ class DashboardController extends Controller
             })
             ->count();
 
-        // ✅ EXPIRED SALES (WITH FILTER)
         $expiredSales = (clone $orderQuery)
             ->where('order_status_id', 1)
             ->whereIn('payment_status_id', [2, 7])
@@ -473,12 +470,6 @@ class DashboardController extends Controller
             ->where('status', 'active')
             ->count();
 
-        // ✅ ACTIVE SALES (WITH FILTER)
-//        $activeSales = (clone $orderQuery)
-//            ->where('order_status_id', 1)
-//            ->whereIn('payment_status_id', [2, 7])
-//            ->where('expiry_date', '>=', Carbon::now())
-//            ->count();
         $activeSales = (clone $orderQuery)
             ->where('order_status_id', 1)
             ->whereIn('payment_status_id', [2, 7])
