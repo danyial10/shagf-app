@@ -500,7 +500,7 @@ class PromoCodeController extends ApiBaseController
 }
         
 
-    public function PromoCodeShow(PromoCode $promoCode, Request $request)
+   public function PromoCodeShow(PromoCode $promoCode, Request $request)
     {
         $query = PromoCode::query();
         if (isset($request->search_by_promo_code)) {
@@ -562,11 +562,6 @@ class PromoCodeController extends ApiBaseController
 
 
         return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
-
-    }
-
-
-return $this->sendOk($promoCodes->toArray(), 'Promo codes fetched successfully', '200');
 
     }
 
