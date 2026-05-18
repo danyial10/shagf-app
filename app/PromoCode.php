@@ -19,5 +19,9 @@ class PromoCode extends Model
 {
     return $this->hasMany(\App\Order::class, 'discount_code', 'code');
 }
+    public function couponTracks()
+    {
+        return $this->hasMany(Coupontrack::class, 'promo_code_id', 'id');
+    }
 
 }
