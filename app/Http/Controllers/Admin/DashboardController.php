@@ -499,8 +499,10 @@ class DashboardController extends Controller
         $pendingRequests = (clone $orderQuery)
             ->where('order_status_id', 1)
             ->whereIn('payment_status_id', [2, 7])
-            ->where('payment_option', '!=', 'Free')
             ->whereNull('service_provider_id')
+            ->whereDoesntHave('orderitems', function ($q) {
+                $q->whereIn('product_id', [383, 384]);
+            })
             ->count();
 
         return response()->json([
