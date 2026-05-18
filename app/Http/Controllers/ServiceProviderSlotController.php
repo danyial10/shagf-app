@@ -6259,249 +6259,12 @@ class ServiceProviderSlotController extends ApiBaseController
             return $this->sendNotOk('No Subscription available', '302');
         }
     }
-    public function adminServiceProviderAddSlot1(Request $request) {
-        $validator = Validator::make($request->all(), [
-            'trainer_id' => 'required|integer',
-             'date_from' => [
-                    'required',
-                    'date',
-                    'after_or_equal:' . Carbon::today()->format('Y-m-d'),  // Ensure date_from is today or later
-                ],
-            'date_to' => [
-                'required',
-                'date',
-                'after_or_equal:' . Carbon::today()->format('Y-m-d'), // Ensure date_to is today or later
-            ],
-                    'time' => 'required'
-        ]);
- 
-        if($validator->fails()) {
-            return  $this->sendError('Validation Failed',$validator->messages());
-        }
-        
-        $period = CarbonPeriod::create($request->date_from, $request->date_to);
-
-        // Iterate over the period
-        foreach ($period as $date) {
-            foreach($request->time as $time) {
-                $slot_exist = ServiceProviderSlot::where('service_provider_id', $request->trainer_id)
-                    ->where('date', $date)
-                    ->where('time', $time)
-                    ->first();
-                if(!$slot_exist)  {
-                    $data = new ServiceProviderSlot;
-                    $data->service_provider_id = $request->trainer_id;
-                    $data->date = $date;
-                    $data->time = $time['from_time'];
-                    $data->status = "free";
-                    $data->save();
-                }
-            }
-        }
-        
-        
-
-        if($data) {
-            return $this->sendOk($data, 'Sessions updated Successfully', '302');
-        } else {
-            return $this->sendNotOk('No Session available', '302');
-        }
-    }
+   
      
-    public function adminServiceProviderAddSlot2(Request $request) 
-    {
-        // Validate input
-        $validator = Validator::make($request->all(), [
-            'trainer_id' => 'required|integer',
-            'date_from' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
-            'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
-            'working_days' => 'required|array',
-            'first_shift_start_time' => ['required', 'date_format:H:i'],
-            'first_shift_end_time' => ['required', 'date_format:H:i', 'after:first_shift_start_time'],
-            'second_shift_start_time' => ['required', 'date_format:H:i'],
-            'second_shift_end_time' => ['required', 'date_format:H:i'],
-            'slot_duration' => 'required|integer|min:1'
-        ]);
+    
+    
 
-        if ($validator->fails()) {
-            return $this->sendError('Validation Failed', $validator->messages());
-        }
-
-        // Skip validation if second shift is empty (00:00 - 00:00)
-        if (!($request->second_shift_start_time == "00:00" && $request->second_shift_end_time == "00:00")) {
-            $firstShiftEnd = Carbon::parse($request->first_shift_end_time);
-            $secondShiftStart = Carbon::parse($request->second_shift_start_time);
-            $secondShiftEnd = Carbon::parse($request->second_shift_end_time);
-
-            // Ensure second shift starts after the first shift ends
-            if ($secondShiftStart->lessThanOrEqualTo($firstShiftEnd)) {
-                return $this->sendError('Validation Failed', ['message' => 'First shift must be completed before applying the second shift.']);
-            }
-
-            // Ensure second shift end time is after start time
-            if ($secondShiftEnd->lessThanOrEqualTo($secondShiftStart)) {
-                return $this->sendError('Validation Failed', ['second_shift_end_time' => ['The second shift end time must be after second shift start time.']]);
-            }
-        }
-
-        $workingDays = $request->working_days;
-        $slotDuration = $request->slot_duration;
-        $period = CarbonPeriod::create($request->date_from, $request->date_to);
-        $slotsAdded = false;
-
-        // Define shifts while ignoring empty second shift
-        $shifts = [
-            [
-                'start_time' => $request->first_shift_start_time,
-                'end_time' => $request->first_shift_end_time
-            ]
-        ];
-
-        if (!($request->second_shift_start_time == "00:00" && $request->second_shift_end_time == "00:00")) {
-            $shifts[] = [
-                'start_time' => $request->second_shift_start_time,
-                'end_time' => $request->second_shift_end_time
-            ];
-        }
-
-        // Iterate through the selected date range
-        foreach ($period as $date) {
-            if (in_array($date->format('l'), $workingDays)) {
-                foreach ($shifts as $shift) {
-                    $time = Carbon::parse($shift['start_time']);
-                    $endTime = Carbon::parse($shift['end_time']);
-
-                    while ($time->lessThan($endTime)) {
-                        // Check if slot already exists
-                        $slotExist = ServiceProviderSlot::where([
-                            ['service_provider_id', '=', $request->trainer_id],
-                            ['date', '=', $date->format('Y-m-d')],
-                            ['time', '=', $time->format('H:i')]
-                        ])->exists();
-
-                        if (!$slotExist) {
-                            $data = new ServiceProviderSlot;
-                            $data->service_provider_id = $request->trainer_id;
-                            $data->date = $date->format('Y-m-d');
-                            $data->time = $time->format('H:i');
-                            $data->status = "free";
-                            $data->save();
-                            $slotsAdded = true;
-                        }
-
-                        $time->addMinutes($slotDuration);
-                    }
-                }
-            }
-        }
-
-        return $slotsAdded 
-            ? $this->sendOk('true', 'Slots added Successfully', '302') 
-            : $this->sendNotOk('No new slots added', '302');
-    }
-
-    public function adminServiceProviderAddSlot3(Request $request) 
-    {
-        // Validate input
-        $validator = Validator::make($request->all(), [
-            'trainer_id' => 'required|integer',
-            'date_from' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
-            'date_to' => ['required', 'date', 'after_or_equal:' . Carbon::today()->format('Y-m-d')],
-           'working_days' => 'required|array',
-            'first_shift_start_time' => ['required', 'date_format:H:i'],
-            'first_shift_end_time' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
-                if (!empty($request->first_shift_start_time)) {
-                    $start = Carbon::createFromFormat('H:i', $request->first_shift_start_time);
-                    $end = Carbon::createFromFormat('H:i', $value);
-                    if ($end->lessThanOrEqualTo($start)) {
-                        $fail('The first shift end time must be after first shift start time.');
-                    }
-                }
-            }],
-            'second_shift_start_time' => ['nullable', 'date_format:H:i'],
-            'second_shift_end_time' => ['nullable', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
-                if (!empty($request->second_shift_start_time)) {
-                    $start = Carbon::createFromFormat('H:i', $request->second_shift_start_time);
-                    $end = Carbon::createFromFormat('H:i', $value);
-                    if ($end->lessThanOrEqualTo($start)) {
-                        $fail('The second shift end time must be after second shift start time.');
-                    }
-                }
-            }],
-            'slot_gap' => 'nullable|integer|min:0',
-        ]);
-
-        if ($validator->fails()) {
-            return $this->sendError('Validation Failed', $validator->messages());
-        }
-
-        // Convert shift times to array
-        $shifts = [];
-
-        if (!empty($request->first_shift_start_time) && !empty($request->first_shift_end_time)) {
-            $shifts[] = [
-                'start_time' => $request->first_shift_start_time,
-                'end_time' => $request->first_shift_end_time
-            ];
-        }
-
-        if (!empty($request->second_shift_start_time) && !empty($request->second_shift_end_time)) {
-            $shifts[] = [
-                'start_time' => $request->second_shift_start_time,
-                'end_time' => $request->second_shift_end_time
-            ];
-        }
-
-        // If no valid shifts are provided, return an error
-        if (empty($shifts)) {
-            return $this->sendNotOk('No shift times provided', '400');
-        }
-
-        // Default slot duration and gap
-        $slotDuration = 60; // Default slot duration (can be modified)
-        $slotGap = $request->slot_gap ?? 0;
-        $workingDays = $request->working_days;
-        $period = CarbonPeriod::create($request->date_from, $request->date_to);
-        $slotsAdded = false;
-
-        // Iterate through the selected date range
-        foreach ($period as $date) {
-            if (in_array($date->format('l'), $workingDays)) {
-                foreach ($shifts as $shift) {
-                    $time = Carbon::parse($shift['start_time']);
-                    $endTime = Carbon::parse($shift['end_time']);
-
-                    while ($time->lessThan($endTime)) {
-                        // Check if slot already exists
-                        $slotExist = ServiceProviderSlot::where([
-                            ['service_provider_id', '=', $request->trainer_id],
-                            ['date', '=', $date->format('Y-m-d')],
-                            ['time', '=', $time->format('H:i')]
-                        ])->exists();
-
-                        if (!$slotExist) {
-                            $data = new ServiceProviderSlot;
-                            $data->service_provider_id = $request->trainer_id;
-                            $data->date = $date->format('Y-m-d');
-                            $data->time = $time->format('H:i');
-                            $data->status = "free";
-                            $data->save();
-                            $slotsAdded = true;
-                        }
-
-                        // Move to the next slot, considering the gap time
-                        $time->addMinutes($slotDuration + $slotGap);
-                    }
-                }
-            }
-        }
-
-        return $slotsAdded 
-            ? $this->sendOk('true', 'Slots added Successfully', '302') 
-            : $this->sendNotOk('No new slots added', '302');
-    }
-
-    public function adminServiceProviderAddSlot(Request $request) 
+    public function adminServiceProviderAddSlot1(Request $request) 
     {
         // Validate input
         $validator = Validator::make($request->all(), [
@@ -6606,6 +6369,156 @@ class ServiceProviderSlotController extends ApiBaseController
 
                     while ($time->lessThan($endTime)) {
                         // Check if slot already exists
+                        $slotExist = ServiceProviderSlot::where([
+                            ['service_provider_id', '=', $request->trainer_id],
+                            ['date', '=', $date->format('Y-m-d')],
+                            ['time', '=', $time->format('H:i')]
+                        ])->exists();
+
+                        if ($slotExist) {
+                            return $this->sendNotOk("Slot already exists for date " . $date->format('Y-m-d'), '400');
+                        }
+
+                        // Add new slot
+                        $data = new ServiceProviderSlot;
+                        $data->service_provider_id = $request->trainer_id;
+                        $data->date = $date->format('Y-m-d');
+                        $data->time = $time->format('H:i');
+                        $data->status = "free";
+                        $data->save();
+                        $slotsAdded = true;
+
+                        // Move to the next slot, considering the gap time
+                        $time->addMinutes($slotDuration + $slotGap);
+                    }
+                }
+            }
+        }
+
+        return $slotsAdded 
+            ? $this->sendOk('true', 'Slots added successfully', '302') 
+            : $this->sendNotOk('Slots already exists', '302');
+    }
+
+    public function adminServiceProviderAddSlot(Request $request) 
+    {
+        // Define maximum boundary date (Exactly 4 months from today)
+        $maxDateLimit = Carbon::today()->addMonths(4)->format('Y-m-d');
+
+        // Validate input
+        $validator = Validator::make($request->all(), [
+            'trainer_id' => 'required|integer',
+            'date_from' => [
+                'required', 
+                'date', 
+                'after_or_equal:' . Carbon::today()->format('Y-m-d'),
+                'before_or_equal:' . $maxDateLimit
+            ],
+            'date_to' => [
+                'required', 
+                'date', 
+                'after_or_equal:date_from', // Must be equal to or after start date
+                'before_or_equal:' . $maxDateLimit // Cannot exceed 4 months from today
+            ],
+            'working_days' => 'required|array',
+            'first_shift_start_time' => ['required', 'date_format:H:i'],
+            'first_shift_end_time' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
+                if (!empty($request->first_shift_start_time)) {
+                    $start = Carbon::createFromFormat('H:i', $request->first_shift_start_time);
+                    $end = Carbon::createFromFormat('H:i', $value);
+                    if ($end->lessThanOrEqualTo($start)) {
+                        $fail('The first shift end time must be after first shift start time.');
+                    }
+                }
+            }],
+            'second_shift_start_time' => ['nullable', 'date_format:H:i'],
+            'second_shift_end_time' => ['nullable', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
+                if (!empty($request->second_shift_start_time)) {
+                    $start = Carbon::createFromFormat('H:i', $request->second_shift_start_time);
+                    $end = Carbon::createFromFormat('H:i', $value);
+                    if ($end->lessThanOrEqualTo($start)) {
+                        $fail('The second shift end time must be after second shift start time.');
+                    }
+                }
+            }],
+            'slot_gap' => 'nullable|integer|min:0',
+        ], [
+            // Custom error messages informing the user about the rule restriction
+            'date_from.before_or_equal' => "The starting date cannot exceed 4 months from today ($maxDateLimit).",
+            'date_to.before_or_equal' => "The ending date cannot exceed 4 months from today ($maxDateLimit)."
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        $usertype = UserType::where('id', $loginuser->type)->first();
+        $name = $usertype->name;
+
+        // Retrieve user permissions
+        $permission = Userpermission::where('user_type', $name)->where('section', 'trainers')->first();
+
+        if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true);
+        } else {
+            $permissionsArray = [];
+        }
+        
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.", '302');
+        }
+
+        // Convert shift times to array
+        $shifts = [];
+        if (!empty($request->first_shift_start_time) && !empty($request->first_shift_end_time)) {
+            $shifts[] = [
+                'start_time' => $request->first_shift_start_time,
+                'end_time' => $request->first_shift_end_time
+            ];
+        }
+
+        if (!empty($request->second_shift_start_time) && !empty($request->second_shift_end_time)) {
+            $shifts[] = [
+                'start_time' => $request->second_shift_start_time,
+                'end_time' => $request->second_shift_end_time
+            ];
+        }
+
+        if (empty($shifts)) {
+            return $this->sendNotOk('No shift times provided', '400');
+        }
+
+        // Default slot duration and gap
+        $slotDuration = 60; 
+        $slotGap = $request->slot_gap ?? 0;
+        $workingDays = $request->working_days;
+        $period = CarbonPeriod::create($request->date_from, $request->date_to);
+
+        // Check if at least one working day is available in the date range
+        $validDaysExist = false;
+        foreach ($period as $date) {
+            if (in_array($date->format('l'), $workingDays)) {
+                $validDaysExist = true;
+                break;
+            }
+        }
+
+        if (!$validDaysExist) {
+            return $this->sendNotOk('Your Selected working days are not available in your selected dates', '400');
+        }
+
+        $slotsAdded = false;
+
+        // Iterate through the selected date range
+        foreach ($period as $date) {
+            if (in_array($date->format('l'), $workingDays)) {
+                foreach ($shifts as $shift) {
+                    $time = Carbon::parse($shift['start_time']);
+                    $endTime = Carbon::parse($shift['end_time']);
+
+                    while ($time->lessThan($endTime)) {
+                        // FIX: Replaced syntax error layout with proper closing elements
                         $slotExist = ServiceProviderSlot::where([
                             ['service_provider_id', '=', $request->trainer_id],
                             ['date', '=', $date->format('Y-m-d')],
@@ -13021,7 +12934,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         return response()->json($response, 200);
     }
 
-    public function adminAddSlotteacher(Request $request) 
+    public function adminAddSlotteacher1(Request $request) 
     {
         // Validate input
         $validator = Validator::make($request->all(), [
@@ -13137,6 +13050,156 @@ public function getRecipientDetails(Request $request, $phone_number)
                         }
 
                         // Add new slot
+                        $data = new TeacherSlot;
+                        $data->teacher_id = $request->teacher_id;
+                        $data->date = $date->format('Y-m-d');
+                        $data->time = $time->format('H:i');
+                        $data->status = "free";
+                        $data->save();
+                        $slotsAdded = true;
+
+                        // Move to the next slot, considering the gap time
+                        $time->addMinutes($slotDuration + $slotGap);
+                    }
+                }
+            }
+        }
+
+        return $slotsAdded 
+            ? $this->sendOk('true', 'Slots added successfully', '302') 
+            : $this->sendNotOk('Slots already exists', '302');
+    }
+
+     public function adminAddSlotteacher(Request $request) 
+    {
+        // Define maximum boundary date (Exactly 4 months from today)
+        $maxDateLimit = Carbon::today()->addMonths(4)->format('Y-m-d');
+
+        // Validate input
+        $validator = Validator::make($request->all(), [
+            'teacher_id' => 'required|integer',
+            'date_from' => [
+                'required', 
+                'date', 
+                'after_or_equal:' . Carbon::today()->format('Y-m-d'),
+                'before_or_equal:' . $maxDateLimit
+            ],
+            'date_to' => [
+                'required', 
+                'date', 
+                'after_or_equal:date_from', // Must be equal to or after start date
+                'before_or_equal:' . $maxDateLimit // Cannot exceed 4 months from today
+            ],
+            'working_days' => 'required|array',
+            'first_shift_start_time' => ['required', 'date_format:H:i'],
+            'first_shift_end_time' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
+                if (!empty($request->first_shift_start_time)) {
+                    $start = Carbon::createFromFormat('H:i', $request->first_shift_start_time);
+                    $end = Carbon::createFromFormat('H:i', $value);
+                    if ($end->lessThanOrEqualTo($start)) {
+                        $fail('The first shift end time must be after first shift start time.');
+                    }
+                }
+            }],
+            'second_shift_start_time' => ['nullable', 'date_format:H:i'],
+            'second_shift_end_time' => ['nullable', 'date_format:H:i', function ($attribute, $value, $fail) use ($request) {
+                if (!empty($request->second_shift_start_time)) {
+                    $start = Carbon::createFromFormat('H:i', $request->second_shift_start_time);
+                    $end = Carbon::createFromFormat('H:i', $value);
+                    if ($end->lessThanOrEqualTo($start)) {
+                        $fail('The second shift end time must be after second shift start time.');
+                    }
+                }
+            }],
+            'slot_gap' => 'nullable|integer|min:0',
+        ], [
+            // Custom error messages informing the user about the 4-month restriction
+            'date_from.before_or_equal' => "The starting date cannot exceed 4 months from today ($maxDateLimit).",
+            'date_to.before_or_equal' => "The ending date cannot exceed 4 months from today ($maxDateLimit)."
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        $usertype = UserType::where('id', $loginuser->type)->first();
+        $name = $usertype->name;
+
+        // Retrieve user permissions
+        $permission = Userpermission::where('user_type', $name)->where('section', 'trainers')->first();
+
+        if ($permission) {
+            $permissionsArray = json_decode($permission->permission, true);
+        } else {
+            $permissionsArray = [];
+        }
+        
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.", '302');
+        }
+
+        // Convert shift times to array
+        $shifts = [];
+        if (!empty($request->first_shift_start_time) && !empty($request->first_shift_end_time)) {
+            $shifts[] = [
+                'start_time' => $request->first_shift_start_time,
+                'end_time' => $request->first_shift_end_time
+            ];
+        }
+
+        if (!empty($request->second_shift_start_time) && !empty($request->second_shift_end_time)) {
+            $shifts[] = [
+                'start_time' => $request->second_shift_start_time,
+                'end_time' => $request->second_shift_end_time
+            ];
+        }
+
+        if (empty($shifts)) {
+            return $this->sendNotOk('No shift times provided', '400');
+        }
+
+        // Default slot duration and gap
+        $slotDuration = 60; 
+        $slotGap = $request->slot_gap ?? 0;
+        $workingDays = $request->working_days;
+        $period = CarbonPeriod::create($request->date_from, $request->date_to);
+
+        // Check if at least one working day is available in the date range
+        $validDaysExist = false;
+        foreach ($period as $date) {
+            if (in_array($date->format('l'), $workingDays)) {
+                $validDaysExist = true;
+                break;
+            }
+        }
+
+        if (!$validDaysExist) {
+            return $this->sendNotOk('Your Selected working days are not available in your selected dates', '400');
+        }
+
+        $slotsAdded = false;
+
+        // Iterate through the selected date range
+        foreach ($period as $date) {
+            if (in_array($date->format('l'), $workingDays)) {
+                foreach ($shifts as $shift) {
+                    $time = Carbon::parse($shift['start_time']);
+                    $endTime = Carbon::parse($shift['end_time']);
+
+                    while ($time->lessThan($endTime)) {
+                        // Check if slot already exists for this teacher
+                        $slotExist = TeacherSlot::where([
+                            ['teacher_id', '=', $request->teacher_id],
+                            ['date', '=', $date->format('Y-m-d')],
+                            ['time', '=', $time->format('H:i')]
+                        ])->exists();
+
+                        if ($slotExist) {
+                            return $this->sendNotOk("Slot already exists for date " . $date->format('Y-m-d'), '400');
+                        }
+
+                        // Add new teacher slot record
                         $data = new TeacherSlot;
                         $data->teacher_id = $request->teacher_id;
                         $data->date = $date->format('Y-m-d');
