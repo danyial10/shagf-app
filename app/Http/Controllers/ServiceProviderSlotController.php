@@ -375,7 +375,7 @@ class ServiceProviderSlotController extends ApiBaseController
         //         $freezeMessage = $this->getTranslations($page_id = 'page24', $label = 'notSchFreezePeriod', $lang);
         //         return $this->sendNotOk($freezeMessage, '302');
         //   } 
-        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+        $order = Order::where('id', $orderId)->where('user_id', $user->id)->where('expiry_date', '>=', Carbon::today())->first();
 
         $productitem = ProductAddon::where('cake_id',$order->package_id)->first();
         
@@ -14287,7 +14287,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         //         $freezeMessage = $this->getTranslations($page_id = 'page24', $label = 'notSchFreezePeriod', $lang);
         //         return $this->sendNotOk($freezeMessage, '302');
         //   } 
-        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+        $order = Order::where('id', $orderId)->where('user_id', $user->id)->where('expiry_date', '>=', Carbon::today())->first();
 
         $productitem = ProductAddon::where('cake_id',$order->package_id)->first();
         
