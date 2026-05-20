@@ -13577,7 +13577,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
 
 
-    public function scheduleSessionteacher(Request $request)
+    public function scheduleSessionteacher1(Request $request)
     {
         Log::info('schedule session request', [$request->all()]);
         $validator = Validator::make($request->all(), [
@@ -14104,6 +14104,770 @@ public function getRecipientDetails(Request $request, $phone_number)
             $sendData['push'] = $customerProfile['push_notify'];
 
             $sendData['customer'] = $customer;
+            $sendData['message_en'] = $message_en;
+            $sendData['message_ar'] = $message_ar;
+            $sendData['message'] = ($customer['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
+            $sendData['subject'] = "Shagf - New session scheduled";
+            $sendData['subject_ar'] = "شغف - تم جدولة جلسة جديدة";
+            // dd($sendData);
+            // $data['notifications'] = (new CommonController())->SendNotification($sendData);
+
+            if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                $data['notifications'] = (new CommonController())->SendNotification($sendData);
+            }
+
+            $sendDataTrainer['mobile'] = $data['teacherdetail']['mobileno'];
+            $sendDataTrainer['sms'] = true;
+            $sendDataTrainer['email'] = false;
+            $sendDataTrainer['push'] = true;
+            $sendDataTrainer['trainer_tokens'] = Device_token::where('user_id', $slot['service_provider_id'])->pluck('token')->toArray();
+
+            // if($slot['serviceProvider']['serviceProviderProfile']['language'] == 'ar') {
+            //     $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
+            //     $messageTrainer = "مرحبًا $trainer_name 
+            //     تم حجز جلسة لك مع العميل في $date / $time لباقة $package_name.
+
+            //     يرجى الاتصال بخدمة العملاء للحصول على أي مساعدة إضافية.
+            //     ";
+
+            // } else {
+            //     $package_name = $slot['order']['orderitems'][0]['product']['title'];
+            //     $messageTrainer = "Hello $trainer_name , A session is booked for you with the Client: $customer_name on $date at $time for $package_name. Please contact Customer Care for any Further Assistance.";
+
+            // }
+
+            if ($slot['teacherdetail']['teacher']['language'] == 'ar') {
+                $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
+                $expiry_date = $slot['order']['expiry_date'];
+                $purchase_date = $slot['order']['date_of_purchase'];
+
+                // Fetch Arabic message dynamically
+                $messageTrainer = getTranslation(
+                    'trainer_messages', // Translation key
+                    'ar', // Arabic language
+                    [
+                        'trainer_name'  => $trainer_name,
+                        'customer_name' => $customer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'package_name'  => $package_name,
+                        'dob' => $dob,
+                        'expiry_date' => $expiry_date,
+                        'date_of_purchase' => $purchase_date,
+                        'customer_care_phone' => $customer_care_phone,
+                    ]
+                );
+
+                $messageTrainer = str_replace(
+                    [
+                        "{customer_name}",
+                        "{customer_dob}",  // Placeholder for customer_dob
+                        "{package_name}",
+                        "{trainer_name}",
+                        "{session_schedule_date}",
+                        "{session_schedule_time}",
+                        "{session_delivery_date}",
+                        "{session_delivery_time}",
+                        "{customer_care_email}",
+                        "{package_expiry_date}",
+                        "{package_start_date}",
+                        "{customer_care_phone}",
+                    ],
+                    [
+                        $customer_name,
+                        $dob,
+                        $package_name,
+                        $trainer_name,
+                        $date,
+                        $time,
+                        $date,
+                        $time,
+                        $customer_care_email,
+                        $expiry_date,
+                        $purchase_date,
+                        $customer_care_phone,
+                    ],
+                    $messageTrainer
+                );
+            } else {
+                $package_name = $slot['order']['orderitems'][0]['product']['title'];
+                $expiry_date = $slot['order']['expiry_date'];
+                $purchase_date = $slot['order']['date_of_purchase'];
+
+                // Fetch English message dynamically
+                $messageTrainer = getTranslation(
+                    'trainer_messages', // Translation key
+                    'en', // English language
+                    [
+                        'trainer_name'  => $trainer_name,
+                        'customer_name' => $customer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'package_name'  => $package_name,
+                        'dob' => $dob,
+                        'expiry_date' => $expiry_date,
+                        'date_of_purchase' => $purchase_date,
+                        'customer_care_phone' => $customer_care_phone,
+                    ]
+                );
+
+                $messageTrainer = str_replace(
+                    [
+                        "{customer_name}",
+                        "{customer_dob}",  // Placeholder for customer_dob
+                        "{package_name}",
+                        "{trainer_name}",
+                        "{session_schedule_date}",
+                        "{session_schedule_time}",
+                        "{session_delivery_date}",
+                        "{session_delivery_time}",
+                        "{customer_care_email}",
+                        "{package_expiry_date}",
+                        "{package_start_date}",
+                        "{customer_care_phone}",
+                    ],
+                    [
+                        $customer_name,
+                        $dob,
+                        $package_name,
+                        $trainer_name,
+                        $date,
+                        $time,
+                        $date,
+                        $time,
+                        $customer_care_email,
+                        $expiry_date,
+                        $purchase_date,
+                        $customer_care_phone,
+                    ],
+                    $messageTrainer
+                );
+            }
+
+            $sendDataTrainer['message'] = $messageTrainer;
+            $sendDataTrainer['subject'] = "Shagf - New session scheduled";
+            (new CommonController())->SendTrainerNotification($sendDataTrainer);
+
+            return $this->sendOk([], 'Sessions fetched Successfully', '302');
+        } else {
+            return $this->sendNotOk('No Session available', '302');
+        }
+    }
+
+    public function scheduleSessionteacher(Request $request)
+    {
+        Log::info('schedule session request', [$request->all()]);
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|integer',
+            'slot_id' => 'required|integer',
+            'address_id' => 'required|integer'
+        ]);
+
+
+        if ($validator->fails()) {
+            return  $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $orderId = $request->order_id;
+
+        $user = JWTAuth::parseToken()->toUser();
+        $registeredAt = \Carbon\Carbon::parse($user->created_at);
+            $daysSinceRegister = $registeredAt->diffInDays(\Carbon\Carbon::now());
+        log::info("new booking system",[$user]);
+        $lang = $user->userprofile->language;
+        $session_status = Order::where('id', $request->order_id)->first();
+        // dd($session_status);
+       
+        $customer = User::with('userprofile', 'countrycode')->where('id', $user->id)->first();
+
+
+
+        $today = Carbon::today();
+        //   if ($data->order->freeze_end_date && Carbon::parse($data->order->freeze_end_date)->gte($today)) {
+        //         $freezeMessage = $this->getTranslations($page_id = 'page24', $label = 'notSchFreezePeriod', $lang);
+        //         return $this->sendNotOk($freezeMessage, '302');
+        //   } 
+        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+
+        $productitem = ProductAddon::where('cake_id',$order->package_id)->first();
+        
+        
+        if ($order && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
+            $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
+            return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
+        }
+
+        $data = TeacherSlot::with('teacherdetail.teacher', 'order', 'order.orderitems')->findOrFail($request->slot_id);
+        $requestedDate = Carbon::parse($data->date)->toDateString();
+
+      // NEW RULE: check if user already has a session on SAME DATE (any status scheduled)
+        $existingSessionOnDate = TeacherSlot::where('user_id', $user->id)
+            ->where('status', 'scheduled')
+            ->whereDate('date', $requestedDate)
+            ->exists();
+
+        if ($existingSessionOnDate) {
+            $oneSessionDay = $this->getTranslations($page_id = 'page24', $label = 'oneSessionDay', $lang);
+             return $this->sendNotOk($oneSessionDay, '302');
+        }
+
+        if ($session_status->starting_date) {
+            $slotDate = Carbon::parse($data->date);
+            $startingDate = Carbon::parse($session_status->starting_date);
+
+            if ($slotDate->lt($startingDate)) {
+                $cannotScheduleSession = $this->getTranslations($page_id = 'page43', $label = 'scheduleSessionStartingDate', $lang);
+                return $this->sendNotOk($cannotScheduleSession, '403');
+            }
+        }
+        $order = Order::where('id', $orderId)->where('user_id', $user->id)->first();
+        // Check if the order has been transferred
+
+        if ($order && $order->transfer_type === 'transferred') {
+            $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'canotScheduleTransfSes', $lang);
+            return $this->sendNotOk($failTransferMessage, '302');
+        }
+
+        // $now = now(); // Current time
+
+        // // Find the most recent session that was actually scheduled
+        // $lastScheduledSession = ServiceProviderSlot::where('user_id', $user->id)
+        //     ->where('status', 'scheduled') // Only check scheduled sessions
+        //     ->orderBy('created_at', 'desc') // Get the most recent scheduled session
+        //     ->first();
+
+        // if ($lastScheduledSession) {
+        //     $createdAt = $lastScheduledSession->created_at;
+        //     $timeDiff = $createdAt->diffInHours($now);
+
+        //     // Prevent scheduling if the last session was within 24 hours
+        //     if ($timeDiff < 24) {
+        //         return $this->sendNotOk('You cannot schedule another session within 24 hours of your last scheduled session.','302');
+        //     }
+
+        //     // Prevent multiple sessions on the same date
+        //     if ($createdAt->toDateString() === $now->toDateString()) {
+        //         return $this->sendNotOk('You can only schedule one session per day.','302');
+        //     }
+        // }
+        $sessionDate = $data->date; // Requested session date (YYYY-MM-DD)
+        $sessionTime = $data->time; // Requested session time (e.g., "12:00 PM")
+        $currentDate = now()->format('Y-m-d'); // Today's date
+        $currentTime = now()->format('H:i:s');
+
+        // 1. Check if user has any scheduled session for TODAY
+        $todaysSessions = TeacherSlot::where('user_id', $user->id)
+            ->where('status', 'scheduled')
+            ->where('date', $currentDate)
+            ->orderBy('time', 'asc')
+            ->get();
+
+        // if ($todaysSessions->isNotEmpty()) {
+        //     foreach ($todaysSessions as $session) {
+        //         $sessionTime = Carbon::parse($session->time)->format('H:i:s'); // Convert to 24-hour format
+
+        //         // If current time is AFTER the session's scheduled time → Block new scheduling
+        //         if ($currentTime < $sessionTime) {
+        //             $book_today_only_message = $this->getTranslations($page_id = 'page24', $label = 'book_today_only', $lang);
+        //             return $this->sendNotOk($book_today_only_message, '302');
+        //         }
+        //     }
+        // }
+
+         if ($data->status !== 'free') {
+            if ($data->status === 'scheduled') {
+                $alreadyQueued = Bookteacher::where('teacher_slot_id', $request->slot_id)
+                    ->where('user_id', $user->id)
+                    ->first();
+                if ($alreadyQueued) {
+                    $alreadyQueueMessage = $this->getTranslations($page_id = 'page43', $label = 'alreadyQueue', $lang);
+                    return $this->sendNotOk($alreadyQueueMessage, '302');
+                }
+                $waiting = new QueueBookedCustomer();
+                $waiting->service_provider_slot_id = $request->slot_id;
+                $waiting->user_id = $user->id;
+                $waiting->order_id = $request->order_id;
+                $waiting->address_id = $request->address_id;
+                $waiting->status = "Wishlist";
+                $savedwaiting = $waiting->save();
+
+                if ($savedwaiting) {
+                    $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
+                    log::info("notification start",[$sendData['customer_tokens']]);
+                    if (empty($sendData['customer_tokens'])) {
+                        return $this->sendOk([], 'Added to waiting list, but no customer tokens found for notification.', '302');
+                    }
+
+                    $trainer_name = $data['teacherdetail']['teacher']['name'];
+                    $customer_name = $customer['userprofile']['name'];
+                    $date = $data->date;
+                    $time = $data->time;
+                    $customer_care_email = "info@shagfapp.com";
+                    $customer_care_phone = "+966 55 130 9323";
+
+                    $message_ar = getTranslation(
+                        'reserved_for_booking',  // Translation key
+                        'ar',  // Arabic language
+                        [
+                            'customer_name' => $customer_name,
+                            'trainer_name' => $trainer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                            'customer_care_phone' => $customer_care_phone
+                        ]
+                    );
+
+                    $message_ar = str_replace(
+                        [
+                            "{customer_name}",
+                            "{trainer_name}",
+                            "{date}",
+                            "{time}",
+                            "{customer_care_email}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name,
+                            $trainer_name,
+                            $date,
+                            $time,
+                            $customer_care_email,
+                            $customer_care_phone,
+                        ],
+                        $message_ar
+                    );
+
+                    $message_en = getTranslation(
+                        'reserved_for_booking',  // Translation key
+                        'en',  // English language
+                        [
+                            'customer_name' => $customer_name,
+                            'trainer_name' => $trainer_name,
+                            'date' => $date,
+                            'time' => $time,
+                            'customer_care_email' => $customer_care_email,
+                            'customer_care_phone' => $customer_care_phone
+                        ]
+                    );
+
+                    $message_en = str_replace(
+                        [
+                            "{customer_name}",
+                            "{trainer_name}",
+                            "{date}",
+                            "{time}",
+                            "{customer_care_email}",
+                            "{customer_care_phone}",
+                        ],
+                        [
+                            $customer_name,
+                            $trainer_name,
+                            $date,
+                            $time,
+                            $customer_care_email,
+                            $customer_care_phone,
+                        ],
+                        $message_en
+                    );
+
+                    if ($customer['userprofile']['language'] == 'ar') {
+                        $message = getTranslation(
+                            'reserved_for_booking',
+                            'ar',
+                            [
+                                'customer_name' => $customer_name,
+                                'trainer_name' => $trainer_name,
+                                'date' => $date,
+                                'time' => $time,
+                                'customer_care_email' => $customer_care_email,
+                                'customer_care_phone' => $customer_care_phone
+                            ]
+                        );
+                    } else {
+                        $message = getTranslation(
+                            'reserved_for_booking',
+                            'en',
+                            [
+                                'customer_name' => $customer_name,
+                                'trainer_name' => $trainer_name,
+                                'date' => $date,
+                                'time' => $time,
+                                'customer_care_email' => $customer_care_email,
+                                'customer_care_phone' => $customer_care_phone
+                            ]
+                        );
+                    }
+
+                    $customerProfile = $customer['userprofile'];
+                    $sendData['sms'] = $customerProfile['sms_notify'];
+                    $sendData['email'] = $customerProfile['email_notify'];
+                    $sendData['push'] = "active";
+                    $sendData['customer'] = $customer;
+                    $sendData['message'] = $message;
+                    $sendData['subject'] = "Shagf - Added to Waiting List";
+                    $sendData['subject_ar'] = "شغف - تمت الإضافة إلى قائمة الانتظار";
+                    $sendData['message_en'] = $message_en;
+                    $sendData['message_ar'] = $message_ar;
+                    $sendData['message'] = ($customer['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
+                    log::info("subject",[$sendData['message']]);
+                    log::info("subject1",[ $sendData['message_en']]);
+                    log::info("subject11",[$sendData['message_ar']]);
+
+                    if ($sendData['push'] === "active") {
+                        (new CommonController())->SendNotification($sendData);
+                    }
+
+                    return $this->sendOk([], 'Slot added in queue', '200');
+                } else {
+                    return $this->sendNotOk('Failed to add to waiting list', '302');
+                }
+            } else {
+                return $this->sendNotOk('Slot not available for scheduling', '302');
+            }
+        }
+
+        $data->status = "scheduled";
+        $data->order_id = $request->order_id;
+        $data->address_id = $request->address_id;
+        $data->user_id = $user->id;
+
+        if ($productitem && $productitem->cake_id == 384) {
+
+            
+
+            if ($daysSinceRegister <= 15) {
+                
+                $finalAmount = $productitem->price;
+            } elseif ($daysSinceRegister <= 20) {
+                
+                $finalAmount = $productitem->price * 0.5;
+            } else {
+                
+                $finalAmount = 0;
+            }
+
+            Log::info('Wallet calculation', [
+                'days' => $daysSinceRegister,
+                'price' => $productitem->price,
+                'finalAmount' => $finalAmount
+            ]);
+
+            if ($finalAmount > 0) {
+                
+
+                DB::beginTransaction();
+
+                try {
+
+                    $wallet = Wallet::firstOrCreate(
+                        ['user_id' => $user->id],
+                        ['balance' => 0]
+                    );
+
+                    // Lock row properly
+                    $wallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
+
+                    $wallet->balance = $wallet->balance + $finalAmount;
+                    $wallet->description = "Wallet Amount Added From Free Trial Package";
+                    $wallet->type = "Credit";
+                    
+
+                    if (!$wallet->save()) {
+                        throw new \Exception('Wallet not saved');
+                    }
+
+                    Transaction::create([
+                        'user_id'        => $user->id,
+                        'amount'         => $finalAmount,
+                        'type'           => 'Credit',
+                        'title'          => 'Free Trial',
+                        'title_ar'       => 'تجربة مجانية',
+                        'description'    => 'Wallet amount added based on registration days rule',
+                        'description_ar' => 'تمت إضافة مبلغ المحفظة بناءً على قاعدة أيام التسجيل',
+                        'status'         => 'Success',
+                        'reference_id'   => 'TRX-' . time() . '-' . $user->id,
+                    ]);
+
+                    DB::commit();
+
+                    Log::info('Wallet credited successfully', [
+                        'user_id' => $user->id,
+                        'amount' => $finalAmount
+                    ]);
+
+                } catch (\Exception $e) {
+                    dd($e);
+                    DB::rollBack();
+
+                    Log::error('Wallet error', [
+                        'error' => $e->getMessage()
+                    ]);
+                }
+            }
+        }
+
+        $saved = $data->save();
+        //return $data['order']['orderitems'][0]['item_name'];
+        if ($saved) {
+            // send notification start. Also add with with('serviceProvider.serviceProviderProfile', 'customer.userprofile', 'customer.countrycode')
+
+            $sendData['customer_tokens'] = Device_token::where('user_id', $data['customer']['id'])->pluck('token')->toArray();
+
+
+            if (empty($sendData['customer_tokens'])) {
+                // If customer tokens are not found, log the message and skip sending notification
+                Log::warning('Customer tokens not found for user ID ' . $data['customer']['id']);
+                return $this->sendOk($data, 'Session scheduled, but no customer tokens found for notification.', '302');
+            }
+
+            $slot = TeacherSlot::with('teacherdetail.teacher', 'order.orderitems')->where('id', $request->slot_id)->first();
+
+
+            $trainer_name =  $slot['teacherdetail']['teacher']['name'];
+
+            $customer_name = $customer['userprofile']['name'];
+            $dob = $customer['userprofile']['dob'];
+            $date = $slot->date;
+            $time = $slot->time;
+            $customer_care_email = "info@shagfapp.com";
+            $customer_care_phone = "+966 55 130 9323";
+
+            // if($customer['userprofile']['language'] == 'ar') {
+            //     $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
+            //     //$message = "مرحبًا " . $customer_name . "، شكرًا لحجزك جلسة " . $package_name . " مع " . $trainer_name . " في " . $date . " في " . $time . ". لأي مساعدة، يرجى الاتصال بنا على " . $customer_care_email . "\n\nنود التنوية بعدم امكانية إلغاء الجلسة قبل أقل من 24 ساعة من موعدها";
+            //     $message = "مرحبًا " . $customer_name . "شكرًا لحجزك مع المدرب/ة " . $trainer_name . " في " . $date . " الساعة " . $time  . "\n\nنود التنوية بعدم امكانية إلغاء الجلسة قبل أقل من 24 ساعة من موعدها";
+            // } else {
+            //     $package_name = $slot['order']['orderitems'][0]['product']['title'];
+            //     // $message = "Hello $customer_name, Thank you for booking $package_name session with $trainer_name on $date at $time.  For any assistance, please contact $customer_care_email.\n\nKindly note: Sessions cannot be canceled within 24 hours of the scheduled time.";
+            //     $message = "Hello $customer_name, Thank you for booking session with $trainer_name on $date at $time.\n\nKindly note: Sessions cannot be canceled within 24 hours of the scheduled time.";
+            // }
+
+            $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
+            $expiry_date = $slot['order']['expiry_date'];
+            $purchase_date = $slot['order']['date_of_purchase'];
+            // Fetch the Arabic message dynamically using the getTranslation function
+            $message_ar = getTranslation(
+                'scheduled_message',  // Translation key
+                'ar',  // Arabic language
+                [
+                    'customer_name' => $customer_name,
+                    'trainer_name'  => $trainer_name,
+                    'date'          => $date,
+                    'time'          => $time,
+                    'package_name'  => $package_name,
+                    'dob' => $dob,
+                    'expiry_date' => $expiry_date,
+                    'date_of_purchase' => $purchase_date,
+                    'customer_care_phone' => $customer_care_phone,
+                ]
+            );
+
+            $message_ar = str_replace(
+                [
+                    "{customer_name}",
+                    "{customer_dob}",  // Placeholder for customer_dob
+                    "{package_name}",
+                    "{trainer_name}",
+                    "{session_schedule_date}",
+                    "{session_schedule_time}",
+                    "{session_delivery_date}",
+                    "{session_delivery_time}",
+                    "{customer_care_email}",
+                    "{package_expiry_date}",
+                    "{package_start_date}",
+                    "{customer_care_phone}",
+                ],
+                [
+                    $customer_name,
+                    $dob,
+                    $package_name,
+                    $trainer_name,
+                    $date,
+                    $time,
+                    $date,
+                    $time,
+                    $customer_care_email,
+                    $expiry_date,
+                    $purchase_date,
+                    $customer_care_phone,
+                ],
+                $message_ar
+            );
+
+            $package_name = $slot['order']['orderitems'][0]['product']['title'];
+            $expiry_date = $slot['order']['expiry_date'];
+            $purchase_date = $slot['order']['date_of_purchase'];
+            // Fetch the English message dynamically using the getTranslation function
+            $message_en = getTranslation(
+                'scheduled_message',  // Translation key
+                'en',  // English language
+                [
+                    'customer_name' => $customer_name,
+                    'trainer_name'  => $trainer_name,
+                    'date'          => $date,
+                    'time'          => $time,
+                    'package_name'  => $package_name,
+                    'dob' => $dob,
+                    'expiry_date' => $expiry_date,
+                    'date_of_purchase' => $purchase_date,
+                    'customer_care_phone' => $customer_care_phone,
+                ]
+            );
+
+            $message_en = str_replace(
+                [
+                    "{customer_name}",
+                    "{customer_dob}",  // Placeholder for customer_dob
+                    "{package_name}",
+                    "{trainer_name}",
+                    "{session_schedule_date}",
+                    "{session_schedule_time}",
+                    "{session_delivery_date}",
+                    "{session_delivery_time}",
+                    "{customer_care_email}",
+                    "{package_expiry_date}",
+                    "{package_start_date}",
+                    "{customer_care_phone}",
+                ],
+                [
+                    $customer_name,
+                    $dob,
+                    $package_name,
+                    $trainer_name,
+                    $date,
+                    $time,
+                    $date,
+                    $time,
+                    $customer_care_email,
+                    $expiry_date,
+                    $purchase_date,
+                    $customer_care_phone,
+                ],
+                $message_en
+            );
+            if ($customer['userprofile']['language'] == 'ar') {
+                // Set Arabic package name
+                $package_name = $slot['order']['orderitems'][0]['product']['title_ar'];
+                $expiry_date = $slot['order']['expiry_date'];
+                $purchase_date = $slot['order']['date_of_purchase'];
+                // Fetch the Arabic message dynamically using the getTranslation function
+                $message = getTranslation(
+                    'scheduled_message',  // Translation key
+                    'ar',  // Arabic language
+                    [
+                        'customer_name' => $customer_name,
+                        'trainer_name'  => $trainer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'package_name'  => $package_name,
+                        'dob' => $dob,
+                        'expiry_date' => $expiry_date,
+                        'date_of_purchase' => $purchase_date,
+                        'customer_care_phone' => $customer_care_phone,
+                    ]
+                );
+
+                $message = str_replace(
+                    [
+                        "{customer_name}",
+                        "{customer_dob}",  // Placeholder for customer_dob
+                        "{package_name}",
+                        "{trainer_name}",
+                        "{session_schedule_date}",
+                        "{session_schedule_time}",
+                        "{session_delivery_date}",
+                        "{session_delivery_time}",
+                        "{customer_care_email}",
+                        "{package_expiry_date}",
+                        "{package_start_date}",
+                        "{customer_care_phone}",
+                    ],
+                    [
+                        $customer_name,
+                        $dob,
+                        $package_name,
+                        $trainer_name,
+                        $date,
+                        $time,
+                        $date,
+                        $time,
+                        $customer_care_email,
+                        $expiry_date,
+                        $purchase_date,
+                        $customer_care_phone,
+                    ],
+                    $message
+                );
+            } else {
+                // Set English package name
+                $package_name = $slot['order']['orderitems'][0]['product']['title'];
+                $expiry_date = $slot['order']['expiry_date'];
+                $purchase_date = $slot['order']['date_of_purchase'];
+                // Fetch the English message dynamically using the getTranslation function
+                $message = getTranslation(
+                    'scheduled_message',  // Translation key
+                    'en',  // English language
+                    [
+                        'customer_name' => $customer_name,
+                        'trainer_name'  => $trainer_name,
+                        'date'          => $date,
+                        'time'          => $time,
+                        'package_name'  => $package_name,
+                        'dob' => $dob,
+                        'expiry_date' => $expiry_date,
+                        'date_of_purchase' => $purchase_date,
+                        'customer_care_phone' => $customer_care_phone,
+                    ]
+                );
+
+                $message = str_replace(
+                    [
+                        "{customer_name}",
+                        "{customer_dob}",  // Placeholder for customer_dob
+                        "{package_name}",
+                        "{trainer_name}",
+                        "{session_schedule_date}",
+                        "{session_schedule_time}",
+                        "{session_delivery_date}",
+                        "{session_delivery_time}",
+                        "{customer_care_email}",
+                        "{package_expiry_date}",
+                        "{package_start_date}",
+                        "{customer_care_phone}",
+                    ],
+                    [
+                        $customer_name,
+                        $dob,
+                        $package_name,
+                        $trainer_name,
+                        $date,
+                        $time,
+                        $date,
+                        $time,
+                        $customer_care_email,
+                        $expiry_date,
+                        $purchase_date,
+                        $customer_care_phone,
+                    ],
+                    $message
+                );
+            }
+            // $sendData['sms'] = true;
+            // $sendData['email'] = true;
+            // $sendData['push'] = true;
+            // $sendData['customer'] = $customer;
+            // $sendData['message'] = $message;
+            // $sendData['subject'] = "Shagf - New session scheduled";
+            // (new CommonController())->SendNotification($sendData);
+
+            $customerProfile = $data['customer']['userprofile'];
+
+            $sendData['sms'] = $customerProfile['sms_notify'];
+            $sendData['email'] = $customerProfile['email_notify'];
+            $sendData['push'] = $customerProfile['push_notify'];
+
+            $sendData['customer'] = $data['customer'];
             $sendData['message_en'] = $message_en;
             $sendData['message_ar'] = $message_ar;
             $sendData['message'] = ($customer['userprofile']['language'] == 'ar') ? $message_ar : $message_en;
