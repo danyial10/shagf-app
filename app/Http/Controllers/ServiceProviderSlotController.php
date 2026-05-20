@@ -377,7 +377,14 @@ class ServiceProviderSlotController extends ApiBaseController
         //   } 
         $order = Order::where('id', $orderId)->where('user_id', $user->id)->where('expiry_date', '>=', Carbon::today())->first();
         if (!$order) {
-            return $this->sendNotOk("Expiry date has exceeded", '302');
+
+            $expiryExceededMessage = $this->getTranslations(
+                $page_id = 'page63',
+                $label = 'expiryDateExceeded',
+                $lang
+            );
+        
+            return $this->sendNotOk($expiryExceededMessage, '302');
         }
         $productitem = ProductAddon::where('cake_id',$order->package_id)->first();
         
@@ -14292,7 +14299,14 @@ public function getRecipientDetails(Request $request, $phone_number)
         $order = Order::where('id', $orderId)->where('user_id', $user->id)->where('expiry_date', '>=', Carbon::today())->first();
 
         if (!$order) {
-            return $this->sendNotOk("Expiry date has exceeded", '302');
+
+            $expiryExceededMessage = $this->getTranslations(
+                $page_id = 'page63',
+                $label = 'expiryDateExceeded',
+                $lang
+            );
+        
+            return $this->sendNotOk($expiryExceededMessage, '302');
         }
         $productitem = ProductAddon::where('cake_id',$order->package_id)->first();
         
