@@ -4106,7 +4106,12 @@ public function userArea($user_id){
         $profile->name=$request->name;
         $profile->email=$request->email;
         $profile->gender=$request->gender;
-        $profile->dob=$request->dob;
+        $arabic = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+        $english = ['0','1','2','3','4','5','6','7','8','9'];
+
+        $dob = str_replace($arabic, $english, $request->dob);
+
+        $profile->dob = $dob;   
         $profile->language=$request->language;
         $profile->address=$request->address;
         // $profile->country_code_id=$request->country_code_id2;
