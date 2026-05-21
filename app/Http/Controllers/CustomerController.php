@@ -241,8 +241,12 @@ class CustomerController extends ApiBaseController
         /** @var User $user */
         $user = JWTAuth::parseToken()->toUser();
          $lang = $request->language ?? 'en';
+         $arabic = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+        $english = ['0','1','2','3','4','5','6','7','8','9'];
+
+        $dob = str_replace($arabic, $english, $request->dob);
         $user->userprofile()->update([
-           "dob" => $request->dob
+           "dob" => $dob
         ]);
         $bsuccess5 = $this->getTranslations($page_id = 'page20', $label = 'bsuccess5', $lang);
         return  $this->sendResponse($bsuccess5, '200');
