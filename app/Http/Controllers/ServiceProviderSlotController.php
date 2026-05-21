@@ -9863,7 +9863,7 @@ class ServiceProviderSlotController extends ApiBaseController
     {
         if ($request->input('select_all')) {
             $today = Carbon::today();
-            $data =  ServiceProviderSlot::where('service_provider_id',$service_provider_id)->whereDate('date', '>=', $today)->delete();
+            $data =  ServiceProviderSlot::where('service_provider_id',$service_provider_id)->where('status','free')->whereDate('date', '>=', $today)->delete();
             return $this->sendOk([], 'ALL Slots deleted successfully', '200');
         }
 
@@ -9887,7 +9887,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         $ids = $request->input('ids');
-        $data = ServiceProviderSlot::whereIn('id',$ids)->delete();
+        $data = ServiceProviderSlot::whereIn('id',$ids)->where('status','free')->delete();
         return $this->sendOk([], 'Selected Slots deleted successfully', '200');
     }
     
@@ -13339,7 +13339,7 @@ public function getRecipientDetails(Request $request, $phone_number)
     {
         if ($request->input('select_all')) {
             $today = Carbon::today();
-            $data =  ServiceProviderSlot::where('teacher_id',$teacher_id)->whereDate('date', '>=', $today)->delete();
+            $data =  TeacherSlot::where('teacher_id',$teacher_id)->where('status','free')->whereDate('date', '>=', $today)->delete();
             return $this->sendOk([], 'ALL Slots deleted successfully', '200');
         }
 
@@ -13363,7 +13363,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         }
 
         $ids = $request->input('ids');
-        $data = TeacherSlot::whereIn('id',$ids)->delete();
+        $data = TeacherSlot::whereIn('id',$ids)->where('status','free')->delete();
         return $this->sendOk([], 'Selected Slots deleted successfully', '200');
     }
 
