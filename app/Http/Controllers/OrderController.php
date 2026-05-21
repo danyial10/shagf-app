@@ -25,6 +25,7 @@ use App\ProductItem;
 use App\ProductItemAttribute;
 use App\ProductItemAttributeValue;
 use App\PromoCode;
+use App\Coupontrack;
 use App\Settings;
 use App\Size;
 use App\Topping;
@@ -1030,6 +1031,11 @@ class OrderController extends ApiBaseController
 
         // Calculate discount
         $discountValue = $this->getPromocodeDiscount($promocode->id, $total_amount, $cakeId);
+        Coupontrack::create([
+            'user_id'       => $userId,
+            'promo_code_id' => $promocode->id,
+            'product_id'    => $cakeId,
+        ]);
 
         // Return response with details
       return response()->json([
