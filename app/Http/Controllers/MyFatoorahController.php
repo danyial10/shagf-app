@@ -265,7 +265,7 @@ class MyFatoorahController extends Controller {
             return redirect(URL::secure('fatoorah/cancelled'));
     }
     
-    public function handle($data) 
+    public function handle2($data) 
     {
         if (!$data) {
             Log::info('myfatoorah no response');
@@ -379,6 +379,138 @@ class MyFatoorahController extends Controller {
                     (new CommonController())->SendNotificationAdmin($sendDataAdmin);
                 } catch (\Exception $e) {
                     Log::error('Error sending notification to admin: ' . $e->getMessage());
+                }
+
+                return redirect(URL::secure('fatoorah/success'));
+
+            case 'Failed':
+                $order->payment_status_id = 3;
+                break;
+            case 'Expired':
+                $order->payment_status_id = 5;
+                break;
+            default:
+                $order->payment_status_id = 6;
+                break;
+        }
+
+        $order->save();
+        return redirect(URL::secure('fatoorah/cancelled'));
+    }
+
+    public function handle($data) 
+    {
+        if (!$data) {
+            Log::info('myfatoorah no response');
+            return redirect(URL::secure('fatoorah/cancelled'));
+        }
+
+        Log::info('myfatoorah response for order_id ' . ($data->CustomerReference ?? 'N/A'), [$data]);
+
+        $customerReference = $data->CustomerReference ?? null;
+        if (!$customerReference) {
+            Log::error('MyFatoorah response missing CustomerReference');
+            return redirect(URL::secure('fatoorah/cancelled'));
+        }
+
+        $order = Order::with('orderitems')->where('order_id', $customerReference)->first();
+        if (!$order) {
+            Log::info('myfatoorah no order ' . $customerReference);
+            return redirect(URL::secure('fatoorah/cancelled'));
+        }
+
+        $customer = User::with('userprofile', 'countrycode')->where('id', $order->user_id)->first();
+
+        // Avoid duplicate payment processing
+        if ($order->payment_status_id == 2) {
+            Log::info('Order already paid: ' . $customerReference);
+            return redirect(URL::secure('fatoorah/success'));
+        }
+
+        // LOOK FOR TAMARA: Check root property OR deeply inspect nested transactions
+        $paymentGateway = $data->PaymentGateway ?? null;
+        if (!$paymentGateway && isset($data->InvoiceTransactions) && is_array($data->InvoiceTransactions) && count($data->InvoiceTransactions) > 0) {
+            $paymentGateway = $data->InvoiceTransactions[0]->PaymentGateway ?? $data->InvoiceTransactions[0]->PaymentMethod ?? null;
+        }
+
+        // Save payment details
+        PaymentsDetail::create([
+            'order_id' => $order->id,
+            'tracking_id' => $data->InvoiceId ?? null,
+            'bank_ref_no' => $data->InvoiceReference ?? null,
+            'amount' => $data->InvoiceValue ?? null,
+            'order_status' => ($data->InvoiceStatus == "Paid") ? "success" : ($data->InvoiceStatus ?? 'failed'),
+            'status_message' => json_encode($data)
+        ]);
+
+        $invoiceStatus = trim($data->InvoiceStatus);
+
+        switch ($invoiceStatus) {
+            case 'Paid':
+                // Crucial: Update and save the statuses immediately!
+                $order->payment_status_id = 2; // Completed
+                $order->order_status_id = 1;   // Active
+                $order->payment_option = $paymentGateway ?? $order->payment_option ?? 'online-payment'; 
+                $order->save();
+
+                // Update matching duplicate order statuses cleanly
+                try {
+                    Order::where('order_id', $customerReference)
+                        ->where('order_status_id', 0)
+                        ->update([
+                            'payment_status_id' => 2,
+                            'order_status_id' => 1
+                        ]);
+                } catch (\Exception $e) {
+                    Log::error('Error updating matching order statuses: ' . $customerReference . ' -- ' . $e->getMessage());
+                }
+
+                // Clear cart
+                CartGroup::where('user_id', $order->user_id)->delete();
+
+                // Isolated Try-Catch: Notification issues won't break the database transaction anymore
+                try {
+                    $package_name = $order->orderitems[0]['item_name'] ?? 'Package';
+                    $customer_name = $customer['userprofile']['name'] ?? 'Customer';
+                    $invoice_no = $customerReference;
+                    $invoice_url = env('APP_URL') . (new OrderController())->downloadOrderPdf($order->order_id, true);
+                    $invoice_url_short = TinyUrlHelper::shorten($invoice_url);
+                    $customer_care_email = "info@shagfapp.com";
+
+                    $message = getTranslation(
+                        'messages.purchase_message',
+                        $customer['userprofile']['language'] ?? 'en',
+                        [
+                            'customer_name' => $customer_name,
+                            'package_name' => $package_name,
+                            'invoice_no' => $invoice_no,
+                            'invoice_url_short' => $invoice_url_short,
+                            'customer_care_email' => $customer_care_email,
+                        ]
+                    );
+
+                    $sendData = [
+                        'sms' => true,
+                        'email' => true,
+                        'push' => true,
+                        'customer' => $customer,
+                        'message' => $message,
+                        'subject' => "Shagf - Package purchased",
+                        'customer_tokens' => Device_token::where('user_id', $order->user_id)->pluck('token')->toArray()
+                    ];
+                    (new CommonController())->SendNotification($sendData);
+
+                    // Notify admin
+                    $messageAdmin = "New package ($package_name) purchased by user ({$order->user_id}, $customer_name, " . ($customer['email'] ?? 'N/A') . ", " . ($customer['mobileno'] ?? 'N/A') . ").";
+                    $sendDataAdmin = [
+                        'email' => true,
+                        'message' => $messageAdmin,
+                        'subject' => "New Order"
+                    ];
+                    (new CommonController())->SendNotificationAdmin($sendDataAdmin);
+
+                } catch (\Exception $e) {
+                    Log::error('Notification dispatch failed for Order Reference: ' . $customerReference . ' Error: ' . $e->getMessage());
                 }
 
                 return redirect(URL::secure('fatoorah/success'));
