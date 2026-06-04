@@ -658,6 +658,9 @@ Route::prefix('admin')->group( function () {
     Route::post('/selling-package-apply-promo-selling', 'OrderController@SellingPackageApplyPromoCode');
 
     Route::get('pending-selling-package', 'OrderController@PendingSellingPackage');
+    Route::get('viewpaymentgateway','OrderStoreController@viewpaymentgateway');
+    Route::get('activgateway/{id}','OrderStoreController@activgateway');
+    Route::post('updategateway/{id}','OrderStoreController@updategateway');
 
     // sales
     Route::get('view-buddies/{order_id}', 'OrderController@adminOrderBuddies');
