@@ -398,7 +398,7 @@ class MyFatoorahController extends Controller {
         return redirect(URL::secure('fatoorah/cancelled'));
     }
 
-    public function handle3($data) 
+    public function handle($data) 
     {
         if (!$data) {
             Log::info('myfatoorah no response');
@@ -530,7 +530,7 @@ class MyFatoorahController extends Controller {
         return redirect(URL::secure('fatoorah/cancelled'));
     }
 
-    public function handle($data) 
+    public function handle3($data) 
     {
         if (!$data) {
             Log::info('myfatoorah no response');
