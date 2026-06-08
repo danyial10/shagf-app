@@ -103,17 +103,7 @@ class MyFatoorahController extends Controller {
      * 
      * @return \Illuminate\Http\Response
      */
-    public function callback1() {
-        //try {
-            $paymentId = request('paymentId');
-            $data      = $this->mfObj->getPaymentStatus($paymentId, 'PaymentId');
-            Log::info('myfatoorah getPaymentStatus ', [$data]);
-            return $this->($data);
-        //} catch (\Exception $e) {
-            Log::error('myfatoorah rerror ' . $e->getMessage());
-            //$response = ['IsSuccess' => 'false', 'Message' => $e->getMessage()];
-        //}
-    }
+    
 
     public function callback() {
         try {
