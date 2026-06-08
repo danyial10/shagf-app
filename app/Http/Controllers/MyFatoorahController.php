@@ -116,18 +116,18 @@ class MyFatoorahController extends Controller {
     }
 
     public function callback() {
-        //try {
+        try {
             $paymentId = request('paymentId');
             $data      = $this->mfObj->getPaymentStatus($paymentId, 'PaymentId');
             Log::info('myfatoorah getPaymentStatus ', [$data]);
             
-            // FIX: Explicitly call the handle method
+            // Pass the status payload cleanly to your refactored handle method
             return $this->handle($data);
             
-        //} catch (\Exception $e) {
-            Log::error('myfatoorah rerror ' . $e->getMessage());
-            //$response = ['IsSuccess' => 'false', 'Message' => $e->getMessage()];
-        //}
+        } catch (\Exception $e) {
+            Log::error('myfatoorah error in callback: ' . $e->getMessage());
+            return redirect(URL::secure('fatoorah/cancelled'));
+        }
     }
     
     public function handle1($data) {
