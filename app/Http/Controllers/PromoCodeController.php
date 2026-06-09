@@ -1577,17 +1577,29 @@ class PromoCodeController extends ApiBaseController
         ]);
     }
 
-     public function coupontrack($id)
+    public function coupontrack(Request $request, $id)
     {
-        $data = Coupontrack::with(['user.userprofile', 'promocode','product'])
-            ->where('promo_code_id', $id)
-            ->get();
+        $query = Coupontrack::with(['user.userprofile','user.countrycode', 'promocode', 'product'])
+            ->where('promo_code_id', $id);
 
-        if ($data->isEmpty()) {
-             return  $this->sendNotOk('No coupon track data found','306');
+        // Apply the date filter if both dates are provided
+        if ($request->has(['start_date', 'end_date'])) {
+            // Formats start date to 00:00:00
+            $startDate = Carbon::parse($request->input('start_date'))->startOfDay(); 
+            
+            // Formats end date to 23:59:59
+            $endDate = Carbon::parse($request->input('end_date'))->endOfDay();     
+
+            $query->whereBetween('created_at', [$startDate, $endDate]);
         }
 
-        return  $this->sendOk($data,'Coupon track view successfully','200'); 
+        $data = $query->get();
+
+        if ($data->isEmpty()) {
+             return $this->sendNotOk('No coupon track data found', '306');
+        }
+
+        return $this->sendOk($data, 'Coupon track view successfully', '200'); 
     }
 
 }
