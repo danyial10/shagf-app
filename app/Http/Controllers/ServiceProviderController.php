@@ -2776,6 +2776,7 @@ class ServiceProviderController extends ApiBaseController
 
             
 
+           
             // $sales1 = Order::with(
             //         'orderitems',
             //         'orderstatus',
@@ -2797,47 +2798,46 @@ class ServiceProviderController extends ApiBaseController
             //     })
             //     ->get();
 
+            // $newCount = 0;
+            // $renewalCount = 0;
 
+            // foreach ($sales1 as $sale) {
 
-            //     $newCount = 0;
-            //     $renewalCount = 0;
+            //     // Get user's latest previous valid order
+            //     $previousOrder = Order::where('user_id', $sale->user_id)
+            //         ->where('id', '<', $sale->id)
+            //         ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6]) // FIXED
+            //         ->whereHas('orderitems', function ($q) {
+            //             $q->where('product_id', '!=', 384);
+            //         })
+            //         ->orderBy('id', 'desc')
+            //         ->first();
 
-            //     foreach ($sales1 as $sale) {
-            //         // Check previous order for this user
-            //        $previousOrder = Order::where('user_id', $sale->user_id)
-            //             ->where('id', '<', $sale->id)
-            //             ->where('order_status_id', 1)
-            //             ->whereHas('orderitem', function ($q) {
-            //                 $q->where('product_id', '!=', 384);
-            //             })
-            //             ->orderBy('id', 'desc')
-            //             ->first();
-
-            //         if ($previousOrder) {
-            //             $previousEndDate = Carbon::parse($previousOrder->expiry_date);
-            //             $newStartDate    = Carbon::parse($sale->date_of_purchase);
-
-            //             if ($newStartDate->lte($previousEndDate)) {
-            //                 // Direct renewal (overlap or same date)
-            //                 $renewalCount++;
-            //             } else {
-            //                 $daysDiff = $previousEndDate->diffInDays($newStartDate, false);
-
-            //                 if ($daysDiff <= 30) {
-            //                     $renewalCount++;
-            //                 } else {
-            //                     $newCount++;
-            //                 }
-            //             }
-            //         } else {
-            //             // No previous order = always new
-            //             $newCount++;
-            //         }
-
+            //     // If no previous order → NEW
+            //     if (!$previousOrder) {
+            //         $newCount++;
+            //         continue;
             //     }
 
+            //     $previousEndDate = Carbon::parse($previousOrder->expiry_date);
+            //     $newStartDate    = Carbon::parse($sale->date_of_purchase);
 
-            $sales1 = Order::with(
+            //     // Days between expiry and new purchase
+            //     $gapDays = $previousEndDate->diffInDays($newStartDate, false);
+
+            //     // Renewal conditions
+            //     if ($newStartDate->lte($previousEndDate) || $gapDays <= 20) {
+            //         $renewalCount++;
+            //     } else {
+            //         $newCount++;
+            //     }
+            // }
+
+
+		// ---------------------------------------------------------
+            // 1. CALCULATE EXPIRIES & RENEWALS (Based on Expiry Date)
+            // ---------------------------------------------------------
+            $expiringOrders = Order::with(
                     'orderitems',
                     'orderstatus',
                     'user.userprofile',
@@ -2850,30 +2850,77 @@ class ServiceProviderController extends ApiBaseController
                     'paymentDetails',
                     'sessions'
                 )
+                ->whereBetween('expiry_date', [$startDate, $endDate])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
                 ->where('service_provider_id', $service_provider->id)
+                ->get();
+
+            $expiryCount = $expiringOrders->count(); // Shows "2" on your June dashboard
+            $renewalCount = 0;
+
+            foreach ($expiringOrders as $oldOrder) {
+                // Look ahead to see if they bought a package to replace this expiring one
+                $nextOrder = Order::where('user_id', $oldOrder->user_id)
+                    ->where('id', '>', $oldOrder->id) 
+                    ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                    ->whereHas('orderitems', function ($q) {
+                        $q->where('product_id', '!=', 384);
+                    })
+                    ->orderBy('id', 'asc')
+                    ->first();
+
+                if ($nextOrder) {
+                    $expiryDate = Carbon::parse($oldOrder->expiry_date);
+                    $nextPurchaseDate = Carbon::parse($nextOrder->date_of_purchase);
+                    
+                    // Days between package expiry and the next purchase
+                    $gapDays = $expiryDate->diffInDays($nextPurchaseDate, false);
+
+                    // If bought early (like Sarah on May 30) OR within 20 days after expiry
+                    if ($gapDays <= 20) {
+                        $renewalCount++;
+                    }
+                }
+            }
+
+            // ---------------------------------------------------------
+            // 2. CALCULATE NEW SALES (Based on Purchase Date)
+            // ---------------------------------------------------------
+            $salesInMonth = Order::with(
+                    'orderitems',
+                    'orderstatus',
+                    'user.userprofile',
+                    'user.countrycode',
+                    'paymentStatus',
+                    'orderitems.product',
+                    'orderitems.product.categories',
+                    'serviceProvider',
+                    'serviceProvider.serviceProviderProfile',
+                    'paymentDetails',
+                    'sessions'
+                )
                 ->whereBetween('date_of_purchase', [$startDate, $endDate])
+                ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('service_provider_id', $service_provider->id)
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
                 })
                 ->get();
 
             $newCount = 0;
-            $renewalCount = 0;
 
-            foreach ($sales1 as $sale) {
-
-                // Get user's latest previous valid order
+            foreach ($salesInMonth as $sale) {
+                // Check if customer had an older valid order
                 $previousOrder = Order::where('user_id', $sale->user_id)
                     ->where('id', '<', $sale->id)
-                    ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6]) // FIXED
+                    ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
                     ->whereHas('orderitems', function ($q) {
                         $q->where('product_id', '!=', 384);
                     })
                     ->orderBy('id', 'desc')
                     ->first();
 
-                // If no previous order → NEW
+                // If no previous package exists -> they are completely NEW
                 if (!$previousOrder) {
                     $newCount++;
                     continue;
@@ -2881,17 +2928,14 @@ class ServiceProviderController extends ApiBaseController
 
                 $previousEndDate = Carbon::parse($previousOrder->expiry_date);
                 $newStartDate    = Carbon::parse($sale->date_of_purchase);
+                $gapDays         = $previousEndDate->diffInDays($newStartDate, false);
 
-                // Days between expiry and new purchase
-                $gapDays = $previousEndDate->diffInDays($newStartDate, false);
-
-                // Renewal conditions
-                if ($newStartDate->lte($previousEndDate) || $gapDays <= 20) {
-                    $renewalCount++;
-                } else {
+                // If they returned after a break longer than 20 days -> count as New/Returning
+                if ($gapDays > 20) {
                     $newCount++;
                 }
             }
+
 
 
                
