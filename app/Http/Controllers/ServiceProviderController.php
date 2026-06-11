@@ -2834,10 +2834,11 @@ class ServiceProviderController extends ApiBaseController
             // }
 
 
-		// ---------------------------------------------------------
-            // 1. CALCULATE EXPIRIES & RENEWALS (Based on Expiry Date)
+		
             // ---------------------------------------------------------
-            $expiringOrders = Order::with(
+			// 1. CALCULATE EXPIRIES & RENEWALS (Fixed to Specific Trainer)
+			// ---------------------------------------------------------
+			$expiringOrders = Order::with(
 			        'orderitems',
 			        'orderstatus',
 			        'user.userprofile',
@@ -2852,9 +2853,8 @@ class ServiceProviderController extends ApiBaseController
 			    )
 			    ->whereBetween('expiry_date', [$startDate, $endDate])
 			    ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-			    ->where('service_provider_id', $service_provider->id)
+			    ->where('service_provider_id', $service_provider->id) // Filtered by trainer
 			    ->whereHas('orderitems.product', function ($q) {
-			        // Exclude free trials from counting as an expiring base package
 			        $q->where('title', '!=', 'Free trial (one session)');
 			    })
 			    ->get();
@@ -2863,12 +2863,12 @@ class ServiceProviderController extends ApiBaseController
 			$renewalCount = 0;
 			
 			foreach ($expiringOrders as $oldOrder) {
-			    // Look ahead to see if they bought a paid package to replace this one
+			    // FIXED: Look ahead for a new package with the SAME service provider
 			    $nextOrder = Order::where('user_id', $oldOrder->user_id)
 			        ->where('id', '>', $oldOrder->id) 
 			        ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+			        ->where('service_provider_id', $service_provider->id) // CRITICAL FIX: Must be same trainer
 			        ->whereHas('orderitems.product', function ($q) {
-			            // Exclude free trials from being counted as a renewal package
 			            $q->where('title', '!=', 'Free trial (one session)');
 			        })
 			        ->whereHas('orderitems', function ($q) {
@@ -2883,12 +2883,11 @@ class ServiceProviderController extends ApiBaseController
 			        
 			        $gapDays = $expiryDate->diffInDays($nextPurchaseDate, false);
 			
-			        // If bought early OR within 20 days after expiry
-			        if ($gapDays <= 20) {
+			        if ($gapDays <= 30) {
 			            $renewalCount++;
 			        }
 			    }
-			}	
+			}
 
             // ---------------------------------------------------------
             // 2. CALCULATE NEW SALES (Based on Purchase Date)
