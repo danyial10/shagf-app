@@ -2838,50 +2838,57 @@ class ServiceProviderController extends ApiBaseController
             // 1. CALCULATE EXPIRIES & RENEWALS (Based on Expiry Date)
             // ---------------------------------------------------------
             $expiringOrders = Order::with(
-                    'orderitems',
-                    'orderstatus',
-                    'user.userprofile',
-                    'user.countrycode',
-                    'paymentStatus',
-                    'orderitems.product',
-                    'orderitems.product.categories',
-                    'serviceProvider',
-                    'serviceProvider.serviceProviderProfile',
-                    'paymentDetails',
-                    'sessions'
-                )
-                ->whereBetween('expiry_date', [$startDate, $endDate])
-                ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-                ->where('service_provider_id', $service_provider->id)
-                ->get();
-
-            $expiryCount = $expiringOrders->count(); // Shows "2" on your June dashboard
-            $renewalCount = 0;
-
-            foreach ($expiringOrders as $oldOrder) {
-                // Look ahead to see if they bought a package to replace this expiring one
-                $nextOrder = Order::where('user_id', $oldOrder->user_id)
-                    ->where('id', '>', $oldOrder->id) 
-                    ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-                    ->whereHas('orderitems', function ($q) {
-                        $q->where('product_id', '!=', 384);
-                    })
-                    ->orderBy('id', 'asc')
-                    ->first();
-
-                if ($nextOrder) {
-                    $expiryDate = Carbon::parse($oldOrder->expiry_date);
-                    $nextPurchaseDate = Carbon::parse($nextOrder->date_of_purchase);
-                    
-                    // Days between package expiry and the next purchase
-                    $gapDays = $expiryDate->diffInDays($nextPurchaseDate, false);
-
-                    // If bought early (like Sarah on May 30) OR within 20 days after expiry
-                    if ($gapDays <= 20) {
-                        $renewalCount++;
-                    }
-                }
-            }
+			        'orderitems',
+			        'orderstatus',
+			        'user.userprofile',
+			        'user.countrycode',
+			        'paymentStatus',
+			        'orderitems.product',
+			        'orderitems.product.categories',
+			        'serviceProvider',
+			        'serviceProvider.serviceProviderProfile',
+			        'paymentDetails',
+			        'sessions'
+			    )
+			    ->whereBetween('expiry_date', [$startDate, $endDate])
+			    ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+			    ->where('service_provider_id', $service_provider->id)
+			    ->whereHas('orderitems.product', function ($q) {
+			        // Exclude free trials from counting as an expiring base package
+			        $q->where('title', '!=', 'Free trial (one session)');
+			    })
+			    ->get();
+			
+			$expiryCount = $expiringOrders->count(); 
+			$renewalCount = 0;
+			
+			foreach ($expiringOrders as $oldOrder) {
+			    // Look ahead to see if they bought a paid package to replace this one
+			    $nextOrder = Order::where('user_id', $oldOrder->user_id)
+			        ->where('id', '>', $oldOrder->id) 
+			        ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+			        ->whereHas('orderitems.product', function ($q) {
+			            // Exclude free trials from being counted as a renewal package
+			            $q->where('title', '!=', 'Free trial (one session)');
+			        })
+			        ->whereHas('orderitems', function ($q) {
+			            $q->where('product_id', '!=', 384);
+			        })
+			        ->orderBy('id', 'asc')
+			        ->first();
+			
+			    if ($nextOrder) {
+			        $expiryDate = Carbon::parse($oldOrder->expiry_date);
+			        $nextPurchaseDate = Carbon::parse($nextOrder->date_of_purchase);
+			        
+			        $gapDays = $expiryDate->diffInDays($nextPurchaseDate, false);
+			
+			        // If bought early OR within 20 days after expiry
+			        if ($gapDays <= 20) {
+			            $renewalCount++;
+			        }
+			    }
+			}	
 
             // ---------------------------------------------------------
             // 2. CALCULATE NEW SALES (Based on Purchase Date)
