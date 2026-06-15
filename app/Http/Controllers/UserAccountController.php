@@ -1763,8 +1763,19 @@ class UserAccountController extends ApiBaseController
                 $walletAmount = 'NA';
                 $createdOn = $value->created_at ?? '';
                 $dob = $value->userprofile->dob ?? '';
-                $goal = $value->userprofile->custom_goal ?? '';
                 $location = $value->userprofile->map_link ?? '';
+
+				if ($value->userGoals && count($value->userGoals) > 0) {
+    
+   
+                    $goalNamesArray = $value->userGoals->pluck('goaldata.title')->filter()->toArray();
+
+                    // Turn them into a neat comma-separated string like: "Weight Loss, Endurance"
+                    $goal = implode(', ', $goalNamesArray);
+                    
+                } else {
+                    $goal = 'NA';
+                }
                 
                 // Fill in the sheet cells
                 $sheet->cell('A' . $row, (string)$customerId);
