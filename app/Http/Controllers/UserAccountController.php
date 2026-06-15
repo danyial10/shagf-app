@@ -36,6 +36,7 @@ use App\CustomerHealthProfileTeacher;
 use App\Usermanagment;
 use App\Trainerzone;
 use App\TrainerTeam;
+use App\FeatureData;
 use App\CustomerBadge;
 use App\Customernote;
 use App\Wallet;
