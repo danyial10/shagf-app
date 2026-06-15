@@ -291,7 +291,8 @@ Route::prefix('customer')->group(function() {
 
         Route::post('add-question','UserProfileController@addQuestion');      
         Route::get('view-question','UserProfileController@viewquestion');      
-        Route::get('view-allquestion','UserProfileController@viewallquestion');      
+        Route::get('view-allquestion','UserProfileController@viewallquestion');   
+        Route::get('viewfeaturedata','UserAccountController@viewfeaturedata'); 
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
     Route::post('search-product', 'CakeCategoryController@searchProduct');
