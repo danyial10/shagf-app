@@ -1158,7 +1158,7 @@ class UserAccountController extends ApiBaseController
 
      public function usersLists(Request $request)
     {
-        $query = User::with('userprofile', 'countrycode','userprofile.badge', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct','wallet')
+        $query = User::with('userprofile','userGoals', 'countrycode','userprofile.badge', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct','wallet')
               ->where('type', '6');
 
 
