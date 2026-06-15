@@ -14,4 +14,9 @@ class UserGoal extends Model
     {
         return $this->belongsTo(Goal::class, 'goal_id');
     }
+
+    public function goaldata()
+    {
+        return $this->belongsTo(Goal::class, 'goal_id', 'id');
+    }
 }
