@@ -1944,7 +1944,7 @@ class CartController extends ApiBaseController
         }
     }
     
-    public function cartCount(Request $request)
+    public function cartCountold(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
         $user_id = $user->id;
@@ -1975,6 +1975,37 @@ class CartController extends ApiBaseController
         }
         
         
+        return $this->sendOk($cart, 'cart count fetched', '302');
+    }
+
+    public function cartCount(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+        $user_id = $user->id;
+        $store_id = $request->store_id;
+        $app_type = $request->app_type; 
+
+        $query = CartNew::where('user_id', $user_id);
+
+        if ($store_id) {
+            $query->whereHas('cartGroup', function ($q) use ($store_id) {
+                $q->where('store_id', $store_id);
+            });
+        }
+
+        if (!empty($app_type)) {
+            $query->whereHas('cartGroup', function ($q) use ($app_type) {
+                $q->where('app_type', $app_type);
+            });
+        } else {
+            
+            $query->whereHas('cartGroup', function ($q) {
+                $q->whereIn('app_type', ['Fitness', 'Education']);
+            });
+        }
+
+        $cart['count'] = $query->count();
+
         return $this->sendOk($cart, 'cart count fetched', '302');
     }
 
