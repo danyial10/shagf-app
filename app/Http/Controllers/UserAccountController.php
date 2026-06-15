@@ -6068,6 +6068,54 @@ if($country_codes_details->sms_provider_id ===8){
 
         return $this->sendNotOk('Failed to update health profile.', '500');
     }
+	public function viewfeaturedata()
+    {
+        $allFeatures = FeatureData::get();
+
+        // 1. Filter and Map Cards
+        $cards = $allFeatures->where('type', 'card')->map(function ($item) {
+            return [
+                'id'          => $item->id,
+                'title'       => $item->title,
+                'title_ar'       => $item->title_ar,
+                'description' => $item->description,
+                'description_ar' => $item->description_ar,
+                'icon'        => $item->logo, 
+            ];
+        })->values(); 
+
+        // 2. Filter and Map Highlights
+        $highlights = $allFeatures->where('type', 'highlights')->map(function ($item) {
+             return [
+                'id'          => $item->id,
+                'title'       => $item->title,
+                'title_ar'       => $item->title_ar,
+                'description' => $item->description,
+                'description_ar' => $item->description_ar,
+                'icon'        => $item->logo, 
+            ];
+        })->values();
+
+        $logo = $allFeatures->where('type', 'logo')->map(function ($item) {
+            return [
+                'id'          => $item->id,
+                'title'       => $item->title,
+                'title_ar'       => $item->title_ar,
+                'description' => $item->description,
+                'description_ar' => $item->description_ar,
+                'icon'        => $item->logo, 
+            ];
+        })->values();
+
+        // 3. Combine into final structured array
+        $formattedData = [
+            'cards'      => $cards,
+            'highlights' => $highlights,
+            'logo' => $logo,
+        ];
+
+        return $this->sendOK($formattedData, 'View Date Fetched Successfully', 200);
+    }
 	
 }
 
