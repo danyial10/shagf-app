@@ -2920,6 +2920,8 @@ class OrderController extends ApiBaseController
                 $sheet->cell('AB1', 'Subscription Status');
                 $sheet->cell('AC1', 'Subscription Type');
                 $sheet->cell('AD1', 'Previous Subscription Type');
+                $sheet->cell('AE1', 'Latitude');
+                $sheet->cell('AF1', 'Longitude');
 
                 $rowIndex = 2;
                 $today = now()->format('Y-m-d'); // Get today's date
@@ -3070,6 +3072,8 @@ class OrderController extends ApiBaseController
                     $sheet->cell('AB' . $rowIndex, $subscriptionStatus); // Active/Inactive status
                     $sheet->cell('AC' . $rowIndex, $subscriptionType); 
                     $sheet->cell('AD' . $rowIndex, $previousPackageType); 
+                    $sheet->cell('AE' . $rowIndex, (string)($value->user->userprofile->latitude ?? '')); 
+                    $sheet->cell('AF' . $rowIndex, (string)($value->user->userprofile->longitude ?? '')); 
 
                     $rowIndex++;
                 }
