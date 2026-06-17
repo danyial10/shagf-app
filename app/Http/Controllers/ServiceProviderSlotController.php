@@ -389,9 +389,42 @@ class ServiceProviderSlotController extends ApiBaseController
         $productitem = ProductAddon::where('cake_id',$order->package_id)->first();
         
         
-        if ($order && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
-            $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
-            return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
+        // if ($order && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->gte($today)) {
+        //     $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations($page_id = 'page63', $label = 'canotScheduleSessionFreezePeriod', $lang);
+        //     return $this->sendNotOk($canotScheduleSessionFreezePeriodnMessage, '302');
+        // }
+
+        if (
+            $order && 
+            $order->freeze_session_status === 'freeze' && 
+            $order->freeze_start_date && 
+            $order->freeze_end_date
+        ) {
+            // 1. Parse freeze boundaries safely
+            $freezeStartDate = Carbon::parse($order->freeze_start_date)->startOfDay();
+            $freezeEndDate = Carbon::parse($order->freeze_end_date)->endOfDay();
+
+            // 2. Find the slot and ensure it exists
+            $slot = ServiceProviderSlot::find($request->slot_id);
+
+            if ($slot && $slot->date) {
+                $sessionDate = Carbon::parse($slot->date)->startOfDay();
+
+                // 3. Check if the session date falls inside the freeze period
+                if ($sessionDate->between($freezeStartDate, $freezeEndDate)) {
+                    
+                    $canotScheduleSessionFreezePeriodnMessage = $this->getTranslations(
+                        $page_id = 'page63',
+                        $label = 'canotScheduleSessionFreezePeriod',
+                        $lang
+                    );
+
+                    return $this->sendNotOk(
+                        $canotScheduleSessionFreezePeriodnMessage,
+                        '302'
+                    );
+                }
+            }
         }
 
         $data = ServiceProviderSlot::with('serviceProvider.serviceProviderProfile', 'order', 'order.orderitems')->findOrFail($request->slot_id);
