@@ -18318,7 +18318,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         
     }
 
-    public function spUpdateSessionStatusteacher(Request $request)
+    public function spUpdateSessionStatusteacher2(Request $request)
     {
         Log::info('update status', [$request->all()]);
 
