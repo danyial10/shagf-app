@@ -17678,6 +17678,235 @@ public function getRecipientDetails(Request $request, $phone_number)
         }
     }
 
+    public function spUpdateSessionStatus(Request $request)
+    {
+        Log::info('update status', [$request->all()]);
+
+        // ================= VALIDATION =================
+        $validator = Validator::make($request->all(), [
+            'session_id' => 'required|integer',
+            'status' => 'required|in:enroute,arrived,completed',
+        ]);
+
+        $validator->sometimes('latlong', 'required', function ($input) {
+            return $input->status == 'enroute';
+        });
+
+        $lang = $request->language ?? 'en';
+
+        if ($validator->fails()) {
+            $error1 = $this->getTranslations('page32', 'error1', $lang);
+            return $this->sendNotOk($error1 ?? 'Status & Location required', '302');
+        }
+
+        // ================= FETCH DATA =================
+        $data = ServiceProviderSlot::with(
+            'order',
+            'serviceProvider.serviceProviderProfile',
+            'customer.userprofile',
+            'customer.countrycode'
+        )->where('id', $request->session_id)->first();
+
+        if (!$data) {
+            return $this->sendNotOk('Session not found', '404');
+        }
+
+        $customer = $data->customer;
+        $profile = $customer->userprofile;
+        $trainer = $data->serviceProvider;
+        $trainerProfile = $trainer->serviceProviderProfile;
+
+        // ================= ETA CALCULATION =================
+        if (
+            $request->latlong &&
+            !empty($data->order->latlng) &&
+            strpos($data->order->latlng, ',') !== false
+        ) {
+            [$toLat, $toLng] = array_pad(explode(',', $data->order->latlng), 2, null);
+
+            if ($toLat && $toLng) {
+                $travelTime = $this->distanceMatrixService->getTravelTime(
+                    $request->latlong['coords']['latitude'],
+                    $request->latlong['coords']['longitude'],
+                    $toLat,
+                    $toLng
+                );
+
+                if ($travelTime) {
+                    $data->eta = $travelTime;
+                }
+            }
+        }
+
+        // ================= STATUS CHECK =================
+        if ($data->status == $request->status) {
+            $error4 = $this->getTranslations('page32', 'error4', $lang);
+            return $this->sendNotOk($error4 ?? 'Same status not allowed', '302');
+        }
+
+        // ================= TIME TRACKING =================
+        $now = Carbon::now();
+
+        if ($request->status === 'enroute') {
+            $data->enroute_at = $now;
+        }
+
+        if ($request->status === 'arrived') {
+            $data->arrived_at = $now;
+        }
+
+        if ($request->status === 'completed') {
+            $data->completed_at = $now;
+
+            if ($data->enroute_at && $data->arrived_at) {
+                $data->travel_duration_minutes =
+                    Carbon::parse($data->arrived_at)
+                        ->diffInMinutes(Carbon::parse($data->enroute_at));
+            }
+
+            if ($data->arrived_at && $data->completed_at) {
+                $data->session_duration_minutes =
+                    Carbon::parse($data->completed_at)
+                        ->diffInMinutes(Carbon::parse($data->arrived_at));
+            }
+
+            $data->completed_on = $now;
+        }
+
+        $data->status = $request->status;
+        $data->save();
+
+        // ================= MESSAGE PREP =================
+        $customer_name = $profile->name;
+        $trainer_name = $trainerProfile->name;
+        $trainer_phone = $trainer->mobileno;
+
+        $date = $data->date;
+        $time = $data->time;
+
+        $customer_care_email = "info@shagfapp.com";
+        $language = $profile->language ?? 'en';
+        $trainerLanguage = $trainerProfile->language ?? 'en'; // Fetch trainer's preferred language
+
+        $replaceFrom = [
+            "{customer_name}",
+            "{trainer_name}",
+            "{trainer_phone}",
+            "{date}",
+            "{time}",
+            "{customer_care_email}",
+        ];
+
+        $replaceTo = [
+            $customer_name,
+            $trainer_name,
+            $trainer_phone,
+            $date,
+            $time,
+            $customer_care_email,
+        ];
+
+        // ================= STATUS MESSAGES (CUSTOMER) =================
+        $message_en = '';
+        $message_ar = '';
+        $subject_en = '';
+        $subject_ar = '';
+
+        if ($request->status === 'enroute') {
+            $message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_enroute_message', 'en'));
+            $message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_enroute_message', 'ar'));
+            $subject_en = "Shagf - Trainer Enroute";
+            $subject_ar = "شاجف - المدرب في الطريق";
+        } elseif ($request->status === 'arrived') {
+            $message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_arrived_message', 'en'));
+            $message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_arrived_message', 'ar'));
+            $subject_en = "Shagf - Trainer Arrived";
+            $subject_ar = "شاجف - وصل المدرب";
+        } elseif ($request->status === 'completed') {
+            $message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_completed_session_message', 'en'));
+            $message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_completed_session_message', 'ar'));
+            $subject_en = "Shagf - Trainer Completed";
+            $subject_ar = "شاجف - اكتملت الجلسة";
+        }
+
+        // ================= SEND NOTIFICATION TO CUSTOMER =================
+        if ($message_en && $message_ar) {
+            $sendData = [
+                'customer_tokens' => Device_token::where('user_id', $customer->id)->pluck('token')->toArray(),
+                'sms' => $profile->sms_notify,
+                'email' => $profile->email_notify,
+                'push' => $profile->push_notify,
+                'customer' => [
+                    'id' => $customer->id,
+                    'mobileno' => $customer->mobileno,
+                    'email' => $customer->email,
+                    'userprofile' => ['name' => $profile->name],
+                    'countrycode' => [
+                        'country_code' => $customer->countrycode->country_code ?? null,
+                        'sms_provider' => $customer->countrycode->sms_provider ?? null,
+                    ],
+                ],
+                'message_en' => $message_en,
+                'message_ar' => $message_ar,
+                'message' => ($language === 'ar') ? $message_ar : $message_en,
+                'subject_en' => $subject_en,
+                'subject_ar' => $subject_ar,
+                'subject' => $subject_en,
+            ];
+
+            if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+                (new CommonController())->SendNotification($sendData);
+            }
+        }
+
+        // ================= ✅ NEW: SEND NOTIFICATION TO TRAINER =================
+        $trainer_message_en = '';
+        $trainer_message_ar = '';
+        $trainer_subject_en = '';
+        $trainer_subject_ar = '';
+
+        // Define unique key strings for your trainer status confirmation messages
+        if ($request->status === 'enroute') {
+            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_enroute_message', 'en'));
+            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_enroute_message', 'ar'));
+            $trainer_subject_en = "Shagf - Your status is Enroute";
+            $trainer_subject_ar = "شاجف - حالتك الآن: في الطريق";
+        } elseif ($request->status === 'arrived') {
+            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_arrived_message', 'en'));
+            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_arrived_message', 'ar'));
+            $trainer_subject_en = "Shagf - Your status is Arrived";
+            $trainer_subject_ar = "شاجف - حالتك الآن: وصلت";
+        } elseif ($request->status === 'completed') {
+            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_completed_session_message', 'en'));
+            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_completed_session_message', 'ar'));
+            $trainer_subject_en = "Shagf - Session Completed Successfully";
+            $trainer_subject_ar = "شاجف - تم إكمال الجلسة بنجاح";
+        }
+
+        if ($trainer_message_en && $trainer_message_ar) {
+            $sendDataTrainer = [
+                'mobile' => $trainer->mobileno,
+                'sms' => true,   // Set to true or use trainer's preference flag if available
+                'email' => false,
+                'push' => true,  // Set to true or use trainer's preference flag if available
+                'trainer_tokens' => Device_token::where('user_id', $trainer->id)->pluck('token')->toArray(),
+                'message' => ($trainerLanguage === 'ar') ? $trainer_message_ar : $trainer_message_en,
+                'subject' => ($trainerLanguage === 'ar') ? $trainer_subject_ar : $trainer_subject_en,
+            ];
+
+
+            // Trigger the method we fixed previously
+            try {
+
+                (new CommonController())->SendTrainerNotification($sendDataTrainer);
+            } catch (\Exception $e) {
+                Log::error("Failed sending status confirmation to trainer: " . $e->getMessage());
+            }
+        }
+
+        return $this->sendOk($data, 'Session updated successfully', '302');
+    }
+
     public function spUpdateSessionStatusteacher1(Request $request) {
         Log::info('update status', [$request->all()]);
         $validator = Validator::make($request->all(), [
@@ -18291,7 +18520,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         return $this->sendOk($data, 'Session updated successfully', '302');
     }
 
-     public function spUpdateSessionStatus(Request $request)
+     public function spUpdateSessionStatusteacher(Request $request)
     {
         Log::info('update status', [$request->all()]);
 
