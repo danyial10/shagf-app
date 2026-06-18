@@ -10779,7 +10779,7 @@ class ServiceProviderSlotController extends ApiBaseController
         
     }
 
-    public function spUpdateSessionStatus(Request $request)
+    public function spUpdateSessionStatus2(Request $request)
     {
         Log::info('update status', [$request->all()]);
 
