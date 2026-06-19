@@ -10779,7 +10779,7 @@ class ServiceProviderSlotController extends ApiBaseController
         
     }
 
-    public function spUpdateSessionStatus(Request $request)
+    public function spUpdateSessionStatus2(Request $request)
     {
         Log::info('update status', [$request->all()]);
 
@@ -17678,7 +17678,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         }
     }
 
-    public function spUpdateSessionStatus3(Request $request)
+    public function spUpdateSessionStatus(Request $request)
     {
         Log::info('update status', [$request->all()]);
 
@@ -17867,18 +17867,18 @@ public function getRecipientDetails(Request $request, $phone_number)
 
         // Define unique key strings for your trainer status confirmation messages
         if ($request->status === 'enroute') {
-            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_enroute_message', 'en'));
-            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_enroute_message', 'ar'));
+            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_enroute', 'en'));
+            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_enroute', 'ar'));
             $trainer_subject_en = "Shagf - Your status is Enroute";
             $trainer_subject_ar = "شاجف - حالتك الآن: في الطريق";
         } elseif ($request->status === 'arrived') {
-            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_arrived_message', 'en'));
-            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_arrived_message', 'ar'));
+            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_arrived', 'en'));
+            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_arrived', 'ar'));
             $trainer_subject_en = "Shagf - Your status is Arrived";
             $trainer_subject_ar = "شاجف - حالتك الآن: وصلت";
         } elseif ($request->status === 'completed') {
-            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_completed_session_message', 'en'));
-            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_completed_session_message', 'ar'));
+            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_complete', 'en'));
+            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_complete', 'ar'));
             $trainer_subject_en = "Shagf - Session Completed Successfully";
             $trainer_subject_ar = "شاجف - تم إكمال الجلسة بنجاح";
         }
@@ -18318,7 +18318,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         
     }
 
-    public function spUpdateSessionStatusteacher(Request $request)
+    public function spUpdateSessionStatusteacher2(Request $request)
     {
         Log::info('update status', [$request->all()]);
 
@@ -18520,7 +18520,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         return $this->sendOk($data, 'Session updated successfully', '302');
     }
 
-     public function spUpdateSessionStatusteacher2(Request $request)
+     public function spUpdateSessionStatusteacher(Request $request)
     {
         Log::info('update status', [$request->all()]);
 
@@ -18704,18 +18704,18 @@ public function getRecipientDetails(Request $request, $phone_number)
 
         // Define unique key strings for your trainer status confirmation messages
         if ($request->status === 'enroute') {
-            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_enroute_message', 'en'));
-            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_enroute_message', 'ar'));
+            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_enroute', 'en'));
+            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_enroute', 'ar'));
             $trainer_subject_en = "Shagf - Your status is Enroute";
             $trainer_subject_ar = "شاجف - حالتك الآن: في الطريق";
         } elseif ($request->status === 'arrived') {
-            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_arrived_message', 'en'));
-            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_arrived_message', 'ar'));
+            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_arrived', 'en'));
+            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_arrived', 'ar'));
             $trainer_subject_en = "Shagf - Your status is Arrived";
             $trainer_subject_ar = "شاجف - حالتك الآن: وصلت";
         } elseif ($request->status === 'completed') {
-            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_completed_session_message', 'en'));
-            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_completed_session_message', 'ar'));
+            $trainer_message_en = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_complete', 'en'));
+            $trainer_message_ar = str_replace($replaceFrom, $replaceTo, getTranslation('trainer_message_complete', 'ar'));
             $trainer_subject_en = "Shagf - Session Completed Successfully";
             $trainer_subject_ar = "شاجف - تم إكمال الجلسة بنجاح";
         }
