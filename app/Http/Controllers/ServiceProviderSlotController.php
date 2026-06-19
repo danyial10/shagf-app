@@ -10779,7 +10779,7 @@ class ServiceProviderSlotController extends ApiBaseController
         
     }
 
-    public function spUpdateSessionStatus2(Request $request)
+    public function spUpdateSessionStatus(Request $request)
     {
         Log::info('update status', [$request->all()]);
 
@@ -17678,7 +17678,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         }
     }
 
-    public function spUpdateSessionStatus(Request $request)
+    public function spUpdateSessionStatus3(Request $request)
     {
         Log::info('update status', [$request->all()]);
 
@@ -18318,7 +18318,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         
     }
 
-    public function spUpdateSessionStatusteacher2(Request $request)
+    public function spUpdateSessionStatusteacher(Request $request)
     {
         Log::info('update status', [$request->all()]);
 
@@ -18520,7 +18520,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         return $this->sendOk($data, 'Session updated successfully', '302');
     }
 
-     public function spUpdateSessionStatusteacher(Request $request)
+     public function spUpdateSessionStatusteacher2(Request $request)
     {
         Log::info('update status', [$request->all()]);
 
