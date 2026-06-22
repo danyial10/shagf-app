@@ -2442,7 +2442,7 @@ class ServiceProviderController extends ApiBaseController
     }
 
   
-    public function admintrainerkpireport(Request $request, $id)
+    public function admintrainerkpireport1(Request $request, $id)
     {
         $service_provider = User::with(
             'serviceProviderProfile',
@@ -3015,6 +3015,370 @@ class ServiceProviderController extends ApiBaseController
             'Weight S' => $sat_w . '%',
             'Achieved S' => $staisfication_ratio . '%',
             'Total' => $total . '%',
+        ];
+
+        if ($request->export === 'summary') {
+            return $this->downloadSummaryReport($service_provider, $startDate, $endDate);
+        }
+
+        return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
+    }
+
+	public function admintrainerkpireport(Request $request, $id)
+    {
+        // 1. Fetch Service Provider with basic profile details
+        $service_provider = User::with([
+            'serviceProviderProfile.nationality',
+            'serviceProviderProfile.trainergoal.goal',
+            'serviceProviderProfile.trainerzone.zone',
+            'serviceProviderProfile.trainercity.cities',
+            'countrycode'
+        ])->findOrFail($id);
+
+        // 2. Parse Date Filters Cleanly
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+
+        if ($request->filled('month')) {
+            $monthName = strtolower($request->input('month'));
+            $year = $request->input('year', now()->year);
+            $monthNumber = date('m', strtotime("1 $monthName"));
+
+            $startDate = Carbon::createFromDate($year, $monthNumber, 1)->startOfMonth();
+            $endDate = Carbon::createFromDate($year, $monthNumber, 1)->endOfMonth();
+        } elseif ($request->filled('year') && $request->filled('start_date') && $request->filled('end_date')) {
+            $startDate = Carbon::parse($request->input('start_date'))->startOfDay();
+            $endDate = Carbon::parse($request->input('end_date'))->endOfDay();
+        } elseif ($request->filled('year')) {
+            $year = (int)$request->input('year');
+            $startDate = Carbon::createFromDate($year, 1, 1)->startOfDay();      
+            $endDate = Carbon::createFromDate($year, 12, 31)->endOfDay();       
+        } else {
+            $startDate = $startDate ? Carbon::parse($startDate)->startOfDay() : now()->startOfMonth();
+            $endDate = $endDate ? Carbon::parse($endDate)->endOfDay() : now()->endOfMonth();
+        }
+
+        // 3. Process Grouped Orders (Eager load inside to avoid N+1 queries)
+        $orders = Order::with([
+                'user.userProfile', 
+                'orderItems.cake',
+                'orderItems.product'
+            ])
+            ->where('service_provider_id', $id)
+            ->where('order_status_id', 1)
+            ->whereBetween('date_of_purchase', [$startDate, $endDate])
+            ->get()
+            ->groupBy('user_id');
+
+        $total_orders = 0;
+        $total_renewed_users = 0;
+        $total_expired_users = 0;
+        $users_with_free_sessions = 0;
+
+        $userIds = $orders->keys()->toArray();
+        $usersLookUp = User::with('userProfile')->whereIn('id', $userIds)->get()->keyBy('id');
+
+        $service_provider->orders = $orders->map(function ($user_orders, $user_id) use (
+            $service_provider, $startDate, $endDate, $usersLookUp,
+            &$total_orders, &$total_renewed_users, &$total_expired_users, &$users_with_free_sessions
+        ) {
+            $user = $usersLookUp->get($user_id);
+            if (!$user) return null;
+
+            $user_free_sessions = 0;
+            $user_paid_sessions = 0;
+
+            $paid_order_count = $user_orders->filter(function ($order) {
+                return $order->orderItems->contains(fn($item) => $item->cake && $item->cake->title !== 'Free trial (one session)');
+            })->count();
+
+            if ($paid_order_count > 1) $total_renewed_users++;
+
+            $has_upcoming = ServiceProviderSlot::where('user_id', $user_id)
+                ->where('service_provider_id', $service_provider->id)
+                ->whereDate('date', '>=', now()->toDateString())
+                ->exists();
+
+            if (!$has_upcoming) $total_expired_users++;
+
+            $scheduled_free_sessions = $booked_free_sessions = $delivered_free_sessions = 0;
+            $cancelled_free_sessions = $rejected_free_sessions = 0;
+            $scheduled_paid_sessions = $booked_paid_sessions = $delivered_paid_sessions = 0;
+            $cancelled_paid_sessions = $rejected_paid_sessions = 0;
+
+            $mapped_orders = $user_orders->map(function ($order) use (
+                $startDate, $endDate,
+                &$user_free_sessions, &$user_paid_sessions,
+                &$scheduled_free_sessions, &$booked_free_sessions, &$delivered_free_sessions,
+                &$cancelled_free_sessions, &$rejected_free_sessions,
+                &$scheduled_paid_sessions, &$booked_paid_sessions, &$delivered_paid_sessions,
+                &$cancelled_paid_sessions, &$rejected_paid_sessions
+            ) {
+                $free_sessions = $this->getFreeSessionsForUserkp($order->user_id, $order->service_provider_id, $startDate, $endDate);
+                $used_sessions_data = $this->getUsedSessionsForUserkp($order->user_id, $order->id, $order->service_provider_id, $startDate, $endDate);
+
+                $order->user_name = $order->user->userProfile->name ?? 'N/A';
+                $order->scheduled_free_sessions = $used_sessions_data['scheduled_free_sessions'] ?? 0;
+                $order->booked_free_sessions = $used_sessions_data['booked_free_sessions'] ?? 0;
+                $order->delivered_free_sessions = $used_sessions_data['delivered_free_sessions'] ?? 0;
+                $order->cancelled_free_sessions = $used_sessions_data['cancelled_free_sessions'] ?? 0;
+                $order->rejected_free_sessions = $used_sessions_data['rejected_free_sessions'] ?? 0;
+                
+                $order->scheduled_paid_sessions = $used_sessions_data['scheduled_paid_sessions'] ?? 0;
+                $order->booked_paid_sessions = $used_sessions_data['booked_paid_sessions'] ?? 0;
+                $order->delivered_paid_sessions = $used_sessions_data['delivered_paid_sessions'] ?? 0;
+                $order->cancelled_paid_sessions = $used_sessions_data['cancelled_paid_sessions'] ?? 0;
+                $order->rejected_paid_sessions = $used_sessions_data['rejected_paid_sessions'] ?? 0;
+
+                $order->free_sessions = $free_sessions['total'] ?? 0;              
+                $order->confirmed_free_sessions = $free_sessions['confirmed'] ?? 0;
+
+                $user_free_sessions += (int)($free_sessions['total'] ?? 0);
+                $user_paid_sessions += $used_sessions_data['total_sessions'] ?? 0;
+
+                return $order;
+            });
+
+            $total_orders += $user_orders->count();
+            if ($user_free_sessions > 0) $users_with_free_sessions++;
+
+            return [
+                'user_id'                 => $user->id,
+                'user_name'               => $user->userProfile->name ?? 'N/A',
+                'orders'                  => $mapped_orders,
+                'user_count'              => $user_orders->count(),
+                'free_sessions'           => $user_free_sessions,
+                'paid_sessions'           => $user_paid_sessions,
+                'scheduled_free_sessions' => $scheduled_free_sessions,
+                'booked_free_sessions'    => $booked_free_sessions,
+                'delivered_free_sessions' => $delivered_free_sessions,
+                'cancelled_free_sessions' => $cancelled_free_sessions,
+                'rejected_free_sessions'  => $rejected_free_sessions,
+                'scheduled_paid_sessions' => $scheduled_paid_sessions,
+                'booked_paid_sessions'    => $booked_paid_sessions,
+                'delivered_paid_sessions' => $delivered_paid_sessions,
+                'cancelled_paid_sessions' => $cancelled_paid_sessions,
+                'rejected_paid_sessions'  => $rejected_paid_sessions,
+            ];
+        })->filter()->values();
+
+        // 4. Global KPI Aggregations
+        $total_free_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->whereHas('order.orderitems.cake', function ($q) {
+                $q->where('title', 'Free trial (one session)');
+            })
+            ->whereIn('status', ['confirmed','completed'])
+            ->count();
+
+        $sales = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->where('service_provider_id', $service_provider->id)
+            ->whereBetween('date_of_purchase', [$startDate, $endDate])
+            ->whereHas('orderitems.product', function ($q) {
+                $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->count();
+
+        $expiry_user = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->where('service_provider_id', $service_provider->id)
+            ->whereBetween('expiry_date', [$startDate, $endDate])
+            ->whereHas('orderitems.product', function ($q) {
+                $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->count();
+
+        // 5. Total Sessions Calculations 
+        $total_sessions = 0; // Initialize default base count
+        if ($service_provider->id == 750) {
+            $expiry_sessions = Order::withCount(['sessions', 'usedSessions as used_sessions_count'])
+                ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('service_provider_id', $service_provider->id)
+                ->whereBetween('expiry_date', [$startDate, $endDate])
+                ->whereHas('orderitems.product', function ($q) {
+                    $q->where('title', '!=', 'Free trial (one session)');
+                })->get();
+
+            $total_sessions = $expiry_sessions->sum('used_sessions_count');
+        } else {
+            $expiry_sessions = Order::withCount([
+                    'sessions as used_sessions_count' => function ($q) {
+                        $q->where('status', 'completed');
+                    },
+                ])
+                ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('service_provider_id', $service_provider->id)
+                ->whereBetween('expiry_date', [$startDate, $endDate])
+                ->whereHas('orderitems.product', function ($q) {
+                    $q->where('title', '!=', 'Free trial (one session)');
+                })->get();
+
+            $total_sessions = Order::withCount(['sessionstotal as total_sessions_count'])
+                ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('service_provider_id', $service_provider->id)
+                ->whereBetween('expiry_date', [$startDate, $endDate])
+                ->whereHas('orderitems.product', function ($q) {
+                    $q->where('title', '!=', 'Free trial (one session)');
+                })
+                ->get()
+                ->sum('total_sessions_count');  
+        }
+
+        $orderIds = $expiry_sessions->pluck('id')->filter()->values()->all();
+        $used_sessions = empty($orderIds) ? 0 : ServiceProviderSlot::whereIn('order_id', $orderIds)
+            ->whereIn('status', ['confirmed', 'completed', 'rejected'])
+            ->count();
+
+        // 6. Ratings & Satisfaction Analytics
+        $ratingSummary = DB::table('service_provider_slots')
+            ->select(
+                DB::raw("COALESCE(SUM(CASE WHEN rating = 1 THEN 1 ELSE 0 END), 0) AS rating_1_count"),
+                DB::raw("COALESCE(SUM(CASE WHEN rating = 2 THEN 1 ELSE 0 END), 0) AS rating_2_count"),
+                DB::raw("COALESCE(SUM(CASE WHEN rating = 3 THEN 1 ELSE 0 END), 0) AS rating_3_count"),
+                DB::raw("COALESCE(SUM(CASE WHEN rating = 4 THEN 1 ELSE 0 END), 0) AS rating_4_count"),
+                DB::raw("COALESCE(SUM(CASE WHEN rating = 5 THEN 1 ELSE 0 END), 0) AS rating_5_count")
+            )
+            ->where('service_provider_id', $service_provider->id)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->whereIn('rating', [1, 2, 3, 4, 5])
+            ->first();
+
+        $userRatingCounts = DB::table('service_provider_slots')
+            ->select(DB::raw("COALESCE(COUNT(DISTINCT user_id), 0) AS total_users_with_rating"))
+            ->where('service_provider_id', $service_provider->id)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->whereIn('rating', [1, 2, 3, 4, 5])
+            ->first();
+
+        $weightedSum = (1 * $ratingSummary->rating_1_count) +
+                      (2 * $ratingSummary->rating_2_count) +
+                      (3 * $ratingSummary->rating_3_count) +
+                      (4 * $ratingSummary->rating_4_count) +
+                      (5 * $ratingSummary->rating_5_count);
+
+        $totalUsers = $userRatingCounts->total_users_with_rating;
+        $satisfication = $totalUsers > 0 ? min(100, round(($weightedSum / ($totalUsers * 5)) * 100, 2)) : 0;
+
+        // 7. Expiries & Renewals Breakdown Logic
+        $expiringOrders = Order::whereBetween('expiry_date', [$startDate, $endDate])
+            ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->where('service_provider_id', $service_provider->id)
+            ->whereHas('orderitems.product', function ($q) {
+                $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->get();
+
+        $renewalCount = 0;
+        foreach ($expiringOrders as $oldOrder) {
+            $nextOrder = Order::where('user_id', $oldOrder->user_id)
+                ->where('id', '>', $oldOrder->id) 
+                ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('service_provider_id', $service_provider->id)
+                ->whereHas('orderitems.product', function ($q) {
+                    $q->where('title', '!=', 'Free trial (one session)');
+                })
+                ->whereHas('orderitems', function ($q) {
+                    $q->where('product_id', '!=', 384);
+                })
+                ->orderBy('id', 'asc')
+                ->first();
+
+            if ($nextOrder) {
+                $gapDays = Carbon::parse($oldOrder->expiry_date)->diffInDays(Carbon::parse($nextOrder->date_of_purchase), false);
+                if ($gapDays <= 30) {
+                    $renewalCount++;
+                }
+            }
+        }
+
+        // 8. New Sales/Returning Customers Calculations
+        $salesInMonth = Order::whereBetween('date_of_purchase', [$startDate, $endDate])
+            ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->where('service_provider_id', $service_provider->id)
+            ->whereHas('orderitems.product', function ($q) {
+                $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->get();
+
+        $newCount = 0;
+        foreach ($salesInMonth as $sale) {
+            $previousOrder = Order::where('user_id', $sale->user_id)
+                ->where('id', '<', $sale->id)
+                ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->whereHas('orderitems', function ($q) {
+                    $q->where('product_id', '!=', 384);
+                })
+                ->orderBy('id', 'desc')
+                ->first();
+
+            if (!$previousOrder) {
+                $newCount++;
+                continue;
+            }
+
+            $gapDays = Carbon::parse($previousOrder->expiry_date)->diffInDays(Carbon::parse($sale->date_of_purchase), false);
+            if ($gapDays > 20) {
+                $newCount++;
+            }
+        }
+
+        // 9. KPI Formulation Metrics Engine (Division-by-zero protection added)
+        $kpidata = ReportKpi::first() ?? (object) [
+            'con_required' => 50, 'con_weight' => 25,
+            'renew_required' => 50, 'renew_weight' => 25,
+            'usage_required' => 50, 'usage_weight' => 25,
+            'sat_required' => 50, 'sat_weight' => 25
+        ];
+
+        $free_sessions_rate_r = max((float)$kpidata->con_required, 1.0);  
+        $free_sessions_weight = (float)$kpidata->con_weight;
+        $free_renewl_rate_r   = max((float)$kpidata->renew_required, 1.0); 
+        $free_renewl_weight   = (float)$kpidata->renew_weight;
+        $free_usage_rate_r    = max((float)$kpidata->usage_required, 1.0);  
+        $free_usage_weight    = (float)$kpidata->usage_weight;
+        $sats_req             = max((float)$kpidata->sat_required, 1.0);    
+        $sat_w                = (float)$kpidata->sat_weight;
+
+        // --- PROTECTED Ratio calculations ---
+        $free_session_ratio   = $total_free_sessions > 0 ? min(100, round(($sales / $total_free_sessions) * 100, 2)) : 0;
+        $free_rate            = min(round((($free_session_ratio / $free_sessions_rate_r) * $free_sessions_weight), 2), $free_sessions_weight);
+
+        $renew_session_ratio  = $expiry_user > 0 ? round(($renewalCount / $expiry_user) * 100, 2) : 0;
+        $renew_rate           = min(round((($renew_session_ratio / $free_renewl_rate_r) * $free_renewl_weight), 2), $free_renewl_weight);
+
+        // FIXED: Protected $total_sessions from throwing division by zero exceptions here
+        $usage_session_ratio  = $total_sessions > 0 ? min(100, round(($used_sessions / $total_sessions) * 100, 2)) : 0;
+        $usage_ratio          = min(round((($usage_session_ratio / $free_usage_rate_r) * $free_usage_weight), 2), $free_usage_weight);
+
+        $staisfication_ratio  = min(round((($satisfication / $sats_req) * $sat_w), 2), $sat_w);
+
+        $total = min($free_rate + $renew_rate + $usage_ratio + $staisfication_ratio, 100);
+
+        // 10. Package Output Construct
+        $service_provider->session_summary = [
+            'Free Sessions'   => $total_free_sessions,
+            'Sales'           => $newCount,
+            'Ratio F'         => $free_session_ratio . '%',
+            'Required F'      => $kpidata->con_required . '%',
+            'Weight F'        => $free_sessions_weight . '%',
+            'Achieved F'      => $free_rate . '%',
+            'Expired'         => $expiry_user,
+            'Renew'           => $renewalCount,
+            'Ratio R'         => $renew_session_ratio . '%',
+            'Required R'      => $kpidata->renew_required . '%',
+            'Weight R'        => $free_renewl_weight . '%',
+            'Achieved R'      => $renew_rate . '%',
+            'Expiry Session'  => $total_sessions,
+            'Usage Session'   => $used_sessions,
+            'Usage U'         => $sales,
+            'Ratio U'         => $usage_session_ratio . '%',
+            'Required U'      => $kpidata->usage_required . '%',
+            'Weight U'        => $free_usage_weight . '%',
+            'Achieved U'      => $usage_ratio . '%',
+            'Satisfication S' => $satisfication . '%',
+            'Required S'      => $kpidata->sat_required . '%',
+            'Weight S'        => $sat_w . '%',
+            'Achieved S'      => $staisfication_ratio . '%',
+            'Total'           => $total . '%',
         ];
 
         if ($request->export === 'summary') {
