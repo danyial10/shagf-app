@@ -606,7 +606,7 @@ class MyFatoorahController extends Controller {
         return redirect(URL::secure('fatoorah/' . $status));
     }
 
-    public function handle($data) 
+   public function handle($data) 
     {
         if (!$data) {
             Log::info('myfatoorah no response');
@@ -616,7 +616,6 @@ class MyFatoorahController extends Controller {
         // 1. Resolve Order Reference safely (supporting Object or Array)
         $dataObj = is_array($data) ? (object)$data : $data;
         
-        // CRUCIAL RESOLUTION: Force the system to use custom-defined fields containing your original database order_id
         $customerReference = null;
 
         if (!empty($dataObj->UserDefinedField)) {
@@ -636,23 +635,41 @@ class MyFatoorahController extends Controller {
             }
         }
 
-        // ABSOLUTE FALLBACK: Only use MyFatoorah's InvoiceReference if your local reference metrics are totally absent
-        if (!$customerReference && !empty($dataObj->InvoiceReference)) {
-            $customerReference = $dataObj->InvoiceReference;
+        Log::info('myfatoorah processing initial order reference: ' . ($customerReference ?? 'N/A'));
+
+        // 2. Database Lookup & Smart Fallback Evaluation
+        $order = null;
+
+        if ($customerReference) {
+            $order = Order::with('orderitems')->where('order_id', $customerReference)->first();
         }
 
-        Log::info('myfatoorah processing order reference: ' . ($customerReference ?? 'N/A'), [(array)$data]);
-
-        if (!$customerReference) {
-            Log::error('MyFatoorah payload missing order identification tokens');
-            return redirect(URL::secure('fatoorah/cancelled'));
-        }
-
-        // 2. Database Lookup
-        $order = Order::with('orderitems')->where('order_id', $customerReference)->first();
-
+        // ADVANCED TAMARA/FALLBACK DEFENSER: If order isn't found by direct reference,
+        // look it up via our historic tracking IDs or bank references.
         if (!$order) {
-            Log::error('myfatoorah table update aborted. Order NOT found for resolved reference ID: ' . $customerReference);
+            Log::warning('Order not found via direct reference. Attempting historic ledger fallback parsing...');
+            
+            $trackingId = $dataObj->InvoiceId ?? null;
+            $bankRefNo = $dataObj->InvoiceReference ?? null;
+
+            $previousPaymentLog = PaymentsDetail::where(function($query) use ($trackingId, $bankRefNo) {
+                if ($trackingId) $query->orWhere('tracking_id', $trackingId);
+                if ($bankRefNo) $query->orWhere('bank_ref_no', $bankRefNo);
+            })->first();
+
+            if ($previousPaymentLog && $previousPaymentLog->order_id) {
+                $order = Order::with('orderitems')->find($previousPaymentLog->order_id);
+                if ($order) {
+                    // Re-assign the correct reference identifier for tracking/logs
+                    $customerReference = $order->order_id;
+                    Log::info('Order successfully recovered via ledger records: ' . $customerReference);
+                }
+            }
+        }
+
+        // Ultimate abort if no fallback paths yielded an order target
+        if (!$order) {
+            Log::error('myfatoorah table update aborted. Order NOT found for resolved reference ID: ' . ($customerReference ?? 'Unknown'), [(array)$data]);
             return redirect(URL::secure('fatoorah/cancelled'));
         }
 
@@ -664,16 +681,14 @@ class MyFatoorahController extends Controller {
             return redirect(URL::secure('fatoorah/success'));
         }
 
-        // 3. STRICT TAMARA DETECTION (Checks both array elements and objects flawlessly)
+        // 3. STRICT TAMARA DETECTION
         $isTamara = false;
         $paymentGateway = $dataObj->PaymentGateway ?? null;
 
-        // Check root gateway string first
         if ($paymentGateway && str_contains(strtolower($paymentGateway), 'tamara')) {
             $isTamara = true;
         }
 
-        // Check nested transaction objects/arrays
         if (!$isTamara && isset($dataObj->InvoiceTransactions)) {
             foreach ($dataObj->InvoiceTransactions as $transaction) {
                 $tx = is_array($transaction) ? (object)$transaction : $transaction;
@@ -691,15 +706,13 @@ class MyFatoorahController extends Controller {
         }
 
         $invoiceAmount = (float) str_replace([',', ' '], '', $dataObj->InvoiceValue ?? 0);
-        
-        // Normalize casing to lowercase to safely bypass any case sensitivity issues ("Paid" vs "paid")
         $invoiceStatus = strtolower(trim($dataObj->InvoiceStatus ?? ''));
 
-        // Save payment details log row
+        // Save/Update payment details log row securely
         PaymentsDetail::create([
             'order_id' => $order->id,
             'tracking_id' => $dataObj->InvoiceId ?? null,
-            'bank_ref_no' => $dataObj->InvoiceReference ?? null, // Will accurately save '2026002355' for administrative records
+            'bank_ref_no' => $dataObj->InvoiceReference ?? null,
             'amount' => $invoiceAmount,
             'order_status' => in_array($invoiceStatus, ['paid', 'authorized']) ? "success" : 'failed',
             'status_message' => json_encode($data)
@@ -712,7 +725,6 @@ class MyFatoorahController extends Controller {
                 $order->payment_status_id = 2; // Completed
                 $order->order_status_id = 1;   // Active
                 
-                // Explicitly force 'tamara' if flagged by detector or if pre-saved
                 if ($isTamara || strtolower($order->payment_option) === 'tamara') {
                     $order->payment_option = 'tamara';
                 } else {
