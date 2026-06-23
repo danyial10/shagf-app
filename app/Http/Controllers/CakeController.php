@@ -1512,6 +1512,7 @@ class CakeController extends ApiBaseController
             $package->global_menu = $request->global_menu;
             $package->sessions = $request->sessions;
             $package->free_sessions = $request->free_sessions;
+            $package->expiry_date = $request->expiry_date;
             $package->validity_days = $request->validity_days;
             $package->buddies = $request->buddies;
             $package->weight = $request->weight ? $request->weight : 0;
@@ -1714,6 +1715,7 @@ class CakeController extends ApiBaseController
         $package->sessions = $request->sessions;
         $package->free_sessions = $request->free_sessions;
         $package->validity_days = $request->validity_days;
+        $package->expiry_date = $request->expiry_date;
         $package->buddies = $request->buddies;
         $package->weight = $request->weight ? $request->weight : 0;
         $package->gender = $request->gender ? $request->gender : 'male';
