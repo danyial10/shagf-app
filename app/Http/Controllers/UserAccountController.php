@@ -6118,61 +6118,7 @@ if($country_codes_details->sms_provider_id ===8){
         return $this->sendOK($formattedData, 'View Date Fetched Successfully', 200);
     }
 
-	public function addressadd(Request $request, $id)
-        {
-            $validator = Validator::make($request->all(), [
-                'user_id'         => 'required|exists:users,id', // Ensure user_id is valid
-                'name'            => 'required',
-                'mobile'          => 'required',
-                'country_code_id' => 'required',
-                'address'         => 'string',
-                'type'            => 'string',
-                'is_default'      => 'string',
-                'longitude'       => 'required',
-                'latitude'       => 'required',
-            ]);
-
-            if ($validator->fails()) {
-                return $this->sendError('Validation Failed', $validator->messages());
-            }
-
-            $loginuser = JWTAuth::parseToken()->authenticate();
-             $usertype = UserType::where('id', $loginuser->type)->first();
-             $name = $usertype->name;
-         
-             $permission = Userpermission::where('user_type', $name)->where('section','customers')->first();
-             $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
-         
-             if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
-                 return $this->sendNotOk("You don't have permission to access this module.",'302');;
-             }
-
-            // Find existing address for the user or create a new instance
-            $address = User_address::where('user_id', $id)->first();
-
-
-           
-                // If no address exists for the user, create a new one
-            $address = new User_address();
-            $address->user_id = $request->user_id;
-            $address->name = $request->name;
-            $address->mobile = $request->mobile;
-            $address->country_code_id = $request->country_code_id;
-            $address->address = $request->address;
-            $address->type = $request->type;
-            $address->is_default = $request->is_default;
-            $address->longitude = $request->longitude;
-            $address->latitude = $request->latitude;
-            $address->store_id = $request->store_id;
-            $saved = $address->save();
-
-            if (!$saved) {
-                return $this->sendNotOk('Something went wrong', '301');
-            }
-
-            return $this->sendResponse('User Address saved successfully', '304');
-        }
-
+	
         public function addressupdateadmin(Request $request, $id)
         {
             $validator = Validator::make($request->all(), [
