@@ -127,9 +127,23 @@ class MyFatoorahController extends Controller {
      */
     public function callback() {
         try {
+            Log::info('-------------------CallBack-(1)--------------------------');
+            Log::info('MYFATOORAH CALLBACK HIT', [
+                'paymentId' => request('paymentId'),
+                'all_request' => request()->all()
+            ]);
+            Log::info('---------------------CallBack-(1)------------------------');
+            
             $paymentId = request('paymentId');
             $data      = $this->mfObj->getPaymentStatus($paymentId, 'PaymentId');
-            Log::info('myfatoorah getPaymentStatus ', [$data]);
+            
+
+            Log::info('---------------------CallBack-(2)------------------------');
+            Log::info('FULL MYFATOORAH RESPONSE', [
+                'payload_ENCODED' => json_encode($data),
+                'payload' => $data,
+            ]);
+            Log::info('---------------------CallBack-(2)------------------------');
             
             // Pass the status payload cleanly to your refactored handle method
             return $this->handle($data);
@@ -391,6 +405,14 @@ class MyFatoorahController extends Controller {
 
         $invoiceStatus = trim($data->InvoiceStatus);
 
+        Log::info('----------------OUTSIDE Starting of SWITCH--------------------');
+        Log::info('MF STATUS CHECK', [
+            'invoice_id' => $data->InvoiceId ?? null,
+            'invoice_status' => $data->InvoiceStatus ?? null,
+            'payment_gateway' => $data->PaymentGateway ?? null
+        ]);
+        Log::info('----------------OUTSIDE Starting of SWITCH--------------------');
+        
         switch ($invoiceStatus) {
             case 'Paid':
                 // Crucial: Update and save the statuses immediately!
@@ -398,6 +420,14 @@ class MyFatoorahController extends Controller {
                 $order->order_status_id = 1;   // Active
                 $order->payment_option = $paymentGateway ?? $order->payment_option ?? 'online-payment'; 
                 $order->save();
+
+                Log::info('----------------INSIDE SWITCH CASE-PAID--------------------');
+                Log::info('ORDER UPDATED', [
+                    'id' => $order->id,
+                    'order_id' => $order->order_id,
+                    'payment_status_id' => $order->payment_status_id
+                ]);
+                Log::info('----------------INSIDE SWITCH CASE-PAID--------------------');
 
                 // Update matching duplicate order statuses cleanly
                 try {
@@ -462,17 +492,45 @@ class MyFatoorahController extends Controller {
                 return redirect(URL::secure('fatoorah/success'));
 
             case 'Failed':
+                Log::info('----------------INSIDE SWITCH CASE-Failed--------------------');
+                Log::info('ORDER UPDATED', [
+                    'id' => $order->id,
+                    'order_id' => $order->order_id,
+                    'payment_status_id' => $order->payment_status_id
+                ]);
+                Log::info('----------------INSIDE SWITCH CASE-Failed--------------------');
                 $order->payment_status_id = 3;
                 break;
             case 'Expired':
+                Log::info('----------------INSIDE SWITCH CASE-Expired--------------------');
+                Log::info('ORDER UPDATED', [
+                    'id' => $order->id,
+                    'order_id' => $order->order_id,
+                    'payment_status_id' => $order->payment_status_id
+                ]);
+                Log::info('----------------INSIDE SWITCH CASE-Expired--------------------');
                 $order->payment_status_id = 5;
                 break;
             default:
+                Log::info('----------------INSIDE SWITCH CASE-Default--------------------');
+                Log::info('ORDER UPDATED', [
+                    'id' => $order->id,
+                    'order_id' => $order->order_id,
+                    'payment_status_id' => $order->payment_status_id
+                ]);
+                Log::info('----------------INSIDE SWITCH CASE-Default--------------------');
                 $order->payment_status_id = 6;
                 break;
         }
 
         $order->save();
+        Log::info('---------------- END Of Handle Method --------------------');
+        Log::info('ORDER UPDATED', [
+            'id' => $order->id,
+            'order_id' => $order->order_id,
+            'payment_status_id' => $order->payment_status_id
+        ]);
+        Log::info('---------------- END Of Handle Method --------------------');
         return redirect(URL::secure('fatoorah/cancelled'));
     }
 
