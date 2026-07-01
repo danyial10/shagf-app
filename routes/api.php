@@ -958,6 +958,11 @@ Route::prefix('admin')->group( function () {
     Route::get('customermanage','Admin\DashboardController@customermanage');
     Route::get('sessionmanage','Admin\DashboardController@sessionmanage');
 
+    Route::post('addfeature','UserAccountController@addfeature');
+    Route::post('updatefeature/{id}','UserAccountController@updatefeature');
+    Route::get('viewfeature','UserAccountController@viewfeature');
+    Route::get('singleviewfeature/{id}','UserAccountController@singleviewfeature');
+
 
 
 });
