@@ -6081,7 +6081,7 @@ if($country_codes_details->sms_provider_id ===8){
                 'title_ar'       => $item->title_ar,
                 'description' => $item->description,
                 'description_ar' => $item->description_ar,
-                'icon'        => $item->logo, 
+                'icon'        => 'images/feature/'.$item->logo, 
             ];
         })->values(); 
 
@@ -6093,7 +6093,7 @@ if($country_codes_details->sms_provider_id ===8){
                 'title_ar'       => $item->title_ar,
                 'description' => $item->description,
                 'description_ar' => $item->description_ar,
-                'icon'        => $item->logo, 
+                'icon'        => 'images/feature/'.$item->logo, 
             ];
         })->values();
 
@@ -6104,7 +6104,7 @@ if($country_codes_details->sms_provider_id ===8){
                 'title_ar'       => $item->title_ar,
                 'description' => $item->description,
                 'description_ar' => $item->description_ar,
-                'icon'        => $item->logo, 
+                'icon'        => 'images/feature/'.$item->logo, 
             ];
         })->values();
 
