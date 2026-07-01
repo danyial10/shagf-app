@@ -1950,7 +1950,7 @@ class CustomerController extends ApiBaseController
 
 
 
-    public function freezeAccountSessionWise(Request $request)
+    public function freezeAccountSessionWise1(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
         $today = Carbon::today();
@@ -2287,6 +2287,1275 @@ class CustomerController extends ApiBaseController
                 $unfreezeSuccMessage
             );
             return $this->sendOk($unfreezeSuccMessage, "unfreezeSuccMessage", 200);
+        }
+    }
+
+    function freezeAccountSessionWise(Request $request)
+    {
+        log::info("freeze start");
+
+        $user = JWTAuth::parseToken()->toUser();
+        $today = Carbon::today();
+        $lang = $user->userprofile->language;
+
+        $request->validate([
+            'order_id' => 'required|integer|exists:orders,id',
+            'action' => 'required|in:freeze,unfreeze',
+
+            /// NEW CHANGE START
+            'freeze_session_start_date' => 'nullable|date',
+            'freeze_session_end_date' => 'required_if:action,freeze|date|after_or_equal:freeze_session_start_date',
+            /// NEW CHANGE END
+
+            'cancel_pending_sessions' => 'nullable|boolean',
+        ], [
+            'freeze_session_end_date.required_if' => $lang === 'ar'
+                ? 'يرجى تحديد تاريخ نهاية التجميد.'
+                : 'The freeze end date is required.',
+        ]);
+
+        /// NEW CHANGE START
+
+        // if start date not selected then use today
+        $freezeStartDate = $request->filled('freeze_session_start_date')
+            ? Carbon::parse($request->freeze_session_start_date)
+            : $today;
+
+        // Manual validation for date after today
+        if ($request->action === 'freeze') {
+
+            $freezeDate = Carbon::parse($request->freeze_session_end_date);
+
+            // start date cannot be before today
+            if ($freezeStartDate->lt($today)) {
+
+                $message = $lang === 'ar'
+                    ? 'يجب أن يكون تاريخ بداية التجميد اليوم أو بعده.'
+                    : 'Freeze start date must be today or future date.';
+
+                return $this->sendNotOk($message, 302);
+            }
+
+            // end date must be same or after start date
+            if ($freezeDate->lt($freezeStartDate)) {
+
+                $message = $lang === 'ar'
+                    ? 'يجب أن يكون تاريخ نهاية التجميد مساويًا أو بعد تاريخ البداية.'
+                    : 'Freeze end date must be same or after freeze start date.';
+
+                return $this->sendNotOk($message, 302);
+            }
+        }
+
+        /// NEW CHANGE END
+
+        // Fetch the specific order with order items and product
+        $order = Order::with(['orderitems.product'])
+            ->where('user_id', $user->id)
+            ->where('id', $request->order_id)
+            ->where('expiry_date', '>=', $today)
+            ->first();
+
+        // Check if order exists and is valid
+        if (!$order) {
+            $noOrderFoundMessage = $this->getTranslations('page63', 'noOrderFound', $lang);
+            return $this->sendNotOk($noOrderFoundMessage, 204);
+        }
+
+        if ($order->freeze_session_status === 'freeze' && $order->freeze_end_date) {
+            $freezeEndDate = Carbon::parse($order->freeze_end_date);
+            $order->freeze_days_count = $freezeEndDate->gte($today)
+                ? $today->diffInDays($freezeEndDate)
+                : 0;
+
+            $order->save();
+        }
+
+        if (
+            $order->freeze_session_status === 'freeze' &&
+            $order->freeze_end_date &&
+            Carbon::parse($order->freeze_end_date)->lte($today)
+        ) {
+
+            $order->freeze_session_status = 'unfreeze';
+            $order->freeze_days_count = 0;
+            $order->freeze_end_date = 'NULL';
+            $order->save();
+        }
+
+        // Check if order has order items and a valid product
+        if (
+            $order->orderitems->isEmpty() ||
+            !$order->orderitems[0]->product ||
+            !isset($order->orderitems[0]->product->sessions)
+        ) {
+
+            $noProductMessage = $this->getTranslations('page63', 'noValidProduct', $lang);
+
+            $noProductMessage = str_replace(
+                '{order_id}',
+                $order->id,
+                $noProductMessage
+            );
+
+            return $this->sendNotOk([
+                'order_id' => $order->id,
+                'status' => 'notok',
+                'message' => $noProductMessage
+            ], 302);
+        }
+
+        // Check if order item is Free trial (one session)
+        $orderItem = Order_Item::where('order_id', $order->id)->first();
+
+        if ($orderItem && $orderItem->item_name === 'Free trial (one session)') {
+
+            $freePackageNotFreezeSessionWiseMessage = $this->getTranslations(
+                $page_id = 'page63',
+                $label = 'freePackageNotFreezeSessionWise',
+                $lang
+            );
+
+            return $this->sendNotOk(
+                $freePackageNotFreezeSessionWiseMessage,
+                '302'
+            );
+        }
+
+        $product = $order->orderitems[0]->product;
+
+        $totalFreezeDays = $product->sessions;
+        $usedFreezeDays = $order->freeze_used_days ?? 0;
+        $remainingFreezeDays = $totalFreezeDays - $usedFreezeDays;
+
+        // Check for pending sessions (scheduled, arrived, enroute)
+        $pendingSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+            ->whereIn('status', ['arrived', 'enroute'])
+            ->exists();
+
+        if ($pendingSessions) {
+
+            $needToCompletePendingSessionMessage = $this->getTranslations(
+                $page_id = 'page63',
+                $label = 'needToCompletePendingSessionWiseFreeze',
+                $lang
+            );
+
+            return $this->sendNotOk(
+                $needToCompletePendingSessionMessage,
+                '302'
+            );
+        }
+
+        // Check for complete sessions
+        $completeSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+            ->whereIn('status', ['completed'])
+            ->exists();
+
+        if ($completeSessions) {
+
+            $needToConfirmOrRejectSessionMessage = $this->getTranslations(
+                $page_id = 'page63',
+                $label = 'needToConfirmOrRejectSessionWiseFreeze',
+                $lang
+            );
+
+            return $this->sendNotOk(
+                $needToConfirmOrRejectSessionMessage,
+                '302'
+            );
+        }
+
+        if ($request->action === 'freeze') {
+
+            /// NEW CHANGE START
+
+            $requestedFreezeDays = $freezeStartDate->diffInDays($freezeDate) + 1;
+
+
+            /// NEW CHANGE END
+
+            if (!empty($order->starting_date)) {
+
+                $startingDate = Carbon::parse($order->starting_date);
+
+                if ($startingDate->gt($today)) {
+
+                    $cannotFreezeBeforeStartMessage = $this->getTranslations(
+                        'page63',
+                        'cannotFreezeBeforeStartDate',
+                        $lang
+                    );
+
+                    return $this->sendNotOk(
+                        $cannotFreezeBeforeStartMessage,
+                        302
+                    );
+                }
+            }
+
+            $dayUntilExpiry = $today->diffInDays(
+                Carbon::parse($order->expiry_date)
+            );
+
+            if ($dayUntilExpiry <= 3) {
+
+                $cannotFreezeWithinThreeDaysMessage = $this->getTranslations(
+                    'page63',
+                    'cannotFreezeWithinThreeDays',
+                    $lang
+                );
+
+                return $this->sendNotOk(
+                    $cannotFreezeWithinThreeDaysMessage,
+                    '302'
+                );
+            }
+
+            // Check if order is already in freeze status
+            if ($order->freeze_session_status === 'freeze') {
+
+                $alreadyInFreezeMessage = $this->getTranslations(
+                    'page63',
+                    'alreadyInFreezeSession',
+                    $lang
+                );
+
+                return $this->sendNotOk(
+                    $alreadyInFreezeMessage,
+                    '302'
+                );
+            }
+
+            if ($requestedFreezeDays > $remainingFreezeDays) {
+
+                $maxAllowedDate = $today->copy()
+                    ->addDays($remainingFreezeDays)
+                    ->toDateString();
+
+                if ($lang == 'ar') {
+
+                    $dynamicMessage = "يمكنك تجميد الحزمة الخاصة بك حتى:
+                $maxAllowedDate";
+
+                } else {
+
+                    $dynamicMessage = "You can freeze your package until: $maxAllowedDate";
+                }
+
+                return $this->sendNotOk($dynamicMessage, '302');
+            }
+
+            $daysUntilExpiry = $today->diffInDays(
+                Carbon::parse($order->expiry_date)
+            );
+
+            if ($daysUntilExpiry < $requestedFreezeDays) {
+
+                $insufficientDaysMessage = $this->getTranslations(
+                    'page63',
+                    'insufficientDaysToFreeze',
+                    $lang
+                );
+
+                return $this->sendNotOk(
+                    $insufficientDaysMessage,
+                    '302'
+                );
+            }
+
+            // Check if there are remaining freeze days
+            if ($remainingFreezeDays <= 0) {
+
+                $noFreezeDaysMessage = $this->getTranslations(
+                    'page63',
+                    'noFreezeSession',
+                    $lang
+                );
+
+                $noFreezeDaysMessage = str_replace(
+                    '{order_id}',
+                    $order->id,
+                    $noFreezeDaysMessage
+                );
+
+                return $this->sendNotOk($noFreezeDaysMessage, '302');
+            }
+
+            // Check if order is already frozen
+            if (
+                $order->freeze_end_date &&
+                Carbon::parse($order->freeze_end_date)->gte($today)
+            ) {
+
+                $alreadyFrozenMessage = $this->getTranslations(
+                    'page63',
+                    'alreadyFrozen',
+                    $lang
+                );
+
+                $alreadyFrozenMessage = str_replace(
+                    '{order_id}',
+                    $order->id,
+                    $alreadyFrozenMessage
+                );
+
+                return $this->sendNotOk($alreadyFrozenMessage, '302');
+            }
+
+            /// NEW CHANGE START
+
+            $freezeEndDate = Carbon::parse($request->freeze_session_end_date);
+
+            $pendingSessionsQuery = ServiceProviderSlot::where('order_id', $request->order_id)
+                ->whereIn('status', ['scheduled'])
+                ->whereDate('date', '>=', $freezeStartDate)
+                ->whereDate('date', '<=', $freezeEndDate);
+
+            /// NEW CHANGE END
+
+            $pendingSessionsExist = $pendingSessionsQuery->exists();
+            $pendingSessionsMessage = null;
+
+            $cancelPending = filter_var(
+                $request->get('cancel_pending_sessions', false),
+                FILTER_VALIDATE_BOOLEAN
+            );
+
+            if ($pendingSessionsExist) {
+
+                /// NEW CHANGE START
+
+                $pendingSessionsCount = $pendingSessionsQuery->count();
+
+                /// NEW CHANGE END
+
+                if (!$cancelPending) {
+
+                    /// NEW CHANGE START
+
+                    $message = $lang === 'ar'
+                        ? "لديك {$pendingSessionsCount} جلسات معلقة. هل تريد إلغاء جميع الجلسات المعلقة والمتابعة؟"
+                        : "You have {$pendingSessionsCount} pending sessions. Do you want to cancel all pending sessions and continue freezing?";
+
+                    return response()->json([
+                        'status' => 'confirmation_required',
+                        'message' => $message,
+                        'pending_sessions_count' => $pendingSessionsCount,
+                        'confirmation_key' => 'cancel_pending_sessions'
+                    ], 409);
+
+                    /// NEW CHANGE END
+                }
+
+                $pendingSessionsQuery->update([
+                    'status' => 'free',
+                    'updated_at' => now()
+                ]);
+            }
+            // Check if order was previously frozen and auto-unfreeze is needed
+            if (
+                $order->freeze_end_date &&
+                Carbon::parse($order->freeze_end_date)->lt($today)
+            ) {
+
+                $order->freeze_session_status = 'unfreeze';
+                $order->freeze_end_date = 'NULL';
+                $order->save();
+            }
+
+            // Update expiry date and freeze end date
+            $extendDays = $requestedFreezeDays;
+
+            $newExpiryDate = Carbon::parse($order->expiry_date)
+                ->addDays($extendDays);
+
+            $freezeEndDate = Carbon::parse(
+                $request->freeze_session_end_date
+            );
+
+            $order->expiry_date = $newExpiryDate;
+
+            /// NEW CHANGE START
+            $order->freeze_start_date = $freezeStartDate;
+            /// NEW CHANGE END
+
+            $order->freeze_end_date = $freezeEndDate;
+
+            $order->freeze_used_days =
+                $usedFreezeDays + $requestedFreezeDays;
+
+            $order->freeze_session_status = 'freeze';
+            $order->last_freeze_unfreeze_action = $today;
+            $order->freeze_days_count = $requestedFreezeDays;
+
+            $order->save();
+
+            // Prepare response data
+            $data = [
+                'order_id' => $order->id,
+
+                /// NEW CHANGE START
+                'freezeStartDate' => $freezeStartDate->toDateString(),
+                /// NEW CHANGE END
+
+                'newExpiryDate' => $order->expiry_date->toDateString(),
+                'freezeEndDate' => $order->freeze_end_date->toDateString(),
+                'freezeDuration' => $requestedFreezeDays,
+                'remainingFreezeDays' => 0,
+                'freezeDaysCount' => $order->freeze_days_count
+            ];
+
+            $frozeSuccMessage = $this->getTranslations(
+                'page63',
+                'FrozeSucc',
+                $lang
+            );
+
+            $pendingHandled = false;
+
+            if (!empty($pendingSessionsMessage)) {
+                $pendingHandled = true;
+            }
+
+            return response()->json([
+                'status' => 'ok',
+                'message' => $frozeSuccMessage,
+
+                'pending_sessions_handled' => $pendingHandled,
+                'pending_sessions_message' => $pendingSessionsMessage,
+
+                'data' => [
+                    'order_id' => $order->id,
+
+                    /// NEW CHANGE START
+                    'freezeStartDate' => $freezeStartDate->toDateString(),
+                    /// NEW CHANGE END
+
+                    'newExpiryDate' => $order->expiry_date->toDateString(),
+                    'freezeEndDate' => $order->freeze_end_date->toDateString(),
+                    'freezeDuration' => $requestedFreezeDays,
+                    'remainingFreezeDays' => 0,
+                    'freezeDaysCount' => $order->freeze_days_count
+                ]
+            ], 200);
+
+        } 
+        elseif ($request->action === 'unfreeze') {
+
+            // Check if already unfrozen
+            if (
+                $order->freeze_session_status === 'unfreeze' ||
+                is_null($order->freeze_session_status)
+            ) {
+
+                $alreadyInUnfreezeMessage = $this->getTranslations(
+                    'page63',
+                    'UnfreezeSucc',
+                    $lang
+                );
+
+                return $this->sendOk(
+                    $alreadyInUnfreezeMessage,
+                    "unfreezeSuccMessage",
+                    200
+                );
+            }
+
+            // Check if order is currently frozen
+            if (
+                !$order->freeze_end_date ||
+                Carbon::parse($order->freeze_end_date)->lt($today)
+            ) {
+
+                $notFrozenMessage = $this->getTranslations(
+                    'page63',
+                    'notFrozenAlreadyReached',
+                    $lang
+                );
+
+                $notFrozenMessage = str_replace(
+                    '{order_id}',
+                    $order->id,
+                    $notFrozenMessage
+                );
+
+                return $this->sendNotOk(
+                    $notFrozenMessage,
+                    302
+                );
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Parse freeze dates
+            |--------------------------------------------------------------------------
+            */
+
+            $freezeStartDate = Carbon::parse($order->freeze_start_date);
+            $freezeEndDate   = Carbon::parse($order->freeze_end_date);
+
+            // Total freeze days requested
+            $requestedFreezeDays =
+                $freezeStartDate->diffInDays($freezeEndDate) + 1;
+
+            /*
+            |--------------------------------------------------------------------------
+            | Calculate used and unused freeze days
+            |--------------------------------------------------------------------------
+            */
+
+            if (
+                $freezeStartDate->isSameDay($today) ||
+                $freezeStartDate->gt($today)
+            ) {
+
+                // Same day unfreeze counts as 1 day
+                $daysUsed = 1;
+
+                $unusedFreezeDays =
+                    $requestedFreezeDays - $daysUsed;
+
+            } else {
+
+                // Include both start and today
+                $daysUsed =
+                    $freezeStartDate->diffInDays($today) + 1;
+
+                $unusedFreezeDays =
+                    $requestedFreezeDays - $daysUsed;
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Update used freeze days
+            |--------------------------------------------------------------------------
+            */
+
+            $order->freeze_used_days =
+                $usedFreezeDays - $unusedFreezeDays;
+
+            /*
+            |--------------------------------------------------------------------------
+            | Restore expiry date
+            |--------------------------------------------------------------------------
+            */
+
+            $newExpiryDate = Carbon::parse($order->expiry_date)
+                ->subDays($unusedFreezeDays);
+
+            $order->expiry_date = $newExpiryDate;
+
+            /*
+            |--------------------------------------------------------------------------
+            | Update freeze status
+            |--------------------------------------------------------------------------
+            */
+
+            $order->freeze_session_status = 'unfreeze';
+
+            $order->last_freeze_unfreeze_action = $today;
+
+            // Save actual used freeze days
+            $order->freeze_days_count = $daysUsed;
+
+            // Clear freeze dates
+            $order->freeze_start_date = null;
+            $order->freeze_end_date = null;
+
+            // Reset requested freeze days
+            $order->last_requested_freeze_days = null;
+
+            $order->save();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Response data
+            |--------------------------------------------------------------------------
+            */
+
+            $data = [
+                'order_id' => $order->id,
+                'newExpiryDate' => $order->expiry_date->toDateString(),
+                'freezeEndDate' => null,
+                'daysUsed' => $daysUsed,
+                'remainingFreezeDays' =>
+                    $totalFreezeDays - $order->freeze_used_days,
+                'freezeCyclesUsed' =>
+                    $order->freeze_cycles ?? 0,
+                'freezeDaysCount' =>
+                    $order->freeze_days_count
+            ];
+
+            /*
+            |--------------------------------------------------------------------------
+            | Success message
+            |--------------------------------------------------------------------------
+            */
+
+            $unfreezeSuccMessage = $this->getTranslations(
+                'page63',
+                'UnfreezeSucc',
+                $lang
+            );
+
+            $unfreezeSuccMessage = str_replace(
+                [
+                    '{order_id}',
+                    '{expiry_date}',
+                    '{days_used}',
+                    '{remaining_freeze_days}',
+                    '{freeze_cycles}'
+                ],
+                [
+                    $order->id,
+                    $data['newExpiryDate'],
+                    $daysUsed,
+                    $data['remainingFreezeDays'],
+                    $data['freezeCyclesUsed']
+                ],
+                $unfreezeSuccMessage
+            );
+
+            return $this->sendOk(
+                $unfreezeSuccMessage,
+                "unfreezeSuccMessage",
+                200
+            );
+        }
+    }
+
+    function freezeAccountSessionWiseteacher(Request $request)
+    {
+        log::info("freeze start");
+
+        $user = JWTAuth::parseToken()->toUser();
+        $today = Carbon::today();
+        $lang = $user->userprofile->language;
+
+        $request->validate([
+            'order_id' => 'required|integer|exists:orders,id',
+            'action' => 'required|in:freeze,unfreeze',
+
+            /// NEW CHANGE START
+            'freeze_session_start_date' => 'nullable|date',
+            'freeze_session_end_date' => 'required_if:action,freeze|date|after_or_equal:freeze_session_start_date',
+            /// NEW CHANGE END
+
+            'cancel_pending_sessions' => 'nullable|boolean',
+        ], [
+            'freeze_session_end_date.required_if' => $lang === 'ar'
+                ? 'يرجى تحديد تاريخ نهاية التجميد.'
+                : 'The freeze end date is required.',
+        ]);
+
+        /// NEW CHANGE START
+
+        // if start date not selected then use today
+        $freezeStartDate = $request->filled('freeze_session_start_date')
+            ? Carbon::parse($request->freeze_session_start_date)
+            : $today;
+
+        // Manual validation for date after today
+        if ($request->action === 'freeze') {
+
+            $freezeDate = Carbon::parse($request->freeze_session_end_date);
+
+            // start date cannot be before today
+            if ($freezeStartDate->lt($today)) {
+
+                $message = $lang === 'ar'
+                    ? 'يجب أن يكون تاريخ بداية التجميد اليوم أو بعده.'
+                    : 'Freeze start date must be today or future date.';
+
+                return $this->sendNotOk($message, 302);
+            }
+
+            // end date must be same or after start date
+            if ($freezeDate->lt($freezeStartDate)) {
+
+                $message = $lang === 'ar'
+                    ? 'يجب أن يكون تاريخ نهاية التجميد مساويًا أو بعد تاريخ البداية.'
+                    : 'Freeze end date must be same or after freeze start date.';
+
+                return $this->sendNotOk($message, 302);
+            }
+        }
+
+        /// NEW CHANGE END
+
+        // Fetch the specific order with order items and product
+        $order = Order::with(['orderitems.product'])
+            ->where('user_id', $user->id)
+            ->where('id', $request->order_id)
+            ->where('expiry_date', '>=', $today)
+            ->first();
+
+        // Check if order exists and is valid
+        if (!$order) {
+            $noOrderFoundMessage = $this->getTranslations('page63', 'noOrderFound', $lang);
+            return $this->sendNotOk($noOrderFoundMessage, 204);
+        }
+
+        if ($order->freeze_session_status === 'freeze' && $order->freeze_end_date) {
+            $freezeEndDate = Carbon::parse($order->freeze_end_date);
+            $order->freeze_days_count = $freezeEndDate->gte($today)
+                ? $today->diffInDays($freezeEndDate)
+                : 0;
+
+            $order->save();
+        }
+
+        if (
+            $order->freeze_session_status === 'freeze' &&
+            $order->freeze_end_date &&
+            Carbon::parse($order->freeze_end_date)->lte($today)
+        ) {
+
+            $order->freeze_session_status = 'unfreeze';
+            $order->freeze_days_count = 0;
+            $order->freeze_end_date = 'NULL';
+            $order->save();
+        }
+
+        // Check if order has order items and a valid product
+        if (
+            $order->orderitems->isEmpty() ||
+            !$order->orderitems[0]->product ||
+            !isset($order->orderitems[0]->product->sessions)
+        ) {
+
+            $noProductMessage = $this->getTranslations('page63', 'noValidProduct', $lang);
+
+            $noProductMessage = str_replace(
+                '{order_id}',
+                $order->id,
+                $noProductMessage
+            );
+
+            return $this->sendNotOk([
+                'order_id' => $order->id,
+                'status' => 'notok',
+                'message' => $noProductMessage
+            ], 302);
+        }
+
+        // Check if order item is Free trial (one session)
+        $orderItem = Order_Item::where('order_id', $order->id)->first();
+
+        if ($orderItem && $orderItem->item_name === 'Free trial (one session)') {
+
+            $freePackageNotFreezeSessionWiseMessage = $this->getTranslations(
+                $page_id = 'page63',
+                $label = 'freePackageNotFreezeSessionWise',
+                $lang
+            );
+
+            return $this->sendNotOk(
+                $freePackageNotFreezeSessionWiseMessage,
+                '302'
+            );
+        }
+
+        $product = $order->orderitems[0]->product;
+
+        $totalFreezeDays = $product->sessions;
+        $usedFreezeDays = $order->freeze_used_days ?? 0;
+        $remainingFreezeDays = $totalFreezeDays - $usedFreezeDays;
+
+        // Check for pending sessions (scheduled, arrived, enroute)
+        $pendingSessions = TeacherSlot::where('order_id', $request->order_id)
+            ->whereIn('status', ['arrived', 'enroute'])
+            ->exists();
+
+        if ($pendingSessions) {
+
+            $needToCompletePendingSessionMessage = $this->getTranslations(
+                $page_id = 'page63',
+                $label = 'needToCompletePendingSessionWiseFreeze',
+                $lang
+            );
+
+            return $this->sendNotOk(
+                $needToCompletePendingSessionMessage,
+                '302'
+            );
+        }
+
+        // Check for complete sessions
+        $completeSessions = TeacherSlot::where('order_id', $request->order_id)
+            ->whereIn('status', ['completed'])
+            ->exists();
+
+        if ($completeSessions) {
+
+            $needToConfirmOrRejectSessionMessage = $this->getTranslations(
+                $page_id = 'page63',
+                $label = 'needToConfirmOrRejectSessionWiseFreeze',
+                $lang
+            );
+
+            return $this->sendNotOk(
+                $needToConfirmOrRejectSessionMessage,
+                '302'
+            );
+        }
+
+        if ($request->action === 'freeze') {
+
+            /// NEW CHANGE START
+
+            $requestedFreezeDays = $freezeStartDate->diffInDays($freezeDate) + 1;
+
+            /// NEW CHANGE END
+
+            if (!empty($order->starting_date)) {
+
+                $startingDate = Carbon::parse($order->starting_date);
+
+                if ($startingDate->gt($today)) {
+
+                    $cannotFreezeBeforeStartMessage = $this->getTranslations(
+                        'page63',
+                        'cannotFreezeBeforeStartDate',
+                        $lang
+                    );
+
+                    return $this->sendNotOk(
+                        $cannotFreezeBeforeStartMessage,
+                        302
+                    );
+                }
+            }
+
+            $dayUntilExpiry = $today->diffInDays(
+                Carbon::parse($order->expiry_date)
+            );
+
+            if ($dayUntilExpiry <= 3) {
+
+                $cannotFreezeWithinThreeDaysMessage = $this->getTranslations(
+                    'page63',
+                    'cannotFreezeWithinThreeDays',
+                    $lang
+                );
+
+                return $this->sendNotOk(
+                    $cannotFreezeWithinThreeDaysMessage,
+                    '302'
+                );
+            }
+
+            // Check if order is already in freeze status
+            if ($order->freeze_session_status === 'freeze') {
+
+                $alreadyInFreezeMessage = $this->getTranslations(
+                    'page63',
+                    'alreadyInFreezeSession',
+                    $lang
+                );
+
+                return $this->sendNotOk(
+                    $alreadyInFreezeMessage,
+                    '302'
+                );
+            }
+
+            if ($requestedFreezeDays > $remainingFreezeDays) {
+
+                $maxAllowedDate = $today->copy()
+                    ->addDays($remainingFreezeDays)
+                    ->toDateString();
+
+                if ($lang == 'ar') {
+
+                    $dynamicMessage = "يمكنك تجميد الحزمة الخاصة بك حتى:
+                $maxAllowedDate";
+
+                } else {
+
+                    $dynamicMessage = "You can freeze your package until: $maxAllowedDate";
+                }
+
+                return $this->sendNotOk($dynamicMessage, '302');
+            }
+
+            $daysUntilExpiry = $today->diffInDays(
+                Carbon::parse($order->expiry_date)
+            );
+
+            if ($daysUntilExpiry < $requestedFreezeDays) {
+
+                $insufficientDaysMessage = $this->getTranslations(
+                    'page63',
+                    'insufficientDaysToFreeze',
+                    $lang
+                );
+
+                return $this->sendNotOk(
+                    $insufficientDaysMessage,
+                    '302'
+                );
+            }
+
+            // Check if there are remaining freeze days
+            if ($remainingFreezeDays <= 0) {
+
+                $noFreezeDaysMessage = $this->getTranslations(
+                    'page63',
+                    'noFreezeSession',
+                    $lang
+                );
+
+                $noFreezeDaysMessage = str_replace(
+                    '{order_id}',
+                    $order->id,
+                    $noFreezeDaysMessage
+                );
+
+                return $this->sendNotOk($noFreezeDaysMessage, '302');
+            }
+
+            // Check if order is already frozen
+            if (
+                $order->freeze_end_date &&
+                Carbon::parse($order->freeze_end_date)->gte($today)
+            ) {
+
+                $alreadyFrozenMessage = $this->getTranslations(
+                    'page63',
+                    'alreadyFrozen',
+                    $lang
+                );
+
+                $alreadyFrozenMessage = str_replace(
+                    '{order_id}',
+                    $order->id,
+                    $alreadyFrozenMessage
+                );
+
+                return $this->sendNotOk($alreadyFrozenMessage, '302');
+            }
+
+            /// NEW CHANGE START
+
+            $freezeEndDate = Carbon::parse($request->freeze_session_end_date);
+
+            $pendingSessionsQuery = TeacherSlot::where('order_id', $request->order_id)
+                ->whereIn('status', ['scheduled'])
+                ->whereDate('date', '>=', $freezeStartDate)
+                ->whereDate('date', '<=', $freezeEndDate);
+
+            /// NEW CHANGE END
+
+            $pendingSessionsExist = $pendingSessionsQuery->exists();
+            $pendingSessionsMessage = null;
+
+            $cancelPending = filter_var(
+                $request->get('cancel_pending_sessions', false),
+                FILTER_VALIDATE_BOOLEAN
+            );
+
+            if ($pendingSessionsExist) {
+
+                /// NEW CHANGE START
+
+                $pendingSessionsCount = $pendingSessionsQuery->count();
+
+                /// NEW CHANGE END
+
+                if (!$cancelPending) {
+
+                    /// NEW CHANGE START
+
+                    $message = $lang === 'ar'
+                        ? "لديك {$pendingSessionsCount} جلسات معلقة. هل تريد إلغاء جميع الجلسات المعلقة والمتابعة؟"
+                        : "You have {$pendingSessionsCount} pending sessions. Do you want to cancel all pending sessions and continue freezing?";
+
+                    return response()->json([
+                        'status' => 'confirmation_required',
+                        'message' => $message,
+                        'pending_sessions_count' => $pendingSessionsCount,
+                        'confirmation_key' => 'cancel_pending_sessions'
+                    ], 409);
+
+                    /// NEW CHANGE END
+                }
+
+                $pendingSessionsQuery->update([
+                    'status' => 'free',
+                    'updated_at' => now()
+                ]);
+            }
+            // Check if order was previously frozen and auto-unfreeze is needed
+            if (
+                $order->freeze_end_date &&
+                Carbon::parse($order->freeze_end_date)->lt($today)
+            ) {
+
+                $order->freeze_session_status = 'unfreeze';
+                $order->freeze_end_date = 'NULL';
+                $order->save();
+            }
+
+            // Update expiry date and freeze end date
+            $extendDays = $requestedFreezeDays;
+
+            $newExpiryDate = Carbon::parse($order->expiry_date)
+                ->addDays($extendDays);
+
+            $freezeEndDate = Carbon::parse(
+                $request->freeze_session_end_date
+            );
+
+            $order->expiry_date = $newExpiryDate;
+
+            /// NEW CHANGE START
+            $order->freeze_start_date = $freezeStartDate;
+            /// NEW CHANGE END
+
+            $order->freeze_end_date = $freezeEndDate;
+
+            $order->freeze_used_days =
+                $usedFreezeDays + $requestedFreezeDays;
+
+            $order->freeze_session_status = 'freeze';
+            $order->last_freeze_unfreeze_action = $today;
+            $order->freeze_days_count = $requestedFreezeDays;
+
+            $order->save();
+
+            // Prepare response data
+            $data = [
+                'order_id' => $order->id,
+
+                /// NEW CHANGE START
+                'freezeStartDate' => $freezeStartDate->toDateString(),
+                /// NEW CHANGE END
+
+                'newExpiryDate' => $order->expiry_date->toDateString(),
+                'freezeEndDate' => $order->freeze_end_date->toDateString(),
+                'freezeDuration' => $requestedFreezeDays,
+                'remainingFreezeDays' => 0,
+                'freezeDaysCount' => $order->freeze_days_count
+            ];
+
+            $frozeSuccMessage = $this->getTranslations(
+                'page63',
+                'FrozeSucc',
+                $lang
+            );
+
+            $pendingHandled = false;
+
+            if (!empty($pendingSessionsMessage)) {
+                $pendingHandled = true;
+            }
+
+            return response()->json([
+                'status' => 'ok',
+                'message' => $frozeSuccMessage,
+
+                'pending_sessions_handled' => $pendingHandled,
+                'pending_sessions_message' => $pendingSessionsMessage,
+
+                'data' => [
+                    'order_id' => $order->id,
+
+                    /// NEW CHANGE START
+                    'freezeStartDate' => $freezeStartDate->toDateString(),
+                    /// NEW CHANGE END
+
+                    'newExpiryDate' => $order->expiry_date->toDateString(),
+                    'freezeEndDate' => $order->freeze_end_date->toDateString(),
+                    'freezeDuration' => $requestedFreezeDays,
+                    'remainingFreezeDays' => 0,
+                    'freezeDaysCount' => $order->freeze_days_count
+                ]
+            ], 200);
+
+        } 
+         elseif ($request->action === 'unfreeze') {
+
+            // Check if already unfrozen
+            if (
+                $order->freeze_session_status === 'unfreeze' ||
+                is_null($order->freeze_session_status)
+            ) {
+
+                $alreadyInUnfreezeMessage = $this->getTranslations(
+                    'page63',
+                    'UnfreezeSucc',
+                    $lang
+                );
+
+                return $this->sendOk(
+                    $alreadyInUnfreezeMessage,
+                    "unfreezeSuccMessage",
+                    200
+                );
+            }
+
+            // Check if order is currently frozen
+            if (
+                !$order->freeze_end_date ||
+                Carbon::parse($order->freeze_end_date)->lt($today)
+            ) {
+
+                $notFrozenMessage = $this->getTranslations(
+                    'page63',
+                    'notFrozenAlreadyReached',
+                    $lang
+                );
+
+                $notFrozenMessage = str_replace(
+                    '{order_id}',
+                    $order->id,
+                    $notFrozenMessage
+                );
+
+                return $this->sendNotOk(
+                    $notFrozenMessage,
+                    302
+                );
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Parse freeze dates
+            |--------------------------------------------------------------------------
+            */
+
+            $freezeStartDate = Carbon::parse($order->freeze_start_date);
+            $freezeEndDate   = Carbon::parse($order->freeze_end_date);
+
+            // Total freeze days requested
+            $requestedFreezeDays =
+                $freezeStartDate->diffInDays($freezeEndDate) + 1;
+
+            /*
+            |--------------------------------------------------------------------------
+            | Calculate used and unused freeze days
+            |--------------------------------------------------------------------------
+            */
+
+            if (
+                $freezeStartDate->isSameDay($today) ||
+                $freezeStartDate->gt($today)
+            ) {
+
+                // Same day unfreeze counts as 1 day
+                $daysUsed = 1;
+
+                $unusedFreezeDays =
+                    $requestedFreezeDays - $daysUsed;
+
+            } else {
+
+                // Include both start and today
+                $daysUsed =
+                    $freezeStartDate->diffInDays($today) + 1;
+
+                $unusedFreezeDays =
+                    $requestedFreezeDays - $daysUsed;
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Update used freeze days
+            |--------------------------------------------------------------------------
+            */
+
+            $order->freeze_used_days =
+                $usedFreezeDays - $unusedFreezeDays;
+
+            /*
+            |--------------------------------------------------------------------------
+            | Restore expiry date
+            |--------------------------------------------------------------------------
+            */
+
+            $newExpiryDate = Carbon::parse($order->expiry_date)
+                ->subDays($unusedFreezeDays);
+
+            $order->expiry_date = $newExpiryDate;
+
+            /*
+            |--------------------------------------------------------------------------
+            | Update freeze status
+            |--------------------------------------------------------------------------
+            */
+
+            $order->freeze_session_status = 'unfreeze';
+
+            $order->last_freeze_unfreeze_action = $today;
+
+            // Save actual used freeze days
+            $order->freeze_days_count = $daysUsed;
+
+            // Clear freeze dates
+            $order->freeze_start_date = null;
+            $order->freeze_end_date = null;
+
+            // Reset requested freeze days
+            $order->last_requested_freeze_days = null;
+
+            $order->save();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Response data
+            |--------------------------------------------------------------------------
+            */
+
+            $data = [
+                'order_id' => $order->id,
+                'newExpiryDate' => $order->expiry_date->toDateString(),
+                'freezeEndDate' => null,
+                'daysUsed' => $daysUsed,
+                'remainingFreezeDays' =>
+                    $totalFreezeDays - $order->freeze_used_days,
+                'freezeCyclesUsed' =>
+                    $order->freeze_cycles ?? 0,
+                'freezeDaysCount' =>
+                    $order->freeze_days_count
+            ];
+
+            /*
+            |--------------------------------------------------------------------------
+            | Success message
+            |--------------------------------------------------------------------------
+            */
+
+            $unfreezeSuccMessage = $this->getTranslations(
+                'page63',
+                'UnfreezeSucc',
+                $lang
+            );
+
+            $unfreezeSuccMessage = str_replace(
+                [
+                    '{order_id}',
+                    '{expiry_date}',
+                    '{days_used}',
+                    '{remaining_freeze_days}',
+                    '{freeze_cycles}'
+                ],
+                [
+                    $order->id,
+                    $data['newExpiryDate'],
+                    $daysUsed,
+                    $data['remainingFreezeDays'],
+                    $data['freezeCyclesUsed']
+                ],
+                $unfreezeSuccMessage
+            );
+
+            return $this->sendOk(
+                $unfreezeSuccMessage,
+                "unfreezeSuccMessage",
+                200
+            );
         }
     }
 
