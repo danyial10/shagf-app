@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Log;
 use App\Helpers\PlaceholderHelper;
 use DB;
 use App\ServiceProviderSlot;
+use App\TeacherSlot;
 use App\Order_item;
 use App\PromotionalMessageFile;
 use App\Ticket;
