@@ -6171,6 +6171,88 @@ if($country_codes_details->sms_provider_id ===8){
 
             return $this->sendResponse('User Address Updated successfully', '304');
         }
+
+	public function addfeature(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'title' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+
+        $featuredata = new FeatureData();
+        $featuredata->title = $request->title;
+        $featuredata->title_ar = $request->title_ar;
+        $featuredata->description = $request->description;
+        $featuredata->description_ar = $request->description_ar;
+        $featuredata->type = $request->type;
+
+        if ($request->hasFile('logo')) {
+            $file = $request->file('logo');
+            $fileName = time() . '_picture_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $destinationPath = public_path('images/feature');
+            if (!file_exists($destinationPath)) mkdir($destinationPath, 0755, true);
+            $file->move($destinationPath, $fileName);
+            $featuredata->logo = "images/feature/$fileName";
+        }
+
+        $featuredata->save();
+
+        return  $this->sendOK($featuredata, 'Feature Data added Successfully', 200);
+    }
+
+    public function updatefeature(Request $request, $id)
+    {
+        // Find the existing record
+        $featuredata = FeatureData::find($id);
+
+        if (!$featuredata) {
+            return $this->sendError('Feature data not found', [], 404);
+        }
+
+        // Validate incoming data
+        $validator = Validator::make($request->all(), [
+            'title'       => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Update textual properties
+        $featuredata->title = $request->title;
+        $featuredata->title_ar = $request->title_ar;
+        $featuredata->description = $request->description;
+        $featuredata->description_ar = $request->description_ar;
+        $featuredata->type = $request->type;
+        $featuredata->logo = $request->logo;
+
+        $featuredata->save();
+
+        return $this->sendOK($featuredata, 'Feature Data updated Successfully', 200);
+    }
+
+    public function viewfeature()
+    {
+        $data = FeatureData::get();
+        return $this->sendOK($data, 'View Feature Data Fetched Successfully', 200);
+
+    }
+    public function singleviewfeature($id)
+    {
+        $data = FeatureData::where('id', $id)->first();
+
+        // Check if the record exists
+        if (!$data) {
+            return $this->sendNotOk('Feature data not found', 404);
+        }
+
+        return $this->sendOK($data, 'View Feature Data Fetched Successfully', 200);
+    }
+	
 	
 }
 
