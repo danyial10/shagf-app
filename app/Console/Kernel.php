@@ -31,6 +31,7 @@ class Kernel extends ConsoleKernel
         \App\Console\Commands\SendPackageExpiryEmails::class,
         \App\Console\Commands\AutoConfirmSessions::class,
         \App\Console\Commands\AutoDeactivatePromoPackages::class,
+         \App\Console\Commands\AutoDeactivateCategory::class,
     ];
 
     /**
@@ -46,6 +47,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('trainer:send-report')->daily();
         $schedule->command('autoconfirm:sessions')->cron('0 */6 * * *');
         $schedule->command('packages:auto-deactivate')->everyMinute();
+        $schedule->command('category:auto-deactivate')->everyMinute();
     }
 
 
