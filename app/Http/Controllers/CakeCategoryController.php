@@ -991,6 +991,8 @@ class CakeCategoryController extends ApiBaseController
         $cake_category->title_ar = $request->title_ar;
         $cake_category->sorting_order = $request->sorting_order;
         $cake_category->app_type = $request->app_type;
+		$cake_category->start_date = $request->start_date;
+        $cake_category->end_date = $request->end_date;
         // if ($request->has('image'))  {
         //     $file = $request->file('image');
         //     $fileName = time() . '.' . $file->getClientOriginalExtension();
@@ -1001,6 +1003,7 @@ class CakeCategoryController extends ApiBaseController
         $cake_category->status = $request->status;
         $cake_category->slug = $request->slug;
         $cake_category->country_code_id = $request->country_code_id ? $request->country_code_id : 3;
+		
         $saved = $cake_category->save();
 
         //  return $request->sub_categories;
@@ -1142,6 +1145,12 @@ class CakeCategoryController extends ApiBaseController
         }
         if (isset($request->country_code_id)) {
             $cake_category->country_code_id = $request->country_code_id;
+        }
+		if (isset($request->start_date)) {
+            $cake_category->start_date = $request->start_date;
+        }
+        if (isset($request->end_date)) {
+            $cake_category->end_date = $request->end_date;
         }
         $saved = $cake_category->save();
 
