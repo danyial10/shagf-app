@@ -139,11 +139,21 @@ class MyFatoorahController extends Controller {
             
 
             Log::info('---------------------CallBack-(2)------------------------');
+            $invoiceStatus = trim($data->InvoiceStatus);
+            Log::info('MF KEY FIELDS', [
+                'CustomerReference' => $data->CustomerReference ?? null,
+                'InvoiceReference' => $data->InvoiceReference ?? null,
+                'InvoiceId' => $data->InvoiceId ?? null,
+                'InvoiceStatus' => $data->InvoiceStatus ?? null,
+            ]);
+            Log::info('---------------------CallBack-(2)------------------------');
+ 
+            Log::info('---------------------CallBack-(3)------------------------');
             Log::info('FULL MYFATOORAH RESPONSE', [
                 'payload_ENCODED' => json_encode($data),
                 'payload' => $data,
             ]);
-            Log::info('---------------------CallBack-(2)------------------------');
+            Log::info('---------------------CallBack-(3)------------------------');
             
             // Pass the status payload cleanly to your refactored handle method
             return $this->handle($data);
