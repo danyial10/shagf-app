@@ -267,7 +267,7 @@ public function adminDetails(Request $request) {
 
 }
 
-public function ChangeAdminPassword(Request $request) {
+public function ChangeAdminPassword1(Request $request) {
 	$validator = Validator::make($request->all(), [
 		'current_password' => 'required',
 		'password'  => 'required',
@@ -296,6 +296,41 @@ public function ChangeAdminPassword(Request $request) {
 
 
 }
+
+	public function ChangeAdminPassword(Request $request)
+	{
+	    $validator = Validator::make($request->all(), [
+	        'current_password' => 'required',
+	        'password' => 'required|min:6',
+	        'confirm_password' => 'required|same:password',
+	    ]);
+
+	    if ($validator->fails()) {
+	        return $this->sendError('Validation Failed', $validator->messages());
+	    }
+
+	    $user = JWTAuth::parseToken()->toUser();
+
+	    if ($user->type == '0') {
+	        return $this->sendNotOk('Invalid Credentials', '307');
+	    }
+
+	   
+
+	    if (!Hash::check($request->current_password, $user->password)) {
+
+				return $this->sendNotOk('Current password is incorrect', '309');
+			}
+
+
+	    $user->password = bcrypt($request->password);
+
+	    if ($user->save()) {
+	        return $this->sendOk(null, 'Password changed successfully', '304');
+	    }
+
+	    return $this->sendNotOk('Something went wrong', '500');
+	}
 
 
 
