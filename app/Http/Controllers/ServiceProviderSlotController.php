@@ -3087,6 +3087,11 @@ class ServiceProviderSlotController extends ApiBaseController
 
     public function rateSessionteacher(Request $request)
     {
+        $request->merge([
+
+            'rating' => $request->rating ?: null
+
+        ]);
         $validator = Validator::make($request->all(), [
             'slot_id' => 'required|integer',
             'rating' => 'required|integer',
@@ -3106,7 +3111,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
 
         // Update rating and comments
-        $slot->rating = $request->rating;
+        $slot->rating =  $request->rating ?? 5;
         $slot->comments = $request->comment;
         $slot->change_trainer = $request->change_trainer ?? 'No';
         $slot->save();
