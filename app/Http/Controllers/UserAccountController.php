@@ -6206,14 +6206,12 @@ if($country_codes_details->sms_provider_id ===8){
 
     public function updatefeature(Request $request, $id)
     {
-        // Find the existing record
         $featuredata = FeatureData::find($id);
 
         if (!$featuredata) {
             return $this->sendError('Feature data not found', [], 404);
         }
 
-        // Validate incoming data
         $validator = Validator::make($request->all(), [
             'title'       => 'required|string',
         ]);
@@ -6222,7 +6220,6 @@ if($country_codes_details->sms_provider_id ===8){
             return $this->sendError('Validation Failed', $validator->messages());
         }
 
-        // Update textual properties
         $featuredata->title = $request->title;
         $featuredata->title_ar = $request->title_ar;
         $featuredata->description = $request->description;
@@ -6245,7 +6242,6 @@ if($country_codes_details->sms_provider_id ===8){
     {
         $data = FeatureData::where('id', $id)->first();
 
-        // Check if the record exists
         if (!$data) {
             return $this->sendNotOk('Feature data not found', 404);
         }
