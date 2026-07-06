@@ -19058,6 +19058,15 @@ public function getRecipientDetails(Request $request, $phone_number)
         if (!$includeExpired) {
             $query->whereNotNull('expiry_date')->where('expiry_date', '>=', \Carbon\Carbon::now());
         }
+        // On the trainer route, restrict to packages assigned to THIS trainer
+        // (orders.service_provider_id). The admin route stays unfiltered (all trainers).
+        if (strpos($request->path(), 'service-provider') !== false) {
+            try {
+                $trainer = JWTAuth::parseToken()->toUser();
+                if ($trainer) { $query->where('service_provider_id', $trainer->id); }
+            } catch (\Exception $e) {
+            }
+        }
         $orders = $query->get();
         $now = \Carbon\Carbon::now();
         $out = [];
