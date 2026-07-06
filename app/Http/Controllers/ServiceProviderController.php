@@ -5986,9 +5986,15 @@ class ServiceProviderController extends ApiBaseController
             ->get(['service_provider_id', 'name', 'allow_free_session'])
             ->keyBy('service_provider_id');
 
+        // Only trainers whose account (users.status) is active are shown.
+        $activeIds = array_flip(
+            User::whereIn('id', $spIds)->where('status', 'active')->pluck('id')->all()
+        );
+
         // Build zone_id -> trainers map (deduplicated per zone).
         $byZone = [];
         foreach ($assignments as $a) {
+            if (!isset($activeIds[$a->service_provider_id])) { continue; } // skip inactive accounts
             $prof = $profiles->get($a->service_provider_id);
             if (!$prof) { continue; }
             if (!isset($byZone[$a->zone_id])) { $byZone[$a->zone_id] = []; }
