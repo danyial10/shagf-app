@@ -2933,7 +2933,7 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
-    public function rateSession(Request $request)
+    public function rateSession12(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'slot_id' => 'required|integer',
@@ -2984,7 +2984,7 @@ class ServiceProviderSlotController extends ApiBaseController
         return $this->sendOk($slot, 'Session rated successfully', '200');
     }
 
-    public function rateSession12(Request $request)
+    public function rateSession(Request $request)
 
     {
 
