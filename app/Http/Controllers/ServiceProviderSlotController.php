@@ -13008,10 +13008,16 @@ public function getRecipientDetails(Request $request, $phone_number)
 
             $remainingSessions = max($totalSessions - $takenSessions, 0);
 
+            // Per-order breakdown for the trainer app: given = completed, scheduled = booked upcoming.
+            $completedSessionsOrder = $slots->where('order_id', $order->id)->where('status', 'completed')->count();
+            $scheduledSessionsOrder = $slots->where('order_id', $order->id)->whereIn('status', ['scheduled', 'enroute', 'arrived'])->count();
+
             $totalAllSessions += $totalSessions;
             $totalRemainingSessions += $remainingSessions;
 
             $order->taken_sessions = $takenSessions;
+            $order->completed_sessions = $completedSessionsOrder;
+            $order->scheduled_sessions = $scheduledSessionsOrder;
             $order->remaining_sessions = $remainingSessions;
             $order->total_sessions = $totalSessions;
 
@@ -17282,10 +17288,16 @@ public function getRecipientDetails(Request $request, $phone_number)
 
             $remainingSessions = max($totalSessions - $takenSessions, 0);
 
+            // Per-order breakdown for the trainer app: given = completed, scheduled = booked upcoming.
+            $completedSessionsOrder = $slots->where('order_id', $order->id)->where('status', 'completed')->count();
+            $scheduledSessionsOrder = $slots->where('order_id', $order->id)->whereIn('status', ['scheduled', 'enroute', 'arrived'])->count();
+
             $totalAllSessions += $totalSessions;
             $totalRemainingSessions += $remainingSessions;
 
             $order->taken_sessions = $takenSessions;
+            $order->completed_sessions = $completedSessionsOrder;
+            $order->scheduled_sessions = $scheduledSessionsOrder;
             $order->remaining_sessions = $remainingSessions;
             $order->total_sessions = $totalSessions;
 
@@ -18930,4 +18942,184 @@ public function getRecipientDetails(Request $request, $phone_number)
         }
     }
     
+
+    // ---- Trainer app: customer detail extra (age, goal, PARQ, sessions) ----
+    public function getCustomerDetailExtra(Request $request)
+    {
+        $trainer = JWTAuth::parseToken()->toUser();
+        $request->validate(['user_id' => 'required|integer']);
+        $userId = $request->user_id;
+
+        $profile = \DB::table('user_profiles')->where('user_id', $userId)->whereNull('deleted_at')->first();
+        $age = null;
+        if ($profile && !empty($profile->dob)) {
+            try { $age = \Carbon\Carbon::parse($profile->dob)->age; } catch (\Exception $e) { $age = null; }
+        }
+
+        $goals = \DB::table('user_goals')
+            ->leftJoin('goals', 'goals.id', '=', 'user_goals.goal_id')
+            ->where('user_goals.user_id', $userId)
+            ->whereNull('user_goals.deleted_at')
+            ->select('goals.id', 'goals.title', 'goals.title_ar')
+            ->get();
+
+        $orderIds = \App\Order::where('user_id', $userId)->pluck('id')->all();
+        $parq = empty($orderIds) ? null : \DB::table('order_parqs')
+            ->whereIn('order_id', $orderIds)->whereNull('deleted_at')
+            ->orderBy('id', 'desc')->first();
+
+        $sessions = \DB::table('service_provider_slots')
+            ->where('service_provider_id', $trainer->id)
+            ->where('user_id', $userId)
+            ->whereNull('deleted_at')
+            ->orderBy('date', 'asc')->orderBy('time', 'asc')
+            ->select('id', 'date', 'time', 'status', 'plan', 'order_id')
+            ->get();
+
+        return $this->sendOk([
+            'dob'         => $profile->dob ?? null,
+            'age'         => $age,
+            'custom_goal' => $profile->custom_goal ?? null,
+            'goals'       => $goals,
+            'parq'        => $parq,
+            'sessions'    => $sessions,
+        ], 'Customer detail extra', '200');
+    }
+
+    // Trainer app: save/edit the free-text plan for one session (slot).
+    public function updateSessionPlan(Request $request)
+    {
+        $trainer = JWTAuth::parseToken()->toUser();
+        $request->validate(['session_id' => 'required|integer', 'plan' => 'nullable|string']);
+        $updated = \DB::table('service_provider_slots')
+            ->where('id', $request->session_id)
+            ->where('service_provider_id', $trainer->id)
+            ->update(['plan' => $request->plan, 'updated_at' => \Carbon\Carbon::now()]);
+        if (!$updated) {
+            return $this->sendNotOk('Session not found for this trainer', '404');
+        }
+        return $this->sendOk(['session_id' => (int)$request->session_id, 'plan' => $request->plan], 'Plan saved', '200');
+    }
+
+    // ---- Admin dashboard: per-session plans (legacy view) ----
+    public function getCustomerPlansAdmin($userId)
+    {
+        $slots = ServiceProviderSlot::with(['order.orderitems.product'])
+            ->where('user_id', $userId)
+            ->whereNotNull('plan')->where('plan', '!=', '')
+            ->whereNull('deleted_at')
+            ->orderBy('date', 'desc')->orderBy('time', 'desc')
+            ->get();
+        $out = $slots->map(function ($s) {
+            $pkg = null;
+            if ($s->order && $s->order->orderitems && count($s->order->orderitems)) {
+                $prod = isset($s->order->orderitems[0]->product) ? $s->order->orderitems[0]->product : null;
+                $pkg = $prod ? ($prod->title ?? ($prod->title_ar ?? null)) : null;
+            }
+            return [
+                'id' => $s->id, 'date' => $s->date, 'time' => $s->time, 'status' => $s->status,
+                'plan' => $s->plan, 'order_id' => $s->order_id,
+                'service_provider_id' => $s->service_provider_id, 'package' => $pkg,
+            ];
+        });
+        return $this->sendOk($out, 'Customer plans', '200');
+    }
+
+    public function updateSessionPlanAdmin(Request $request)
+    {
+        $request->validate(['session_id' => 'required|integer', 'plan' => 'nullable|string']);
+        $updated = \DB::table('service_provider_slots')->where('id', $request->session_id)
+            ->update(['plan' => $request->plan, 'updated_at' => \Carbon\Carbon::now()]);
+        if (!$updated) {
+            return $this->sendNotOk('Session not found', '404');
+        }
+        return $this->sendOk(['session_id' => (int)$request->session_id, 'plan' => $request->plan], 'Plan updated', '200');
+    }
+
+    // ---- Package-based plan feature (trainer + admin) ----
+
+    // Customer's ACTIVE PAID packages with session counts.
+    // Active = not expired (matches coachClientDetail); paid = excludes Free trial (product 384).
+    // Independent of bookings, so a package shows even before any session is booked.
+    public function getCustomerPackages(Request $request)
+    {
+        $request->validate(['user_id' => 'required|integer']);
+        $orders = \App\Order::with('orderitems.product')
+            ->where('user_id', $request->user_id)
+            ->whereNotNull('expiry_date')
+            ->where('expiry_date', '>=', \Carbon\Carbon::now())
+            ->orderBy('expiry_date', 'desc')
+            ->get();
+        $out = [];
+        foreach ($orders as $order) {
+            $item = $order->orderitems->first();
+            if (!$item || $item->product_id == 384) { continue; } // exclude free trial
+            $prod = $item->product;
+            $total = $prod ? (int) ($prod->sessions ?? 0) : 0;
+            $slots = \App\ServiceProviderSlot::where('order_id', $order->id)->whereNull('deleted_at')->get();
+            $completed = $slots->where('status', 'completed')->count();
+            $confirmed = $slots->where('status', 'confirmed')->count();
+            $booked = $slots->whereNotIn('status', ['free', 'cancelled', 'rejected'])->count();
+            $pending = max($booked - $completed - $confirmed, 0);
+            $out[] = [
+                'order_id'         => $order->id,
+                'package'          => $prod ? ($prod->title ?? null) : null,
+                'package_ar'       => $prod ? ($prod->title_ar ?? null) : null,
+                'total'            => $total,
+                'booked'           => $booked,
+                'completed'        => $completed,
+                'confirmed'        => $confirmed,
+                'pending'          => $pending,
+                'date_of_purchase' => $order->date_of_purchase,
+                'expiry_date'      => $order->expiry_date,
+            ];
+        }
+        return $this->sendOk($out, 'Customer packages', '200');
+    }
+
+    // Plan (day 1..N) for one package/order, with booked sessions mapped by sequence.
+    public function getOrderPlan(Request $request)
+    {
+        $request->validate(['order_id' => 'required|integer']);
+        $order = \App\Order::with('orderitems.product')->find($request->order_id);
+        if (!$order) { return $this->sendNotOk('Order not found', '404'); }
+        $item = $order->orderitems->first();
+        $prod = $item ? $item->product : null;
+        $total = $prod ? (int) ($prod->sessions ?? 0) : 0;
+        $existing = \DB::table('order_plans')->where('order_id', $order->id)->pluck('plan_text', 'day_number');
+        $slots = \App\ServiceProviderSlot::where('order_id', $order->id)
+            ->whereNotIn('status', ['free', 'cancelled', 'rejected'])->whereNull('deleted_at')
+            ->orderBy('date')->orderBy('time')->get()->values();
+        $entries = [];
+        $n = $total > 0 ? $total : max($slots->count(), 1);
+        for ($i = 1; $i <= $n; $i++) {
+            $slot = isset($slots[$i - 1]) ? $slots[$i - 1] : null;
+            $entries[] = [
+                'day_number' => $i,
+                'plan_text'  => isset($existing[$i]) ? $existing[$i] : '',
+                'session'    => $slot ? ['id' => $slot->id, 'date' => $slot->date, 'time' => $slot->time, 'status' => $slot->status] : null,
+            ];
+        }
+        return $this->sendOk([
+            'order_id' => $order->id,
+            'package'  => $prod ? ($prod->title ?? null) : null,
+            'total'    => $total,
+            'entries'  => $entries,
+        ], 'Order plan', '200');
+    }
+
+    // Save/upsert one day's plan text for a package/order.
+    public function saveOrderPlan(Request $request)
+    {
+        $request->validate(['order_id' => 'required|integer', 'day_number' => 'required|integer', 'plan_text' => 'nullable|string']);
+        $now = \Carbon\Carbon::now();
+        $row = \DB::table('order_plans')->where('order_id', $request->order_id)->where('day_number', $request->day_number)->first();
+        if ($row) {
+            \DB::table('order_plans')->where('id', $row->id)->update(['plan_text' => $request->plan_text, 'updated_at' => $now]);
+        } else {
+            \DB::table('order_plans')->insert(['order_id' => $request->order_id, 'day_number' => $request->day_number, 'plan_text' => $request->plan_text, 'created_at' => $now, 'updated_at' => $now]);
+        }
+        return $this->sendOk(['order_id' => (int) $request->order_id, 'day_number' => (int) $request->day_number, 'plan_text' => $request->plan_text], 'Plan saved', '200');
+    }
+
 }

@@ -364,6 +364,12 @@ Route::prefix('service-provider')->group(function() {
         Route::post('change-new-freelance-status', 'ServiceProviderController@changeNewFreelanceStatus');
         Route::post('customer/health-profile', 'ServiceProviderController@createHealthProfile');
         Route::get('get-health-profile', 'ServiceProviderController@getHealthProfile');
+        Route::get('health-profile-history', 'ServiceProviderController@getHealthProfileHistory');
+        Route::get('customer-detail-extra', 'ServiceProviderSlotController@getCustomerDetailExtra');
+        Route::post('session-plan', 'ServiceProviderSlotController@updateSessionPlan');
+        Route::get('customer-packages', 'ServiceProviderSlotController@getCustomerPackages');
+        Route::get('order-plan', 'ServiceProviderSlotController@getOrderPlan');
+        Route::post('order-plan', 'ServiceProviderSlotController@saveOrderPlan');
         Route::get('health-profile/pdf', 'ServiceProviderController@getHealthProfilePdf');
 
         Route::get('delete','UserAccountController@trainerDelete');
@@ -752,6 +758,11 @@ Route::prefix('admin')->group( function () {
 
     // cutomer 
     Route::get('userView/{id}', 'UserAccountController@userView');
+    Route::get('customer-plans/{user_id}', 'ServiceProviderSlotController@getCustomerPlansAdmin');
+    Route::post('update-session-plan', 'ServiceProviderSlotController@updateSessionPlanAdmin');
+    Route::get('customer-packages', 'ServiceProviderSlotController@getCustomerPackages');
+    Route::get('order-plan', 'ServiceProviderSlotController@getOrderPlan');
+    Route::post('order-plan', 'ServiceProviderSlotController@saveOrderPlan');
     Route::get('freezehistroy/{order_id}', 'UserAccountController@freezehistroy');
     Route::get('users-matching-zone/{id}', 'UserAccountController@matchingZone');
 

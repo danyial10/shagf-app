@@ -6096,6 +6096,8 @@ class ServiceProviderController extends ApiBaseController
         'hip_or_pelvis_circumference' => 'nullable|numeric',
         'left_thigh_circumference' => 'nullable|numeric',
         'right_thigh_circumference' => 'nullable|numeric',
+        'height' => 'nullable|numeric',
+        'weight' => 'nullable|numeric',
         'user_id' => 'required|integer|exists:users,id',
     ]);
 
@@ -6283,6 +6285,15 @@ class ServiceProviderController extends ApiBaseController
             return $this->sendNotOk('Health profile not found', '404');
         }
         return  $this->sendOk($profile,'succcessful profile','200');
+    }
+
+    // Full measurement history (newest first) for the trainer app customer-detail screen.
+    public function getHealthProfileHistory(Request $request)
+    {
+        $request->validate(['user_id' => 'required|integer|exists:users,id']);
+        $profiles = CustomerHealthProfile::where('user_id', $request->user_id)
+            ->orderBy('created_at', 'desc')->get();
+        return $this->sendOk($profiles, 'Health profile history', '200');
     }
 
     public function getHealthProfileteacher(Request $request)
