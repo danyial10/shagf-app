@@ -5967,6 +5967,60 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($data,'Trainer Zone Fetched Successfully','200');
     }
 
+    /**
+     * Returns every trainer zone together with the trainers assigned to it
+     * (via assign_zone) and how many of them are available for free sessions
+     * (service_provider_profiles.allow_free_session = 'active'). Used by the
+     * admin dashboard Zone coverage map to colour each zone.
+     */
+    public function zoneCoverage()
+    {
+        $zones = Trainerzone::get();
+
+        // Assignments: zone_id -> [service_provider_id, ...]
+        $assignments = Assignzone::get(['zone_id', 'service_provider_id']);
+
+        // Profiles for every assigned trainer, keyed by service_provider_id.
+        $spIds = $assignments->pluck('service_provider_id')->unique()->values();
+        $profiles = ServiceProviderProfile::whereIn('service_provider_id', $spIds)
+            ->get(['service_provider_id', 'name', 'allow_free_session'])
+            ->keyBy('service_provider_id');
+
+        // Build zone_id -> trainers map (deduplicated per zone).
+        $byZone = [];
+        foreach ($assignments as $a) {
+            $prof = $profiles->get($a->service_provider_id);
+            if (!$prof) { continue; }
+            if (!isset($byZone[$a->zone_id])) { $byZone[$a->zone_id] = []; }
+            $byZone[$a->zone_id][$a->service_provider_id] = [
+                'name' => $prof->name,
+                'free' => ($prof->allow_free_session === 'active'),
+            ];
+        }
+
+        $result = [];
+        foreach ($zones as $z) {
+            $trainers = isset($byZone[$z->id]) ? array_values($byZone[$z->id]) : [];
+            $free = 0;
+            foreach ($trainers as $t) {
+                if ($t['free']) { $free++; }
+            }
+            $result[] = [
+                'id' => $z->id,
+                'name' => $z->name,
+                'latitude' => $z->latitude,
+                'longitude' => $z->longitude,
+                'radius' => $z->radius,
+                'status' => $z->status,
+                'trainers_total' => count($trainers),
+                'trainers_free' => $free,
+                'trainers' => $trainers,
+            ];
+        }
+
+        return $this->sendOk($result, 'Zone coverage fetched successfully', '200');
+    }
+
     public function addtrainerzone(Request $request)
     {
         $validator = Validator::make($request->all(), [

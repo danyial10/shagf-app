@@ -880,6 +880,7 @@ Route::prefix('admin')->group( function () {
     // Service Providers
     Route::get('service-providers', 'ServiceProviderController@adminServiceProviders')->middleware('jwt.auth');
     Route::get('trainerzone', 'ServiceProviderController@trainerzone');
+    Route::get('zone-coverage', 'ServiceProviderController@zoneCoverage')->middleware('jwt.auth');
     Route::get('trainerzoneview/{id}', 'ServiceProviderController@trainerzoneview');
     Route::post('addtrainerzone','ServiceProviderController@addtrainerzone');
     Route::post('updatetrainerzone/{id}','ServiceProviderController@updatetrainerzone');
