@@ -19054,6 +19054,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         $includeExpired = filter_var($request->input('all'), FILTER_VALIDATE_BOOLEAN);
         $query = \App\Order::with('orderitems.product')
             ->where('user_id', $request->user_id)
+            ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6]) // paid/valid only (matches the Packages tab; excludes unpaid invoices)
             ->orderBy('expiry_date', 'desc');
         if (!$includeExpired) {
             $query->whereNotNull('expiry_date')->where('expiry_date', '>=', \Carbon\Carbon::now());
