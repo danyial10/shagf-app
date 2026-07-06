@@ -19058,12 +19058,25 @@ public function getRecipientDetails(Request $request, $phone_number)
         if (!$includeExpired) {
             $query->whereNotNull('expiry_date')->where('expiry_date', '>=', \Carbon\Carbon::now());
         }
-        // On the trainer route, restrict to packages assigned to THIS trainer
-        // (orders.service_provider_id). The admin route stays unfiltered (all trainers).
+        // On the trainer route, restrict to packages that belong to THIS trainer:
+        // either assigned to them (orders.service_provider_id) or ones they already
+        // run sessions on for this customer. The admin route stays unfiltered.
         if (strpos($request->path(), 'service-provider') !== false) {
             try {
                 $trainer = JWTAuth::parseToken()->toUser();
-                if ($trainer) { $query->where('service_provider_id', $trainer->id); }
+                if ($trainer) {
+                    $trainerId = $trainer->id;
+                    $slotOrderIds = \App\ServiceProviderSlot::where('service_provider_id', $trainerId)
+                        ->where('user_id', $request->user_id)
+                        ->whereNull('deleted_at')
+                        ->pluck('order_id')->filter()->unique()->values()->all();
+                    $query->where(function ($q) use ($trainerId, $slotOrderIds) {
+                        $q->where('service_provider_id', $trainerId);
+                        if (!empty($slotOrderIds)) {
+                            $q->orWhereIn('id', $slotOrderIds);
+                        }
+                    });
+                }
             } catch (\Exception $e) {
             }
         }
