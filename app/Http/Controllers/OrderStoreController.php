@@ -1026,9 +1026,14 @@ class OrderStoreController extends ApiBaseController
                 $userprofile->zone_id = $customerZone->id;
             }
         }
-        // Step 2: If no zone found → stop assignment
+        // Step 2: If no zone found → fall back to a city-level trainer before giving up
         if (!$customerZone) {
-            Log::info("Customer outside all zones, cannot assign trainer");
+            Log::info("Customer outside all zones, trying city-level fallback", ['city_id' => $customerCity]);
+            $bestTrainer = $this->autoAsignTrainerOutSideZonecustom($user, $customerGender, $userGoals, $customerCity, $orderId);
+            if ($bestTrainer) {
+                return $this->assignTrainerToOrder($orderId, $bestTrainer, $user);
+            }
+            Log::warning("Auto-assign failed: no zone and no city-level trainer", ['order_id' => $orderId, 'user_id' => $user->id, 'city_id' => $customerCity]);
             return response()->json(['message' => 'No service available in your area'], 404);
         }
 
@@ -1062,6 +1067,14 @@ class OrderStoreController extends ApiBaseController
             return $this->assignTrainerToOrder($orderId, $bestTrainer, $user);
         }
 
+        // Final fallback - assign any active trainer in the customer's city (no in-zone match found)
+        $bestTrainer = $this->autoAsignTrainerOutSideZonecustom($user, $customerGender, $userGoals, $customerCity, $orderId);
+        Log::info("City-level fallback attempt", [$bestTrainer]);
+        if ($bestTrainer) {
+            return $this->assignTrainerToOrder($orderId, $bestTrainer, $user);
+        }
+
+        Log::warning("Auto-assign failed: no suitable trainer in zone or city", ['order_id' => $orderId, 'user_id' => $user->id, 'zone_id' => $customerZone->id ?? null, 'city_id' => $customerCity]);
         return response()->json(['message' => 'No suitable trainer found within your area.'], 404);
     }
 
