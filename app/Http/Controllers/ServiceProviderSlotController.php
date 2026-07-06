@@ -19087,8 +19087,10 @@ public function getRecipientDetails(Request $request, $phone_number)
         $prod = $item ? $item->product : null;
         $total = $prod ? (int) ($prod->sessions ?? 0) : 0;
         $existing = \DB::table('order_plans')->where('order_id', $order->id)->pluck('plan_text', 'day_number');
+        // Plan days map to sessions by appointment order. 'cancelled' is skipped (its
+        // plan day moves to the next booked session); 'rejected' is consumed (counts).
         $slots = \App\ServiceProviderSlot::where('order_id', $order->id)
-            ->whereNotIn('status', ['free', 'cancelled', 'rejected'])->whereNull('deleted_at')
+            ->whereNotIn('status', ['free', 'cancelled'])->whereNull('deleted_at')
             ->orderBy('date')->orderBy('time')->get()->values();
         $entries = [];
         $n = $total > 0 ? $total : max($slots->count(), 1);
