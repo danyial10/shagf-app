@@ -19096,6 +19096,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             $pending = max($booked - $completed - $confirmed, 0);
             $out[] = [
                 'order_id'         => $order->id,
+                'code'             => $order->order_id, // invoice/package number (SH-...)
                 'package'          => $prod ? ($prod->title ?? null) : null,
                 'package_ar'       => $prod ? ($prod->title_ar ?? null) : null,
                 'total'            => $total,
