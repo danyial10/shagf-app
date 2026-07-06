@@ -19088,6 +19088,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             if (!$item || $item->product_id == 384) { continue; } // exclude free trial
             $prod = $item->product;
             $total = $prod ? (int) ($prod->sessions ?? 0) : 0;
+            if ($total < 2) { continue; } // packages with fewer than 2 sessions have no plan
             $slots = \App\ServiceProviderSlot::where('order_id', $order->id)->whereNull('deleted_at')->get();
             $completed = $slots->where('status', 'completed')->count();
             $confirmed = $slots->where('status', 'confirmed')->count();
