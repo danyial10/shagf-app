@@ -19044,12 +19044,17 @@ public function getRecipientDetails(Request $request, $phone_number)
     public function getCustomerPackages(Request $request)
     {
         $request->validate(['user_id' => 'required|integer']);
-        $orders = \App\Order::with('orderitems.product')
+        // Trainer app sees only active (not-expired) packages; admin passes all=1 to
+        // also see expired/renewed ones (their plans stay saved in the dashboard).
+        $includeExpired = filter_var($request->input('all'), FILTER_VALIDATE_BOOLEAN);
+        $query = \App\Order::with('orderitems.product')
             ->where('user_id', $request->user_id)
-            ->whereNotNull('expiry_date')
-            ->where('expiry_date', '>=', \Carbon\Carbon::now())
-            ->orderBy('expiry_date', 'desc')
-            ->get();
+            ->orderBy('expiry_date', 'desc');
+        if (!$includeExpired) {
+            $query->whereNotNull('expiry_date')->where('expiry_date', '>=', \Carbon\Carbon::now());
+        }
+        $orders = $query->get();
+        $now = \Carbon\Carbon::now();
         $out = [];
         foreach ($orders as $order) {
             $item = $order->orderitems->first();
@@ -19072,6 +19077,7 @@ public function getRecipientDetails(Request $request, $phone_number)
                 'pending'          => $pending,
                 'date_of_purchase' => $order->date_of_purchase,
                 'expiry_date'      => $order->expiry_date,
+                'is_expired'       => ($order->expiry_date && \Carbon\Carbon::parse($order->expiry_date)->lt($now)),
             ];
         }
         return $this->sendOk($out, 'Customer packages', '200');
