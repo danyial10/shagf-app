@@ -250,6 +250,8 @@ Route::prefix('customer')->group(function() {
         
         // my profile
         Route::get('profile', 'UserProfileController@getProfileDetails');
+        // my body measurements (read-only; recorded by the trainer)
+        Route::get('get-health-profile', 'UserProfileController@getMyHealthProfile');
         Route::post('notificationUpdatecustomer', 'UserAccountController@notificationUpdatecustomer');
         Route::post('update-name', 'CustomerController@updateName');
         Route::post('upload-file', 'CustomerController@uploadfile');

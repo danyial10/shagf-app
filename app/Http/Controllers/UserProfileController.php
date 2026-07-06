@@ -11,6 +11,7 @@ use JWTAuth;
 use Auth;
 use DB;
 use App\User;
+use App\CustomerHealthProfile;
 use App\Child;
 use App\Country_code;
 use App\Question;
@@ -80,6 +81,34 @@ class UserProfileController extends OtpLogController
         //         $userdetails->toArray() // Wrap inside an array
         //     ]
         // ]);
+    }
+
+    /**
+     * Return the logged-in customer's latest body measurements (health profile).
+     * The measurements are recorded by the trainer; this endpoint is read-only
+     * and identifies the customer from the JWT token. Returns null data (not an
+     * error) when the customer has no measurements yet, so the app can show a
+     * graceful empty state without an error toast.
+     *
+     * URL: GET api/customer/get-health-profile
+     */
+    public function getMyHealthProfile(Request $request)
+    {
+        try {
+            if (!$user = JWTAuth::parseToken()->authenticate()) {
+                return $this->sendNotOk('user_not_found', '302');
+            }
+        } catch (Tymon\JWTAuth\Exceptions\TokenExpiredException $e) {
+            return $this->sendNotOk('token_expired', '302');
+        } catch (Tymon\JWTAuth\Exceptions\TokenInvalidException $e) {
+            return $this->sendNotOk('token_invalid', '302');
+        } catch (Tymon\JWTAuth\Exceptions\JWTException $e) {
+            return $this->sendNotOk('token_absent', '302');
+        }
+
+        $profile = CustomerHealthProfile::where('user_id', $user->id)->latest()->first();
+
+        return $this->sendOk($profile, 'Health profile retrieved successfully.', '200');
     }
 
 
