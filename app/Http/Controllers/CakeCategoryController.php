@@ -1000,6 +1000,7 @@ class CakeCategoryController extends ApiBaseController
         //     $cake_category->image = "images/cake_category/$fileName";
         // }
         $cake_category->image = $request->image;
+		$cake_category->image_h = $request->image_h;
         $cake_category->status = $request->status;
         $cake_category->slug = $request->slug;
         $cake_category->country_code_id = $request->country_code_id ? $request->country_code_id : 3;
@@ -1124,6 +1125,9 @@ class CakeCategoryController extends ApiBaseController
             // $request->file('image')->storeAs("public/images/cake_category/", $fileName);
             // $cake_category->image = "images/cake_category/$fileName";
             $cake_category->image = $request->image;
+        }
+		if ($request->has('image_h'))  {
+            $cake_category->image_h = $request->image_h;
         }
         if (isset($request->status)) {
             $cake_category->status = $request->status;
