@@ -3,11 +3,36 @@
 namespace App\Http\Controllers;
 
 use App\LanguagesTranslation;
+use App\UserType;
 
 use Illuminate\Http\Request;
 
 class ApiBaseController extends Controller
 {
+
+    protected function exportRowCap($default = 1000)
+    {
+        try {
+            $user = \JWTAuth::parseToken()->toUser();
+        } catch (\Exception $e) {
+            return $default;
+        }
+
+        if (!$user) {
+            return $default;
+        }
+
+        $role = strtolower(trim((string) optional(\App\UserType::find($user->type))->name));
+
+        $allowed = ['super admin', 'admin', 'sub admin', 'accountant', 'finance manager'];
+
+        $unlimited = in_array($role, $allowed, true)
+            || strpos($role, 'account') !== false
+            || strpos($role, 'finance') !== false;
+
+        return $unlimited ? PHP_INT_MAX : $default;
+    }
+
     /**
      * Display a listing of the resource.
      *
