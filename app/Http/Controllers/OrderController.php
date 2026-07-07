@@ -2737,7 +2737,7 @@ class OrderController extends ApiBaseController
 
 
             $orders = $query->orderBy('id', 'desc')
-                    ->limit(500)
+                    ->limit($this->exportRowCap(500))
                     ->get();
 
             return $this->downloadOrderList($orders);
