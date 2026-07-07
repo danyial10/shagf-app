@@ -2058,6 +2058,11 @@ class ServiceProviderController extends ApiBaseController
                 'min_age' => $request->get('min_age'),
                 'max_age' => $request->get('max_age'),
                 'allow_free_session' => "active",
+                'sports' => is_array($request->get('sports')) ? implode(',', $request->get('sports')) : $request->get('sports'),
+                'team' => $request->get('team'),
+                'members' => $request->get('members'),
+                'license' => $request->get('license'),
+                'day_off' => $request->get('day_off'),
             ]);
 
             $quickBloxActive = SettingsModule::query()
@@ -4589,6 +4594,11 @@ class ServiceProviderController extends ApiBaseController
                 'min_age' => $request->get('min_age'),
                 'max_age' => $request->get('max_age'),
                 'allow_free_session' => "active",
+                'sports' => is_array($request->get('sports')) ? implode(',', $request->get('sports')) : $request->get('sports'),
+                'team' => $request->get('team'),
+                'members' => $request->get('members'),
+                'license' => $request->get('license'),
+                'day_off' => $request->get('day_off'),
             ]);
 
             // Update goals
@@ -6051,7 +6061,11 @@ class ServiceProviderController extends ApiBaseController
         // Profiles for every assigned trainer, keyed by service_provider_id.
         $spIds = $assignments->pluck('service_provider_id')->unique()->values();
         $profiles = ServiceProviderProfile::whereIn('service_provider_id', $spIds)
-            ->get(['service_provider_id', 'name', 'allow_free_session'])
+            ->get([
+                'service_provider_id', 'name', 'name_ar', 'allow_free_session',
+                'gender', 'city_id', 'sports', 'team', 'members', 'license', 'day_off',
+                'work_type', 'working_hour_from', 'working_hour_to', 'working_days',
+            ])
             ->keyBy('service_provider_id');
 
         // Only trainers whose account (users.status) is active are shown.
@@ -6067,8 +6081,18 @@ class ServiceProviderController extends ApiBaseController
             if (!$prof) { continue; }
             if (!isset($byZone[$a->zone_id])) { $byZone[$a->zone_id] = []; }
             $byZone[$a->zone_id][$a->service_provider_id] = [
+                'id' => $a->service_provider_id,
                 'name' => $prof->name,
+                'name_ar' => $prof->name_ar,
                 'free' => ($prof->allow_free_session === 'active'),
+                'gender' => $prof->gender,
+                'sports' => $prof->sports ? explode(',', $prof->sports) : [],
+                'team' => $prof->team,
+                'members' => $prof->members,
+                'license' => $prof->license,
+                'day_off' => $prof->day_off,
+                'work_type' => $prof->work_type,
+                'hours' => trim(($prof->working_hour_from ? $prof->working_hour_from : '') . ' - ' . ($prof->working_hour_to ? $prof->working_hour_to : ''), ' -'),
             ];
         }
 
@@ -7282,6 +7306,11 @@ class ServiceProviderController extends ApiBaseController
                 'min_age' => $request->get('min_age'),
                 'max_age' => $request->get('max_age'),
                 'allow_free_session' => "active",
+                'sports' => is_array($request->get('sports')) ? implode(',', $request->get('sports')) : $request->get('sports'),
+                'team' => $request->get('team'),
+                'members' => $request->get('members'),
+                'license' => $request->get('license'),
+                'day_off' => $request->get('day_off'),
             ]);
 
             $quickBloxActive = SettingsModule::query()
@@ -7431,6 +7460,11 @@ class ServiceProviderController extends ApiBaseController
                 'min_age' => $request->get('min_age'),
                 'max_age' => $request->get('max_age'),
                 'allow_free_session' => "active",
+                'sports' => is_array($request->get('sports')) ? implode(',', $request->get('sports')) : $request->get('sports'),
+                'team' => $request->get('team'),
+                'members' => $request->get('members'),
+                'license' => $request->get('license'),
+                'day_off' => $request->get('day_off'),
             ]);
 
             // Update goals
