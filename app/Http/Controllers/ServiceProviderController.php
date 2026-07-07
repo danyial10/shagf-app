@@ -3353,8 +3353,28 @@ class ServiceProviderController extends ApiBaseController
 
         $total = min($free_rate + $renew_rate + $usage_ratio + $staisfication_ratio, 100);
 
+        // Revenue generated in the period + currently active paid subscriptions.
+        $total_amount = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->where('service_provider_id', $service_provider->id)
+            ->whereBetween('date_of_purchase', [$startDate, $endDate])
+            ->whereHas('orderitems.product', function ($q) {
+                $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->sum('total_price');
+
+        $active_members = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->where('service_provider_id', $service_provider->id)
+            ->whereDate('expiry_date', '>=', now()->toDateString())
+            ->whereHas('orderitems.product', function ($q) {
+                $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->distinct('user_id')
+            ->count('user_id');
+
         // 10. Package Output Construct
         $service_provider->session_summary = [
+            'Active Members'  => $active_members,
+            'Total Amount'    => $total_amount,
             'Free Sessions'   => $total_free_sessions,
             'Sales'           => $newCount,
             'Ratio F'         => $free_session_ratio . '%',
