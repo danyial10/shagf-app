@@ -179,6 +179,54 @@ class ServiceProviderController extends ApiBaseController
 
         return $this->sendOk($leaders, 'Team leaders  fetched successfully.', 200);
     }
+
+    /**
+     * Current team leader (manager) of a trainer, read from trainer_teams
+     * where the trainer is the follower. Used by the trainer edit form.
+     */
+    public function getTrainerLeader($id)
+    {
+        $row = DB::table('trainer_teams')->where('follower_id', $id)->first();
+        return $this->sendOk(
+            ['leader_id' => $row ? $row->leader_id : null],
+            'Trainer leader fetched successfully',
+            200
+        );
+    }
+
+    /**
+     * Assign (or clear) a trainer's team leader. Body: { trainer_id, leader_id }.
+     * A trainer (follower) has at most one leader, so the old row is replaced.
+     * A null/empty leader_id just removes the assignment.
+     */
+    public function setTrainerLeader(Request $request)
+    {
+        $validated = $request->validate([
+            'trainer_id' => 'required|exists:users,id',
+            'leader_id'  => 'nullable|exists:users,id|different:trainer_id',
+        ]);
+
+        $trainerId = $validated['trainer_id'];
+        $leaderId  = isset($validated['leader_id']) ? $validated['leader_id'] : null;
+
+        DB::table('trainer_teams')->where('follower_id', $trainerId)->delete();
+
+        if ($leaderId) {
+            DB::table('trainer_teams')->insert([
+                'leader_id'   => $leaderId,
+                'follower_id' => $trainerId,
+                'created_at'  => now(),
+                'updated_at'  => now(),
+            ]);
+        }
+
+        return $this->sendOk(
+            ['leader_id' => $leaderId],
+            'Trainer leader updated successfully',
+            200
+        );
+    }
+
     public function getTrainers()
     {
         // $trainers = ServiceProviderProfile::with('users.userType')
