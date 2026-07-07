@@ -84,11 +84,11 @@ class UserProfileController extends OtpLogController
     }
 
     /**
-     * Return the logged-in customer's latest body measurements (health profile).
-     * The measurements are recorded by the trainer; this endpoint is read-only
-     * and identifies the customer from the JWT token. Returns null data (not an
-     * error) when the customer has no measurements yet, so the app can show a
-     * graceful empty state without an error toast.
+     * Return the logged-in customer's full body-measurement history (all records,
+     * oldest first). The measurements are recorded by the trainer; this endpoint
+     * is read-only and identifies the customer from the JWT token. Returns an
+     * empty array when the customer has no measurements yet, so the app can show
+     * a graceful empty state without an error toast.
      *
      * URL: GET api/customer/get-health-profile
      */
@@ -106,9 +106,11 @@ class UserProfileController extends OtpLogController
             return $this->sendNotOk('token_absent', '302');
         }
 
-        $profile = CustomerHealthProfile::where('user_id', $user->id)->latest()->first();
+        $profiles = CustomerHealthProfile::where('user_id', $user->id)
+            ->orderBy('created_at', 'asc')
+            ->get();
 
-        return $this->sendOk($profile, 'Health profile retrieved successfully.', '200');
+        return $this->sendOk($profiles, 'Health profiles retrieved successfully.', '200');
     }
 
 
