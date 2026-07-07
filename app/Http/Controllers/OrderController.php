@@ -625,19 +625,21 @@ class OrderController extends ApiBaseController
 
     private function detectCustomerZone($userLat, $userLng)
     {
+        // Cache ALL active zones under a fixed key and filter in PHP per request.
+        // NOTE: the cache key must NOT depend on the caller's coordinates. A location-
+        // filtered query behind the fixed key 'active_zones' poisoned the cache for an
+        // hour with the first customer's nearby zones (CACHE_DRIVER=file), so anyone in
+        // a different area got "no zone" -> Not Assigned intermittently.
+        $allZones = Cache::remember('active_zones_all', 3600, function () {
+            return Trainerzone::where('status', 'active')->get();
+        });
         $latRange = 0.1;
         $lngRange = 0.1;
-        $zones = Cache::remember('active_zones', 3600, function () use ($userLat, $userLng, $latRange, $lngRange) {
-            return Trainerzone::where('status', 'active')
-                ->whereBetween('latitude', [
-                    $userLat - $latRange,
-                    $userLat + $latRange
-                ])
-                ->whereBetween('longitude', [
-                    $userLng - $lngRange,
-                    $userLng + $lngRange
-                ])
-                ->get();
+        $zones = $allZones->filter(function ($zone) use ($userLat, $userLng, $latRange, $lngRange) {
+            return $zone->latitude >= $userLat - $latRange
+                && $zone->latitude <= $userLat + $latRange
+                && $zone->longitude >= $userLng - $lngRange
+                && $zone->longitude <= $userLng + $lngRange;
         });
         $bestZone = null;
         $minDistance = PHP_FLOAT_MAX;
