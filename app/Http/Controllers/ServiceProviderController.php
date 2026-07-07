@@ -6073,6 +6073,14 @@ class ServiceProviderController extends ApiBaseController
             User::whereIn('id', $spIds)->where('status', 'active')->pluck('id')->all()
         );
 
+        // Active client count per trainer (distinct customers with an active order).
+        $clientCounts = DB::table('orders')
+            ->whereIn('service_provider_id', $spIds)
+            ->where('order_status_id', 1)
+            ->select('service_provider_id', DB::raw('COUNT(DISTINCT user_id) as cnt'))
+            ->groupBy('service_provider_id')
+            ->pluck('cnt', 'service_provider_id');
+
         // Build zone_id -> trainers map (deduplicated per zone).
         $byZone = [];
         foreach ($assignments as $a) {
@@ -6087,10 +6095,8 @@ class ServiceProviderController extends ApiBaseController
                 'free' => ($prof->allow_free_session === 'active'),
                 'gender' => $prof->gender,
                 'sports' => $prof->sports ? explode(',', $prof->sports) : [],
-                'team' => $prof->team,
-                'members' => $prof->members,
+                'members' => isset($clientCounts[$a->service_provider_id]) ? (int) $clientCounts[$a->service_provider_id] : 0,
                 'license' => $prof->license,
-                'day_off' => $prof->day_off,
                 'work_type' => $prof->work_type,
                 'hours' => trim(($prof->working_hour_from ? $prof->working_hour_from : '') . ' - ' . ($prof->working_hour_to ? $prof->working_hour_to : ''), ' -'),
             ];
