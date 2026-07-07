@@ -3066,7 +3066,7 @@ class OrderController extends ApiBaseController
                     $sheet->cell('T' . $rowIndex, number_format($tax, 2, '.', '')); // Tax
                     $sheet->cell('U' . $rowIndex, number_format($subtotal, 2, '.', '')); // Subtotal
                     $sheet->cell('V' . $rowIndex, number_format($invoiceAmount, 2, '.', '')); // Paid Amount
-                    $sheet->cell('W' . $rowIndex, $value->payment_option == 'online-payment' ? 'Online Payment' : 'Free');
+                    $sheet->cell('W' . $rowIndex, $this->paymentMethodLabel($value->payment_option));
                     $sheet->cell('X' . $rowIndex, (string)$activeSessions);
                     $sheet->cell('Y' . $rowIndex, (string)$remainingSessions);
                     $sheet->cell('Z' . $rowIndex, (string)$scheduleSession);
@@ -3140,7 +3140,7 @@ class OrderController extends ApiBaseController
             'discount_price' => ['Discount Amount', fn($v) => number_format($v->discount_price ?? 0, 2)],
             'coupon' => ['Coupon Code', fn($v) => $v->discount_code == '0' ? 'NA' : $v->discount_code],
             'tax' => ['Tax', fn($v) => number_format($v->tax ?? 0, 2)],
-            'payment_mode' => ['Payment Mode', fn($v) => $v->payment_option === 'online-payment' ? 'Online Payment' : 'Free'],
+            'payment_mode' => ['Payment Mode', fn($v) => $this->paymentMethodLabel($v->payment_option)],
             'active_sessions' => ['Active Sessions', fn($v) =>
                 ServiceProviderSlot::where('order_id',$v->id)->whereIn('status',['scheduled','enroute','arrived'])->count()
             ],

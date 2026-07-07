@@ -34,6 +34,27 @@ class ApiBaseController extends Controller
     }
 
     /**
+     * Human-readable payment method for display/exports. Surfaces the real
+     * method stored in orders.payment_option (Tamara, Apple Pay, VISA/MASTER,
+     * Tabby, mada, By Cash, ...); only the generic values are normalized.
+     * Display only — does not affect any filtering/query.
+     */
+    protected function paymentMethodLabel($paymentOption)
+    {
+        $po = trim((string) $paymentOption);
+
+        if ($po === '') {
+            return 'Free';
+        }
+
+        if (strtolower($po) === 'online-payment') {
+            return 'Online Payment';
+        }
+
+        return $po;
+    }
+
+    /**
      * Display a listing of the resource.
      *
      * @return \Illuminate\Http\Response
