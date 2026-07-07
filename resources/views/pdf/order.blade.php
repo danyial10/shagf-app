@@ -310,7 +310,7 @@
 				</tr>
 				
 				<tr class="information right">
-				    <td colspan="2"><strong>Payment Method / <span class="ar">طريقة الدفع</span> : </strong><br>Online Payment 
+				    <td colspan="2"><strong>Payment Method / <span class="ar">طريقة الدفع</span> : </strong><br>{{ trim((string)($orders[0]->payment_option ?? '')) === '' ? 'Free' : (strtolower($orders[0]->payment_option) === 'online-payment' ? 'Online Payment' : $orders[0]->payment_option) }}
 				    
 				    </td>
 				    <td></td>
