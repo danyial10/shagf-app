@@ -7012,6 +7012,10 @@ class ServiceProviderController extends ApiBaseController
         $kpi->renew_required    = $request->renew_required;
         $kpi->sat_weight    = $request->sat_weight;
         $kpi->sat_required    = $request->sat_required;
+        // Optional list of mobile numbers excluded from KPI reports.
+        if ($request->has('excluded_mobiles')) {
+            $kpi->excluded_mobiles = $request->input('excluded_mobiles');
+        }
         $kpi->save();
 
         return  $this->sendOK($kpi, 'Kpi Data Updated Successfully', 200);
