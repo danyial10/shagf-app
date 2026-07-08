@@ -20,18 +20,11 @@ class AddFreezeCyclesToOrdersTable extends Migration
             });
         }
 
-        // Backfill freeze_cycles to at least 1 for orders that are currently frozen
-        // (they were frozen before the cycle counter existed).
-        DB::table('orders')
-            ->where('freeze_session_status', 'freeze')
-            ->where(function ($q) {
-                $q->whereNull('freeze_cycles')->orWhere('freeze_cycles', 0);
-            })
-            ->update(['freeze_cycles' => 1]);
-
         // Clean up legacy garbage left by the old `= 'NULL'` bug: any order that is
-        // not currently frozen must have its freeze dates cleared so the dashboard
-        // shows "-" instead of a stale start date / '0000-00-00' / the literal 'NULL'.
+        // NOT currently frozen gets its freeze dates cleared so the dashboard shows
+        // "-" instead of a stale start date / '0000-00-00' / the literal 'NULL'.
+        // Currently-frozen orders (freeze_session_status = 'freeze') are left fully
+        // untouched — no date change and no freeze_cycles backfill.
         DB::table('orders')
             ->where(function ($q) {
                 $q->whereNull('freeze_session_status')->orWhere('freeze_session_status', '<>', 'freeze');
