@@ -3224,11 +3224,45 @@ class ServiceProviderController extends ApiBaseController
             ->whereIn('status', ['confirmed','completed'])
             ->count();
 
-        $sales = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-            ->where('service_provider_id', $service_provider->id)
-            ->whereBetween('date_of_purchase', [$startDate, $endDate])
-            ->whereHas('orderitems.product', function ($q) {
-                $q->where('title', '!=', 'Free trial (one session)');
+        // Closure attribution (ops rule): a customer is "won" by the trainer who
+        // executed their free session — NOT the order's current owner, which
+        // changes when the customer is transferred to another trainer. A customer
+        // belongs to the trainer of their MOST-RECENT free-trial session; direct
+        // buyers (no free trial) stay with the order's current trainer.
+        $freeTrialWhere = function ($q) {
+            $q->where('title', 'Free trial (one session)');
+        };
+        $allFreeCustomers = ServiceProviderSlot::whereHas('order.orderitems.cake', $freeTrialWhere)
+            ->whereIn('status', ['completed', 'confirmed'])
+            ->pluck('user_id')->unique()->values()->all();
+        $myFreeCustomers = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
+            ->whereHas('order.orderitems.cake', $freeTrialWhere)
+            ->whereIn('status', ['completed', 'confirmed'])
+            ->pluck('user_id')->unique()->values()->all();
+        $myFreeCustomers = array_values(array_filter($myFreeCustomers, function ($uid) use ($service_provider, $freeTrialWhere) {
+            $lastTrainer = ServiceProviderSlot::where('user_id', $uid)
+                ->whereHas('order.orderitems.cake', $freeTrialWhere)
+                ->whereIn('status', ['completed', 'confirmed'])
+                ->orderBy('date', 'desc')
+                ->value('service_provider_id');
+            return $lastTrainer == $service_provider->id;
+        }));
+
+        // Orders (paid, non-trial, in period) credited to THIS trainer as closures:
+        // won via their free session, OR a direct sale (customer has no free trial).
+        $sales = Order::where(function ($q) use ($startDate, $endDate, $myFreeCustomers, $allFreeCustomers, $service_provider) {
+                $q->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                    ->whereBetween('date_of_purchase', [$startDate, $endDate])
+                    ->whereHas('orderitems.product', function ($p) {
+                        $p->where('title', '!=', 'Free trial (one session)');
+                    })
+                    ->where(function ($w) use ($myFreeCustomers, $allFreeCustomers, $service_provider) {
+                        $w->whereIn('user_id', $myFreeCustomers)
+                          ->orWhere(function ($d) use ($allFreeCustomers, $service_provider) {
+                              $d->where('service_provider_id', $service_provider->id)
+                                ->whereNotIn('user_id', $allFreeCustomers);
+                          });
+                    });
             })
             ->count();
 
@@ -3344,11 +3378,18 @@ class ServiceProviderController extends ApiBaseController
         }
 
         // 8. New Sales/Returning Customers Calculations
+        // New-customer count uses the SAME closure attribution as $sales above.
         $salesInMonth = Order::whereBetween('date_of_purchase', [$startDate, $endDate])
             ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-            ->where('service_provider_id', $service_provider->id)
             ->whereHas('orderitems.product', function ($q) {
                 $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->where(function ($w) use ($myFreeCustomers, $allFreeCustomers, $service_provider) {
+                $w->whereIn('user_id', $myFreeCustomers)
+                  ->orWhere(function ($d) use ($allFreeCustomers, $service_provider) {
+                      $d->where('service_provider_id', $service_provider->id)
+                        ->whereNotIn('user_id', $allFreeCustomers);
+                  });
             })
             ->get();
 
