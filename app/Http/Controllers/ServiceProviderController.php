@@ -3267,7 +3267,10 @@ class ServiceProviderController extends ApiBaseController
 
             // Denominator = the PAID package size (product->sessions), not the
             // number of booked slots — so usage = delivered / sessions paid for.
+            // Falls back to the booked-slots count for any order whose package
+            // has no session count (so nothing regresses).
             $total_sessions = Order::with('orderitems.product')
+                ->withCount(['sessionstotal as booked_slots_count'])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
                 ->where('service_provider_id', $service_provider->id)
                 ->whereBetween('expiry_date', [$startDate, $endDate])
@@ -3276,12 +3279,11 @@ class ServiceProviderController extends ApiBaseController
                 })
                 ->get()
                 ->sum(function ($order) {
-                    return $order->orderitems->sum(function ($item) {
-                        if ($item->product && $item->product->title !== 'Free trial (one session)') {
-                            return (int) $item->product->sessions;
-                        }
-                        return 0;
+                    $paid = $order->orderitems->sum(function ($item) {
+                        return ($item->product && $item->product->title !== 'Free trial (one session)')
+                            ? (int) $item->product->sessions : 0;
                     });
+                    return $paid > 0 ? $paid : (int) $order->booked_slots_count;
                 });
         }
 
