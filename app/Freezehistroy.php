@@ -17,7 +17,9 @@ class Freezehistroy extends Model
         'expiry_date_before',
         'expiry_date_after',
         'action',
-        'app_type'
+        'app_type',
+        'is_override',
+        'override_reason'
     ];
 
     public function user()

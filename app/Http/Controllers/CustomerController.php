@@ -3746,15 +3746,31 @@ class CustomerController extends ApiBaseController
             //            return $this->sendNotOk($cannotFreezeWithin24HoursMessage, '302');
             //        }
 
-            // Enforce the per-package freeze allowance (max freeze days = number of sessions).
-            // Employees/dashboard cannot exceed it (same rule already enforced on the customer app).
-            if ($requestedFreezeDays > $remainingFreezeDays) {
+            // Super-admin exception: a super admin may bypass the freeze-days allowance
+            // and the 3-cycle limit (with a reason). Verified server-side by role.
+            $requestedOverride = filter_var($request->input('override'), FILTER_VALIDATE_BOOLEAN);
+            $overrideReason = trim((string) $request->input('override_reason', ''));
+            $freezeActor = JWTAuth::parseToken()->toUser();
+            $actorType = \App\UserType::find(optional($freezeActor)->type);
+            $isSuperAdmin = $actorType && strtolower($actorType->name) === 'super admin';
+            if ($requestedOverride && !$isSuperAdmin) {
+                return $this->sendNotOk("Only a super admin can apply a freeze exception", 403);
+            }
+            $isOverride = $requestedOverride && $isSuperAdmin;
+            if ($isOverride && $overrideReason === '') {
+                return $this->sendNotOk("A reason is required for a super-admin freeze exception", 302);
+            }
+
+            // Enforce the per-package freeze allowance (max freeze days = number of sessions),
+            // unless a super admin is applying an exception.
+            if (!$isOverride && $requestedFreezeDays > $remainingFreezeDays) {
                 $maxAllowedDays = max($remainingFreezeDays, 0);
                 return $this->sendNotOk("You cannot freeze more than the package allowance. Remaining freeze days: {$maxAllowedDays}", 302);
             }
 
-            // Enforce the maximum number of freeze times per package (max 3 cycles).
-            if (($order->freeze_cycles ?? 0) >= self::MAX_FREEZE_CYCLES) {
+            // Enforce the maximum number of freeze times per package (max 3 cycles),
+            // unless a super admin is applying an exception.
+            if (!$isOverride && ($order->freeze_cycles ?? 0) >= self::MAX_FREEZE_CYCLES) {
                 return $this->sendNotOk("You have reached the maximum number of freeze times (" . self::MAX_FREEZE_CYCLES . ") for this package", 302);
             }
 
@@ -3780,8 +3796,8 @@ class CustomerController extends ApiBaseController
                 ServiceProviderSlot::whereIn('id', $bookedSessions->pluck('id')->all())->update(['status' => 'cancelled']);
             }
 
-            // Check if there are remaining freeze days
-            if ($remainingFreezeDays <= 0) {
+            // Check if there are remaining freeze days (skipped for a super-admin exception).
+            if (!$isOverride && $remainingFreezeDays <= 0) {
                 $noFreezeDaysMessage = "No freeze days remaining for this order";
                 return $this->sendNotOk($noFreezeDaysMessage, '302');
             }
@@ -3824,8 +3840,13 @@ class CustomerController extends ApiBaseController
                 'freeze_days' => $requestedFreezeDays,
                 'expiry_date_before' => Carbon::parse($order->expiry_date)->subDays($extendDays),
                 'expiry_date_after' => $newExpiryDate,
-                'action' => 'freeze'
+                'action' => 'freeze',
+                'is_override' => $isOverride ? 1 : 0,
+                'override_reason' => $isOverride ? $overrideReason : null
             ]);
+            if ($isOverride) {
+                \Log::info('Freeze super-admin exception', ['order_id' => $order->id, 'by_user_id' => optional($freezeActor)->id, 'freeze_days' => $requestedFreezeDays, 'reason' => $overrideReason]);
+            }
 
            
 
@@ -4044,15 +4065,31 @@ class CustomerController extends ApiBaseController
             //            return $this->sendNotOk($cannotFreezeWithin24HoursMessage, '302');
             //        }
 
-            // Enforce the per-package freeze allowance (max freeze days = number of sessions).
-            // Employees/dashboard cannot exceed it (same rule already enforced on the customer app).
-            if ($requestedFreezeDays > $remainingFreezeDays) {
+            // Super-admin exception: a super admin may bypass the freeze-days allowance
+            // and the 3-cycle limit (with a reason). Verified server-side by role.
+            $requestedOverride = filter_var($request->input('override'), FILTER_VALIDATE_BOOLEAN);
+            $overrideReason = trim((string) $request->input('override_reason', ''));
+            $freezeActor = JWTAuth::parseToken()->toUser();
+            $actorType = \App\UserType::find(optional($freezeActor)->type);
+            $isSuperAdmin = $actorType && strtolower($actorType->name) === 'super admin';
+            if ($requestedOverride && !$isSuperAdmin) {
+                return $this->sendNotOk("Only a super admin can apply a freeze exception", 403);
+            }
+            $isOverride = $requestedOverride && $isSuperAdmin;
+            if ($isOverride && $overrideReason === '') {
+                return $this->sendNotOk("A reason is required for a super-admin freeze exception", 302);
+            }
+
+            // Enforce the per-package freeze allowance (max freeze days = number of sessions),
+            // unless a super admin is applying an exception.
+            if (!$isOverride && $requestedFreezeDays > $remainingFreezeDays) {
                 $maxAllowedDays = max($remainingFreezeDays, 0);
                 return $this->sendNotOk("You cannot freeze more than the package allowance. Remaining freeze days: {$maxAllowedDays}", 302);
             }
 
-            // Enforce the maximum number of freeze times per package (max 3 cycles).
-            if (($order->freeze_cycles ?? 0) >= self::MAX_FREEZE_CYCLES) {
+            // Enforce the maximum number of freeze times per package (max 3 cycles),
+            // unless a super admin is applying an exception.
+            if (!$isOverride && ($order->freeze_cycles ?? 0) >= self::MAX_FREEZE_CYCLES) {
                 return $this->sendNotOk("You have reached the maximum number of freeze times (" . self::MAX_FREEZE_CYCLES . ") for this package", 302);
             }
 
@@ -4078,8 +4115,8 @@ class CustomerController extends ApiBaseController
                 ServiceProviderSlot::whereIn('id', $bookedSessions->pluck('id')->all())->update(['status' => 'cancelled']);
             }
 
-            // Check if there are remaining freeze days
-            if ($remainingFreezeDays <= 0) {
+            // Check if there are remaining freeze days (skipped for a super-admin exception).
+            if (!$isOverride && $remainingFreezeDays <= 0) {
                 $noFreezeDaysMessage = "No freeze days remaining for this order";
                 return $this->sendNotOk($noFreezeDaysMessage, '302');
             }
