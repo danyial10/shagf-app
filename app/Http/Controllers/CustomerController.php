@@ -3705,24 +3705,8 @@ class CustomerController extends ApiBaseController
 
         
         $freezeFrom = Carbon::parse($request->freeze_session_from_date)->startOfDay();
-        $sevenDaysLater = $freezeFrom->copy()->addDays(6)->endOfDay();
-
-        // Check if any session exists in the next 7 days
-        $pendingSessions = ServiceProviderSlot::where('order_id', $request->order_id)
-            ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
-            ->whereBetween('date', [$freezeFrom, $sevenDaysLater])
-            ->exists();
-
-        if ($pendingSessions) {
-            return $this->sendNotOk(
-                "You cannot freeze the package because a session is already scheduled within the 7 days.",
-                302
-            );
-        }
-
-        // If no conflicting session, freeze is allowed
-
-        // If code reaches here, no sessions exist in next 7 days → freeze allowed
+        // Booked sessions inside the freeze window are handled below (warn + confirm
+        // + cancel) instead of hard-blocking the freeze.
 
 
 
@@ -3748,11 +3732,8 @@ class CustomerController extends ApiBaseController
                 }
             }
 
-            $dayUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
-            if ($dayUntilExpiry <= 3) {
-                $cannotFreezeWithinThreeDaysMessage = "You cannot freeze your package within 3 days of expiry";
-                return $this->sendNotOk($cannotFreezeWithinThreeDaysMessage, '302');
-            }
+            // (Removed) "within 3 days of expiry" block: freezing extends the expiry,
+            // so a near-expiry package can still be frozen from the dashboard.
             // Check if order is already in freeze status
             if ($order->freeze_session_status === 'freeze') {
                 $alreadyInFreezeMessage = "You cannot freeze, you are already in a freeze session";
@@ -3778,11 +3759,27 @@ class CustomerController extends ApiBaseController
             }
 
 
-            $daysUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
-            if ($daysUntilExpiry < $requestedFreezeDays) {
-                $insufficientDaysMessage = "You don't have enough days remaining to freeze the session";
-                return $this->sendNotOk($insufficientDaysMessage, '302');
+            // (Removed) "not enough days remaining" block: the freeze extends the
+            // expiry, so freezing a package with few days left is allowed.
+
+            // If the customer has booked sessions inside the freeze window, warn the
+            // admin and require confirmation; on confirm (cancel_sessions=true) cancel
+            // those sessions, then continue with the freeze.
+            $bookedSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+                ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+                ->whereBetween('date', [$freezeFrom, $freezeTo->copy()->endOfDay()])
+                ->get();
+            if ($bookedSessions->count() > 0) {
+                if (!filter_var($request->input('cancel_sessions'), FILTER_VALIDATE_BOOLEAN)) {
+                    return $this->sendNotOkWithData(
+                        ['requires_confirmation' => true, 'session_count' => $bookedSessions->count()],
+                        "The customer has " . $bookedSessions->count() . " booked session(s) during this period. Do you want to cancel them and continue?",
+                        'confirm_cancel_sessions'
+                    );
+                }
+                ServiceProviderSlot::whereIn('id', $bookedSessions->pluck('id')->all())->update(['status' => 'cancelled']);
             }
+
             // Check if there are remaining freeze days
             if ($remainingFreezeDays <= 0) {
                 $noFreezeDaysMessage = "No freeze days remaining for this order";
@@ -4033,11 +4030,8 @@ class CustomerController extends ApiBaseController
                 }
             }
 
-            $dayUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
-            if ($dayUntilExpiry <= 3) {
-                $cannotFreezeWithinThreeDaysMessage = "You cannot freeze your package within 3 days of expiry";
-                return $this->sendNotOk($cannotFreezeWithinThreeDaysMessage, '302');
-            }
+            // (Removed) "within 3 days of expiry" block: freezing extends the expiry,
+            // so a near-expiry package can still be frozen from the dashboard.
             // Check if order is already in freeze status
             if ($order->freeze_session_status === 'freeze') {
                 $alreadyInFreezeMessage = "You cannot freeze, you are already in a freeze session";
@@ -4063,11 +4057,27 @@ class CustomerController extends ApiBaseController
             }
 
 
-            $daysUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
-            if ($daysUntilExpiry < $requestedFreezeDays) {
-                $insufficientDaysMessage = "You don't have enough days remaining to freeze the session";
-                return $this->sendNotOk($insufficientDaysMessage, '302');
+            // (Removed) "not enough days remaining" block: the freeze extends the
+            // expiry, so freezing a package with few days left is allowed.
+
+            // If the customer has booked sessions inside the freeze window, warn the
+            // admin and require confirmation; on confirm (cancel_sessions=true) cancel
+            // those sessions, then continue with the freeze.
+            $bookedSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+                ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+                ->whereBetween('date', [$freezeFrom, $freezeTo->copy()->endOfDay()])
+                ->get();
+            if ($bookedSessions->count() > 0) {
+                if (!filter_var($request->input('cancel_sessions'), FILTER_VALIDATE_BOOLEAN)) {
+                    return $this->sendNotOkWithData(
+                        ['requires_confirmation' => true, 'session_count' => $bookedSessions->count()],
+                        "The customer has " . $bookedSessions->count() . " booked session(s) during this period. Do you want to cancel them and continue?",
+                        'confirm_cancel_sessions'
+                    );
+                }
+                ServiceProviderSlot::whereIn('id', $bookedSessions->pluck('id')->all())->update(['status' => 'cancelled']);
             }
+
             // Check if there are remaining freeze days
             if ($remainingFreezeDays <= 0) {
                 $noFreezeDaysMessage = "No freeze days remaining for this order";
