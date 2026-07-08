@@ -3265,7 +3265,9 @@ class ServiceProviderController extends ApiBaseController
                     $q->where('title', '!=', 'Free trial (one session)');
                 })->get();
 
-            $total_sessions = Order::withCount(['sessionstotal as total_sessions_count'])
+            // Denominator = the PAID package size (product->sessions), not the
+            // number of booked slots — so usage = delivered / sessions paid for.
+            $total_sessions = Order::with('orderitems.product')
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
                 ->where('service_provider_id', $service_provider->id)
                 ->whereBetween('expiry_date', [$startDate, $endDate])
@@ -3273,7 +3275,14 @@ class ServiceProviderController extends ApiBaseController
                     $q->where('title', '!=', 'Free trial (one session)');
                 })
                 ->get()
-                ->sum('total_sessions_count');  
+                ->sum(function ($order) {
+                    return $order->orderitems->sum(function ($item) {
+                        if ($item->product && $item->product->title !== 'Free trial (one session)') {
+                            return (int) $item->product->sessions;
+                        }
+                        return 0;
+                    });
+                });
         }
 
         $orderIds = $expiry_sessions->pluck('id')->filter()->values()->all();
