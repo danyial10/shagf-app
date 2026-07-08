@@ -37,6 +37,9 @@ use Illuminate\Support\Facades\Hash;
 
 class CustomerController extends ApiBaseController
 {
+    // Maximum number of separate freeze cycles allowed per package.
+    const MAX_FREEZE_CYCLES = 3;
+
     public function updateName(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
@@ -2001,7 +2004,8 @@ class CustomerController extends ApiBaseController
         if ($order->freeze_session_status === 'freeze' && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->lte($today)) {
             $order->freeze_session_status = 'unfreeze';
             $order->freeze_days_count = 0;
-            $order->freeze_end_date = 'NULL';
+            $order->freeze_end_date = null;
+            $order->freeze_start_date = null;
             $order->save();
         }
 
@@ -2163,7 +2167,8 @@ class CustomerController extends ApiBaseController
             // Check if order was previously frozen and auto-unfreeze is needed
             if ($order->freeze_end_date && Carbon::parse($order->freeze_end_date)->lt($today)) {
                 $order->freeze_session_status = 'unfreeze';
-                $order->freeze_end_date = 'NULL';
+                $order->freeze_end_date = null;
+                $order->freeze_start_date = null;
                 $order->save();
             }
 
@@ -2263,7 +2268,8 @@ class CustomerController extends ApiBaseController
 //        $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays);
             $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays)->addDays($additionalDays);
             $order->expiry_date = $newExpiryDate;
-            $order->freeze_end_date = "NULL";
+            $order->freeze_end_date = null;
+            $order->freeze_start_date = null;
             $order->freeze_session_status = 'unfreeze';
             $order->last_freeze_unfreeze_action = $today;
             $order->freeze_days_count = 0;
@@ -2380,7 +2386,8 @@ class CustomerController extends ApiBaseController
 
             $order->freeze_session_status = 'unfreeze';
             $order->freeze_days_count = 0;
-            $order->freeze_end_date = 'NULL';
+            $order->freeze_end_date = null;
+            $order->freeze_start_date = null;
             $order->save();
         }
 
@@ -2547,6 +2554,11 @@ class CustomerController extends ApiBaseController
                 return $this->sendNotOk($dynamicMessage, '302');
             }
 
+            // Enforce the maximum number of freeze times per package (max 3 cycles).
+            if (($order->freeze_cycles ?? 0) >= self::MAX_FREEZE_CYCLES) {
+                return $this->sendNotOk("You have reached the maximum number of freeze times (" . self::MAX_FREEZE_CYCLES . ") for this package", '302');
+            }
+
             $daysUntilExpiry = $today->diffInDays(
                 Carbon::parse($order->expiry_date)
             );
@@ -2661,7 +2673,8 @@ class CustomerController extends ApiBaseController
             ) {
 
                 $order->freeze_session_status = 'unfreeze';
-                $order->freeze_end_date = 'NULL';
+                $order->freeze_end_date = null;
+                $order->freeze_start_date = null;
                 $order->save();
             }
 
@@ -2689,6 +2702,7 @@ class CustomerController extends ApiBaseController
             $order->freeze_session_status = 'freeze';
             $order->last_freeze_unfreeze_action = $today;
             $order->freeze_days_count = $requestedFreezeDays;
+            $order->freeze_cycles = ($order->freeze_cycles ?? 0) + 1; // count this freeze toward the 3-cycle limit
 
             $order->save();
 
@@ -2867,6 +2881,11 @@ class CustomerController extends ApiBaseController
             // Reset requested freeze days
             $order->last_requested_freeze_days = null;
 
+            // Freeze cancelled before it started → refund the cycle (don't count it toward the 3-cycle limit).
+            if ($freezeStartDate->gt($today)) {
+                $order->freeze_cycles = max(($order->freeze_cycles ?? 0) - 1, 0);
+            }
+
             $order->save();
 
             /*
@@ -3015,7 +3034,8 @@ class CustomerController extends ApiBaseController
 
             $order->freeze_session_status = 'unfreeze';
             $order->freeze_days_count = 0;
-            $order->freeze_end_date = 'NULL';
+            $order->freeze_end_date = null;
+            $order->freeze_start_date = null;
             $order->save();
         }
 
@@ -3181,6 +3201,11 @@ class CustomerController extends ApiBaseController
                 return $this->sendNotOk($dynamicMessage, '302');
             }
 
+            // Enforce the maximum number of freeze times per package (max 3 cycles).
+            if (($order->freeze_cycles ?? 0) >= self::MAX_FREEZE_CYCLES) {
+                return $this->sendNotOk("You have reached the maximum number of freeze times (" . self::MAX_FREEZE_CYCLES . ") for this package", '302');
+            }
+
             $daysUntilExpiry = $today->diffInDays(
                 Carbon::parse($order->expiry_date)
             );
@@ -3295,7 +3320,8 @@ class CustomerController extends ApiBaseController
             ) {
 
                 $order->freeze_session_status = 'unfreeze';
-                $order->freeze_end_date = 'NULL';
+                $order->freeze_end_date = null;
+                $order->freeze_start_date = null;
                 $order->save();
             }
 
@@ -3323,6 +3349,7 @@ class CustomerController extends ApiBaseController
             $order->freeze_session_status = 'freeze';
             $order->last_freeze_unfreeze_action = $today;
             $order->freeze_days_count = $requestedFreezeDays;
+            $order->freeze_cycles = ($order->freeze_cycles ?? 0) + 1; // count this freeze toward the 3-cycle limit
 
             $order->save();
 
@@ -3501,6 +3528,11 @@ class CustomerController extends ApiBaseController
             // Reset requested freeze days
             $order->last_requested_freeze_days = null;
 
+            // Freeze cancelled before it started → refund the cycle (don't count it toward the 3-cycle limit).
+            if ($freezeStartDate->gt($today)) {
+                $order->freeze_cycles = max(($order->freeze_cycles ?? 0) - 1, 0);
+            }
+
             $order->save();
 
             /*
@@ -3638,7 +3670,8 @@ class CustomerController extends ApiBaseController
         if ($order->freeze_session_status === 'freeze' && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->lte($today)) {
             $order->freeze_session_status = 'unfreeze';
             $order->freeze_days_count = 0;
-            $order->freeze_end_date = 'NULL';
+            $order->freeze_end_date = null;
+            $order->freeze_start_date = null;
             $order->save();
         }
 
@@ -3732,15 +3765,17 @@ class CustomerController extends ApiBaseController
             //            return $this->sendNotOk($cannotFreezeWithin24HoursMessage, '302');
             //        }
 
-            // if ($requestedFreezeDays > $remainingFreezeDays) {
-            //     $maxAllowedDate = Carbon::parse($request->freeze_session_from_date)
-            //         ->copy()
-            //         ->addDays($remainingFreezeDays - 1)
-            //         ->toDateString();
+            // Enforce the per-package freeze allowance (max freeze days = number of sessions).
+            // Employees/dashboard cannot exceed it (same rule already enforced on the customer app).
+            if ($requestedFreezeDays > $remainingFreezeDays) {
+                $maxAllowedDays = max($remainingFreezeDays, 0);
+                return $this->sendNotOk("You cannot freeze more than the package allowance. Remaining freeze days: {$maxAllowedDays}", 302);
+            }
 
-            //     $dynamicMessage = "You can freeze your package until: $maxAllowedDate";
-            //     return $this->sendNotOk($dynamicMessage, 302);
-            // }
+            // Enforce the maximum number of freeze times per package (max 3 cycles).
+            if (($order->freeze_cycles ?? 0) >= self::MAX_FREEZE_CYCLES) {
+                return $this->sendNotOk("You have reached the maximum number of freeze times (" . self::MAX_FREEZE_CYCLES . ") for this package", 302);
+            }
 
 
             $daysUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
@@ -3763,7 +3798,8 @@ class CustomerController extends ApiBaseController
             // Check if order was previously frozen and auto-unfreeze is needed
             if ($order->freeze_end_date && Carbon::parse($order->freeze_end_date)->lt($today)) {
                 $order->freeze_session_status = 'unfreeze';
-                $order->freeze_end_date = 'NULL';
+                $order->freeze_end_date = null;
+                $order->freeze_start_date = null;
                 $order->save();
             }
 
@@ -3777,6 +3813,7 @@ class CustomerController extends ApiBaseController
             $order->freeze_session_status = 'freeze';
             $order->last_freeze_unfreeze_action = $today;
             $order->freeze_days_count = $requestedFreezeDays;
+            $order->freeze_cycles = ($order->freeze_cycles ?? 0) + 1; // count this freeze toward the 3-cycle limit
             $order->save();
 
 
@@ -3839,11 +3876,16 @@ class CustomerController extends ApiBaseController
                 $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays);
             }
             $order->expiry_date = $newExpiryDate;
-            $order->freeze_end_date = "NULL";
+            $order->freeze_end_date = null;
+            $order->freeze_start_date = null;
             $order->freeze_session_status = 'unfreeze';
             $order->last_freeze_unfreeze_action = $today;
             $order->last_requested_freeze_days = null;
             $order->freeze_days_count = 0;
+            // Freeze cancelled before it started → refund the cycle (don't count it toward the 3-cycle limit).
+            if ($freezeStartDate->gt($today)) {
+                $order->freeze_cycles = max(($order->freeze_cycles ?? 0) - 1, 0);
+            }
             $order->save();
 
             $data = [
@@ -3914,7 +3956,8 @@ class CustomerController extends ApiBaseController
         if ($order->freeze_session_status === 'freeze' && $order->freeze_end_date && Carbon::parse($order->freeze_end_date)->lte($today)) {
             $order->freeze_session_status = 'unfreeze';
             $order->freeze_days_count = 0;
-            $order->freeze_end_date = 'NULL';
+            $order->freeze_end_date = null;
+            $order->freeze_start_date = null;
             $order->save();
         }
 
@@ -4007,15 +4050,17 @@ class CustomerController extends ApiBaseController
             //            return $this->sendNotOk($cannotFreezeWithin24HoursMessage, '302');
             //        }
 
-            // if ($requestedFreezeDays > $remainingFreezeDays) {
-            //     $maxAllowedDate = Carbon::parse($request->freeze_session_from_date)
-            //         ->copy()
-            //         ->addDays($remainingFreezeDays - 1)
-            //         ->toDateString();
+            // Enforce the per-package freeze allowance (max freeze days = number of sessions).
+            // Employees/dashboard cannot exceed it (same rule already enforced on the customer app).
+            if ($requestedFreezeDays > $remainingFreezeDays) {
+                $maxAllowedDays = max($remainingFreezeDays, 0);
+                return $this->sendNotOk("You cannot freeze more than the package allowance. Remaining freeze days: {$maxAllowedDays}", 302);
+            }
 
-            //     $dynamicMessage = "You can freeze your package until: $maxAllowedDate";
-            //     return $this->sendNotOk($dynamicMessage, 302);
-            // }
+            // Enforce the maximum number of freeze times per package (max 3 cycles).
+            if (($order->freeze_cycles ?? 0) >= self::MAX_FREEZE_CYCLES) {
+                return $this->sendNotOk("You have reached the maximum number of freeze times (" . self::MAX_FREEZE_CYCLES . ") for this package", 302);
+            }
 
 
             $daysUntilExpiry = $today->diffInDays(Carbon::parse($order->expiry_date));
@@ -4038,7 +4083,8 @@ class CustomerController extends ApiBaseController
             // Check if order was previously frozen and auto-unfreeze is needed
             if ($order->freeze_end_date && Carbon::parse($order->freeze_end_date)->lt($today)) {
                 $order->freeze_session_status = 'unfreeze';
-                $order->freeze_end_date = 'NULL';
+                $order->freeze_end_date = null;
+                $order->freeze_start_date = null;
                 $order->save();
             }
 
@@ -4052,6 +4098,7 @@ class CustomerController extends ApiBaseController
             $order->freeze_session_status = 'freeze';
             $order->last_freeze_unfreeze_action = $today;
             $order->freeze_days_count = $requestedFreezeDays;
+            $order->freeze_cycles = ($order->freeze_cycles ?? 0) + 1; // count this freeze toward the 3-cycle limit
             $order->save();
 
             $data = [
@@ -4098,11 +4145,16 @@ class CustomerController extends ApiBaseController
                 $newExpiryDate = Carbon::parse($order->expiry_date)->subDays($unusedFreezeDays);
             }
             $order->expiry_date = $newExpiryDate;
-            $order->freeze_end_date = "NULL";
+            $order->freeze_end_date = null;
+            $order->freeze_start_date = null;
             $order->freeze_session_status = 'unfreeze';
             $order->last_freeze_unfreeze_action = $today;
             $order->last_requested_freeze_days = null;
             $order->freeze_days_count = 0;
+            // Freeze cancelled before it started → refund the cycle (don't count it toward the 3-cycle limit).
+            if ($freezeStartDate->gt($today)) {
+                $order->freeze_cycles = max(($order->freeze_cycles ?? 0) - 1, 0);
+            }
             $order->save();
 
             $data = [
