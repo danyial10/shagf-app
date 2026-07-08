@@ -5513,6 +5513,15 @@ class OrderController extends ApiBaseController
         }
 
         unset($order['zone']); // Optional: remove the original 'zone' field
+
+        // Freeze allowance for the dashboard (max freeze days = number of sessions).
+        $totalFreezeDays = !empty($order['orderitems'][0]['product']['sessions'])
+            ? (int) $order['orderitems'][0]['product']['sessions'] : 0;
+        $usedFreezeDays = (int) ($order['freeze_used_days'] ?? 0);
+        $order['total_freeze_days']     = $totalFreezeDays;
+        $order['remaining_freeze_days'] = max($totalFreezeDays - $usedFreezeDays, 0);
+        $order['freeze_cycles_used']    = (int) ($order['freeze_cycles'] ?? 0);
+        $order['max_freeze_cycles']     = \App\Http\Controllers\CustomerController::MAX_FREEZE_CYCLES;
     }
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');
