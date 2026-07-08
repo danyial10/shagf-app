@@ -3232,6 +3232,16 @@ class ServiceProviderController extends ApiBaseController
         $freeTrialWhere = function ($q) {
             $q->where('title', 'Free trial (one session)');
         };
+
+        // Gift / compensatory packages (a gift, or any zero-price package) are NOT
+        // real sales/subscriptions — exclude them from conversion, Expired and
+        // Expiry-Session counts (ops rule).
+        $realPaidWhere = function ($q) {
+            $q->where('total_price', '>', 0)
+              ->where(function ($g) {
+                  $g->whereNull('gift_session')->orWhere('gift_session', '<=', 0);
+              });
+        };
         $allFreeCustomers = ServiceProviderSlot::whereHas('order.orderitems.cake', $freeTrialWhere)
             ->whereIn('status', ['completed', 'confirmed'])
             ->pluck('user_id')->unique()->values()->all();
@@ -3264,6 +3274,7 @@ class ServiceProviderController extends ApiBaseController
                           });
                     });
             })
+            ->where($realPaidWhere)
             ->count();
 
         $expiry_user = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
@@ -3272,6 +3283,7 @@ class ServiceProviderController extends ApiBaseController
             ->whereHas('orderitems.product', function ($q) {
                 $q->where('title', '!=', 'Free trial (one session)');
             })
+            ->where($realPaidWhere)
             ->count();
 
         // 5. Total Sessions Calculations 
@@ -3283,7 +3295,9 @@ class ServiceProviderController extends ApiBaseController
                 ->whereBetween('expiry_date', [$startDate, $endDate])
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
-                })->get();
+                })
+                ->where($realPaidWhere)
+                ->get();
 
             $total_sessions = $expiry_sessions->sum('used_sessions_count');
         } else {
@@ -3297,7 +3311,9 @@ class ServiceProviderController extends ApiBaseController
                 ->whereBetween('expiry_date', [$startDate, $endDate])
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
-                })->get();
+                })
+                ->where($realPaidWhere)
+                ->get();
 
             // Denominator = the PAID package size (product->sessions), not the
             // number of booked slots — so usage = delivered / sessions paid for.
@@ -3311,6 +3327,7 @@ class ServiceProviderController extends ApiBaseController
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
                 })
+                ->where($realPaidWhere)
                 ->get()
                 ->sum(function ($order) {
                     $paid = $order->orderitems->sum(function ($item) {
@@ -3363,6 +3380,7 @@ class ServiceProviderController extends ApiBaseController
             ->whereHas('orderitems.product', function ($q) {
                 $q->where('title', '!=', 'Free trial (one session)');
             })
+            ->where($realPaidWhere)
             ->get();
 
         $renewalCount = 0;
@@ -3377,6 +3395,7 @@ class ServiceProviderController extends ApiBaseController
                 ->whereHas('orderitems', function ($q) {
                     $q->where('product_id', '!=', 384);
                 })
+                ->where($realPaidWhere)
                 ->orderBy('id', 'asc')
                 ->first();
 
@@ -3402,6 +3421,7 @@ class ServiceProviderController extends ApiBaseController
                         ->whereNotIn('user_id', $allFreeCustomers);
                   });
             })
+            ->where($realPaidWhere)
             ->get();
 
         $newCount = 0;
