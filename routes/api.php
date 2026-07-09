@@ -296,6 +296,8 @@ Route::prefix('customer')->group(function() {
         Route::get('view-question','UserProfileController@viewquestion');      
         Route::get('view-allquestion','UserProfileController@viewallquestion');   
         Route::get('viewfeaturedata','UserAccountController@viewfeaturedata'); 
+        Route::post('send-trainer-request','UserAccountController@sendtrianerrequest');
+        Route::get('viewrequest/{order_id}','UserAccountController@viewrequest');
     });
     Route::get('banners/{type}/{layout}/{store_id}', 'BannerController@StoreBanners');
     Route::post('search-product', 'CakeCategoryController@searchProduct');
@@ -979,6 +981,10 @@ Route::prefix('admin')->group( function () {
     Route::post('updatefeature/{id}','UserAccountController@updatefeature');
     Route::get('viewfeature','UserAccountController@viewfeature');
     Route::get('singleviewfeature/{id}','UserAccountController@singleviewfeature');
+
+    Route::get('viewtrainerrequest','UserAccountController@viewtrainerrequest');
+    Route::get('singletrainerrequest/{id}','UserAccountController@singletrainerrequest');
+    Route::post('updatetrainerrequest/{id}','UserAccountController@updatetrainerrequest');
 
 
 
