@@ -504,7 +504,10 @@ $dbSchema
 }
 
 // If no expected POST properties match, explicitly return an empty response
-return response('', 204);
+return response()->json([
+    'status' => 'online',
+    'message' => 'Shagf Admin AI Copilot is working. Send a POST request with action=chat to interact.'
+]);
 
 ?><!DOCTYPE html>
 <html lang="en">
