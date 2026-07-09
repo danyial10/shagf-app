@@ -12173,6 +12173,197 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
+    public function adminTransferPackage(Request $request)
+    {
+        Log::info("Initiating session transfer (admin)");
+        try {
+            $admin = JWTAuth::parseToken()->authenticate();
+        } catch (\Exception $e) {
+            return $this->sendNotOk('Unauthorized', 401);
+        }
+
+        $lang = 'en';
+        $request->validate([
+            'mobile_number' => 'required|numeric',
+            'order_id' => 'required|integer|exists:orders,id',
+        ]);
+
+        $mobileNumber = $request->mobile_number;
+        $orderId = $request->order_id;
+
+        // Find recipient (customer type 6)
+        $recipient = User::where('mobileno', $mobileNumber)
+            ->where('type', 6)
+            ->first();
+        if (!$recipient) {
+            $invalidNumberMessage = $this->getTranslations($page_id = 'page61', $label = 'invalidNumber', $lang);
+            return $this->sendNotOk($invalidNumberMessage, '302');
+        }
+
+        $order = Order::find($orderId);
+        if (!$order) {
+            $orderNotFoundMessage = $this->getTranslations($page_id = 'page61', $label = 'orderNotFound', $lang);
+            return $this->sendNotOk($orderNotFoundMessage, '302');
+        }
+
+        // Prevent transferring to the same owner (original order user)
+        if ($recipient->id === $order->user_id) {
+            $cannotTransferToSelfMessage = $this->getTranslations($page_id = 'page61', $label = 'cannotTransferToSelf', $lang);
+            return $this->sendNotOk($cannotTransferToSelfMessage, '302');
+        }
+
+        // Check if order item is Free trial (one session)
+        $orderItem = Order_Item::where('order_id', $orderId)->first();
+        if ($orderItem && $orderItem->item_name === 'Free trial (one session)') {
+            $freePackageNotTranferMessage = $this->getTranslations($page_id = 'page61', $label = 'freePackageNotTranfer', $lang);
+            return $this->sendNotOk($freePackageNotTranferMessage, '302');
+        }
+
+        // Check if the order has already been transferred
+        if ($order->transfer_type === "transferred") {
+            $alreadyTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'alreadyTransfer', $lang);
+            return $this->sendNotOk($alreadyTransferMessage, '302');
+        }
+
+        // Check for pending sessions (scheduled, arrived, enroute)
+        $pendingSessions = ServiceProviderSlot::where('order_id', $orderId)
+            ->whereIn('status', ['scheduled', 'arrived', 'enroute'])
+            ->exists();
+        if ($pendingSessions) {
+            $needToCompletePendingSessionMessage = $this->getTranslations($page_id = 'page61', $label = 'needToCompletePendingSession', $lang);
+            return $this->sendNotOk($needToCompletePendingSessionMessage, '302');
+        }
+
+        // Check for complete sessions
+        $completeSessions = ServiceProviderSlot::where('order_id', $orderId)
+            ->whereIn('status', ['completed'])
+            ->exists();
+        if ($completeSessions) {
+            $needToConfirmOrRejectSessionMessage = $this->getTranslations($page_id = 'page61', $label = 'needToConfirmOrRejectSession', $lang);
+            return $this->sendNotOk($needToConfirmOrRejectSessionMessage, '302');
+        }
+
+        // Fetch non‑completed sessions to transfer (completed, rejected, confirmed)
+        $scheduledSessions = ServiceProviderSlot::where('order_id', $orderId)
+            ->whereIn('status', ['completed', 'rejected', 'confirmed'])
+            ->get();
+
+        // Get recipient's address (same as app, without validation)
+        $recipient_address_id = user_address::where('user_id', $recipient->id)->first();
+
+        try {
+            DB::beginTransaction();
+
+            $order->transfer_type = "transferred";
+            $order->updated_at = now();
+            $order->save();
+
+            // Create new order (copy of original with new user_id)
+            $newOrder = $order->replicate();
+            $newOrder->user_id = $recipient->id;
+            $newOrder->share_user_id = $order->user_id; // original owner (admin transfer)
+            $newOrder->transfer_type = "Recieved";
+            $newOrder->created_at = now();
+            $newOrder->updated_at = now();
+            $newOrder->order_id = $order->order_id . '-T' . time();
+            $newOrder->save();
+
+            // Copy order item
+            if ($orderItem) {
+                $newOrderItem = $orderItem->replicate();
+                $newOrderItem->order_id = $newOrder->id;
+                $newOrderItem->created_at = now();
+                $newOrderItem->updated_at = now();
+                $newOrderItem->save();
+            }
+
+            // Copy service provider slots
+            $newSlotCount = 0;
+            if ($scheduledSessions->isNotEmpty()) {
+                foreach ($scheduledSessions as $slot) {
+                    $newSlot = $slot->replicate();
+                    $newSlot->order_id = $newOrder->id;
+                    $newSlot->user_id = $recipient->id;
+                    $newSlot->address_id = $recipient_address_id->id ?? null; // same as app
+                    $newSlot->created_at = now();
+                    $newSlot->updated_at = now();
+                    $newSlot->save();
+                    $newSlotCount++;
+                }
+            }
+
+            DB::commit();
+
+            // ---- Send notification to recipient ----
+            $sendData['customer_tokens'] = Device_token::where('user_id', $recipient->id)->pluck('token')->toArray();
+            $package_name = $orderItem->item_name ?? "";
+            $customer_name = User::find($order->user_id)->userprofile->name ?? "Customer";
+
+            // Arabic message
+            $message_ar = getTranslation(
+                'session_transfer_message',
+                'ar',
+                [
+                    'customer_name' => $customer_name,
+                    'package_name' => $package_name,
+                ]
+            );
+            $message_ar = str_replace(
+                ["{customer_name}", "{package_name}"],
+                [$customer_name, $package_name],
+                $message_ar
+            );
+
+            // English message
+            $message_en = getTranslation(
+                'session_transfer_message',
+                'en',
+                [
+                    'customer_name' => $customer_name,
+                    'package_name' => $package_name,
+                ]
+            );
+            $message_en = str_replace(
+                ["{customer_name}", "{package_name}"],
+                [$customer_name, $package_name],
+                $message_en
+            );
+
+            $sendData['message_en'] = $message_en;
+            $sendData['message_ar'] = $message_ar;
+            $sendData['message'] = (optional($recipient->userprofile)->language == 'ar') ? $message_ar : $message_en;
+            $sendData['subject'] = "Shagf Session Transfer";
+            $sendData['subject_ar'] = "شغف - تم جدولة جلسة جديدة";
+            $sendData['customer'] = $recipient;
+            $sendData['sms'] = false;
+            $sendData['email'] = false;
+            $sendData['push'] = true;
+
+            $notificationResponse = (new CommonController())->SendNotification($sendData);
+            Log::info("Notification sent to recipient", ['notification_response' => $notificationResponse]);
+
+            // Prepare response (same structure as app)
+            $responseData = [
+                'original_order_id' => $orderId,
+                'new_order_id' => $newOrder->id,
+                'recipient_id' => $recipient->id,
+                'recipient_mobile' => $mobileNumber,
+                'is_transfer' => true,
+                'notifications' => $notificationResponse,
+                // 'transferred_sessions' => $newSlotCount // (commented as in app)
+            ];
+
+            $successTransferPackageMessage = $this->getTranslations($page_id = 'page61', $label = 'successTransferPackage', $lang);
+            return $this->sendOk($responseData, $successTransferPackageMessage, 200);
+
+        } catch (\Exception $e) {
+            Log::error("Admin transfer failed", ['error' => $e->getMessage()]);
+            DB::rollBack();
+            $failTransferMessage = $this->getTranslations($page_id = 'page61', $label = 'failTransfer', $lang);
+            return $this->sendNotOk($failTransferMessage, '302');
+        }
+    }
+
 public function freesessionTransfer(Request $request)
     {
         Log::info("Initiating FREE session transfer");

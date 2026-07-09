@@ -443,6 +443,7 @@ Route::group(['middleware' => ['jwt.auth']], function() {
 // old admin apis
 Route::prefix('admin')->group(function() {
     Route::group(['middleware' => ['jwt.auth']], function() {
+        Route::post('transfer-package','ServiceProviderSlotController@adminTransferPackage');
         Route::post('upload-promotional-message', 'CustomerController@uploadPromotionalMessage');
         Route::get('get-promotionl-files', 'CustomerController@getPromotionlMessageFiles');
         Route::get('download-promotionl-file/{id}', 'CustomerController@downloadPromotionalFile');
