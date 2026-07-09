@@ -2329,6 +2329,7 @@ class UserAccountController extends ApiBaseController
             'userfilebody',
             'healthProfiles',
             'wallet.transactions',
+			'customernote',
         )->find($id);
 
         if (!$user) {
