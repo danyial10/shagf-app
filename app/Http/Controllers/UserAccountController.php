@@ -6248,6 +6248,108 @@ if($country_codes_details->sms_provider_id ===8){
 
         return $this->sendOK($data, 'View Feature Data Fetched Successfully', 200);
     }
+
+	public function sendtrianerrequest(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|integer',
+            'message' => 'required|string',
+        ]);
+
+        if($validator->fails()) {
+            return  $this->sendError('Validation Failed',$validator->messages());
+        }
+
+        $user = JWTAuth::parseToken()->toUser();
+
+        $trainerchange = new TrainerChangerequest();
+        $trainerchange->order_id = $request->order_id;
+        $trainerchange->user_id = $user->id;
+        $trainerchange->message = $request->message;
+        $trainerchange->status = "Pending";
+        $trainerchange->save();
+
+        return  $this->sendOK($trainerchange, 'Trainer Change Request Send Successfully', 200);
+    }
+
+    public function viewtrainerrequest()
+    {
+        $data = TrainerChangerequest::with('user.userprofile','orders.orderitems')->orderBy('id', 'desc')->get();
+        return  $this->sendOK($data, 'View Trainer Request Successfully', 200);
+    }
+
+    public function singletrainerrequest($id)
+    {
+        $data = TrainerChangerequest::where('id',$id)->first();
+
+        if (!$data) {
+           return  $this->sendNotOk('No Trainer Request Successfully', 404);
+        }
+
+        return  $this->sendOK($data, 'View Trainer Request Successfully', 200);
+    }
+
+    public function viewrequest(Request $request, $order_id)
+    {
+        $user = JWTAuth::parseToken()->authenticate();
+        
+        $data = TrainerChangerequest::where('user_id', $user->id)
+            ->where('order_id', $order_id)
+            ->first();
+
+
+        return $this->sendOK($data, 'Trainer View Request Successfully', 200);
+    }
+
+    public function updatetrainerrequest(Request $request, $id)
+    {
+        $user = JWTAuth::parseToken()->authenticate();
+        $usertype = UserType::where('id', $user->id)->first();
+
+        // Check if the record doesn't exist, or if the role name is not 'super-admin'
+        if (!$usertype || $usertype->name !== 'super admin') 
+        { 
+            return $this->sendNotOk("You don't have permission to access this module.", '302');
+        }
+        $data = TrainerChangerequest::with('user.userprofile')->where('id', $id)->first();
+
+        if (!$data) {
+            return $this->sendNotOk('No Trainer Request Found', 404);
+        }
+
+       
+        $data->status = $request->status;
+        $data->save();
+
+       
+        $customer = $data->user;
+        if ($customer) {
+            
+            $message_en = "Your trainer change request status has been updated to " . $data->status;
+            $message_ar = "تم تحديث حالة طلب تغيير المدرب الخاص بك إلى: " . $data->status;
+
+            /* -----------------------------
+               SEND CUSTOMER NOTIFICATION
+            ------------------------------*/
+            $sendData['customer_tokens'] = Device_token::where('user_id', $customer->id)->pluck('token')->toArray();
+            $sendData['sms'] = "inactive";
+            $sendData['email'] = "inactive";
+            $sendData['push'] = "active";
+            $sendData['customer'] = $customer;
+            $sendData['message_en'] = $message_en;
+            $sendData['message_ar'] = $message_ar;
+            
+            $userLanguage = ($customer->userprofile && $customer->userprofile->language == 'ar') ? 'ar' : 'en';
+            $sendData['message'] = ($userLanguage == 'ar') ? $message_ar : $message_en;
+            
+            $sendData['subject'] = "Shagf - Request Status Updated";
+            $sendData['subject_ar'] = "شغف - تم تحديث حالة الطلب";
+
+            (new CommonController())->SendNotification($sendData);
+        }
+
+        return $this->sendOK($data, 'Update Trainer Request Successfully', 200);
+    }
 	
 	
 }
