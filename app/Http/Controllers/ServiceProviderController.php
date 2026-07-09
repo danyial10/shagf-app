@@ -3216,12 +3216,43 @@ class ServiceProviderController extends ApiBaseController
         })->filter()->values();
 
         // 4. Global KPI Aggregations
+
+        // Leads whose ONLY non-trial "conversion" in the period was a gift /
+        // zero-price (compensatory) package — they never bought a real paid
+        // package. Their free session is neither a win (already excluded from the
+        // numerator) nor a genuine missed close, so we drop it from the closing
+        // denominator too (ops decision: "نشيله من المقام"). Determined across all
+        // trainers so a post-transfer real purchase isn't hidden. A lead who
+        // bought NOTHING stays in the denominator (real missed close); one who
+        // also paid stays (real win).
+        $paidUsersInPeriod = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->whereBetween('date_of_purchase', [$startDate, $endDate])
+            ->whereHas('orderitems.product', function ($q) {
+                $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->where('total_price', '>', 0)
+            ->where(function ($g) {
+                $g->whereNull('gift_session')->orWhere('gift_session', '<=', 0);
+            })
+            ->pluck('user_id')->unique()->all();
+        $giftOnlyUsers = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->whereBetween('date_of_purchase', [$startDate, $endDate])
+            ->whereHas('orderitems.product', function ($q) {
+                $q->where('title', '!=', 'Free trial (one session)');
+            })
+            ->where(function ($g) {
+                $g->where('total_price', '<=', 0)->orWhere('gift_session', '>', 0);
+            })
+            ->pluck('user_id')->unique()->all();
+        $giftOnlyUsers = array_values(array_diff($giftOnlyUsers, $paidUsersInPeriod));
+
         $total_free_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
             ->whereBetween('date', [$startDate, $endDate])
             ->whereHas('order.orderitems.cake', function ($q) {
                 $q->where('title', 'Free trial (one session)');
             })
             ->whereIn('status', ['confirmed','completed'])
+            ->whereNotIn('user_id', $giftOnlyUsers)
             ->count();
 
         // Closure attribution (ops rule): a customer is "won" by the trainer who
