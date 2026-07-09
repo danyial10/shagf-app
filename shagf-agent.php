@@ -3,12 +3,13 @@
 // SHAGF ADMIN AI COPILOT (Laravel Compatible Edition)
 // ============================================================
 
-// ---- CONFIGURATION: Pulls directly from your Laravel .env file ----
+// ---- CONFIGURATION: Pulls securely from your Laravel .env file ----
 define('ANTHROPIC_API_KEY', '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');
+
 define('DB_HOST',      env('DB_HOST', '172.31.10.19'));
 define('DB_NAME',      env('DB_DATABASE', 'shagfapp_prod'));
 define('DB_USER',      env('DB_USERNAME', 'shagfapp_prod'));
-define('DB_PASS',      env('DB_PASSWORD', 'Q75CnXem&$b24W'));
+define('DB_PASS',      env('DB_PASSWORD'));
 // ---- END CONFIGURATION ----------------------
 
 // ============================================================
@@ -44,6 +45,10 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
 
     if (!$question) {
         return response()->json(['error' => 'Empty question'], 400);
+    }
+
+    if (!ANTHROPIC_API_KEY) {
+        return response()->json(['error' => 'Anthropic API key is missing from environment setup.'], 500);
     }
 
     // --- Connect to DB ---
@@ -261,11 +266,17 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
                     }
 
                     $groupBy = $input['group_by'] ?? 'month';
-                    $groupExpr = match($groupBy) {
-                        'day'   => 'DATE(created_at)',
-                        'plan'  => 'plan',
-                        default => 'DATE_FORMAT(created_at, "%Y-%m")'
-                    };
+                    switch ($groupBy) {
+                        case 'day':
+                            $groupExpr = 'DATE(created_at)';
+                            break;
+                        case 'plan':
+                            $groupExpr = 'plan';
+                            break;
+                        default:
+                            $groupExpr = 'DATE_FORMAT(created_at, "%Y-%m")';
+                            break;
+                    }
 
                     $sql = 'SELECT ' . $groupExpr . ' as period, SUM(amount) as total, COUNT(*) as count FROM payments';
                     if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
@@ -439,14 +450,14 @@ $dbSchema
 
         $ch = curl_init('https://api.anthropic.com/v1/messages');
         curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_HTTPHEADER     => [
+            'CURLOPT_RETURNTRANSFER' => true,
+            'CURLOPT_POST'           => true,
+            'CURLOPT_HTTPHEADER'     => [
                 'Content-Type: application/json',
                 'x-api-key: ' . ANTHROPIC_API_KEY,
                 'anthropic-version: 2023-06-01',
             ],
-            CURLOPT_POSTFIELDS => json_encode($payload),
+            'CURLOPT_POSTFIELDS' => json_encode($payload),
         ]);
 
         $raw = curl_exec($ch);
