@@ -20,6 +20,9 @@ Route::get('/generate-google-token', function () {
         'auth_url' => $authUrl
     ]);
 });
+Route::any('/shagf-agent', function () {
+    return require base_path('shagf-agent.php');
+});
 
 
 
