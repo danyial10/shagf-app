@@ -25,11 +25,6 @@ Route::any('/shagf-agent', function () {
 });
 
 
-
-Route::middleware('auth:api')->get('/user', function (Request $request) {
-    return $request->user();
-});
-
 Route::post('/broadcasting/auth', function (Request $request) {
 
     try {
