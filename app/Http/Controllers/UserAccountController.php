@@ -32,6 +32,7 @@ use App\Mail\RegisterOtp;
 use App\Device_token;
 use App\ServiceProviderSlot;
 use App\CustomerHealthProfile;
+use App\TrainerChangerequest;
 use App\CustomerHealthProfileTeacher;
 use App\Usermanagment;
 use App\Trainerzone;
