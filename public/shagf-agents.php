@@ -4,6 +4,16 @@
 // (No Laravel dependencies)
 // ============================================================
 
+if (file_exists(__DIR__ . '/../.env')) {
+    $lines = file(__DIR__ . '/../.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    foreach ($lines as $line) {
+        if (strpos(trim($line), '#') === 0) continue;
+        if (strpos($line, '=') !== false) {
+            list($key, $value) = explode('=', $line, 2);
+            putenv(trim($key) . '=' . trim($value));
+        }
+    }
+}
 // ---- CONFIGURATION ----
 // Load from environment variables (or set manually)
 $apiKey = getenv('ANTHROPIC_API_KEY') ?: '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';
