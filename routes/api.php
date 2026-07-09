@@ -21,9 +21,6 @@ Route::get('/generate-google-token', function () {
     ]);
 });
 
-Route::any('/shagf-agent', function () {
-    return require base_path('shagf-agent.php');
-});
 
 
 Route::middleware('auth:api')->get('/user', function (Request $request) {
