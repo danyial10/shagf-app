@@ -482,7 +482,8 @@ $dbSchema
 
         $payload = [
 //            'model'      => 'claude-sonnet-4-20250514',
-            'model' => 'claude-3-5-sonnet-20241022',
+//            'model' => 'claude-3-5-sonnet-20241022',
+            'model' => 'claude-3-haiku-20240307',
             'max_tokens' => 2048,
             'system'     => $systemPrompt,
             'tools'      => $tools,
