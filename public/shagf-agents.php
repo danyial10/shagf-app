@@ -6,11 +6,24 @@
 
 if (file_exists(__DIR__ . '/../.env')) {
     $lines = file(__DIR__ . '/../.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+
     foreach ($lines as $line) {
-        if (strpos(trim($line), '#') === 0) continue;
+        $line = trim($line);
+
+        if ($line === '' || strpos($line, '#') === 0) {
+            continue;
+        }
+
         if (strpos($line, '=') !== false) {
             list($key, $value) = explode('=', $line, 2);
-            putenv(trim($key) . '=' . trim($value));
+
+            $key = trim($key);
+            $value = trim($value);
+
+            // Remove surrounding single or double quotes
+            $value = trim($value, "\"'");
+
+            putenv("$key=$value");
         }
     }
 }
@@ -20,7 +33,7 @@ $apiKey = getenv('ANTHROPIC_API_KEY') ?: 'sk-ant-api03-LsIrCKq6f0TMwZeBliYPkt_4V
 $dbHost = getenv('DB_HOST') ?: '172.31.10.19';
 $dbName = getenv('DB_DATABASE') ?: 'shagfapp_prod';
 $dbUser = getenv('DB_USERNAME') ?: 'shagfapp_prod';
-$dbPass = getenv('DB_PASSWORD') ?: '';
+$dbPass = getenv('DB_PASSWORD') ?: 'Q75CnXem&$b24W';
 
 // Export directory (relative to this file)
 $exportDir = __DIR__ . '/storage/shagf_exports';
