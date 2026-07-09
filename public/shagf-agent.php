@@ -267,11 +267,19 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
                     }
 
                     $groupBy = $input['group_by'] ?? 'month';
-                    $groupExpr = match($groupBy) {
-                        'day'   => 'DATE(created_at)',
-                        'plan'  => 'plan',
-                        default => 'DATE_FORMAT(created_at, "%Y-%m")'
-                    };
+                    
+                    // Replaced PHP 8.0 match() with PHP 7.4 switch()
+                    switch ($groupBy) {
+                        case 'day':
+                            $groupExpr = 'DATE(created_at)';
+                            break;
+                        case 'plan':
+                            $groupExpr = 'plan';
+                            break;
+                        default:
+                            $groupExpr = 'DATE_FORMAT(created_at, "%Y-%m")';
+                            break;
+                    }
 
                     $sql = 'SELECT ' . $groupExpr . ' as period, SUM(amount) as total, COUNT(*) as count FROM payments';
                     if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
@@ -442,7 +450,7 @@ $dbSchema
         $iteration++;
 
         $payload = [
-            'model'      => 'claude-sonnet-4-20250514',
+            'model'      => 'claude-3-5-sonnet-20241022',
             'max_tokens' => 2048,
             'system'     => $systemPrompt,
             'tools'      => $tools,
@@ -501,9 +509,9 @@ $dbSchema
                 if ($block['type'] === 'tool_use') {
                     $result = executeTool($block['name'], $block['input'] ?? [], $pdo);
                     $toolResults[] = [
-                        'type'       => 'tool_result',
+                        'type'        => 'tool_result',
                         'tool_use_id' => $block['id'],
-                        'content'    => json_encode($result),
+                        'content'     => json_encode($result),
                     ];
                 }
             }
@@ -524,8 +532,7 @@ $dbSchema
     echo json_encode(['answer' => $finalAnswer]);
     exit;
 }
-?>
-<!DOCTYPE html>
+?><!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
