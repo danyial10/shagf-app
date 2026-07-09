@@ -340,6 +340,14 @@ class WalletController extends ApiBaseController
 
     public function walletcredit(Request $request, $id)
     {
+        $user = JWTAuth::parseToken()->authenticate();
+        $usertype = UserType::where('id', $user->id)->first();
+
+        // Check if the record doesn't exist, or if the role name is not 'super-admin'
+        if (!$usertype || $usertype->name !== 'super admin') 
+        { 
+            return $this->sendNotOk("You don't have permission to access this module.", '302');
+        }
         $wallet = Wallet::where('user_id', $id)->first();
 
         if ($wallet) {
