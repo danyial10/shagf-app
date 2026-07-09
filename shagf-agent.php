@@ -1,15 +1,28 @@
 <?php
 // ============================================================
-// SHAGF ADMIN AI COPILOT (Laravel Compatible Edition)
+// SHAGF ADMIN AI COPILOT (Standalone Standalone Edition)
 // ============================================================
 
-// ---- CONFIGURATION: Pulls directly from your Laravel .env file ----
-define('ANTHROPIC_API_KEY', env('ANTHROPIC_API_KEY', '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'));
-define('DB_HOST',      env('DB_HOST', '172.31.10.19'));
-define('DB_NAME',      env('DB_DATABASE', 'shagfapp_prod'));
-define('DB_USER',      env('DB_USERNAME', 'shagfapp_prod'));
-define('DB_PASS',      env('DB_PASSWORD', 'Q75CnXem&$b24W'));
+// ---- CONFIGURATION: Set your fallback credentials here if not using Laravel env ----
+function get_env_fallback($key, $default) {
+    return function_exists('env') ? env($key) : $default;
+}
+
+define('ANTHROPIC_API_KEY', get_env_fallback('ANTHROPIC_API_KEY', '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'));
+define('DB_HOST',      get_env_fallback('DB_HOST', '172.31.10.19'));
+define('DB_NAME',      get_env_fallback('DB_DATABASE', 'shagfapp_prod'));
+define('DB_USER',      get_env_fallback('DB_USERNAME', 'shagfapp_prod'));
+define('DB_PASS',      get_env_fallback('DB_PASSWORD', 'Q75CnXem&$b24W'));
 // ---- END CONFIGURATION ----------------------
+
+// Set basic headers for JSON/File operations
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    exit(0);
+}
 
 // ============================================================
 // CSV DOWNLOAD HANDLER
@@ -19,31 +32,51 @@ if (isset($_GET['download'])) {
     
     // Only allow our generated filenames
     if (!preg_match('/^[a-z0-9_\-]+_\d{8}_\d{6}\.csv$/i', $filename)) {
-        return response('Invalid filename', 400);
+        http_response_code(400);
+        echo json_encode(['error' => 'Invalid filename']);
+        exit;
     }
     
-    // Save to Laravel's standard app storage folder
-    $exportDir = storage_path('app/shagf_exports');
+    // Standalone fallback directory mapping to standard storage path
+    $exportDir = function_exists('storage_path') ? storage_path('app/shagf_exports') : __DIR__ . '/storage/app/shagf_exports';
     $filepath  = $exportDir . '/' . $filename;
     
     if (!file_exists($filepath)) {
-        return response('File not found', 404);
+        http_response_code(404);
+        echo json_encode(['error' => 'File not found']);
+        exit;
     }
     
-    // Use Laravel's stream mechanism to securely serve the file, then automatically clean it up
-    return response()->download($filepath, $filename)->deleteFileAfterSend(true);
+    // Secure standalone file streaming
+    header('Content-Description: File Transfer');
+    header('Content-Type: application/octet-stream');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Expires: 0');
+    header('Cache-Control: must-revalidate');
+    header('Pragma: public');
+    header('Content-Length: ' . filesize($filepath));
+    
+    flush(); 
+    readfile($filepath);
+    
+    // Clean up file after download
+    @unlink($filepath);
+    exit;
 }
 
 // ============================================================
 // BACKEND: Handle AJAX requests
 // ============================================================
 if (isset($_POST['action']) && $_POST['action'] === 'chat') {
+    header('Content-Type: application/json');
 
     $question = trim($_POST['question'] ?? '');
     $history  = json_decode($_POST['history'] ?? '[]', true);
 
     if (!$question) {
-        return response()->json(['error' => 'Empty question'], 400);
+        http_response_code(400);
+        echo json_encode(['error' => 'Empty question']);
+        exit;
     }
 
     // --- Connect to DB ---
@@ -54,7 +87,9 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
             [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
         );
     } catch (Exception $e) {
-        return response()->json(['error' => 'DB connection failed: ' . $e->getMessage()], 500);
+        http_response_code(500);
+        echo json_encode(['error' => 'DB connection failed: ' . $e->getMessage()]);
+        exit;
     }
 
     // --- Tool definitions for Claude ---
@@ -321,7 +356,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
                         return ['error' => 'Only SELECT queries are allowed for export'];
                     }
 
-                    $exportDir = storage_path('app/shagf_exports');
+                    $exportDir = function_exists('storage_path') ? storage_path('app/shagf_exports') : __DIR__ . '/storage/app/shagf_exports';
                     if (!is_dir($exportDir)) {
                         mkdir($exportDir, 0755, true);
                     }
@@ -454,13 +489,17 @@ $dbSchema
         curl_close($ch);
 
         if ($err) {
-            return response()->json(['error' => 'Curl error: ' . $err], 500);
+            http_response_code(500);
+            echo json_encode(['error' => 'Curl error: ' . $err]);
+            exit;
         }
 
         $response = json_decode($raw, true);
 
         if (isset($response['error'])) {
-            return response()->json(['error' => $response['error']['message'] ?? 'Anthropic API error'], 400);
+            http_response_code(400);
+            echo json_encode(['error' => $response['error']['message'] ?? 'Anthropic API error']);
+            exit;
         }
 
         $stopReason = $response['stop_reason'] ?? '';
@@ -500,15 +539,17 @@ $dbSchema
         $finalAnswer = 'I was unable to generate a response. Please try again.';
     }
 
-    return response()->json(['answer' => $finalAnswer]);
+    echo json_encode(['answer' => $finalAnswer]);
+    exit;
 }
 
-// If no expected POST properties match, explicitly return an empty response
-return response()->json([
+// Default response when viewed directly in browser (GET request)
+header('Content-Type: application/json');
+echo json_encode([
     'status' => 'online',
     'message' => 'Shagf Admin AI Copilot is working. Send a POST request with action=chat to interact.'
 ]);
-
+exit;
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
