@@ -3710,14 +3710,17 @@ class CustomerController extends ApiBaseController
 
 
 
-        // Check for complete sessions
-        $completeSessions = ServiceProviderSlot::where('order_id', $request->order_id)
-            ->whereIn('status', ['completed'])
-            ->whereBetween('date', [$freezeFrom, $freezeTo])
-            ->exists();
-        if ($completeSessions) {
-            $needToConfirmOrRejectSessionMessage = "Please confirm or reject the completed session before proceeding";
-            return $this->sendNotOk($needToConfirmOrRejectSessionMessage, '302');
+        // Check for complete sessions (only relevant when freezing; $freezeTo is only
+        // defined for the freeze action, so this must not run on unfreeze).
+        if ($request->action === 'freeze') {
+            $completeSessions = ServiceProviderSlot::where('order_id', $request->order_id)
+                ->whereIn('status', ['completed'])
+                ->whereBetween('date', [$freezeFrom, $freezeTo])
+                ->exists();
+            if ($completeSessions) {
+                $needToConfirmOrRejectSessionMessage = "Please confirm or reject the completed session before proceeding";
+                return $this->sendNotOk($needToConfirmOrRejectSessionMessage, '302');
+            }
         }
 
         if ($request->action === 'freeze') {
