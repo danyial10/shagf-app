@@ -47,6 +47,9 @@ Route::get('/PaymentStatus/failed', function () {
 // });
 
 Route::get('/myfatoorah', 'MyFatoorahController@index')->name('myfatoorah.pay');
+// Safety net for paid-but-stuck online/Tamara orders whose browser callback never fired.
+// Hit every couple minutes by a server cron. Guarded by a static key.
+Route::get('/myfatoorah/reconcile', 'MyFatoorahController@reconcilePendingPayments')->name('myfatoorah.reconcile');
 Route::get('/wallet/fatoorah/callback', 'WalletController@fatoorahCallback')->name('wallet.fatoorahCallback');
 Route::get('/wallet/myfatoorah/error', 'WalletController@fatoorahError')->name('wallet.fatoorahError');
 
