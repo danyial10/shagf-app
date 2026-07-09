@@ -11100,7 +11100,7 @@ class ServiceProviderSlotController extends ApiBaseController
         // Validate the incoming request
         $validator = Validator::make($request->all(), [
             'session_id' => 'required|integer',
-            'note' => 'nullable|string', // Ensure the note is a string, and optional
+            'note' => 'required|string', // Ensure the note is a string, and optional
         ]);
         
         $lang = $request->language ?? 'en';
