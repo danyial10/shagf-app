@@ -5737,7 +5737,7 @@ if($country_codes_details->sms_provider_id ===8){
     public function customernotes(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'notes' => 'required|string',
+            'note' => 'required|string',
         ]);
 
         if($validator->fails()) {
