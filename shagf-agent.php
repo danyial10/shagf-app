@@ -3,12 +3,9 @@
 // SHAGF ADMIN AI COPILOT (Standalone Standalone Edition)
 // ============================================================
 
-// ---- CONFIGURATION: Set your fallback credentials here if not using Laravel env ----
-function get_env_fallback($key, $default) {
-    return function_exists('env') ? env($key) : $default;
-}
 
-define('ANTHROPIC_API_KEY', get_env_fallback('ANTHROPIC_API_KEY', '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'));
+
+define('ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY', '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');
 define('DB_HOST',      get_env_fallback('DB_HOST', '172.31.10.19'));
 define('DB_NAME',      get_env_fallback('DB_DATABASE', 'shagfapp_prod'));
 define('DB_USER',      get_env_fallback('DB_USERNAME', 'shagfapp_prod'));
