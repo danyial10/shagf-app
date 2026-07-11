@@ -670,262 +670,56 @@ class CustomerController extends ApiBaseController
             }
         }
 
-        // Apply filter for selected/except_selected
+        // Resolve the target audience as ids only — no heavy hydration, no inline send.
         if ($filter === 'all') {
-            $users = $userQuery->get();
-            // $users = $userQuery->limit(10)->get();
+            $userIds = $userQuery->pluck('users.id')->all();
         } elseif ($filter === 'selected') {
-            $users = $userQuery->whereIn('id', $customerIds)->get();
+            $userIds = $userQuery->whereIn('id', $customerIds)->pluck('users.id')->all();
         } elseif ($filter === 'except_selected') {
-            $users = $userQuery->whereNotIn('id', $customerIds)->get();
+            $userIds = $userQuery->whereNotIn('id', $customerIds)->pluck('users.id')->all();
         } else {
             return response()->json(['message' => 'Invalid filter'], 400);
         }
 
-        if ($users->isEmpty()) {
+        if (empty($userIds)) {
             return response()->json(['message' => 'No users found matching the criteria'], 404);
         }
 
-        // Logic for sending push notification
-        // log::info("usermmm",[$users]);
-        // log::info("usermmm count",[$users->count()]);
-        foreach ($users as $user) {
-            $customerVariables = [
-                '{name}' => $user->type == "6"
-                        ? (string) (optional($user->userprofile)->name ?? '')
-                       : (string) (optional($user->serviceProviderProfile)->name ?? ''),
-                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
-
-                '{dob}' => $user->type == "6"
-                      ? (string) (optional($user->userprofile)->dob ?? '')
-                      : (string) (optional($user->serviceProviderProfile)->dob ?? ''),
-              '{package_name}' => $user->type == "6" 
-                ? (string) (optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '') 
-                : "",
-              '{package_expiry_date}' => $user->type == "6"
-                    ? (string) (optional($user->orders->first())->expiry_date ?? '')
-                     : "",
-              '{package_start_date}' => $user->type == "6"
-                    ? (string) (optional($user->orders->first())->created_at ?? '')
-                     : "",
-
-            '{session_schedule_date}' => (string) (optional($user->sessions->first())->date ?? ''),
-           '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed' 
-             ? (string) (optional($user->sessions->first())->date ?? '') 
-             : '',
-
-
-                '{customer_care_email}' => 'customercare@shagfapp.com',
-                '{customer_care_phone}' => '+966 55 130 9323',
-            ];
-            // $trainerVariables = [
-            //     '{name}' => $user->type == "7"
-            //         ? (string) (optional($user->serviceProviderProfile)->name ?? '')
-            //         : (string) (optional($user->userprofile)->name ?? ''),
-            //     '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
-            //     '{dob}' => $user->type == "7"
-            //             ? (string) (optional($user->serviceProviderProfile)->dob ?? '')
-            //             : (string) (optional($user->userprofile)->dob ?? ''),
-            //     '{customer_care_email}' => 'customercare@shagfapp.com',
-            //     '{customer_care_phone}' => '+966 55 130 9323',
-            // ];
-
-            $customizeTitle = [
-                '{name}' => $user->type == "6"
-                        ? (string) (optional($user->userprofile)->name ?? '')
-                       : (string) (optional($user->serviceProviderProfile)->name ?? ''),
-                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . (optional($user)->mobileno ?? ''),
-
-                '{dob}' => $user->type == "6"
-                      ? (string) (optional($user->userprofile)->dob ?? '')
-                      : (string) (optional($user->serviceProviderProfile)->dob ?? ''),
-               '{package_name}' => $user->type == "6" 
-                ? (string) (optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '') 
-                : "",
-
-               '{package_expiry_date}' => $user->type == "6"
-                    ? (string) (optional($user->orders->first())->expiry_date ?? '')
-                     : "",
-               '{package_start_date}' => $user->type == "6"
-                    ? (string) (optional($user->orders->first())->created_at ?? '')
-                     : "",
-
-            '{session_schedule_date}' => (string) (optional($user->sessions->first())->date ?? ''),
-           '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed' 
-             ? (string) (optional($user->sessions->first())->date ?? '') 
-             : '',
-
-
-                '{customer_care_email}' => 'customercare@shagfapp.com',
-                '{customer_care_phone}' => '+966 55 130 9323',
-            ];
-            $customerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $customerVariables);
-            $customizeTitleMessage = PlaceholderHelper::replacePlaceholders($title, $customizeTitle);
-
-            $customerProfile = $user->userprofile;
-
-            
-            // $trainerCustomizeMessage = PlaceholderHelper::replacePlaceholders($description, $trainerVariables);
-
-            log::info("customize message",[$customerCustomizeMessage]);
-            log::info("customize title",[$customizeTitleMessage]);
-            // log::info("trainer message",[$trainerCustomizeMessage]);
-            if (in_array('push', $notificationTypes)) {
-                switch ($user->type) {
-                    case 7:
-                        $sendData['trainer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
-                        $sendData['sms'] = "";
-                        $sendData['email'] = "";
-                        $sendData['push'] = "active";
-                        $sendData['mobile']=$user->mobileno;
-                        $sendData['customer'] = $user;
-                        $sendData['message'] = $customerCustomizeMessage;
-                        $sendData['subject'] = $customizeTitleMessage;
-                        (new CommonController())->SendTrainerNotification($sendData);
-                        break;
-                    case 6:
-                        $sendData['customer_tokens'] = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
-                        $sendData['sms'] = "";
-                        $sendData['email'] = "";
-                        $sendData['push'] =  "active";
-                        $sendData['customer'] = $user;
-                        $sendData['message'] = $customerCustomizeMessage;
-                        $sendData['subject'] = $customizeTitleMessage;
-
-                        (new CommonController())->SendPromotionalNotification($sendData);
-                       
-                        break;
-                    default:
-                        return response()->json([
-                            'status' => 'error',
-                            'message' => 'Invalid User Type',
-                        ], 409);
-                }
-            }
-
-            if (in_array('sms', $notificationTypes)) {
-                switch ($user->type) {
-                    case 7: // Trainer
-                        $countryCode = optional($user->countrycode)->country_code ?? '';
-                        $mobile = $user->mobileno ?? '';
-                        $message = $customerCustomizeMessage;
-                        $mshastra = new \App\Helpers\MShastra();
-                        // Send the SMS
-                        $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $message, 0);
-                        // Log response
-                        if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
-                            Log::info("SMS sent successfully to {$mobile}", $smsResponse);
-                        } else {
-                            Log::error("Failed to send SMS to {$mobile}", $smsResponse);
-                        }
-                        break;
-
-                    case 6: // Customer
-                        $countryCode = optional($user->countrycode)->country_code ?? '';
-                        $mobile = $user->mobileno ?? '';
-                        $customerName = optional($user->userprofile)->name ?? 'Customer';
-                        $message =$customerCustomizeMessage;
-                        $mshastra = new \App\Helpers\MShastra();
-                        // Send the SMS
-                        $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $message, 0);
-                        // Log response
-                        if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
-                            Log::info("SMS sent successfully to {$mobile}", $smsResponse);
-                        } else {
-                            Log::error("Failed to send SMS to {$mobile}", $smsResponse);
-                        }
-                        break;
-
-                    default:
-                        return response()->json([
-                            'status' => 'error',
-                            'message' => 'Invalid User Type',
-                        ], 409);
-                }
-            }
-
-            if (in_array('email', $notificationTypes)) {
-                $trainerData = optional($user->serviceProviderProfile)?? 'Trainer';
-                switch ($user->type) {
-                    case 7:
-                        $email =$trainerData->email;
-                        $message = $customerCustomizeMessage;
-                        if (!$email) {
-                            return;
-                        }
-                        // Send email
-                        Mail::to($email)->send(new PromotionaMessagelMail($message,$email));
-                        break;
-                    case 6:
-                        $email = $user->email;
-                        $message = $customerCustomizeMessage;
-                        if (!$email) {
-                            return;
-                        }
-                        // Send email
-                        Mail::to($email)->send(new PromotionaMessagelMail($message,$email));
-                        break;
-                    default:
-                        return response()->json([
-                            'status' => 'error',
-                            'message' => 'Invalid User Type',
-                        ], 409);
-                }
-
-            }
-        }
-        
-    
+        // Keep the message text in history (same behaviour as before).
         if ($update_id) {
-            $existingMessageUpdate = PromotionalMessage::find($update_id);
-    
-            if (!$existingMessageUpdate) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Promotional message not found.'
-                ], 404);
+            $promo = PromotionalMessage::find($update_id);
+            if ($promo) {
+                $promo->update(['title' => $title, 'description' => $description]);
             }
-    
-            // Update the record
-            $existingMessageUpdate->update([
-                'title' => $title,
-                'description' => $description
+        } else {
+            $promo = PromotionalMessage::firstOrNew([
+                'title'       => $title,
+                'description' => $description,
             ]);
-    
-            return response()->json([
-                'status' => 'success',
-                'message' => 'message sent successfully',
-                'data' => $existingMessageUpdate
-            ], 200);
+            $promo->save();
         }
-    
-        // Check if title & description already exist
-        $existingMessage = PromotionalMessage::where('title', $title)
-            ->where('description', $description)
-            ->first();
-    
-            if ($existingMessage) {
-                // Update the existing record
-                $existingMessage->updated_at = now(); // Update timestamp or other fields if needed
-                $existingMessage->save();
-            
-                return response()->json([
-                    'status' => 'success',
-                    'message' => 'message sent successfully.',
-                    'data' => $existingMessage
-                ], 200);
-            }
-            
-            // If no existing record, create a new one
-            $promotionalMessage = new PromotionalMessage();
-            $promotionalMessage->title = $title;
-            $promotionalMessage->description = $description;
-            $promotionalMessage->save();
+
+        // Queue the campaign. Actual delivery is done by the `promo:process-campaigns`
+        // scheduler command: it runs in CLI (no request timeout), sends in batches,
+        // and records a delivery report instead of blocking this request.
+        $campaign = \App\PromotionalCampaign::create([
+            'title'              => $title,
+            'description'        => $description,
+            'type'               => $type,
+            'filter'             => $filter,
+            'notification_types' => $notificationTypes,
+            'source'             => 'form',
+            'status'             => 'pending',
+            'total_recipients'   => count($userIds),
+            'created_by'         => isset($loginuser) ? $loginuser->id : null,
+        ]);
+        $campaign->addRecipients($userIds);
 
         return response()->json([
-            'title' => $validated['title'],
-            'description' => $validated['description'],
-            'users' => $users,
+            'status'             => 'success',
+            'message'            => 'Campaign queued. Delivery is running in the background.',
+            'campaign_id'        => $campaign->id,
+            'total_recipients'   => $campaign->total_recipients,
             'notification_types' => $notificationTypes,
         ], 200);
     }
@@ -988,90 +782,86 @@ class CustomerController extends ApiBaseController
             fclose($handle);
         }
 
-        // Fetch only type 6 users whose phone exists
-        $users = User::whereIn('mobileno', $numbers)
+        // Match the numbers from the file to customers (type 6). Keep ids for the campaign,
+        // and report which numbers had no matching customer (previously dropped silently).
+        $matched = User::whereIn('mobileno', $numbers)
             ->where('type', 6)
-            ->get();
+            ->pluck('mobileno', 'id'); // [ id => mobileno ]
 
-        if ($users->isEmpty()) {
+        $userIds        = $matched->keys()->all();
+        $matchedNumbers = array_map('strval', $matched->values()->all());
+        $uniqueNumbers  = array_values(array_unique($numbers));
+        $unmatched      = array_values(array_diff($uniqueNumbers, $matchedNumbers));
+
+        if (empty($userIds)) {
             return response()->json([
-                'status' => false,
-                'message' => 'No matching users found.'
+                'status'        => false,
+                'message'       => 'No matching users found.',
+                'total_in_file' => count($uniqueNumbers),
+                'matched'       => 0,
+                'unmatched'     => $unmatched,
             ]);
         }
 
-        foreach ($users as $user) {
+        $campaign = \App\PromotionalCampaign::create([
+            'title'              => $request->title,
+            'description'        => $request->description,
+            'type'               => 'customer',
+            'filter'             => 'csv',
+            'notification_types' => $request->notification_types,
+            'source'             => 'csv',
+            'status'             => 'pending',
+            'total_recipients'   => count($userIds),
+        ]);
+        $campaign->addRecipients($userIds);
 
-            // ---- Variables for placeholder replacement ----
-            $customerVariables = [
-                '{name}' => optional($user->userprofile)->name ?? '',
-                '{phone_number}' => (optional($user->countrycode)->country_code ?? '') . ($user->mobileno ?? ''),
-                '{dob}' => optional($user->userprofile)->dob ?? '',
-                '{package_name}' => optional(optional($user->orders->first())->orderitems)->first()->item_name ?? '',
-                '{package_expiry_date}' => optional($user->orders->first())->expiry_date ?? '',
-                '{package_start_date}' => optional($user->orders->first())->created_at ?? '',
-                '{session_schedule_date}' => optional($user->sessions->first())->date ?? '',
-                '{session_delivery_date}' => optional($user->sessions->first())->status === 'completed'
-                    ? optional($user->sessions->first())->date ?? ''
-                    : '',
-                '{customer_care_email}' => 'customercare@shagfapp.com',
-                '{customer_care_phone}' => '+966 55 130 9323',
-            ];
+        return response()->json([
+            'status'           => true,
+            'message'          => 'Campaign queued. Delivery is running in the background.',
+            'campaign_id'      => $campaign->id,
+            'total_recipients' => $campaign->total_recipients,
+            'total_in_file'    => count($uniqueNumbers),
+            'matched'          => count($userIds),
+            'unmatched_count'  => count($unmatched),
+            'unmatched'        => $unmatched, // numbers in the file with no matching customer
+        ]);
+    }
 
-            $finalMessage = PlaceholderHelper::replacePlaceholders($request->description, $customerVariables);
-            $finalTitle   = PlaceholderHelper::replacePlaceholders($request->title, $customerVariables);
+    /**
+     * Delivery report for a single campaign (polled by the admin UI after sending).
+     */
+    public function promotionalCampaignStatus($id)
+    {
+        $campaign = \App\PromotionalCampaign::find($id);
 
-            /** --------------------------------------------
-             *  🔹 Send PUSH Notification
-             * ---------------------------------------------*/
-            if (in_array('push', $request->notification_types)) {
-                $tokens = Device_token::where('user_id', $user->id)->pluck('token')->toArray();
-
-                $sendData = [
-                    'customer_tokens' => $tokens,
-                    'push' => "active",
-                    'sms' => "",
-                    'email' => "",
-                    'customer' => $user,
-                    'message' => $finalMessage,
-                    'subject' => $finalTitle
-                ];
-
-                (new CommonController())->SendPromotionalNotification($sendData);
-            }
-
-            /** --------------------------------------------
-             *  🔹 Send SMS
-             * ---------------------------------------------*/
-            if (in_array('sms', $request->notification_types)) {
-                $countryCode = optional($user->countrycode)->country_code ?? '';
-                $mobile = $user->mobileno ?? '';
-
-                $mshastra = new \App\Helpers\MShastra();
-                $smsResponse = $mshastra->sendSMS($countryCode, $mobile, $finalMessage, 0);
-
-                if (isset($smsResponse['sms']['err']) && empty($smsResponse['sms']['err'])) {
-                    Log::info("SMS sent successfully to {$mobile}", $smsResponse);
-                } else {
-                    Log::error("Failed to send SMS to {$mobile}", $smsResponse);
-                }
-            }
-
-            /** --------------------------------------------
-             *  🔹 Send Email
-             * ---------------------------------------------*/
-            if (in_array('email', $request->notification_types)) {
-                $email = $user->email;
-
-                if ($email) {
-                    Mail::to($email)->send(new PromotionaMessagelMail($finalMessage, $email));
-                }
-            }
+        if (!$campaign) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Campaign not found',
+            ], 404);
         }
 
         return response()->json([
             'status' => true,
-            'message' => 'Notifications sent successfully'
+            'data'   => $campaign->report(),
+        ]);
+    }
+
+    /**
+     * Recent campaigns with their delivery reports (history view).
+     */
+    public function promotionalCampaignsList()
+    {
+        $campaigns = \App\PromotionalCampaign::orderBy('id', 'desc')
+            ->limit(50)
+            ->get()
+            ->map(function ($campaign) {
+                return $campaign->report();
+            });
+
+        return response()->json([
+            'status' => true,
+            'data'   => $campaigns,
         ]);
     }
 
