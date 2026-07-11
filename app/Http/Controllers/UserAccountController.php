@@ -1160,6 +1160,19 @@ class UserAccountController extends ApiBaseController
 
      public function usersLists(Request $request)
     {
+        // Normalize the customer mobile search so it matches no matter how the
+        // number was typed: with spaces, a leading +, a leading 0, or the 966
+        // country code. Stored users.mobileno is a bare 9-digit Saudi number, so
+        // reduce the input to its last 9 digits before the exact match below.
+        if ($request->filled('s_customer_mobile')) {
+            $digits = preg_replace('/\D/', '', $request->s_customer_mobile);
+            $digits = ltrim($digits, '0');
+            if (strlen($digits) > 9 && substr($digits, 0, 3) === '966') {
+                $digits = substr($digits, 3);
+            }
+            $request->merge(['s_customer_mobile' => substr($digits, -9)]);
+        }
+
         $query = User::with('userprofile','userGoals', 'countrycode','userprofile.badge', 'userprofile.city', 'userprofile.nationality', 'user_address', 'orders', 'sessions', 'countPurchasedProduct','wallet')
               ->where('type', '6');
 
