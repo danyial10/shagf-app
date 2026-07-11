@@ -3228,19 +3228,11 @@ class ServiceProviderController extends ApiBaseController
         })->filter()->values();
 
         // 4. Global KPI Aggregations
-        $total_free_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->whereHas('order.orderitems.cake', function ($q) {
-                $q->where('title', 'Free trial (one session)');
-            })
-            ->whereIn('status', ['confirmed','completed'])
-            ->count();
 
         // Closure attribution (ops rule): a customer is "won" by the trainer who
         // executed their free session — NOT the order's current owner, which
-        // changes when the customer is transferred to another trainer. A customer
-        // belongs to the trainer of their MOST-RECENT free-trial session; direct
-        // buyers (no free trial) stay with the order's current trainer.
+        // changes when the customer is transferred. A customer belongs to the
+        // trainer of their MOST-RECENT free-trial session.
         $freeTrialWhere = function ($q) {
             $q->where('title', 'Free trial (one session)');
         };
@@ -3260,38 +3252,51 @@ class ServiceProviderController extends ApiBaseController
             return $lastTrainer == $service_provider->id;
         }));
 
-        // Orders (paid, non-trial, in period) credited to THIS trainer as closures:
-        // won via their free session, OR a direct sale (customer has no free trial).
-        $sales = Order::where(function ($q) use ($startDate, $endDate, $myFreeCustomers, $allFreeCustomers, $service_provider) {
-                $q->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-                    ->whereBetween('date_of_purchase', [$startDate, $endDate])
-                    ->whereHas('orderitems.product', function ($p) {
-                        $p->where('title', '!=', 'Free trial (one session)');
-                    })
-                    ->where(function ($w) use ($myFreeCustomers, $allFreeCustomers, $service_provider) {
-                        $w->whereIn('user_id', $myFreeCustomers)
-                          ->orWhere(function ($d) use ($allFreeCustomers, $service_provider) {
-                              $d->where('service_provider_id', $service_provider->id)
-                                ->whereNotIn('user_id', $allFreeCustomers);
-                          });
-                    });
-            })
-            ->count();
+        // KPI population rules (ops 2026-07-11):
+        //  1) Only customers whose free session was with THIS trainer count
+        //     ($myFreeCustomers); direct buyers / other-trainer free sessions are out.
+        //  2) Each customer counts ONCE (distinct user_id), never once per package.
+        //  3) Managed/excluded mobiles + "test" accounts are removed entirely.
+        // Every metric below is scoped to $eligibleUsers so all three hold together.
+        $excludeUserIds = $this->kpiExcludedUserIds();
+        $eligibleUsers  = array_values(array_diff($myFreeCustomers, $excludeUserIds));
 
+        // Free Sessions (closing denominator) = distinct eligible customers who had
+        // a free session with this trainer in the period.
+        $total_free_sessions = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->whereHas('order.orderitems.cake', function ($q) {
+                $q->where('title', 'Free trial (one session)');
+            })
+            ->whereIn('status', ['confirmed','completed'])
+            ->whereIn('user_id', $eligibleUsers)
+            ->distinct('user_id')->count('user_id');
+
+        // Paid (non-trial) purchases in the period by eligible customers — distinct
+        // customers, not packages.
+        $sales = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->whereBetween('date_of_purchase', [$startDate, $endDate])
+            ->whereHas('orderitems.product', function ($p) {
+                $p->where('title', '!=', 'Free trial (one session)');
+            })
+            ->whereIn('user_id', $eligibleUsers)
+            ->distinct('user_id')->count('user_id');
+
+        // Expired subscriptions in the period — distinct eligible customers.
         $expiry_user = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-            ->where('service_provider_id', $service_provider->id)
+            ->whereIn('user_id', $eligibleUsers)
             ->whereBetween('expiry_date', [$startDate, $endDate])
             ->whereHas('orderitems.product', function ($q) {
                 $q->where('title', '!=', 'Free trial (one session)');
             })
-            ->count();
+            ->distinct('user_id')->count('user_id');
 
         // 5. Total Sessions Calculations 
         $total_sessions = 0; // Initialize default base count
         if ($service_provider->id == 750) {
             $expiry_sessions = Order::withCount(['sessions', 'usedSessions as used_sessions_count'])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-                ->where('service_provider_id', $service_provider->id)
+                ->whereIn('user_id', $eligibleUsers)
                 ->whereBetween('expiry_date', [$startDate, $endDate])
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
@@ -3305,7 +3310,7 @@ class ServiceProviderController extends ApiBaseController
                     },
                 ])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-                ->where('service_provider_id', $service_provider->id)
+                ->whereIn('user_id', $eligibleUsers)
                 ->whereBetween('expiry_date', [$startDate, $endDate])
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
@@ -3318,7 +3323,7 @@ class ServiceProviderController extends ApiBaseController
             $total_sessions = Order::with('orderitems.product')
                 ->withCount(['sessionstotal as booked_slots_count'])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-                ->where('service_provider_id', $service_provider->id)
+                ->whereIn('user_id', $eligibleUsers)
                 ->whereBetween('expiry_date', [$startDate, $endDate])
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
@@ -3348,6 +3353,7 @@ class ServiceProviderController extends ApiBaseController
                 DB::raw("COALESCE(SUM(CASE WHEN rating = 5 THEN 1 ELSE 0 END), 0) AS rating_5_count")
             )
             ->where('service_provider_id', $service_provider->id)
+            ->whereIn('user_id', $eligibleUsers)
             ->whereBetween('date', [$startDate, $endDate])
             ->whereIn('rating', [1, 2, 3, 4, 5])
             ->first();
@@ -3355,6 +3361,7 @@ class ServiceProviderController extends ApiBaseController
         $userRatingCounts = DB::table('service_provider_slots')
             ->select(DB::raw("COALESCE(COUNT(DISTINCT user_id), 0) AS total_users_with_rating"))
             ->where('service_provider_id', $service_provider->id)
+            ->whereIn('user_id', $eligibleUsers)
             ->whereBetween('date', [$startDate, $endDate])
             ->whereIn('rating', [1, 2, 3, 4, 5])
             ->first();
@@ -3368,21 +3375,20 @@ class ServiceProviderController extends ApiBaseController
         $totalUsers = $userRatingCounts->total_users_with_rating;
         $satisfication = $totalUsers > 0 ? min(100, round(($weightedSum / ($totalUsers * 5)) * 100, 2)) : 0;
 
-        // 7. Expiries & Renewals Breakdown Logic
+        // 7. Expiries & Renewals Breakdown Logic — count each renewed customer once.
         $expiringOrders = Order::whereBetween('expiry_date', [$startDate, $endDate])
             ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-            ->where('service_provider_id', $service_provider->id)
+            ->whereIn('user_id', $eligibleUsers)
             ->whereHas('orderitems.product', function ($q) {
                 $q->where('title', '!=', 'Free trial (one session)');
             })
             ->get();
 
-        $renewalCount = 0;
+        $renewedUsers = [];
         foreach ($expiringOrders as $oldOrder) {
             $nextOrder = Order::where('user_id', $oldOrder->user_id)
-                ->where('id', '>', $oldOrder->id) 
+                ->where('id', '>', $oldOrder->id)
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-                ->where('service_provider_id', $service_provider->id)
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
                 })
@@ -3395,28 +3401,22 @@ class ServiceProviderController extends ApiBaseController
             if ($nextOrder) {
                 $gapDays = Carbon::parse($oldOrder->expiry_date)->diffInDays(Carbon::parse($nextOrder->date_of_purchase), false);
                 if ($gapDays <= 30) {
-                    $renewalCount++;
+                    $renewedUsers[] = $oldOrder->user_id;
                 }
             }
         }
+        $renewalCount = count(array_unique($renewedUsers));
 
-        // 8. New Sales/Returning Customers Calculations
-        // New-customer count uses the SAME closure attribution as $sales above.
+        // 8. New Sales/Returning Customers Calculations — distinct eligible customers.
         $salesInMonth = Order::whereBetween('date_of_purchase', [$startDate, $endDate])
             ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
             ->whereHas('orderitems.product', function ($q) {
                 $q->where('title', '!=', 'Free trial (one session)');
             })
-            ->where(function ($w) use ($myFreeCustomers, $allFreeCustomers, $service_provider) {
-                $w->whereIn('user_id', $myFreeCustomers)
-                  ->orWhere(function ($d) use ($allFreeCustomers, $service_provider) {
-                      $d->where('service_provider_id', $service_provider->id)
-                        ->whereNotIn('user_id', $allFreeCustomers);
-                  });
-            })
+            ->whereIn('user_id', $eligibleUsers)
             ->get();
 
-        $newCount = 0;
+        $newUsers = [];
         foreach ($salesInMonth as $sale) {
             $previousOrder = Order::where('user_id', $sale->user_id)
                 ->where('id', '<', $sale->id)
@@ -3428,15 +3428,16 @@ class ServiceProviderController extends ApiBaseController
                 ->first();
 
             if (!$previousOrder) {
-                $newCount++;
+                $newUsers[] = $sale->user_id;
                 continue;
             }
 
             $gapDays = Carbon::parse($previousOrder->expiry_date)->diffInDays(Carbon::parse($sale->date_of_purchase), false);
             if ($gapDays > 20) {
-                $newCount++;
+                $newUsers[] = $sale->user_id;
             }
         }
+        $newCount = count(array_unique($newUsers));
 
         // 9. KPI Formulation Metrics Engine (Division-by-zero protection added)
         $kpidata = ReportKpi::first() ?? (object) [
@@ -3525,6 +3526,36 @@ class ServiceProviderController extends ApiBaseController
         return $this->sendOk($service_provider, 'Service provider fetched successfully', 200);
     }
 
+    // KPI exclusion set: user ids to drop from EVERY KPI figure — customers whose
+    // mobile is in the managed excluded list (report_kpi.excluded_mobiles) plus any
+    // "test" account (name or email contains "test"). Matched on the last 9 digits
+    // of the mobile so country code / leading zero don't matter.
+    private function kpiExcludedUserIds()
+    {
+        $ids = collect();
+
+        $kpi = ReportKpi::first();
+        $raw = $kpi ? (string) $kpi->excluded_mobiles : '';
+        $tails = collect(preg_split('/[\s,;]+/', $raw))
+            ->map(function ($m) { return substr(preg_replace('/\D/', '', (string) $m), -9); })
+            ->filter()->unique()->values();
+        if ($tails->isNotEmpty()) {
+            $ids = $ids->merge(
+                User::where(function ($q) use ($tails) {
+                    foreach ($tails as $t) { $q->orWhere('mobileno', 'like', '%' . $t); }
+                })->pluck('id')
+            );
+        }
+
+        $ids = $ids->merge(
+            User::where('email', 'like', '%test%')
+                ->orWhereHas('userprofile', function ($p) { $p->where('name', 'like', '%test%'); })
+                ->pluck('id')
+        );
+
+        return $ids->unique()->values()->all();
+    }
+
     // Resolve display name + mobile for a set of user ids in one query.
     private function kpiUserMap($userIds)
     {
@@ -3546,20 +3577,42 @@ class ServiceProviderController extends ApiBaseController
     // length reconciles with the displayed count.
     private function kpiDrilldownRows($service_provider, $startDate, $endDate, $metric)
     {
+        // Same population as the aggregate: customers whose free session was with
+        // THIS trainer, minus managed/excluded numbers, each customer counted once.
+        $freeTrialWhere = function ($q) {
+            $q->where('title', 'Free trial (one session)');
+        };
+        $myFreeCustomers = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
+            ->whereHas('order.orderitems.cake', $freeTrialWhere)
+            ->whereIn('status', ['completed', 'confirmed'])
+            ->pluck('user_id')->unique()->values()->all();
+        $myFreeCustomers = array_values(array_filter($myFreeCustomers, function ($uid) use ($service_provider, $freeTrialWhere) {
+            $lastTrainer = ServiceProviderSlot::where('user_id', $uid)
+                ->whereHas('order.orderitems.cake', $freeTrialWhere)
+                ->whereIn('status', ['completed', 'confirmed'])
+                ->orderBy('date', 'desc')
+                ->value('service_provider_id');
+            return $lastTrainer == $service_provider->id;
+        }));
+        $eligibleUsers = array_values(array_diff($myFreeCustomers, $this->kpiExcludedUserIds()));
+
         $rows = [];
+        $seen = [];
 
         if ($metric === 'free_sessions') {
-            // Mirrors $total_free_sessions (free-trial slots for this trainer).
             $slots = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
                 ->whereBetween('date', [$startDate, $endDate])
                 ->whereHas('order.orderitems.cake', function ($q) {
                     $q->where('title', 'Free trial (one session)');
                 })
                 ->whereIn('status', ['confirmed', 'completed'])
+                ->whereIn('user_id', $eligibleUsers)
                 ->orderBy('date', 'desc')
                 ->get(['id', 'user_id', 'date', 'status']);
             $users = $this->kpiUserMap($slots->pluck('user_id'));
             foreach ($slots as $slot) {
+                if (in_array($slot->user_id, $seen)) { continue; }
+                $seen[] = $slot->user_id;
                 $u = $users->get($slot->user_id, []);
                 $rows[] = [
                     'user_id' => $slot->user_id,
@@ -3570,8 +3623,7 @@ class ServiceProviderController extends ApiBaseController
                 ];
             }
         } elseif ($metric === 'expired') {
-            // Mirrors $expiry_user.
-            $orders = Order::where('service_provider_id', $service_provider->id)
+            $orders = Order::whereIn('user_id', $eligibleUsers)
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
                 ->whereBetween('expiry_date', [$startDate, $endDate])
                 ->whereHas('orderitems.product', function ($q) {
@@ -3581,6 +3633,8 @@ class ServiceProviderController extends ApiBaseController
                 ->get(['id', 'user_id', 'package_name', 'expiry_date']);
             $users = $this->kpiUserMap($orders->pluck('user_id'));
             foreach ($orders as $o) {
+                if (in_array($o->user_id, $seen)) { continue; }
+                $seen[] = $o->user_id;
                 $u = $users->get($o->user_id, []);
                 $rows[] = [
                     'user_id' => $o->user_id,
@@ -3591,21 +3645,19 @@ class ServiceProviderController extends ApiBaseController
                 ];
             }
         } elseif ($metric === 'renewals') {
-            // Mirrors $renewalCount: an expiring order that has a qualifying next
-            // order purchased within 30 days of expiry.
             $expiringOrders = Order::whereBetween('expiry_date', [$startDate, $endDate])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-                ->where('service_provider_id', $service_provider->id)
+                ->whereIn('user_id', $eligibleUsers)
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
                 })
+                ->orderBy('id', 'asc')
                 ->get(['id', 'user_id', 'expiry_date']);
-            $renewed = [];
             foreach ($expiringOrders as $oldOrder) {
+                if (in_array($oldOrder->user_id, $seen)) { continue; }
                 $nextOrder = Order::where('user_id', $oldOrder->user_id)
                     ->where('id', '>', $oldOrder->id)
                     ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
-                    ->where('service_provider_id', $service_provider->id)
                     ->whereHas('orderitems.product', function ($q) {
                         $q->where('title', '!=', 'Free trial (one session)');
                     })
@@ -3617,59 +3669,32 @@ class ServiceProviderController extends ApiBaseController
                 if ($nextOrder) {
                     $gapDays = Carbon::parse($oldOrder->expiry_date)->diffInDays(Carbon::parse($nextOrder->date_of_purchase), false);
                     if ($gapDays <= 30) {
-                        $renewed[] = ['old' => $oldOrder, 'next' => $nextOrder];
+                        $seen[] = $oldOrder->user_id;
+                        $u = $this->kpiUserMap([$oldOrder->user_id])->get($oldOrder->user_id, []);
+                        $rows[] = [
+                            'user_id' => $oldOrder->user_id,
+                            'name'    => $u['name'] ?? 'N/A',
+                            'mobile'  => $u['mobile'] ?? '',
+                            'date'    => (string) $nextOrder->date_of_purchase,
+                            'detail'  => $nextOrder->package_name ?: '-',
+                        ];
                     }
                 }
             }
-            $users = $this->kpiUserMap(collect($renewed)->map(function ($r) { return $r['old']->user_id; }));
-            foreach ($renewed as $r) {
-                $u = $users->get($r['old']->user_id, []);
-                $rows[] = [
-                    'user_id' => $r['old']->user_id,
-                    'name'    => $u['name'] ?? 'N/A',
-                    'mobile'  => $u['mobile'] ?? '',
-                    'date'    => (string) $r['next']->date_of_purchase,
-                    'detail'  => $r['next']->package_name ?: '-',
-                ];
-            }
         } elseif ($metric === 'sales') {
-            // Mirrors $newCount: closer-attributed paid orders in the period that
-            // are genuinely new (no prior order, or a >20-day gap).
-            $freeTrialWhere = function ($q) {
-                $q->where('title', 'Free trial (one session)');
-            };
-            $allFreeCustomers = ServiceProviderSlot::whereHas('order.orderitems.cake', $freeTrialWhere)
-                ->whereIn('status', ['completed', 'confirmed'])
-                ->pluck('user_id')->unique()->values()->all();
-            $myFreeCustomers = ServiceProviderSlot::where('service_provider_id', $service_provider->id)
-                ->whereHas('order.orderitems.cake', $freeTrialWhere)
-                ->whereIn('status', ['completed', 'confirmed'])
-                ->pluck('user_id')->unique()->values()->all();
-            $myFreeCustomers = array_values(array_filter($myFreeCustomers, function ($uid) use ($service_provider, $freeTrialWhere) {
-                $lastTrainer = ServiceProviderSlot::where('user_id', $uid)
-                    ->whereHas('order.orderitems.cake', $freeTrialWhere)
-                    ->whereIn('status', ['completed', 'confirmed'])
-                    ->orderBy('date', 'desc')
-                    ->value('service_provider_id');
-                return $lastTrainer == $service_provider->id;
-            }));
-
+            // Distinct eligible customers whose purchase this period is genuinely
+            // new (no prior order, or a >20-day gap) — matches the "Sales" number.
             $salesInMonth = Order::whereBetween('date_of_purchase', [$startDate, $endDate])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
                 })
-                ->where(function ($w) use ($myFreeCustomers, $allFreeCustomers, $service_provider) {
-                    $w->whereIn('user_id', $myFreeCustomers)
-                      ->orWhere(function ($d) use ($allFreeCustomers, $service_provider) {
-                          $d->where('service_provider_id', $service_provider->id)
-                            ->whereNotIn('user_id', $allFreeCustomers);
-                      });
-                })
+                ->whereIn('user_id', $eligibleUsers)
+                ->orderBy('id', 'asc')
                 ->get(['id', 'user_id', 'package_name', 'date_of_purchase']);
 
-            $newSales = [];
             foreach ($salesInMonth as $sale) {
+                if (in_array($sale->user_id, $seen)) { continue; }
                 $previousOrder = Order::where('user_id', $sale->user_id)
                     ->where('id', '<', $sale->id)
                     ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
@@ -3678,25 +3703,19 @@ class ServiceProviderController extends ApiBaseController
                     })
                     ->orderBy('id', 'desc')
                     ->first();
-                if (!$previousOrder) {
-                    $newSales[] = $sale;
-                    continue;
+                $isNew = !$previousOrder
+                    || Carbon::parse($previousOrder->expiry_date)->diffInDays(Carbon::parse($sale->date_of_purchase), false) > 20;
+                if ($isNew) {
+                    $seen[] = $sale->user_id;
+                    $u = $this->kpiUserMap([$sale->user_id])->get($sale->user_id, []);
+                    $rows[] = [
+                        'user_id' => $sale->user_id,
+                        'name'    => $u['name'] ?? 'N/A',
+                        'mobile'  => $u['mobile'] ?? '',
+                        'date'    => (string) $sale->date_of_purchase,
+                        'detail'  => $sale->package_name ?: '-',
+                    ];
                 }
-                $gapDays = Carbon::parse($previousOrder->expiry_date)->diffInDays(Carbon::parse($sale->date_of_purchase), false);
-                if ($gapDays > 20) {
-                    $newSales[] = $sale;
-                }
-            }
-            $users = $this->kpiUserMap(collect($newSales)->map(function ($s) { return $s->user_id; }));
-            foreach ($newSales as $sale) {
-                $u = $users->get($sale->user_id, []);
-                $rows[] = [
-                    'user_id' => $sale->user_id,
-                    'name'    => $u['name'] ?? 'N/A',
-                    'mobile'  => $u['mobile'] ?? '',
-                    'date'    => (string) $sale->date_of_purchase,
-                    'detail'  => $sale->package_name ?: '-',
-                ];
             }
         }
 
