@@ -80,6 +80,9 @@ Route::prefix('customer')->group(function() {
     // Route::post('upload-promotional-message','CustomerController@uploadPromotionalMessage');
     //get all promotioanl message
     Route::get('promotional-messages','CustomerController@getPromotionalMessages');
+    //delivery report for a queued campaign (polled by the admin UI)
+    Route::get('promotional-campaign/{id}','CustomerController@promotionalCampaignStatus');
+    Route::get('promotional-campaigns-list','CustomerController@promotionalCampaignsList');
     Route::post('reset-password','CustomerController@resetPassword');
 
     //starting date freezing and transfer api

@@ -32,6 +32,7 @@ class Kernel extends ConsoleKernel
         \App\Console\Commands\AutoConfirmSessions::class,
         \App\Console\Commands\AutoDeactivatePromoPackages::class,
          \App\Console\Commands\AutoDeactivateCategory::class,
+        \App\Console\Commands\ProcessPromotionalCampaigns::class,
     ];
 
     /**
@@ -48,6 +49,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('autoconfirm:sessions')->cron('0 */6 * * *');
         $schedule->command('packages:auto-deactivate')->everyMinute();
         $schedule->command('category:auto-deactivate')->everyMinute();
+        $schedule->command('promo:process-campaigns')->everyMinute()->withoutOverlapping();
     }
 
 
