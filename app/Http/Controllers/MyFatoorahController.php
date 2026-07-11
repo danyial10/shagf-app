@@ -58,10 +58,19 @@ class MyFatoorahController extends Controller {
                 $data     = $this->mfObj->getInvoiceURL($curlData, $paymentMethodId);
 
                 Log::info('myfatoorah getInvoiceURL', [$data]);
+
+                // Persist the MyFatoorah InvoiceId so paid-but-stuck orders can be
+                // reconciled later (Tamara's async/app-redirect flow often means the
+                // browser callback never fires). getPaymentStatus() only accepts
+                // InvoiceId/PaymentId as key types, never CustomerReference.
+                if (isset($data['invoiceId'])) {
+                    $order->mf_invoice_id = $data['invoiceId'];
+                    $order->save();
+                }
             } catch (\Exception $e) {
                 Log::error('myfatoorah rerror ' . $e->getMessage());
             }
-           
+
             // return $response;
             if (!isset($data['invoiceURL'])) {
                 return response()->json(['error' => 'Invoice URL is missing'], 400);
@@ -164,7 +173,78 @@ class MyFatoorahController extends Controller {
         }
     }
     
-    public function handle1($data) 
+    /**
+     * Reconcile paid-but-stuck orders.
+     *
+     * MyFatoorah activation relies on the browser-redirect callback, but Tamara is
+     * async (authorize -> later capture) and redirects into its own app, so the
+     * customer often never returns and the callback never fires -> the order stays
+     * Pending even though the gateway shows it Paid. A server cron hits this endpoint
+     * every couple of minutes: it re-checks every recent pending order that has a
+     * stored InvoiceId and runs the normal activation path for any the gateway now
+     * reports as Paid. Idempotent (handle() no-ops on already-paid orders).
+     *
+     * GET /myfatoorah/reconcile?key=...[&dry=1][&days=N]
+     */
+    public function reconcilePendingPayments(Request $request) {
+        $expectedKey = env('MF_RECONCILE_KEY', 'SHAGF_RECONCILE_9x27');
+        if (!hash_equals($expectedKey, (string) $request->query('key'))) {
+            return response()->json(['error' => 'unauthorized'], 403);
+        }
+
+        $dryRun    = filter_var($request->query('dry', false), FILTER_VALIDATE_BOOLEAN);
+        $sinceDays = max(1, (int) $request->query('days', 3));
+
+        $pending = Order::whereNull('deleted_at')
+            ->where('payment_status_id', 1) // Pending
+            ->where('order_status_id', 0)   // not yet placed
+            ->whereNotNull('mf_invoice_id')
+            ->where('created_at', '>=', Carbon::now()->subDays($sinceDays))
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $checked   = [];
+        $activated = [];
+
+        foreach ($pending as $order) {
+            try {
+                $data   = $this->mfObj->getPaymentStatus((string) $order->mf_invoice_id, 'InvoiceId');
+                $status = trim($data->InvoiceStatus ?? '');
+                $checked[] = [
+                    'order'      => $order->id,
+                    'reference'  => $order->order_id,
+                    'invoice_id' => $order->mf_invoice_id,
+                    'status'     => $status,
+                ];
+
+                if (strtolower($status) === 'paid') {
+                    if (!$dryRun) {
+                        // Run the exact same activation path as the live callback.
+                        $this->handle($data);
+                    }
+                    $activated[] = $order->order_id;
+                }
+            } catch (\Exception $e) {
+                Log::error('myfatoorah reconcile error for order ' . $order->id
+                    . ' invoice ' . $order->mf_invoice_id . ': ' . $e->getMessage());
+            }
+        }
+
+        Log::info('myfatoorah reconcile run', [
+            'dry'       => $dryRun,
+            'scanned'   => $pending->count(),
+            'activated' => $activated,
+        ]);
+
+        return response()->json([
+            'dry_run'   => $dryRun,
+            'scanned'   => $pending->count(),
+            'activated' => $activated,
+            'checked'   => $checked,
+        ]);
+    }
+
+    public function handle1($data)
     {
         if (!$data) {
             Log::info('myfatoorah no response');
