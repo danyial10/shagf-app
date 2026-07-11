@@ -211,10 +211,12 @@ class DashboardController extends Controller
             $year  = $request->year ?? Carbon::now()->year;
 
             // Check total completed sessions
-            $completedSessions = ServiceProviderSlot::where('status', 'completed')->count();
+            // NOTE: a delivered session ends as 'completed' then is auto-flipped to
+            // 'confirmed' after 2 days (AutoConfirmSessions cron), so both count as done.
+            $completedSessions = ServiceProviderSlot::whereIn('status', ['completed', 'confirmed'])->count();
 
             // Check completed sessions month wise
-            $monthlyCompletedSessions = ServiceProviderSlot::where('status', 'completed')
+            $monthlyCompletedSessions = ServiceProviderSlot::whereIn('status', ['completed', 'confirmed'])
                 ->whereMonth('date', $month)
                 ->whereYear('date', $year)
                 ->count();
@@ -228,7 +230,7 @@ class DashboardController extends Controller
                     DB::raw('COUNT(id) as total_sessions')
                 )
                 ->whereNotNull('service_provider_id')
-                ->where('status', 'completed')
+                ->whereIn('status', ['completed', 'confirmed'])
                 ->whereMonth('date', $month)
                 ->whereYear('date', $year)
                 ->groupBy('service_provider_id')
@@ -280,7 +282,7 @@ class DashboardController extends Controller
                     ->whereMonth('created_at', $month)
                     ->sum('total_price');
 
-                $sessions = ServiceProviderSlot::where('status', 'completed')
+                $sessions = ServiceProviderSlot::whereIn('status', ['completed', 'confirmed'])
                     ->whereYear('created_at', $year)
                     ->whereMonth('created_at', $month)
                     ->count();
