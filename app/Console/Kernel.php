@@ -33,6 +33,7 @@ class Kernel extends ConsoleKernel
         \App\Console\Commands\AutoDeactivatePromoPackages::class,
          \App\Console\Commands\AutoDeactivateCategory::class,
         \App\Console\Commands\ProcessPromotionalCampaigns::class,
+        \App\Console\Commands\PurgeInvalidDeviceTokens::class,
     ];
 
     /**
