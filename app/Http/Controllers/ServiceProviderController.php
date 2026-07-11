@@ -3416,24 +3416,20 @@ class ServiceProviderController extends ApiBaseController
             ->whereIn('user_id', $eligibleUsers)
             ->get();
 
+        // "New" = first-ever paid subscription (no prior paid, non-trial order).
+        // A customer who ever subscribed before is returning/renewal, never "new"
+        // — no matter how long they lapsed (ops 2026-07-11; fixes returning
+        // customers being mis-counted as new because of the old 20-day gap rule).
         $newUsers = [];
         foreach ($salesInMonth as $sale) {
-            $previousOrder = Order::where('user_id', $sale->user_id)
+            $hasPrevious = Order::where('user_id', $sale->user_id)
                 ->where('id', '<', $sale->id)
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
                 ->whereHas('orderitems', function ($q) {
                     $q->where('product_id', '!=', 384);
                 })
-                ->orderBy('id', 'desc')
-                ->first();
-
-            if (!$previousOrder) {
-                $newUsers[] = $sale->user_id;
-                continue;
-            }
-
-            $gapDays = Carbon::parse($previousOrder->expiry_date)->diffInDays(Carbon::parse($sale->date_of_purchase), false);
-            if ($gapDays > 20) {
+                ->exists();
+            if (!$hasPrevious) {
                 $newUsers[] = $sale->user_id;
             }
         }
@@ -3695,17 +3691,14 @@ class ServiceProviderController extends ApiBaseController
 
             foreach ($salesInMonth as $sale) {
                 if (in_array($sale->user_id, $seen)) { continue; }
-                $previousOrder = Order::where('user_id', $sale->user_id)
+                $hasPrevious = Order::where('user_id', $sale->user_id)
                     ->where('id', '<', $sale->id)
                     ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
                     ->whereHas('orderitems', function ($q) {
                         $q->where('product_id', '!=', 384);
                     })
-                    ->orderBy('id', 'desc')
-                    ->first();
-                $isNew = !$previousOrder
-                    || Carbon::parse($previousOrder->expiry_date)->diffInDays(Carbon::parse($sale->date_of_purchase), false) > 20;
-                if ($isNew) {
+                    ->exists();
+                if (!$hasPrevious) {
                     $seen[] = $sale->user_id;
                     $u = $this->kpiUserMap([$sale->user_id])->get($sale->user_id, []);
                     $rows[] = [
