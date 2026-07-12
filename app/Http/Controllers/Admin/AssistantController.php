@@ -123,11 +123,22 @@ class AssistantController extends Controller
                 'message' => 'The assistant took too many steps. Please rephrase.',
             ], 200);
 
-        } catch (\Exception $e) {
-            Log::error('Assistant chat error: ' . $e->getMessage());
+        } catch (\GuzzleHttp\Exception\RequestException $e) {
+            // Upstream (Claude API) error. Log only the status — never the message,
+            // which can echo the request/headers (including the API key).
+            $status = $e->getResponse() ? $e->getResponse()->getStatusCode() : 0;
+            Log::error('Assistant upstream request failed with HTTP ' . $status);
             return response()->json([
                 'success' => false,
-                'message' => 'Assistant error: ' . $e->getMessage(),
+                'message' => 'The assistant is temporarily unavailable.',
+            ], 502);
+        } catch (\Exception $e) {
+            // Redact anything that looks like an API key before it ever hits the log.
+            $safe = preg_replace('/sk-ant-[A-Za-z0-9_\-]+/', '[REDACTED]', $e->getMessage());
+            Log::error('Assistant chat error: ' . $safe);
+            return response()->json([
+                'success' => false,
+                'message' => 'Assistant error.',
             ], 500);
         }
     }
