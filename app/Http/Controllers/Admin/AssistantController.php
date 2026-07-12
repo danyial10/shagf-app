@@ -77,8 +77,9 @@ class AssistantController extends Controller
                 'name'        => 'get_dashboard_stats',
                 'description' => 'Get the main dashboard numbers for a period: total revenue (SAR) and sales '
                     . 'count, active/expired sales, active customers, active trainers, scheduled and delivered '
-                    . 'sessions, and pending requests. Use this for questions about revenue, sales, customers, '
-                    . 'or overall business numbers. These match the admin dashboard cards.',
+                    . 'sessions (with a paid vs free breakdown: delivered_paid_sessions / delivered_free_sessions), '
+                    . 'and pending requests. Use this for questions about revenue, sales, customers, paid/free '
+                    . 'sessions, or overall business numbers. These match the admin dashboard cards.',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [
@@ -290,19 +291,37 @@ class AssistantController extends Controller
 
         $now = Carbon::now();
 
+        // Paid vs free split — matches the bookings list filter (s_package_type):
+        // a session is "free" when its order has an item titled 'Free' / 'Free trial (one session)'.
+        $freeTitles = ['Free', 'Free trial (one session)'];
+        $delivered = function () use ($start, $end) {
+            $q = ServiceProviderSlot::whereIn('status', ['completed', 'confirmed']);
+            if ($start) { $q->where('created_at', '>=', $start); }
+            if ($end)   { $q->where('created_at', '<=', $end); }
+            return $q;
+        };
+        $deliveredFree = $delivered()->whereHas('order.orderitems.product', function ($q) use ($freeTitles) {
+            $q->whereIn('title', $freeTitles);
+        })->count();
+        $deliveredPaid = $delivered()->whereHas('order.orderitems.product', function ($q) use ($freeTitles) {
+            $q->whereNotIn('title', $freeTitles);
+        })->count();
+
         return [
-            'period'             => $label,
-            'currency'           => 'SAR',
-            'total_revenue'      => round((float) $paidOrders()->sum('total_price'), 2),
-            'total_sales'        => $paidOrders()->count(),
-            'active_sales'       => (clone $paidOrders())->where('expiry_date', '>=', $now)->count(),
-            'expired_sales'      => (clone $paidOrders())->where('payment_option', '!=', 'Free')
-                                        ->where('expiry_date', '<=', $now)->count(),
-            'active_customers'   => $scopedCount(User::where('type', 6)->where('status', 'active')),
-            'active_trainers'    => $scopedCount(User::where('type', 7)->where('status', 'active')),
-            'scheduled_sessions' => $scopedCount(ServiceProviderSlot::where('status', 'scheduled')),
-            'delivered_sessions' => $scopedCount(ServiceProviderSlot::whereIn('status', ['completed', 'confirmed'])),
-            'pending_requests'   => (clone $paidOrders())->whereNull('service_provider_id')->count(),
+            'period'                  => $label,
+            'currency'                => 'SAR',
+            'total_revenue'           => round((float) $paidOrders()->sum('total_price'), 2),
+            'total_sales'             => $paidOrders()->count(),
+            'active_sales'            => (clone $paidOrders())->where('expiry_date', '>=', $now)->count(),
+            'expired_sales'           => (clone $paidOrders())->where('payment_option', '!=', 'Free')
+                                            ->where('expiry_date', '<=', $now)->count(),
+            'active_customers'        => $scopedCount(User::where('type', 6)->where('status', 'active')),
+            'active_trainers'         => $scopedCount(User::where('type', 7)->where('status', 'active')),
+            'scheduled_sessions'      => $scopedCount(ServiceProviderSlot::where('status', 'scheduled')),
+            'delivered_sessions'      => $delivered()->count(),
+            'delivered_paid_sessions' => $deliveredPaid,
+            'delivered_free_sessions' => $deliveredFree,
+            'pending_requests'        => (clone $paidOrders())->whereNull('service_provider_id')->count(),
         ];
     }
 
