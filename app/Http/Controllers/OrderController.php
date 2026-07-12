@@ -5522,6 +5522,20 @@ class OrderController extends ApiBaseController
         $order['remaining_freeze_days'] = max($totalFreezeDays - $usedFreezeDays, 0);
         $order['freeze_cycles_used']    = (int) ($order['freeze_cycles'] ?? 0);
         $order['max_freeze_cycles']     = \App\Http\Controllers\CustomerController::MAX_FREEZE_CYCLES;
+
+        // A freeze whose period has already ended should not display as "currently
+        // frozen" — otherwise the dashboard only offers Unfreeze (which the backend
+        // rejects as "period ended"), leaving the package stuck. Present it as not
+        // frozen so the admin can start a new freeze (the freeze endpoint clears the
+        // stale status automatically before applying the new one).
+        if (($order['freeze_session_status'] ?? null) === 'freeze'
+            && !empty($order['freeze_end_date'])
+            && strtotime($order['freeze_end_date'])
+            && \Carbon\Carbon::parse($order['freeze_end_date'])->lt(\Carbon\Carbon::today())) {
+            $order['freeze_session_status'] = 'unfreeze';
+            $order['freeze_start_date']     = null;
+            $order['freeze_end_date']       = null;
+        }
     }
         // if (!$orders) {
         //     return  $this->sendNotOk('There is no orders','309');
