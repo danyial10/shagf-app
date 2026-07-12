@@ -192,10 +192,16 @@ class AssistantController extends Controller
                         continue;
                     }
                     $result = $this->runTool($block['name'], $block['input'] ?? []);
+                    // Substitute (don't fail on) invalid UTF-8 from DB rows, else json_encode
+                    // returns false → empty tool_result → Anthropic 400.
+                    $encoded = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+                    if ($encoded === false) {
+                        $encoded = json_encode(['error' => 'Result could not be encoded.']);
+                    }
                     $toolResults[] = [
                         'type'        => 'tool_result',
                         'tool_use_id' => $block['id'],
-                        'content'     => json_encode($result),
+                        'content'     => $encoded,
                     ];
                 }
                 $history[] = ['role' => 'user', 'content' => $toolResults];
@@ -210,7 +216,10 @@ class AssistantController extends Controller
             // Upstream (Claude API) error. Log only the status — never the message,
             // which can echo the request/headers (including the API key).
             $status = $e->getResponse() ? $e->getResponse()->getStatusCode() : 0;
-            Log::error('Assistant upstream request failed with HTTP ' . $status);
+            // The response body is Anthropic's error JSON (never contains our api key,
+            // which only travels in the request header) — safe to log for debugging.
+            $body = $e->getResponse() ? substr((string) $e->getResponse()->getBody(), 0, 600) : '';
+            Log::error('Assistant upstream request failed with HTTP ' . $status . ' body: ' . $body);
             return response()->json([
                 'success' => false,
                 'message' => 'The assistant is temporarily unavailable.',
