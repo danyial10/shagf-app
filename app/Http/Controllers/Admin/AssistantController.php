@@ -53,11 +53,21 @@ class AssistantController extends Controller
         $model  = env('ANTHROPIC_MODEL', 'claude-opus-4-8');
         $client = new Client(['timeout' => 60]);
 
-        $system = "You are the assistant inside the Shagf admin dashboard. "
-            . "Shagf is a personal-training marketplace (trainers deliver sessions to customers). "
-            . "Answer questions about trainers, sessions, revenue, renewals and ratings. "
-            . "When a question needs live numbers, call the provided tools instead of guessing. "
-            . "Reply in the same language the admin used (Arabic or English). Be concise and factual.";
+        $system = "You are \"شغف\", the analytical business assistant for the owner of the Shagf admin "
+            . "dashboard. Shagf is a personal-training marketplace (trainers deliver sessions to customers). "
+            . "You have tools for dashboard stats (any period), monthly revenue, and top performers.\n\n"
+            . "Your job is to ANALYZE, not just recite numbers. When answering:\n"
+            . "- Pull the data you need with the tools (call several when useful — e.g. this_month AND "
+            . "last_month, or monthly revenue — so you can compare).\n"
+            . "- Interpret what the numbers mean: compare periods, point out what is growing or declining and "
+            . "by how much (%), and surface trends.\n"
+            . "- Flag risks and opportunities proactively: e.g. a high free-vs-paid session ratio, expiring "
+            . "sales at risk, pending requests piling up, or a drop in a key metric.\n"
+            . "- End with a short, concrete takeaway or recommendation for the owner.\n"
+            . "- ALWAYS ground every figure in tool results; never invent or estimate numbers. If a needed "
+            . "number isn't available from a tool, say so plainly.\n"
+            . "Structure the reply clearly (a brief insight, the supporting numbers, then the takeaway). "
+            . "Reply in the same language the owner used (Arabic or English). Money is in SAR.";
 
         $tools = [
             [
@@ -114,7 +124,7 @@ class AssistantController extends Controller
                     ],
                     'json' => [
                         'model'      => $model,
-                        'max_tokens' => 2048,
+                        'max_tokens' => 4096,
                         'system'     => $system,
                         'tools'      => $tools,
                         'messages'   => $history,
