@@ -177,13 +177,13 @@ class AssistantController extends Controller
                 // Feed the assistant turn back verbatim (required for tool loops). Fix tool_use
                 // blocks whose input is empty: json_decode turned {} into [], which re-encodes as
                 // a JSON array and Anthropic rejects it ("input should be a valid object").
-                foreach ($content as &$block) {
+                $historyContent = array_map(function ($block) {
                     if (($block['type'] ?? null) === 'tool_use' && empty($block['input'])) {
                         $block['input'] = new \stdClass();
                     }
-                }
-                unset($block);
-                $history[] = ['role' => 'assistant', 'content' => $content];
+                    return $block;
+                }, $content);
+                $history[] = ['role' => 'assistant', 'content' => $historyContent];
 
                 if (($data['stop_reason'] ?? null) !== 'tool_use') {
                     return response()->json([
@@ -258,6 +258,7 @@ class AssistantController extends Controller
     /** Dispatch a tool call to its handler. */
     private function runTool($name, $input)
     {
+        $input = (array) $input; // tolerate stdClass/empty inputs
         switch ($name) {
             case 'get_top_performers':
                 return $this->getTopPerformers($input);
