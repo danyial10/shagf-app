@@ -174,7 +174,15 @@ class AssistantController extends Controller
                 $data = json_decode((string) $resp->getBody(), true);
                 $content = isset($data['content']) ? $data['content'] : [];
 
-                // Feed the assistant turn back verbatim (required for tool loops).
+                // Feed the assistant turn back verbatim (required for tool loops). Fix tool_use
+                // blocks whose input is empty: json_decode turned {} into [], which re-encodes as
+                // a JSON array and Anthropic rejects it ("input should be a valid object").
+                foreach ($content as &$block) {
+                    if (($block['type'] ?? null) === 'tool_use' && empty($block['input'])) {
+                        $block['input'] = new \stdClass();
+                    }
+                }
+                unset($block);
                 $history[] = ['role' => 'assistant', 'content' => $content];
 
                 if (($data['stop_reason'] ?? null) !== 'tool_use') {
