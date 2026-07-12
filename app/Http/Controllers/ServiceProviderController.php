@@ -3278,6 +3278,7 @@ class ServiceProviderController extends ApiBaseController
         // Paid (non-trial) purchases in the period by eligible customers — distinct
         // customers, not packages.
         $sales = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->where('total_price', '>', 0)
             ->whereBetween('date_of_purchase', [$startDate, $endDate])
             ->whereHas('orderitems.product', function ($p) {
                 $p->where('title', '!=', 'Free trial (one session)');
@@ -3289,6 +3290,7 @@ class ServiceProviderController extends ApiBaseController
         // the responsibility of whoever serves the customer now, not the free-
         // session trainer). Distinct customers, minus excluded numbers.
         $expiry_user = Order::whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->where('total_price', '>', 0)
             ->where('service_provider_id', $service_provider->id)
             ->whereNotIn('user_id', $excludeUserIds)
             ->whereBetween('expiry_date', [$startDate, $endDate])
@@ -3302,6 +3304,7 @@ class ServiceProviderController extends ApiBaseController
         if ($service_provider->id == 750) {
             $expiry_sessions = Order::withCount(['sessions', 'usedSessions as used_sessions_count'])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('total_price', '>', 0)
                 ->where('service_provider_id', $service_provider->id)
                 ->whereNotIn('user_id', $excludeUserIds)
                 ->whereBetween('expiry_date', [$startDate, $endDate])
@@ -3317,6 +3320,7 @@ class ServiceProviderController extends ApiBaseController
                     },
                 ])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('total_price', '>', 0)
                 ->where('service_provider_id', $service_provider->id)
                 ->whereNotIn('user_id', $excludeUserIds)
                 ->whereBetween('expiry_date', [$startDate, $endDate])
@@ -3331,6 +3335,7 @@ class ServiceProviderController extends ApiBaseController
             $total_sessions = Order::with('orderitems.product')
                 ->withCount(['sessionstotal as booked_slots_count'])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('total_price', '>', 0)
                 ->where('service_provider_id', $service_provider->id)
                 ->whereNotIn('user_id', $excludeUserIds)
                 ->whereBetween('expiry_date', [$startDate, $endDate])
@@ -3388,6 +3393,7 @@ class ServiceProviderController extends ApiBaseController
         // (retention is her responsibility). Distinct renewed customer, minus excluded.
         $expiringOrders = Order::whereBetween('expiry_date', [$startDate, $endDate])
             ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->where('total_price', '>', 0)
             ->where('service_provider_id', $service_provider->id)
             ->whereNotIn('user_id', $excludeUserIds)
             ->whereHas('orderitems.product', function ($q) {
@@ -3400,6 +3406,7 @@ class ServiceProviderController extends ApiBaseController
             $nextOrder = Order::where('user_id', $oldOrder->user_id)
                 ->where('id', '>', $oldOrder->id)
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('total_price', '>', 0)
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
                 })
@@ -3421,6 +3428,7 @@ class ServiceProviderController extends ApiBaseController
         // 8. New Sales/Returning Customers Calculations — distinct eligible customers.
         $salesInMonth = Order::whereBetween('date_of_purchase', [$startDate, $endDate])
             ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+            ->where('total_price', '>', 0)
             ->whereHas('orderitems.product', function ($q) {
                 $q->where('title', '!=', 'Free trial (one session)');
             })
@@ -3436,6 +3444,7 @@ class ServiceProviderController extends ApiBaseController
             $hasPrevious = Order::where('user_id', $sale->user_id)
                 ->where('id', '<', $sale->id)
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('total_price', '>', 0)
                 ->whereHas('orderitems', function ($q) {
                     $q->where('product_id', '!=', 384);
                 })
@@ -3634,6 +3643,7 @@ class ServiceProviderController extends ApiBaseController
             $orders = Order::where('service_provider_id', $service_provider->id)
                 ->whereNotIn('user_id', $excludeUserIds)
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('total_price', '>', 0)
                 ->whereBetween('expiry_date', [$startDate, $endDate])
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
@@ -3656,6 +3666,7 @@ class ServiceProviderController extends ApiBaseController
         } elseif ($metric === 'renewals') {
             $expiringOrders = Order::whereBetween('expiry_date', [$startDate, $endDate])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('total_price', '>', 0)
                 ->where('service_provider_id', $service_provider->id)
                 ->whereNotIn('user_id', $excludeUserIds)
                 ->whereHas('orderitems.product', function ($q) {
@@ -3668,6 +3679,7 @@ class ServiceProviderController extends ApiBaseController
                 $nextOrder = Order::where('user_id', $oldOrder->user_id)
                     ->where('id', '>', $oldOrder->id)
                     ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                    ->where('total_price', '>', 0)
                     ->whereHas('orderitems.product', function ($q) {
                         $q->where('title', '!=', 'Free trial (one session)');
                     })
@@ -3696,6 +3708,7 @@ class ServiceProviderController extends ApiBaseController
             // new (no prior order, or a >20-day gap) — matches the "Sales" number.
             $salesInMonth = Order::whereBetween('date_of_purchase', [$startDate, $endDate])
                 ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                ->where('total_price', '>', 0)
                 ->whereHas('orderitems.product', function ($q) {
                     $q->where('title', '!=', 'Free trial (one session)');
                 })
@@ -3708,6 +3721,7 @@ class ServiceProviderController extends ApiBaseController
                 $hasPrevious = Order::where('user_id', $sale->user_id)
                     ->where('id', '<', $sale->id)
                     ->whereIn('order_status_id', [1, 2, 3, 4, 5, 6])
+                    ->where('total_price', '>', 0)
                     ->whereHas('orderitems', function ($q) {
                         $q->where('product_id', '!=', 384);
                     })
