@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Order;
 use App\ServiceProviderSlot;
+use App\User;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
 use Illuminate\Http\Request;
@@ -57,19 +59,49 @@ class AssistantController extends Controller
             . "When a question needs live numbers, call the provided tools instead of guessing. "
             . "Reply in the same language the admin used (Arabic or English). Be concise and factual.";
 
-        $tools = [[
-            'name'        => 'get_top_performers',
-            'description' => 'Get the top-performing trainers for a month, ranked by delivered sessions '
-                . '(status completed or confirmed). Returns each trainer name, session count and average rating.',
-            'input_schema' => [
-                'type'       => 'object',
-                'properties' => [
-                    'month' => ['type' => 'integer', 'description' => 'Month number 1-12. Defaults to current month.'],
-                    'year'  => ['type' => 'integer', 'description' => 'Four-digit year. Defaults to current year.'],
-                    'limit' => ['type' => 'integer', 'description' => 'How many trainers to return (default 5, max 20).'],
+        $tools = [
+            [
+                'name'        => 'get_top_performers',
+                'description' => 'Get the top-performing trainers for a month, ranked by delivered sessions '
+                    . '(status completed or confirmed). Returns each trainer name, session count and average rating.',
+                'input_schema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'month' => ['type' => 'integer', 'description' => 'Month number 1-12. Defaults to current month.'],
+                        'year'  => ['type' => 'integer', 'description' => 'Four-digit year. Defaults to current year.'],
+                        'limit' => ['type' => 'integer', 'description' => 'How many trainers to return (default 5, max 20).'],
+                    ],
                 ],
             ],
-        ]];
+            [
+                'name'        => 'get_dashboard_stats',
+                'description' => 'Get the main dashboard numbers for a period: total revenue (SAR) and sales '
+                    . 'count, active/expired sales, active customers, active trainers, scheduled and delivered '
+                    . 'sessions, and pending requests. Use this for questions about revenue, sales, customers, '
+                    . 'or overall business numbers. These match the admin dashboard cards.',
+                'input_schema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'period' => [
+                            'type' => 'string',
+                            'enum' => ['today', 'this_month', 'last_month', 'this_year', 'all'],
+                            'description' => 'Time window. Defaults to this_month.',
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'name'        => 'get_monthly_revenue',
+                'description' => 'Get revenue (SAR) and delivered-session counts broken down by month for a year. '
+                    . 'Use for trends or "revenue per month" questions.',
+                'input_schema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'year' => ['type' => 'integer', 'description' => 'Four-digit year. Defaults to current year.'],
+                    ],
+                ],
+            ],
+        ];
 
         try {
             for ($round = 0; $round < self::MAX_TOOL_ROUNDS; $round++) {
@@ -161,6 +193,10 @@ class AssistantController extends Controller
         switch ($name) {
             case 'get_top_performers':
                 return $this->getTopPerformers($input);
+            case 'get_dashboard_stats':
+                return $this->getDashboardStats($input);
+            case 'get_monthly_revenue':
+                return $this->getMonthlyRevenue($input);
             default:
                 return ['error' => 'Unknown tool: ' . $name];
         }
@@ -208,5 +244,94 @@ class AssistantController extends Controller
             'year'     => $year,
             'trainers' => $out,
         ];
+    }
+
+    /** Resolve a period keyword to [startDate, endDate, label]. Dates are Carbon or null. */
+    private function periodRange($period)
+    {
+        $now = Carbon::now();
+        switch ($period) {
+            case 'today':
+                return [$now->copy()->startOfDay(), $now->copy()->endOfDay(), 'today'];
+            case 'last_month':
+                $m = $now->copy()->subMonth();
+                return [$m->copy()->startOfMonth(), $m->copy()->endOfMonth(), $m->format('F Y')];
+            case 'this_year':
+                return [$now->copy()->startOfYear(), $now->copy()->endOfDay(), $now->format('Y')];
+            case 'all':
+                return [null, null, 'all time'];
+            case 'this_month':
+            default:
+                return [$now->copy()->startOfMonth(), $now->copy()->endOfDay(), $now->format('F Y')];
+        }
+    }
+
+    /**
+     * Main dashboard numbers for a period. Mirrors DashboardController@dashboard so the
+     * assistant reports the same figures the admin sees on the cards.
+     */
+    private function getDashboardStats($input)
+    {
+        $period = isset($input['period']) ? $input['period'] : 'this_month';
+        list($start, $end, $label) = $this->periodRange($period);
+
+        // Fresh paid-orders query each call (order_status_id=1, paid), scoped to the period.
+        $paidOrders = function () use ($start, $end) {
+            $q = Order::where('order_status_id', 1)->whereIn('payment_status_id', [2, 7]);
+            if ($start) { $q->where('created_at', '>=', $start); }
+            if ($end)   { $q->where('created_at', '<=', $end); }
+            return $q;
+        };
+        $scopedCount = function ($q) use ($start, $end) {
+            if ($start) { $q->where('created_at', '>=', $start); }
+            if ($end)   { $q->where('created_at', '<=', $end); }
+            return $q->count();
+        };
+
+        $now = Carbon::now();
+
+        return [
+            'period'             => $label,
+            'currency'           => 'SAR',
+            'total_revenue'      => round((float) $paidOrders()->sum('total_price'), 2),
+            'total_sales'        => $paidOrders()->count(),
+            'active_sales'       => (clone $paidOrders())->where('expiry_date', '>=', $now)->count(),
+            'expired_sales'      => (clone $paidOrders())->where('payment_option', '!=', 'Free')
+                                        ->where('expiry_date', '<=', $now)->count(),
+            'active_customers'   => $scopedCount(User::where('type', 6)->where('status', 'active')),
+            'active_trainers'    => $scopedCount(User::where('type', 7)->where('status', 'active')),
+            'scheduled_sessions' => $scopedCount(ServiceProviderSlot::where('status', 'scheduled')),
+            'delivered_sessions' => $scopedCount(ServiceProviderSlot::whereIn('status', ['completed', 'confirmed'])),
+            'pending_requests'   => (clone $paidOrders())->whereNull('service_provider_id')->count(),
+        ];
+    }
+
+    /** Revenue (SAR) and delivered sessions per month for a year. Mirrors revenueOverview. */
+    private function getMonthlyRevenue($input)
+    {
+        $year   = isset($input['year']) ? (int) $input['year'] : Carbon::now()->year;
+        $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        $months = [];
+        foreach (range(1, 12) as $m) {
+            $revenue = Order::where('order_status_id', 1)
+                ->where('payment_option', 'online-payment')
+                ->whereYear('created_at', $year)
+                ->whereMonth('created_at', $m)
+                ->sum('total_price');
+
+            $sessions = ServiceProviderSlot::whereIn('status', ['completed', 'confirmed'])
+                ->whereYear('created_at', $year)
+                ->whereMonth('created_at', $m)
+                ->count();
+
+            $months[] = [
+                'month'    => $labels[$m - 1],
+                'revenue'  => round((float) $revenue, 2),
+                'sessions' => (int) $sessions,
+            ];
+        }
+
+        return ['year' => $year, 'currency' => 'SAR', 'months' => $months];
     }
 }
