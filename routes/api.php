@@ -976,6 +976,7 @@ Route::prefix('admin')->group( function () {
     Route::get('quick-stats', 'Admin\DashboardController@quickStats');
     Route::get('top-trainers', 'Admin\DashboardController@topTrainers');
     Route::get('revenue-overview', 'Admin\DashboardController@revenueOverview');
+    Route::post('assistant/chat', 'Admin\AssistantController@chat');
     Route::get('salemanage','Admin\DashboardController@salemanage');
     Route::get('customermanage','Admin\DashboardController@customermanage');
     Route::get('sessionmanage','Admin\DashboardController@sessionmanage');
