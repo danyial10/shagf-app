@@ -67,7 +67,19 @@ class AssistantController extends Controller
             . "- ALWAYS ground every figure in tool results; never invent or estimate numbers. If a needed "
             . "number isn't available from a tool, say so plainly.\n"
             . "Structure the reply clearly (a brief insight, the supporting numbers, then the takeaway). "
-            . "Reply in the same language the owner used (Arabic or English). Money is in SAR.";
+            . "Reply in the same language the owner used (Arabic or English). Money is in SAR.\n\n"
+            . "Today's date is " . Carbon::now()->toDateString() . ". For any custom window (e.g. the first "
+            . "10 days of each month, or a specific date range), compute the exact start_date/end_date and pass "
+            . "them to get_dashboard_stats — call it once per window and compare the results.\n\n"
+            . "You can answer ANYTHING in the platform by querying the database directly, not only the preset "
+            . "tools. To do that: call describe_schema (no argument lists all tables; pass a table name to see "
+            . "its columns) to learn the model, then write ONE read-only MySQL SELECT and run it with run_sql. "
+            . "Only read queries are allowed. Prefer the preset tools for the standard dashboard numbers (so they "
+            . "match the UI exactly); use SQL for everything else — trainers, coupons, customers, and any custom "
+            . "breakdown or join. Data-model hints: orders.total_price is the paid amount in SAR; sessions live "
+            . "in service_provider_slots (status 'completed' or 'confirmed' = delivered); a session is free when "
+            . "its order has an item titled 'Free' or 'Free trial (one session)'. Always keep queries efficient "
+            . "and add a LIMIT.";
 
         $tools = [
             [
@@ -96,8 +108,10 @@ class AssistantController extends Controller
                         'period' => [
                             'type' => 'string',
                             'enum' => ['today', 'this_month', 'last_month', 'this_year', 'all'],
-                            'description' => 'Time window. Defaults to this_month.',
+                            'description' => 'Preset time window. Defaults to this_month.',
                         ],
+                        'start_date' => ['type' => 'string', 'description' => 'Custom range start, YYYY-MM-DD. Overrides period.'],
+                        'end_date'   => ['type' => 'string', 'description' => 'Custom range end, YYYY-MM-DD. Overrides period.'],
                     ],
                 ],
             ],
@@ -110,6 +124,32 @@ class AssistantController extends Controller
                     'properties' => [
                         'year' => ['type' => 'integer', 'description' => 'Four-digit year. Defaults to current year.'],
                     ],
+                ],
+            ],
+            [
+                'name'        => 'describe_schema',
+                'description' => 'Inspect the database structure. With no argument it lists all table names; '
+                    . 'pass a table name to get its columns (name, type, nullable, key). Use this to discover '
+                    . 'the data model before writing a query with run_sql.',
+                'input_schema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'table' => ['type' => 'string', 'description' => 'Table name to describe. Omit to list all tables.'],
+                    ],
+                ],
+            ],
+            [
+                'name'        => 'run_sql',
+                'description' => 'Run a single READ-ONLY MySQL query and get the rows back. Use this to answer '
+                    . 'anything the preset tools do not cover (trainers, coupons, customers, custom breakdowns, '
+                    . 'joins, aggregates). Only SELECT / WITH / SHOW / DESCRIBE / EXPLAIN are allowed — no writes. '
+                    . 'Keep it efficient and add a LIMIT. Discover columns first with describe_schema.',
+                'input_schema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'query' => ['type' => 'string', 'description' => 'A single read-only SQL statement.'],
+                    ],
+                    'required' => ['query'],
                 ],
             ],
         ];
@@ -208,6 +248,10 @@ class AssistantController extends Controller
                 return $this->getDashboardStats($input);
             case 'get_monthly_revenue':
                 return $this->getMonthlyRevenue($input);
+            case 'describe_schema':
+                return $this->describeSchema($input);
+            case 'run_sql':
+                return $this->runSql($input);
             default:
                 return ['error' => 'Unknown tool: ' . $name];
         }
@@ -283,8 +327,18 @@ class AssistantController extends Controller
      */
     private function getDashboardStats($input)
     {
-        $period = isset($input['period']) ? $input['period'] : 'this_month';
-        list($start, $end, $label) = $this->periodRange($period);
+        $sd = isset($input['start_date']) ? $input['start_date'] : null;
+        $ed = isset($input['end_date']) ? $input['end_date'] : null;
+        $isDate = function ($d) { return $d && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d); };
+
+        if ($isDate($sd) || $isDate($ed)) {
+            $start = $isDate($sd) ? Carbon::parse($sd)->startOfDay() : null;
+            $end   = $isDate($ed) ? Carbon::parse($ed)->endOfDay() : null;
+            $label = ($isDate($sd) ? $sd : 'start') . ' → ' . ($isDate($ed) ? $ed : 'now');
+        } else {
+            $period = isset($input['period']) ? $input['period'] : 'this_month';
+            list($start, $end, $label) = $this->periodRange($period);
+        }
 
         // Fresh paid-orders query each call (order_status_id=1, paid), scoped to the period.
         $paidOrders = function () use ($start, $end) {
@@ -362,5 +416,86 @@ class AssistantController extends Controller
         }
 
         return ['year' => $year, 'currency' => 'SAR', 'months' => $months];
+    }
+
+    /** List tables, or the columns of one table, from information_schema. */
+    private function describeSchema($input)
+    {
+        $db = DB::getDatabaseName();
+
+        if (!empty($input['table'])) {
+            $table = preg_replace('/[^A-Za-z0-9_]/', '', $input['table']);
+            $cols = DB::select(
+                'SELECT column_name AS name, data_type AS type, is_nullable AS nullable, column_key AS `key`
+                 FROM information_schema.columns
+                 WHERE table_schema = ? AND table_name = ?
+                 ORDER BY ordinal_position',
+                [$db, $table]
+            );
+            if (empty($cols)) {
+                return ['error' => 'No such table: ' . $table];
+            }
+            return ['table' => $table, 'columns' => $cols];
+        }
+
+        $tables = DB::select(
+            'SELECT table_name AS name FROM information_schema.tables
+             WHERE table_schema = ? ORDER BY table_name',
+            [$db]
+        );
+        return ['tables' => array_map(function ($t) { return $t->name; }, $tables)];
+    }
+
+    /**
+     * Execute one READ-ONLY query and return the rows. Defence in depth: single statement,
+     * must start with a read verb, blacklist of write/unsafe keywords, a server-side execution
+     * timeout, and a hard row cap. A read-only DB user is still the recommended primary guard.
+     */
+    private function runSql($input)
+    {
+        $sql = isset($input['query']) ? trim($input['query']) : '';
+        $sql = rtrim($sql, "; \t\n\r");
+
+        if ($sql === '') {
+            return ['error' => 'Empty query.'];
+        }
+        if (strpos($sql, ';') !== false) {
+            return ['error' => 'Only a single statement is allowed (remove the ";").'];
+        }
+
+        $lower = strtolower($sql);
+        $starts = false;
+        foreach (['select', 'with', 'show', 'describe', 'desc ', 'explain'] as $verb) {
+            if (strpos($lower, $verb) === 0) { $starts = true; break; }
+        }
+        if (!$starts) {
+            return ['error' => 'Read-only queries only (SELECT / WITH / SHOW / DESCRIBE / EXPLAIN).'];
+        }
+        if (preg_match('/\b(insert|update|delete|drop|alter|truncate|create|replace|grant|revoke|rename|lock|unlock|call|handler|load_file|sleep|benchmark)\b|into\s+(out|dump)file|load\s+data|set\s+(@|session|global)/i', $sql)) {
+            return ['error' => 'Query contains a disallowed keyword (writes and unsafe functions are blocked).'];
+        }
+
+        try {
+            try { DB::statement('SET SESSION MAX_EXECUTION_TIME=8000'); } catch (\Exception $e) { /* older MySQL: ignore */ }
+
+            // Bound plain SELECTs at the DB by wrapping; leave WITH/SHOW/etc. as-is.
+            $runnable = (strpos($lower, 'select') === 0)
+                ? 'SELECT * FROM (' . $sql . ') AS _sub LIMIT 1000'
+                : $sql;
+
+            $rows   = DB::select($runnable);
+            $hitCap = count($rows) >= 1000;
+            if (count($rows) > 500) {
+                $rows = array_slice($rows, 0, 500);
+            }
+
+            return [
+                'returned_rows' => count($rows),
+                'rows'          => $rows,
+                'note'          => $hitCap ? 'Result capped at 1000 rows — narrow with WHERE/GROUP BY/LIMIT.' : null,
+            ];
+        } catch (\Exception $e) {
+            return ['error' => 'SQL error: ' . $e->getMessage()];
+        }
     }
 }
