@@ -1,47 +1,39 @@
 <?php
 // ============================================================
-// SHAGF ADMIN AI COPILOT - Standalone Edition
-// (No Laravel dependencies)
+// SHAGF ADMIN AI COPILOT - Standalone Edition (Merged)
 // ============================================================
 
+// ---- Load .env (same as first file) ----
 if (file_exists(__DIR__ . '/../.env')) {
     $lines = file(__DIR__ . '/../.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-
     foreach ($lines as $line) {
         $line = trim($line);
-
-        if ($line === '' || strpos($line, '#') === 0) {
-            continue;
-        }
-
+        if ($line === '' || strpos($line, '#') === 0) continue;
         if (strpos($line, '=') !== false) {
             list($key, $value) = explode('=', $line, 2);
-
             $key = trim($key);
             $value = trim($value);
-
-            // Remove surrounding single or double quotes
             $value = trim($value, "\"'");
-
             putenv("$key=$value");
         }
     }
 }
-// ---- CONFIGURATION ----
-// Load from environment variables (or set manually)
+
+// ---- CONFIGURATION (from environment) ----
 $apiKey = getenv('ANTHROPIC_API_KEY') ?: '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';
 $dbHost = getenv('DB_HOST') ?: '172.31.10.19';
 $dbName = getenv('DB_DATABASE') ?: 'shagfapp_prod';
 $dbUser = getenv('DB_USERNAME') ?: 'shagfapp_prod';
 $dbPass = getenv('DB_PASSWORD') ?: 'Q75CnXem&$b24W';
+$agentPassword = getenv('AGENT_PASSWORD') ?: 'shagf@123';  // optional, set in .env
 
-// Export directory (relative to this file)
+// ---- Export directory ----
 $exportDir = __DIR__ . '/storage/shagf_exports';
 if (!is_dir($exportDir)) {
     mkdir($exportDir, 0755, true);
 }
 
-// ---- Helper functions (replace Laravel's response helpers) ----
+// ---- Helper functions ----
 function jsonResponse($data, $status = 200) {
     http_response_code($status);
     header('Content-Type: application/json');
@@ -59,9 +51,126 @@ function sendFile($filepath, $filename) {
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('Content-Length: ' . filesize($filepath));
     readfile($filepath);
-    // Delete after send (optional)
     unlink($filepath);
     exit;
+}
+
+// ---- AUTH: Session-based login gate (from second file) ----
+session_start();
+
+// Logout
+if (isset($_GET['logout'])) {
+    session_destroy();
+    header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?'));
+    exit;
+}
+
+// Handle login attempt
+if (isset($_POST['agent_login'])) {
+    if (hash_equals($agentPassword, $_POST['agent_password'] ?? '')) {
+        $_SESSION['agent_authed'] = true;
+        header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?'));
+        exit;
+    } else {
+        $loginError = 'Wrong password';
+    }
+}
+
+$isAuthed = !empty($_SESSION['agent_authed']);
+
+// Block API actions if not authed
+if (!$isAuthed && isset($_POST['action'])) {
+    jsonResponse(['error' => 'Not authenticated. Refresh the page and log in.'], 403);
+}
+if (!$isAuthed && isset($_GET['download'])) {
+    http_response_code(403);
+    exit('Not authenticated');
+}
+
+// Show login page if not authed
+if (!$isAuthed) {
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shagf AI Admin — Login</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #0d0f12;
+            font-family: 'Inter', sans-serif;
+        }
+        .login-box {
+            background: #161a20;
+            border: 1px solid #252a32;
+            border-radius: 16px;
+            padding: 40px;
+            width: 340px;
+            text-align: center;
+        }
+        .login-logo {
+            width: 48px; height: 48px;
+            background: linear-gradient(135deg, #6c63ff, #a78bfa);
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px;
+            margin: 0 auto 16px;
+        }
+        h1 { color: #e8eaf0; font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+        p  { color: #6b7280; font-size: 13px; margin-bottom: 24px; }
+        input[type=password] {
+            width: 100%;
+            background: #0d0f12;
+            border: 1px solid #252a32;
+            border-radius: 10px;
+            padding: 12px 14px;
+            color: #e8eaf0;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            outline: none;
+            margin-bottom: 12px;
+            transition: border-color 0.15s;
+        }
+        input[type=password]:focus { border-color: #6c63ff; }
+        button {
+            width: 100%;
+            background: #6c63ff;
+            border: none;
+            border-radius: 10px;
+            padding: 12px;
+            color: white;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        button:hover { background: #a78bfa; }
+        .err { color: #ef4444; font-size: 12px; margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+<div class="login-box">
+    <div class="login-logo">⚡</div>
+    <h1>Shagf AI Admin</h1>
+    <p>Enter password to continue</p>
+    <?php if (!empty($loginError)) echo '<div class="err">' . htmlspecialchars($loginError) . '</div>'; ?>
+    <form method="POST">
+        <input type="password" name="agent_password" placeholder="Password" autofocus>
+        <button type="submit" name="agent_login" value="1">Unlock</button>
+    </form>
+</div>
+</body>
+</html>
+<?php
+exit;
 }
 
 // ---- CSV DOWNLOAD HANDLER ----
@@ -100,7 +209,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
         jsonResponse(['error' => 'DB connection failed: ' . $e->getMessage()], 500);
     }
 
-    // --- Tool definitions (unchanged) ---
+    // --- Tool definitions (full set, including new admin tools) ---
     $tools = [
         [
             'name' => 'get_bookings',
@@ -201,12 +310,38 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
                 ],
                 'required' => ['query', 'filename']
             ]
+        ],
+        [
+            'name' => 'change_admin_password',
+            'description' => 'Change the password of an ADMIN account (users.type = 1), identified by mobile number. TWO-STEP: First call with confirmed=false to preview which admin will be affected. Only after the user explicitly types CONFIRM, call again with confirmed=true to actually apply the change.',
+            'input_schema' => [
+                'type' => 'object',
+                'properties' => [
+                    'mobileno'     => ['type' => 'string',  'description' => 'Mobile number of the admin whose password to change'],
+                    'new_password' => ['type' => 'string',  'description' => 'The new plaintext password (will be securely hashed)'],
+                    'confirmed'    => ['type' => 'boolean', 'description' => 'false = preview only, true = execute. Only set true after user typed CONFIRM.'],
+                ],
+                'required' => ['mobileno', 'new_password', 'confirmed']
+            ]
+        ],
+        [
+            'name' => 'add_admin',
+            'description' => 'Create a NEW admin account (users.type = 1) with the given mobile number and password. Email, status and country_code are auto-filled from an existing admin. TWO-STEP: First call with confirmed=false to preview. Only after the user explicitly types CONFIRM, call again with confirmed=true to create the account.',
+            'input_schema' => [
+                'type' => 'object',
+                'properties' => [
+                    'mobileno'  => ['type' => 'string',  'description' => 'Mobile number for the new admin'],
+                    'password'  => ['type' => 'string',  'description' => 'Plaintext password for the new admin (will be securely hashed)'],
+                    'confirmed' => ['type' => 'boolean', 'description' => 'false = preview only, true = execute. Only set true after user typed CONFIRM.'],
+                ],
+                'required' => ['mobileno', 'password', 'confirmed']
+            ]
         ]
     ];
-    // I'll include the full $tools array below to avoid truncation.
 
-    // --- Tool executor (unchanged, but now uses the $pdo from closure) ---
+    // --- Tool executor (with new admin cases) ---
     function executeTool($name, $input, $pdo) {
+        global $exportDir;
         try {
             switch ($name) {
 
@@ -371,11 +506,6 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
                         return ['error' => 'Only SELECT queries are allowed for export'];
                     }
 
-                    $exportDir = storage_path('app/shagf_exports');
-                    if (!is_dir($exportDir)) {
-                        mkdir($exportDir, 0755, true);
-                    }
-
                     $filepath = $exportDir . '/' . $filename;
                     $handle = fopen($filepath, 'w');
                     if (!$handle) {
@@ -405,6 +535,99 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
                     ];
                 }
 
+                case 'change_admin_password': {
+                    $mobile = trim($input['mobileno'] ?? '');
+                    $newPass = $input['new_password'] ?? '';
+                    $confirmed = !empty($input['confirmed']);
+
+                    if ($mobile === '' || $newPass === '') {
+                        return ['error' => 'mobileno and new_password are required'];
+                    }
+
+                    $stmt = $pdo->prepare("SELECT id, mobileno, email, status FROM users WHERE type = 1 AND mobileno = :m AND deleted_at IS NULL LIMIT 1");
+                    $stmt->execute([':m' => $mobile]);
+                    $admin = $stmt->fetch(PDO::FETCH_ASSOC);
+
+                    if (!$admin) {
+                        return ['error' => 'No admin account (type=1) found with mobile number ' . $mobile];
+                    }
+
+                    if (!$confirmed) {
+                        return [
+                            'preview' => true,
+                            'action'  => 'CHANGE ADMIN PASSWORD',
+                            'target'  => ['id' => $admin['id'], 'mobileno' => $admin['mobileno'], 'email' => $admin['email']],
+                            'message' => 'This will change the password for the admin above. Ask the user to type CONFIRM to proceed.'
+                        ];
+                    }
+
+                    $hash = password_hash($newPass, PASSWORD_BCRYPT);
+                    $upd = $pdo->prepare("UPDATE users SET password = :p, updated_at = NOW() WHERE id = :id AND type = 1");
+                    $upd->execute([':p' => $hash, ':id' => $admin['id']]);
+
+                    return [
+                        'success' => true,
+                        'action'  => 'password_changed',
+                        'admin_id' => $admin['id'],
+                        'mobileno' => $admin['mobileno'],
+                        'rows_affected' => $upd->rowCount()
+                    ];
+                }
+
+                case 'add_admin': {
+                    $mobile = trim($input['mobileno'] ?? '');
+                    $pass   = $input['password'] ?? '';
+                    $confirmed = !empty($input['confirmed']);
+
+                    if ($mobile === '' || $pass === '') {
+                        return ['error' => 'mobileno and password are required'];
+                    }
+
+                    $chk = $pdo->prepare("SELECT id FROM users WHERE mobileno = :m AND deleted_at IS NULL LIMIT 1");
+                    $chk->execute([':m' => $mobile]);
+                    if ($chk->fetch()) {
+                        return ['error' => 'A user already exists with mobile number ' . $mobile];
+                    }
+
+                    $status = 'active';
+                    $countryCodeId = 0;
+                    $email = $mobile . '@admin.shagfapp.com';
+
+                    if (!$confirmed) {
+                        return [
+                            'preview' => true,
+                            'action'  => 'ADD NEW ADMIN',
+                            'new_account' => [
+                                'mobileno'        => $mobile,
+                                'email'           => $email,
+                                'type'            => 1,
+                                'status'          => $status,
+                                'country_code_id' => $countryCodeId,
+                            ],
+                            'message' => 'This will create a new admin account as shown. Ask the user to type CONFIRM to proceed.'
+                        ];
+                    }
+
+                    $hash = password_hash($pass, PASSWORD_BCRYPT);
+                    $ins = $pdo->prepare("INSERT INTO users (mobileno, email, password, type, status, country_code_id, role, created_at, updated_at)
+                                          VALUES (:mob, :em, :pw, 1, :st, :cc, 'admin', NOW(), NOW())");
+                    $ins->execute([
+                        ':mob' => $mobile,
+                        ':em'  => $email,
+                        ':pw'  => $hash,
+                        ':st'  => $status,
+                        ':cc'  => $countryCodeId,
+                    ]);
+
+                    return [
+                        'success'  => true,
+                        'action'   => 'admin_created',
+                        'new_admin_id' => $pdo->lastInsertId(),
+                        'mobileno' => $mobile,
+                        'email'    => $email
+                    ];
+                }
+
                 default:
                     return ['error' => 'Unknown tool: ' . $name];
             }
@@ -412,7 +635,6 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
             return ['error' => $e->getMessage()];
         }
     }
-
 
     // --- Auto-fetch DB schema ---
     function fetchSchema($pdo) {
@@ -429,7 +651,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
             $schema = [];
             foreach ($tables as $table) {
                 $columns = $pdo->query("
-                    SELECT column_name, column_type, is_nullable, column_key
+                    SELECT column_name, column_type, is_nullable, column_key, column_default
                     FROM information_schema.columns
                     WHERE table_schema = DATABASE() AND table_name = " . $pdo->quote($table) . "
                     ORDER BY ordinal_position
@@ -457,6 +679,8 @@ if (isset($_POST['action']) && $_POST['action'] === 'chat') {
     $systemPrompt = "You are an intelligent admin assistant for Shagf App — a Saudi Arabia fitness and personal trainer platform. You have direct access to the live MySQL database via tools.
 
 == REAL DATABASE SCHEMA ==
+The following is the ACTUAL schema of the connected database. Always use these exact table names and column names in your queries. Never guess or use example names.
+
 $dbSchema
 
 == INSTRUCTIONS ==
@@ -464,6 +688,14 @@ $dbSchema
 - Use only table/column names from the schema above
 - Be concise and present numbers clearly
 - If a question cannot be answered from the available tables, say so
+
+== WRITE OPERATIONS (STRICT) ==
+You can change an admin password (change_admin_password) and create a new admin (add_admin). Admins are users where type = 1.
+MANDATORY two-step confirmation for BOTH:
+1. On the first request, call the tool with confirmed=false. This returns a PREVIEW only — nothing is changed. Show the user exactly what will happen (which account, mobile, email) and then ask them to reply with the single word CONFIRM.
+2. Do NOT set confirmed=true until the user's most recent message is exactly CONFIRM (or clearly confirms). Never skip the preview. Never assume confirmation.
+If the user asks to change/reset any password that is NOT an admin (type=1), refuse — this tool only handles admins.
+You cannot read or display anyone's existing password; passwords are one-way hashed.
 - Today's date is " . date('Y-m-d') . ".";
 
     $messages = [];
@@ -481,7 +713,8 @@ $dbSchema
         $iteration++;
 
         $payload = [
-            'model'      => 'claude-sonnet-5',
+//            'model'      => 'claude-sonnet-4-6',   // latest, you can change to 'claude-sonnet-5' if needed
+            'model'      => 'claude-sonnet-5',   // latest, you can change to 'claude-sonnet-5' if needed
             'max_tokens' => 2048,
             'system'     => $systemPrompt,
             'tools'      => $tools,
@@ -554,7 +787,7 @@ $dbSchema
     jsonResponse(['answer' => $finalAnswer]);
 }
 
-// ---- If no POST, display the HTML interface ----
+// ---- If no POST, display the HTML interface (with logout) ----
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
@@ -960,6 +1193,7 @@ $dbSchema
         </div>
         <div class="status-dot"></div>
         <span class="status-label">Live DB</span>
+        <a href="?logout=1" style="margin-left:16px;color:#6b7280;font-size:12px;text-decoration:none;border:1px solid #252a32;padding:5px 12px;border-radius:8px;transition:all .15s;" onmouseover="this.style.color='#ef4444';this.style.borderColor='#ef4444'" onmouseout="this.style.color='#6b7280';this.style.borderColor='#252a32'">Logout</a>
     </header>
 
     <!-- Sidebar -->
@@ -1133,7 +1367,6 @@ $dbSchema
                 appendMessage('bot', data.answer);
                 history.push({ role: 'user', content: q });
                 history.push({ role: 'assistant', content: data.answer });
-                // Keep history reasonable
                 if (history.length > 20) history = history.slice(-20);
             }
         } catch (err) {
