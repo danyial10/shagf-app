@@ -4705,7 +4705,7 @@ class OrderController extends ApiBaseController
             'orders' => $orders,
             'qr' => $qr
         ];
-        $pdf = PDF::loadView('pdf.order', $data);
+        $html = view('pdf.order', $data)->render();
     
         // Set the directory path
         $directoryPath = 'app/public/customers/';
@@ -4713,7 +4713,11 @@ class OrderController extends ApiBaseController
     
         // Save PDF to storage folder
         $pdfFileName = $orders[0]->order_id . '.pdf';
-        $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
+        $savePath = storage_path($directoryPath . '/' . $pdfFileName);
+        $tmpHtml = storage_path('app/inv_' . preg_replace('/[^A-Za-z0-9_.-]/', '_', $pdfFileName) . '.html');
+        file_put_contents($tmpHtml, $html);
+        shell_exec('wkhtmltopdf --encoding utf-8 --enable-local-file-access --print-media-type --dpi 150 --margin-top 0 --margin-bottom 0 --margin-left 0 --margin-right 0 ' . escapeshellarg($tmpHtml) . ' ' . escapeshellarg($savePath) . ' 2>&1');
+        @unlink($tmpHtml);
     
         // Optionally, you can also save the file path in the database or return the path for further use.
         foreach($items as $item) {
@@ -4763,14 +4767,18 @@ class OrderController extends ApiBaseController
             'orders' => $orders,
             'qr' => $qr
         ];
-        $pdf = PDF::loadView('pdf.order', $data);
+        $html = view('pdf.order', $data)->render();
 
         
         $directoryPath = 'app/public/customers/';
         $pdfFileName = $orders[0]->order_id . '.pdf';
 
        
-        $pdf->save(storage_path($directoryPath . '/' . $pdfFileName));
+        $savePath = storage_path($directoryPath . '/' . $pdfFileName);
+        $tmpHtml = storage_path('app/inv_' . preg_replace('/[^A-Za-z0-9_.-]/', '_', $pdfFileName) . '.html');
+        file_put_contents($tmpHtml, $html);
+        shell_exec('wkhtmltopdf --encoding utf-8 --enable-local-file-access --print-media-type --dpi 150 --margin-top 0 --margin-bottom 0 --margin-left 0 --margin-right 0 ' . escapeshellarg($tmpHtml) . ' ' . escapeshellarg($savePath) . ' 2>&1');
+        @unlink($tmpHtml);
 
         // Save invoice path
         foreach ($items as $item) {
