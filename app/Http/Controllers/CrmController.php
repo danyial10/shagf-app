@@ -1,0 +1,255 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use App\User;
+use App\CrmRep;
+use App\CrmAssignment;
+use App\CrmFollowup;
+use App\CrmBooking;
+use Carbon\Carbon;
+use JWTAuth;
+
+/**
+ * CRM sales workflow: rep rotation, round-robin ownership, follow-ups, bookings.
+ * "One lead, one owner, always." A rep owns a customer through subscription and
+ * renewal. Agents see only their own customers; the sales manager sees all.
+ */
+class CrmController extends ApiBaseController
+{
+    private function me()
+    {
+        return JWTAuth::parseToken()->authenticate();
+    }
+
+    private function activeReps()
+    {
+        return CrmRep::where('active', 1)->orderBy('sort_order')->orderBy('id')->get();
+    }
+
+    private function isRep($userId)
+    {
+        return CrmRep::where('user_id', $userId)->where('active', 1)->exists();
+    }
+
+    // GET admin/crm/reps
+    public function getReps()
+    {
+        $reps = CrmRep::orderBy('sort_order')->orderBy('id')->get();
+        $users = User::whereIn('id', $reps->pluck('user_id')->all())->get()->keyBy('id');
+        $out = $reps->map(function ($r) use ($users) {
+            $u = $users->get($r->user_id);
+            return [
+                'id' => $r->id,
+                'user_id' => $r->user_id,
+                'name' => $r->name,
+                'active' => (int) $r->active,
+                'mobile' => $u ? $u->mobileno : null,
+            ];
+        });
+        return $this->sendOk($out, 'ok', 200);
+    }
+
+    // POST admin/crm/reps  { reps: [{user_id, name, active}] } — replaces the rotation
+    public function syncReps(Request $request)
+    {
+        $reps = $request->input('reps', []);
+        CrmRep::truncate();
+        $i = 0;
+        foreach ($reps as $r) {
+            if (empty($r['user_id']) && empty($r['name'])) {
+                continue;
+            }
+            CrmRep::create([
+                'user_id' => isset($r['user_id']) ? (int) $r['user_id'] : 0,
+                'name' => isset($r['name']) && $r['name'] !== '' ? $r['name'] : ('Rep ' . ($i + 1)),
+                'active' => isset($r['active']) ? (int) $r['active'] : 1,
+                'sort_order' => $i,
+            ]);
+            $i++;
+        }
+        return $this->sendOk([], 'saved', 200);
+    }
+
+    // POST admin/crm/distribute — round-robin unassigned customers to active reps
+    public function distribute()
+    {
+        $reps = $this->activeReps();
+        if ($reps->count() === 0) {
+            return $this->sendNotOk('No active reps', 400);
+        }
+        $repUserIds = $reps->pluck('user_id')->values()->all();
+        $assigned = CrmAssignment::pluck('customer_id')->all();
+
+        $q = User::where('type', 6);
+        if (count($assigned)) {
+            $q->whereNotIn('id', $assigned);
+        }
+        $customers = $q->orderBy('id')->pluck('id')->all();
+
+        $n = count($repUserIds);
+        $start = CrmAssignment::count(); // keep the rotation balanced across runs
+        $count = 0;
+        foreach ($customers as $idx => $cid) {
+            CrmAssignment::create([
+                'customer_id' => $cid,
+                'owner_user_id' => $repUserIds[($start + $idx) % $n],
+                'source' => 'auto',
+                'assigned_at' => Carbon::now(),
+            ]);
+            $count++;
+        }
+        return $this->sendOk(['assigned' => $count], 'ok', 200);
+    }
+
+    // GET admin/crm/assignments — ownership + last follow-up + booking flag (scoped)
+    public function assignments()
+    {
+        $me = $this->me();
+        $q = CrmAssignment::query();
+        if ($this->isRep($me->id)) {
+            $q->where('owner_user_id', $me->id);
+        }
+        $rows = $q->get();
+        $custIds = $rows->pluck('customer_id')->all();
+        $follows = CrmFollowup::whereIn('customer_id', $custIds)->orderBy('id')->get()->groupBy('customer_id');
+        $bookings = CrmBooking::whereIn('customer_id', $custIds)->get()->groupBy('customer_id');
+        $repNames = CrmRep::get()->keyBy('user_id');
+
+        $out = $rows->map(function ($a) use ($follows, $bookings, $repNames) {
+            $f = isset($follows[$a->customer_id]) ? $follows[$a->customer_id]->last() : null;
+            $rep = $repNames->get($a->owner_user_id);
+            return [
+                'customer_id' => $a->customer_id,
+                'owner_user_id' => $a->owner_user_id,
+                'owner_name' => $rep ? $rep->name : null,
+                'last_status' => $f ? $f->status : null,
+                'last_type' => $f ? $f->type : null,
+                'next_follow_date' => $f ? $f->next_follow_date : null,
+                'booked' => isset($bookings[$a->customer_id]),
+            ];
+        });
+        return $this->sendOk($out, 'ok', 200);
+    }
+
+    // GET admin/crm/customer/{id} — CRM detail for one customer
+    public function customer($id)
+    {
+        $a = CrmAssignment::where('customer_id', $id)->first();
+        $repNames = CrmRep::get()->keyBy('user_id');
+        $owner = $a ? $repNames->get($a->owner_user_id) : null;
+        return $this->sendOk([
+            'assignment' => $a ? [
+                'owner_user_id' => $a->owner_user_id,
+                'owner_name' => $owner ? $owner->name : null,
+                'source' => $a->source,
+            ] : null,
+            'followups' => CrmFollowup::where('customer_id', $id)->orderBy('id')->get(),
+            'bookings' => CrmBooking::where('customer_id', $id)->orderBy('id')->get(),
+        ], 'ok', 200);
+    }
+
+    // POST admin/crm/followup {customer_id,type,status,note,next_follow_date}
+    public function addFollowup(Request $request)
+    {
+        $me = $this->me();
+        $cid = $request->input('customer_id');
+        if (!$cid) {
+            return $this->sendNotOk('customer_id required', 400);
+        }
+        $a = CrmAssignment::where('customer_id', $cid)->first();
+        $f = CrmFollowup::create([
+            'customer_id' => $cid,
+            'owner_user_id' => $a ? $a->owner_user_id : $me->id,
+            'created_by' => $me->id,
+            'type' => $request->input('type', 'Follow-up'),
+            'status' => $request->input('status'),
+            'note' => $request->input('note'),
+            'next_follow_date' => $request->input('next_follow_date') ?: null,
+            'created_at' => Carbon::now(),
+        ]);
+        // a "Booked" follow-up is also a booking credited to the acting rep
+        if (strtolower((string) $request->input('status')) === 'booked') {
+            CrmBooking::create([
+                'customer_id' => $cid,
+                'rep_user_id' => $me->id,
+                'session_date' => $request->input('next_follow_date') ?: null,
+                'status' => 'booked',
+                'created_at' => Carbon::now(),
+            ]);
+        }
+        return $this->sendOk($f, 'saved', 200);
+    }
+
+    // POST admin/crm/book {customer_id, session_date, note} — credits the acting rep
+    public function book(Request $request)
+    {
+        $me = $this->me();
+        $cid = $request->input('customer_id');
+        if (!$cid) {
+            return $this->sendNotOk('customer_id required', 400);
+        }
+        $b = CrmBooking::create([
+            'customer_id' => $cid,
+            'rep_user_id' => $me->id,
+            'session_date' => $request->input('session_date') ?: null,
+            'status' => 'booked',
+            'created_at' => Carbon::now(),
+        ]);
+        $a = CrmAssignment::where('customer_id', $cid)->first();
+        CrmFollowup::create([
+            'customer_id' => $cid,
+            'owner_user_id' => $a ? $a->owner_user_id : $me->id,
+            'created_by' => $me->id,
+            'type' => 'Follow-up',
+            'status' => 'Booked',
+            'note' => $request->input('note', 'Free session booked'),
+            'next_follow_date' => $request->input('session_date') ?: null,
+            'created_at' => Carbon::now(),
+        ]);
+        return $this->sendOk($b, 'booked', 200);
+    }
+
+    // POST admin/crm/reassign {customer_id, owner_user_id} — manual override
+    public function reassign(Request $request)
+    {
+        $cid = $request->input('customer_id');
+        $owner = $request->input('owner_user_id');
+        if (!$cid || !$owner) {
+            return $this->sendNotOk('customer_id and owner_user_id required', 400);
+        }
+        $a = CrmAssignment::where('customer_id', $cid)->first();
+        if ($a) {
+            $a->owner_user_id = $owner;
+            $a->source = 'manual';
+            $a->save();
+        } else {
+            CrmAssignment::create([
+                'customer_id' => $cid,
+                'owner_user_id' => $owner,
+                'source' => 'manual',
+                'assigned_at' => Carbon::now(),
+            ]);
+        }
+        return $this->sendOk([], 'reassigned', 200);
+    }
+
+    // GET admin/crm/distribution — per-rep counts for the manager table
+    public function distribution()
+    {
+        $today = Carbon::now()->toDateString();
+        $reps = CrmRep::orderBy('sort_order')->orderBy('id')->get();
+        $out = $reps->map(function ($r) use ($today) {
+            return [
+                'name' => $r->name,
+                'user_id' => $r->user_id,
+                'active' => (int) $r->active,
+                'owned' => CrmAssignment::where('owner_user_id', $r->user_id)->count(),
+                'bookings' => CrmBooking::where('rep_user_id', $r->user_id)->count(),
+                'due_today' => CrmFollowup::where('owner_user_id', $r->user_id)->whereDate('next_follow_date', $today)->count(),
+            ];
+        });
+        return $this->sendOk($out, 'ok', 200);
+    }
+}
