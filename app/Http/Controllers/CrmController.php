@@ -18,6 +18,10 @@ use JWTAuth;
  */
 class CrmController extends ApiBaseController
 {
+    // The free-session package a rep books for a lead. A customer with an order
+    // of this name has a booked free trial (recorded by the system).
+    const FREE_TRIAL = 'Free trial (one session)';
+
     private function me()
     {
         return JWTAuth::parseToken()->authenticate();
@@ -142,12 +146,20 @@ class CrmController extends ApiBaseController
         $follows = CrmFollowup::whereIn('customer_id', $custIds)->orderBy('id')->get()->groupBy('customer_id');
         $bookings = CrmBooking::whereIn('customer_id', $custIds)->get()->groupBy('customer_id');
         $repNames = CrmRep::get()->keyBy('user_id');
-        // customer info (name / mobile / city / orders count) — this endpoint is
-        // the scoped source for the sales lists, so an agent only ever receives
-        // their own customers' data.
-        $users = User::whereIn('id', $custIds)->with('userprofile.city')->withCount('orders')->get()->keyBy('id');
+        // customer info (name / mobile / city) — this endpoint is the scoped
+        // source for the sales lists, so an agent only ever receives their own.
+        $users = User::whereIn('id', $custIds)->with('userprofile.city')->get()->keyBy('id');
+        // PAID orders per customer, EXCLUDING the free trial (so new/renewal is
+        // real subscriptions only): 0 = new user, 1 = new, 2+ = renewal.
+        $orderCounts = \DB::table('orders')->whereIn('user_id', $custIds)
+            ->where('package_name', '!=', self::FREE_TRIAL)
+            ->select('user_id', \DB::raw('count(*) as c'))->groupBy('user_id')->pluck('c', 'user_id');
+        // customers who booked a free trial — this is recorded by the system, so
+        // "booked" surfaces automatically (no manual booking).
+        $freeTrial = array_flip(\DB::table('orders')->whereIn('user_id', $custIds)
+            ->where('package_name', self::FREE_TRIAL)->distinct()->pluck('user_id')->all());
 
-        $out = $rows->map(function ($a) use ($follows, $bookings, $repNames, $users) {
+        $out = $rows->map(function ($a) use ($follows, $bookings, $repNames, $users, $orderCounts, $freeTrial) {
             $f = isset($follows[$a->customer_id]) ? $follows[$a->customer_id]->last() : null;
             $rep = $repNames->get($a->owner_user_id);
             $u = $users->get($a->customer_id);
@@ -159,11 +171,11 @@ class CrmController extends ApiBaseController
                 'name' => $prof ? $prof->name : null,
                 'mobile' => $u ? $u->mobileno : null,
                 'city' => ($prof && $prof->city) ? $prof->city->title : null,
-                'orders' => $u ? (int) $u->orders_count : 0,
+                'orders' => isset($orderCounts[$a->customer_id]) ? (int) $orderCounts[$a->customer_id] : 0,
                 'last_status' => $f ? $f->status : null,
                 'last_type' => $f ? $f->type : null,
                 'next_follow_date' => $f ? $f->next_follow_date : null,
-                'booked' => isset($bookings[$a->customer_id]),
+                'booked' => isset($freeTrial[$a->customer_id]) || isset($bookings[$a->customer_id]),
             ];
         });
         return $this->sendOk($out, 'ok', 200);
