@@ -744,6 +744,19 @@ Route::prefix('admin')->group( function () {
     Route::get('FullProductList', 'CakeController@FullProductList');
     Route::get('BannersList', 'BannerController@BannersList');
     Route::get('usersLists', 'UserAccountController@usersLists')->middleware('jwt.auth');
+
+    // CRM — sales ownership, follow-ups, bookings
+    Route::get('crm/reps', 'CrmController@getReps')->middleware('jwt.auth');
+    Route::post('crm/reps', 'CrmController@syncReps')->middleware('jwt.auth');
+    Route::post('crm/distribute', 'CrmController@distribute')->middleware('jwt.auth');
+    Route::get('crm/assignments', 'CrmController@assignments')->middleware('jwt.auth');
+    Route::get('crm/distribution', 'CrmController@distribution')->middleware('jwt.auth');
+    Route::get('crm/customer/{id}', 'CrmController@customer')->middleware('jwt.auth');
+    Route::post('crm/followup', 'CrmController@addFollowup')->middleware('jwt.auth');
+    Route::post('crm/book', 'CrmController@book')->middleware('jwt.auth');
+    Route::post('crm/reassign', 'CrmController@reassign')->middleware('jwt.auth');
+    Route::get('crm/user-name/{id}', 'CrmController@userName')->middleware('jwt.auth');
+    Route::post('crm/reset', 'CrmController@resetAssignments')->middleware('jwt.auth');
     Route::get('ongoingorderLists', 'OrderController@ongoingorderLists')->middleware('jwt.auth');
     Route::post('saveColumnPreferences','OrderController@saveColumnPreferences')->middleware('jwt.auth');
     Route::post('getSelectedColumns','OrderController@getSelectedColumns')->middleware('jwt.auth');
