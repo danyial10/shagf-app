@@ -2417,6 +2417,7 @@ class OrderController extends ApiBaseController
                 'serviceProvider',
                 'serviceProvider.serviceProviderProfile',
                 'assignedByUser.userprofile',
+                'latestTrainerAssignment.assignedByUser.userprofile',
                 'paymentDetails',
                 'sessions',
                 'teacherdetail',
@@ -5706,6 +5707,8 @@ class OrderController extends ApiBaseController
             $order->assignment_trainer_code = null;
             $order->trainer_assigned_at = now();
             $order->save();
+            // Append-only audit (survives later order saves that clobber the columns).
+            \App\OrderTrainerAssignment::record($order->id, $request->trainer_id, 'manual', $loginuser->id);
 
         $ticket = Ticket::where('order_id', $order->id)
             ->where('status', 'pending')

@@ -83,7 +83,14 @@ class Order extends Model
     {
         return $this->belongsTo('App\User','assigned_by');
     }
-    
+
+    // Most recent trainer-assignment audit row (how the trainer was set). Append-only,
+    // so it survives later order saves that clobbered the columns on `orders`.
+    public function latestTrainerAssignment()
+    {
+        return $this->hasOne('App\OrderTrainerAssignment', 'order_id')->latest('id');
+    }
+
      public function sessions()
     {
         return $this->hasMany('App\ServiceProviderSlot', 'order_id')->where('status', '!=', 'cancelled')->where('status','!=','free');
