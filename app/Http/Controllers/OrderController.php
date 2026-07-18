@@ -2416,6 +2416,7 @@ class OrderController extends ApiBaseController
                 'orderitems.product.categories',
                 'serviceProvider',
                 'serviceProvider.serviceProviderProfile',
+                'assignedByUser.userprofile',
                 'paymentDetails',
                 'sessions',
                 'teacherdetail',
