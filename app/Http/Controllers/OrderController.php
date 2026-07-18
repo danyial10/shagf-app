@@ -2416,6 +2416,7 @@ class OrderController extends ApiBaseController
                 'orderitems.product.categories',
                 'serviceProvider',
                 'serviceProvider.serviceProviderProfile',
+                'assignedByUser.userprofile',
                 'paymentDetails',
                 'sessions',
                 'teacherdetail',
@@ -5699,6 +5700,11 @@ class OrderController extends ApiBaseController
         
             $order->service_provider_id = $request->trainer_id;
             $order->teacher_id = "";
+            // Trainer reassigned by a staff member via the admin panel.
+            $order->assignment_source = 'manual';
+            $order->assigned_by = $loginuser->id;
+            $order->assignment_trainer_code = null;
+            $order->trainer_assigned_at = now();
             $order->save();
 
         $ticket = Ticket::where('order_id', $order->id)

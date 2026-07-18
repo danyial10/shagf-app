@@ -77,6 +77,12 @@ class Order extends Model
     {
         return $this->belongsTo('App\User','service_provider_id');
     }
+
+    // Staff member who manually reassigned the trainer (assignment_source = 'manual').
+    public function assignedByUser()
+    {
+        return $this->belongsTo('App\User','assigned_by');
+    }
     
      public function sessions()
     {
