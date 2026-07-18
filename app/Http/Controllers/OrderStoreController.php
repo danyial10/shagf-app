@@ -1274,6 +1274,8 @@ class OrderStoreController extends ApiBaseController
         $order->assignment_trainer_code = null;
         $order->trainer_assigned_at = now();
         $order->save();
+        // Append-only audit (survives later order saves that clobber the columns).
+        \App\OrderTrainerAssignment::record($order->id, $order->service_provider_id, 'auto');
 
         if ($bestTrainer['trainer']->take_free_session_user_id != $user->id) {
             ServiceProviderProfile::where('service_provider_id', $bestTrainer['trainer']->service_provider_id)
@@ -2527,6 +2529,8 @@ class OrderStoreController extends ApiBaseController
                  $order->assignment_trainer_code = null;
                  $order->trainer_assigned_at = now();
                  $order->save();
+                 // Append-only audit (survives later order saves that clobber the columns).
+                 \App\OrderTrainerAssignment::record($order->id, $order->service_provider_id, 'auto');
              
                  if ($bestTrainer['trainer']->take_free_session_user_id != $user->id) {
                      ServiceProviderProfile::where('service_provider_id', $bestTrainer['trainer']->service_provider_id)
@@ -3953,6 +3957,8 @@ class OrderStoreController extends ApiBaseController
                  $order->assignment_trainer_code = null;
                  $order->trainer_assigned_at = now();
                  $order->save();
+                 // Append-only audit (survives later order saves that clobber the columns).
+                 \App\OrderTrainerAssignment::record($order->id, $order->service_provider_id, 'auto');
              
                  if ($bestTrainer['trainer']->take_free_session_user_id != $user->id) {
                     Teacher::where('teacher_id', $bestTrainer['trainer']->teacher_id)
