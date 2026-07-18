@@ -633,6 +633,13 @@ class OrderStoreController extends ApiBaseController
                 }
                 if (isset($cartItem->cartGroup)) {
                     $order->service_provider_id = $cartItem->cartGroup->service_provider_id;
+                    if (!empty($order->service_provider_id)) {
+                        // Trainer came from the customer's own choice (they entered a trainer code).
+                        // If auto-assignment later overrides it, that path re-stamps the source.
+                        $order->assignment_source = 'customer_code';
+                        $order->assignment_trainer_code = $cartItem->cartGroup->service_provider_id;
+                        $order->trainer_assigned_at = now();
+                    }
                 } else {
                     return $this->sendNotOk('Something went wrong', '30');
                 }
@@ -1262,6 +1269,10 @@ class OrderStoreController extends ApiBaseController
         $order->remaining_capacity = $bestTrainer['remaining_capacity'];
         $order->distance = $bestTrainer['distance'];
         $order->zone_id = $bestTrainer['zone'] ? $bestTrainer['zone']->id : null;
+        // Trainer chosen by the zone-based auto-assignment.
+        $order->assignment_source = 'auto';
+        $order->assignment_trainer_code = null;
+        $order->trainer_assigned_at = now();
         $order->save();
 
         if ($bestTrainer['trainer']->take_free_session_user_id != $user->id) {
@@ -1859,6 +1870,13 @@ class OrderStoreController extends ApiBaseController
                 }
                 if (isset($cartItem->cartGroup)) {
                     $order->service_provider_id = $cartItem->cartGroup->service_provider_id;
+                    if (!empty($order->service_provider_id)) {
+                        // Trainer came from the customer's own choice (they entered a trainer code).
+                        // If auto-assignment later overrides it, that path re-stamps the source.
+                        $order->assignment_source = 'customer_code';
+                        $order->assignment_trainer_code = $cartItem->cartGroup->service_provider_id;
+                        $order->trainer_assigned_at = now();
+                    }
                 } else {
                     return $this->sendNotOk('Something went wrong', '30');
                 }
@@ -2504,6 +2522,10 @@ class OrderStoreController extends ApiBaseController
                  $order->remaining_capacity = $bestTrainer['remaining_capacity'];
                  $order->distance = $bestTrainer['distance'];
                  $order->zone_id = $bestTrainer['zone'] ? $bestTrainer['zone']->id : null;
+                 // Trainer chosen by the zone-based auto-assignment.
+                 $order->assignment_source = 'auto';
+                 $order->assignment_trainer_code = null;
+                 $order->trainer_assigned_at = now();
                  $order->save();
              
                  if ($bestTrainer['trainer']->take_free_session_user_id != $user->id) {
@@ -3154,6 +3176,13 @@ class OrderStoreController extends ApiBaseController
                 }
                 if (isset($cartItem->cartGroup)) {
                     $order->service_provider_id = $cartItem->cartGroup->service_provider_id;
+                    if (!empty($order->service_provider_id)) {
+                        // Trainer came from the customer's own choice (they entered a trainer code).
+                        // If auto-assignment later overrides it, that path re-stamps the source.
+                        $order->assignment_source = 'customer_code';
+                        $order->assignment_trainer_code = $cartItem->cartGroup->service_provider_id;
+                        $order->trainer_assigned_at = now();
+                    }
                 } else {
                     return $this->sendNotOk('Something went wrong', '30');
                 }
@@ -3919,6 +3948,10 @@ class OrderStoreController extends ApiBaseController
                  $order->remaining_capacity = $bestTrainer['remaining_capacity'];
                  $order->distance = $bestTrainer['distance'];
                  $order->zone_id = $bestTrainer['zone'] ? $bestTrainer['zone']->id : null;
+                 // Trainer chosen by the zone-based auto-assignment.
+                 $order->assignment_source = 'auto';
+                 $order->assignment_trainer_code = null;
+                 $order->trainer_assigned_at = now();
                  $order->save();
              
                  if ($bestTrainer['trainer']->take_free_session_user_id != $user->id) {
