@@ -72,17 +72,33 @@ class CrmController extends ApiBaseController
         return $this->sendOk([], 'saved', 200);
     }
 
-    // POST admin/crm/distribute — round-robin unassigned customers to active reps
-    public function distribute()
+    // Resolve a dashboard user's display name from their id.
+    // GET admin/crm/user-name/{id}
+    public function userName($id)
+    {
+        $u = User::with('userprofile')->find($id);
+        if (!$u) {
+            return $this->sendOk(['name' => null], 'ok', 200);
+        }
+        $name = ($u->userprofile && $u->userprofile->name) ? $u->userprofile->name : ($u->email ?: ('User #' . $id));
+        return $this->sendOk(['name' => $name], 'ok', 200);
+    }
+
+    // POST admin/crm/distribute {since?} — DAILY distribution: assign only NEW
+    // unassigned customers (registered on/after `since`, default today) to the
+    // active reps. Already-assigned/contacted customers are never touched, and a
+    // rep who is off today is simply left inactive so they get no new leads.
+    public function distribute(Request $request)
     {
         $reps = $this->activeReps();
         if ($reps->count() === 0) {
             return $this->sendNotOk('No active reps', 400);
         }
+        $since = $request->input('since') ?: Carbon::now()->toDateString();
         $repUserIds = $reps->pluck('user_id')->values()->all();
         $assigned = CrmAssignment::pluck('customer_id')->all();
 
-        $q = User::where('type', 6);
+        $q = User::where('type', 6)->whereDate('created_at', '>=', $since);
         if (count($assigned)) {
             $q->whereNotIn('id', $assigned);
         }
@@ -100,7 +116,17 @@ class CrmController extends ApiBaseController
             ]);
             $count++;
         }
-        return $this->sendOk(['assigned' => $count], 'ok', 200);
+        return $this->sendOk(['assigned' => $count, 'since' => $since], 'ok', 200);
+    }
+
+    // POST admin/crm/reset — clear all assignments (manager only)
+    public function resetAssignments()
+    {
+        if ($this->isRep($this->me()->id)) {
+            return $this->sendNotOk('Not allowed', 403);
+        }
+        CrmAssignment::truncate();
+        return $this->sendOk([], 'reset', 200);
     }
 
     // GET admin/crm/assignments — ownership + last follow-up + booking flag (scoped)
