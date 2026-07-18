@@ -116,14 +116,24 @@ class CrmController extends ApiBaseController
         $follows = CrmFollowup::whereIn('customer_id', $custIds)->orderBy('id')->get()->groupBy('customer_id');
         $bookings = CrmBooking::whereIn('customer_id', $custIds)->get()->groupBy('customer_id');
         $repNames = CrmRep::get()->keyBy('user_id');
+        // customer info (name / mobile / city / orders count) — this endpoint is
+        // the scoped source for the sales lists, so an agent only ever receives
+        // their own customers' data.
+        $users = User::whereIn('id', $custIds)->with('userprofile.city')->withCount('orders')->get()->keyBy('id');
 
-        $out = $rows->map(function ($a) use ($follows, $bookings, $repNames) {
+        $out = $rows->map(function ($a) use ($follows, $bookings, $repNames, $users) {
             $f = isset($follows[$a->customer_id]) ? $follows[$a->customer_id]->last() : null;
             $rep = $repNames->get($a->owner_user_id);
+            $u = $users->get($a->customer_id);
+            $prof = $u ? $u->userprofile : null;
             return [
                 'customer_id' => $a->customer_id,
                 'owner_user_id' => $a->owner_user_id,
                 'owner_name' => $rep ? $rep->name : null,
+                'name' => $prof ? $prof->name : null,
+                'mobile' => $u ? $u->mobileno : null,
+                'city' => ($prof && $prof->city) ? $prof->city->title : null,
+                'orders' => $u ? (int) $u->orders_count : 0,
                 'last_status' => $f ? $f->status : null,
                 'last_type' => $f ? $f->type : null,
                 'next_follow_date' => $f ? $f->next_follow_date : null,
