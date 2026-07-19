@@ -2161,16 +2161,32 @@ class OrderStoreController extends ApiBaseController
                  $userLat = $selectedAddress->latitude;
                  $userLng = $selectedAddress->longitude;
                  // $userAge = \Carbon\Carbon::parse($userprofile->dob)->age;
-             
+
+                 // Determine and enforce the customer's zone (mirror the main path) so a
+                 // staff-created free session can't pick a same-city trainer from another zone.
+                 if ($userprofile->zone_id) {
+                     $customerZone = Trainerzone::where('id', $userprofile->zone_id)->where('status', 'active')->first();
+                 } else {
+                     $customerZone = $this->detectCustomerZone($userLat, $userLng);
+                     if ($customerZone) {
+                         User_profile::where('id', $userprofile->id)->update(['zone_id' => $customerZone->id]);
+                         $userprofile->zone_id = $customerZone->id;
+                     }
+                 }
+                 if (!$customerZone) {
+                     Log::info("Customer outside all zones, cannot assign trainer (custom)");
+                     return response()->json(['message' => 'No service available in your area'], 404);
+                 }
+
                  // First attempt - exclude trainers who already have this user in take_free_session_user_id
-                 $bestTrainer = $this->findBestTrainercustom($user, $customerGender, $userGoals, $userLat, $userLng,$customerCity, true);
+                 $bestTrainer = $this->findBestTrainercustom($user, $customerGender, $userGoals, $userLat, $userLng,$customerCity, $customerZone, true);
                  Log::info("First attempt", [$bestTrainer]);
                  if ($bestTrainer) {
                      return $this->assignTrainerToOrdercustom($orderId, $bestTrainer, $user);
                  }
              
                  // Second attempt - include all trainers (even those who already have this user)
-                 $bestTrainer = $this->findBestTrainercustom($user, $customerGender, $userGoals, $userLat, $userLng,$customerCity, false);
+                 $bestTrainer = $this->findBestTrainercustom($user, $customerGender, $userGoals, $userLat, $userLng,$customerCity, $customerZone, false);
                  Log::info("Second attempt", [$bestTrainer]);
                  
                  if ($bestTrainer) {
@@ -2178,7 +2194,7 @@ class OrderStoreController extends ApiBaseController
                  }
              
                  // Third attempt - include ALL trainers regardless of assignment
-                 $bestTrainer = $this->findBestTrainercustom($user, $customerGender, $userGoals, $userLat, $userLng, $customerCity, null);
+                 $bestTrainer = $this->findBestTrainercustom($user, $customerGender, $userGoals, $userLat, $userLng, $customerCity, $customerZone, null);
                  Log::info("Third attempt", [$bestTrainer]);
              
                  if ($bestTrainer) {
@@ -2193,7 +2209,7 @@ class OrderStoreController extends ApiBaseController
              
                  return response()->json(['message' => 'No suitable trainer found within your area.'], 404);
     }
-    private function findBestTrainercustom($user, $customerGender, $userGoals, $userLat, $userLng, $customerCity, $excludeAssigned = true)
+    private function findBestTrainercustom($user, $customerGender, $userGoals, $userLat, $userLng, $customerCity, $customerZone, $excludeAssigned = true)
     {
             Log::info("findBestTrainer start", ['excludeAssigned' => $excludeAssigned]);
 
@@ -2209,11 +2225,13 @@ class OrderStoreController extends ApiBaseController
             // Query active trainers matching gender and free session availability
             $query = ServiceProviderProfile::with(['serviceProviderGoals', 'trainercity'])
                 ->join('users', 'service_provider_profiles.service_provider_id', '=', 'users.id')
+                ->join('assign_zone', 'assign_zone.service_provider_id', '=', 'service_provider_profiles.service_provider_id')
                 ->select('service_provider_profiles.*')
                 ->where('users.status', 'active')
                 ->where('users.type', 7)
                 ->where('service_provider_profiles.gender', $customerGender)
                 ->where('service_provider_profiles.allow_free_session', 'active')
+                ->where('assign_zone.zone_id', $customerZone->id) // enforce the customer's zone, like the main path
                 ->whereExists(function ($subQuery) use ($customerCity) {
                     $subQuery->select(DB::raw(1))
                         ->from('assign_city')
