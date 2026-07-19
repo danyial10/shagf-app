@@ -5660,6 +5660,40 @@ class OrderController extends ApiBaseController
         return $this->sendOk($order, 'Trainer updated Successfully', '304');
     }
 
+    public function adminUnassignTrainer(Request $request) {
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|exists:orders,id',
+        ]);
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        $order = Order::where('id', $request->order_id)->first();
+
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        $usertype = UserType::where('id', $loginuser->type)->first();
+        $name = $usertype ? $usertype->name : null;
+        $permission = Userpermission::where('user_type', $name)->where('section', 'sales')->first();
+        $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have permission to access this module.", '302');
+        }
+
+        // Clear the trainer/teacher — put the order back to Not Assigned.
+        $order->service_provider_id = null;
+        $order->teacher_id = "";
+        $order->assignment_source = 'unassigned';
+        $order->assigned_by = $loginuser->id;
+        $order->assignment_trainer_code = null;
+        $order->trainer_assigned_at = now();
+        $order->save();
+
+        // Append-only audit (who set it back to Not Assigned).
+        \App\OrderTrainerAssignment::record($order->id, null, 'unassigned', $loginuser->id);
+
+        return $this->sendOk($order, 'Trainer unassigned. Order set to Not Assigned.', '200');
+    }
+
     public function adminUpdateTrainer(Request $request) {
         $validator = Validator::make($request->all(), [
             'order_id' => 'required|exists:orders,id',
