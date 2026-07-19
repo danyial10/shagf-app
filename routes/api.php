@@ -688,6 +688,7 @@ Route::prefix('admin')->group( function () {
     Route::post('getaddresstrainermatch', 'ServiceProviderController@getaddresstrainermatch')->middleware('jwt.auth');
     Route::post('getaddressteachermatch', 'ServiceProviderController@getaddressteachermatch')->middleware('jwt.auth');
     Route::post('update-trainer', 'OrderController@adminUpdateTrainer');
+    Route::post('unassign-trainer', 'OrderController@adminUnassignTrainer');
     Route::post('update-expiry', 'OrderController@adminUpdateExpiry');
     Route::post('update-expiry-teacher', 'OrderController@adminUpdateExpiryteacher');
     Route::post('update-session-status', 'ServiceProviderSlotController@adminUpdateSessionStatus');
