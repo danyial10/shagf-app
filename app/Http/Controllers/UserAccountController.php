@@ -4679,8 +4679,9 @@ if($country_codes_details->sms_provider_id ===8){
         $lang = $user->userprofile->language ?? 'en';
         Log::info("register goal userlang", [$lang]);
         $validator = Validator::make($request->all(), [
-            'goals' => 'required_without:custom',
-            'custom' => 'required_without:goals'
+            'goals' => 'nullable|array',
+            'goals.*.id' => 'nullable|exists:goals,id',
+            'custom' => 'nullable|string'
         ]);
 
         if($validator->fails()) {
@@ -4706,15 +4707,14 @@ if($country_codes_details->sms_provider_id ===8){
         //     return $this->sendNotOk('Already completed this step','303');
         // }
         UserGoal::where('user_id', $user->id)->where('app_type',$request->app_type)->delete();
-        foreach($request->goals as $goal) {
-
-            $user_goal = new UserGoal;
-            
-            $user_goal->goal_id = $goal['id'];
-            $user_goal->user_id = $user->id;
-            $user_goal->app_type = $request->app_type;
-
-            $user_goal->save();
+        if (!empty($request->goals)) {
+            foreach($request->goals as $goal) {
+                $user_goal = new UserGoal;
+                $user_goal->goal_id = $goal['id'];
+                $user_goal->user_id = $user->id;
+                $user_goal->app_type = $request->app_type;
+                $user_goal->save();
+            }
         }
         
         if($request->custom) {
