@@ -3589,12 +3589,8 @@ class OrderStoreController extends ApiBaseController
                      return $this->assignTeacherToOrder($orderId, $bestTrainer, $user);
                  }
              
-                 // Final fallback - try to assign any available trainer outside zones
-                 $bestTrainer = $this->autoAsignTeacherOutSideZone($user, $customerGender, $userGoals, $userAge,$customerCity, $orderId);
-                 if ($bestTrainer) {
-                     return $this->assignTeacherToOrder($orderId, $bestTrainer, $user);
-                 }
-             
+                 // No in-zone teacher found → leave the order Not Assigned.
+                 // City-level (out-of-zone) auto-assignment is intentionally disabled; crossing zones is manual-only.
                  return response()->json(['message' => 'No suitable trainer found within your area.'], 404);
     }
     private function findBestTeacher($user, $customerGender, $userGoals, $userLat, $userLng, $userAge,$customerCity, $excludeAssigned = true)
