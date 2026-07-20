@@ -9739,6 +9739,241 @@ class ServiceProviderSlotController extends ApiBaseController
         }
     }
 
+    public function adminRescheduleSessionteacher(Request $request)
+    {
+        Log::info('Admin reschedule request', [$request->all()]);
+
+        // Validation
+        $validator = Validator::make($request->all(), [
+            'session_id' => 'required|integer',
+            'trainer_id' => 'required|integer',
+            'date'       => 'required|date',
+            'time'       => 'required|integer',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation Failed', $validator->messages());
+        }
+
+        // Fetch old session
+        $data_old = TeacherSlot::with([
+            'teacherdetail.teacher',
+            'customer.userprofile',
+            'customer.countrycode',
+            'order.orderitems.product'
+        ])->find($request->session_id);
+
+        if (!$data_old) {
+            return $this->sendError('Session not found', 404);
+        }
+
+        // Fetch new session slot
+        $data_new = TeacherSlot::find($request->time);
+        if (!$data_new) {
+            return $this->sendError('New time slot not found', 404);
+        }
+
+        // Get logged-in user and permissions
+        $loginuser = JWTAuth::parseToken()->authenticate();
+        $usertype = UserType::find($loginuser->type);
+        $username = User_profile::where('user_id', $loginuser->id)->first();
+        $reschedule_name = $username->name ?? null;
+
+        $permission = Userpermission::where('user_type', $usertype->name ?? '')
+            ->where('section', 'trainers')->first();
+        $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+
+        if (!($permissionsArray['edit'] ?? false)) {
+            return $this->sendNotOk("You don't have permission to access this module.", '302');
+        }
+
+        // Backup old session info
+        $old_date = $data_old->date;
+        $old_time = $data_old->time;
+        $current_trainer_id = $data_old->teacher_id;
+
+        // Assign old session details to new slot
+        $data_new->status = $data_old->status;
+        $data_new->order_id = $data_old->order_id;
+        $data_new->address_id = $data_old->address_id;
+        $data_new->user_id = $data_old->user_id;
+        $data_new->reschedule_name = $reschedule_name;
+        $data_new->reschedule_count = $data_old->reschedule_count + 1;
+
+        if (!$data_new->save()) {
+            return $this->sendNotOk('Failed to reschedule session', '302');
+        }
+
+        // Free old session
+        $data_old->status = 'free';
+        $data_old->order_id = null;
+        $data_old->address_id = null;
+        $data_old->save();
+
+        // Notify waiting list customers
+        $waitingListEntries = QueueBookedTeacher::where('teacher_slot_id', $request->session_id)
+            ->orderBy('created_at', 'asc')
+            ->get();
+
+        foreach ($waitingListEntries as $waitingEntry) {
+            $waitingCustomer = User::with('userprofile', 'countrycode')->find($waitingEntry->user_id);
+            if (!$waitingCustomer) continue;
+
+            $sendDataWaiting['customer_tokens'] = Device_token::where('user_id', $waitingCustomer->id)->pluck('token')->toArray();
+
+            $trainer_name = $data_old->teacherdetail->teacher->name;
+            $customer_name = $waitingCustomer->userprofile->name;
+            $date = $data_old->date;
+            $time = $data_old->time;
+            $customer_care_email = "info@shagfapp.com";
+            $customer_care_phone = "+966 55 130 9323";
+
+            $message = getTranslation(
+                'slot_available',
+                $waitingCustomer->userprofile->language ?? 'en',
+                [
+                    'customer_name' => $customer_name,
+                    'trainer_name' => $trainer_name,
+                    'date' => $date,
+                    'time' => $time,
+                    'customer_care_email' => $customer_care_email,
+                    'customer_care_phone' => $customer_care_phone
+                ]
+            );
+
+            $customerProfile = $waitingCustomer->userprofile;
+            $sendDataWaiting['sms'] = $customerProfile['sms_notify'];
+            $sendDataWaiting['email'] = $customerProfile['email_notify'];
+            $sendDataWaiting['push'] = 'active';
+            $sendDataWaiting['customer'] = $waitingCustomer;
+            $sendDataWaiting['message'] = $message;
+            $sendDataWaiting['subject'] = $waitingCustomer->userprofile->language == 'ar' ? "شغف - فتحة متاحة" : "Shagf - Slot Available";
+
+            if ($sendDataWaiting['sms'] || $sendDataWaiting['email'] || $sendDataWaiting['push']) {
+                (new CommonController())->SendNotification($sendDataWaiting);
+            }
+
+            $waitingEntry->delete();
+        }
+
+        // Update order to new trainer if changed
+        if ($data_old->order) {
+            $data_old->order->service_provider_id = $request->trainer_id;
+            $data_old->order->save();
+        }
+
+        // Fetch latest new slot data
+        $data = TeacherSlot::with([
+            'teacherdetail.teacher',
+            'customer.userprofile',
+            'customer.countrycode',
+            'order.orderitems.product'
+        ])->find($request->time);
+
+        // Safe order item access
+        $orderItem = optional($data->order)->orderitems->first();
+        $product = optional($orderItem)->product;
+        $package_name_en = $product->title ?? '';
+        $package_name_ar = $product->title_ar ?? '';
+
+        $customer_name = $data->customer->userprofile->name;
+        $dob = $data->customer->userprofile->dob;
+        $trainer_name = $data->teacherdetail->teacher->name;
+        $date = $data->date;
+        $time = $data->time;
+        $old_date_time = $old_date . '/' . $old_time;
+        $new_date_time = $date . '/' . $time;
+        $customer_care_email = "info@shagfapp.com";
+        $customer_care_phone = "+966 55 130 9323";
+
+        // Prepare message
+        if ($current_trainer_id == $request->trainer_id) {
+            $message_ar = getTranslation('admin_rescheduled_session', 'ar', [
+                'customer_name' => $customer_name,
+                'trainer_name' => $trainer_name,
+                'old_date_time' => $old_date_time,
+                'new_date_time' => $new_date_time,
+                'package_name' => $package_name_ar,
+                'customer_care_email' => $customer_care_email,
+                'dob' => $dob,
+                'customer_care_phone' => $customer_care_phone
+            ]);
+
+            $message_en = getTranslation('admin_rescheduled_session', 'en', [
+                'customer_name' => $customer_name,
+                'trainer_name' => $trainer_name,
+                'old_date_time' => $old_date_time,
+                'new_date_time' => $new_date_time,
+                'package_name' => $package_name_en,
+                'customer_care_email' => $customer_care_email,
+                'dob' => $dob,
+                'customer_care_phone' => $customer_care_phone
+            ]);
+
+            $subject = "Shagf - Rescheduled";
+            $subject_ar = "شغف - تم إعادة جدولته";
+        } else {
+            $message_ar = getTranslation('trainer_assigned', 'ar', [
+                'customer_name' => $customer_name,
+                'trainer_name' => $trainer_name,
+                'date' => $date,
+                'time' => $time,
+                'package_name' => $package_name_ar,
+                'customer_care_email' => $customer_care_email,
+                'dob' => $dob,
+                'customer_care_phone' => $customer_care_phone
+            ]);
+
+            $message_en = getTranslation('trainer_assigned', 'en', [
+                'customer_name' => $customer_name,
+                'trainer_name' => $trainer_name,
+                'date' => $date,
+                'time' => $time,
+                'package_name' => $package_name_en,
+                'customer_care_email' => $customer_care_email,
+                'dob' => $dob,
+                'customer_care_phone' => $customer_care_phone
+            ]);
+            
+
+            $subject = "Shagf - Trainer and schedule updated";
+            $subject_ar = "شغف - تم تحديث المدرب والجدول الزمني";
+        }
+
+        // Send notification to customer
+        $customerProfile = $data->customer->userprofile;
+        $sendData = [
+            'sms' => $customerProfile['sms_notify'],
+            'email' => $customerProfile['email_notify'],
+            'push' => 'active',
+            'customer' => $data->customer,
+            'message' => $data->customer->userprofile->language == 'ar' ? $message_ar : $message_en,
+            'message_en' => $message_en,
+            'message_ar' => $message_ar,
+            'subject' => $subject,
+            'subject_ar' => $subject_ar,
+            'customer_tokens' => Device_token::where('user_id', $data->customer->id)->pluck('token')->toArray(),
+        ];
+
+        if ($sendData['sms'] || $sendData['email'] || $sendData['push']) {
+            $data['notifications'] = (new CommonController())->SendNotification($sendData);
+        }
+
+        // Send notification to trainer
+        $sendDataTrainer = [
+            'mobile' => $data->teacherdetail->mobileno,
+            'sms' => true,
+            'email' => false,
+            'push' => true,
+            'trainer_tokens' => Device_token::where('user_id', $data->teacher_id)->pluck('token')->toArray(),
+            'message' => $data->customer->userprofile->language == 'ar' ? $message_ar : $message_en,
+            'subject' => $subject,
+        ];
+        (new CommonController())->SendTrainerNotification($sendDataTrainer);
+
+        return $this->sendOk($data, 'Session rescheduled successfully', '302');
+    }
+
     public function adminscheduleSessionteacher(Request $request)
     {
         Log::info('schedule session request', [$request->all()]);
