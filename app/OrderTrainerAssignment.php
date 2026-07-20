@@ -29,6 +29,17 @@ class OrderTrainerAssignment extends Model
      */
     public static function record($orderId, $serviceProviderId, $source, $assignedBy = null, $trainerCode = null)
     {
+        // Capture WHO performed the action when not explicitly provided: the
+        // authenticated user of the request (a staff member for admin panel
+        // actions, or the customer for the customer app).
+        if ($assignedBy === null) {
+            try {
+                $assignedBy = \JWTAuth::parseToken()->authenticate()->id;
+            } catch (\Throwable $e) {
+                $assignedBy = optional(auth()->user())->id;
+            }
+        }
+
         try {
             static::create([
                 'order_id'            => $orderId,
