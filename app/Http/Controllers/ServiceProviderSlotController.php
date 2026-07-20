@@ -9949,8 +9949,12 @@ class ServiceProviderSlotController extends ApiBaseController
 
         $data->status = "scheduled";
 
-        $order->service_provider_id = $data->service_provider_id; 
+        $order->service_provider_id = $data->service_provider_id;
         $order->save();
+
+        // Staff booked this session with a chosen trainer via the admin panel.
+        // Append-only audit records who did it (record() captures the acting user).
+        \App\OrderTrainerAssignment::record($order->id, $order->service_provider_id, 'manual');
 
         if ($data->save()) {
             return $this->sendOk($data, 'Sessions added successfully', '302');
