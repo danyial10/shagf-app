@@ -19270,7 +19270,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
         if ($trainer_message_en && $trainer_message_ar) {
             $sendDataTrainer = [
-                'mobile' => $trainer->mobileno,
+                'mobile' => $teacherdetail->mobileno,
                 'sms' => true,   // Set to true or use trainer's preference flag if available
                 'email' => false,
                 'push' => true,  // Set to true or use trainer's preference flag if available
