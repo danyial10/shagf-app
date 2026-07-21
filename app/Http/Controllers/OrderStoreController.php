@@ -26,6 +26,7 @@ use App\AssignzoneTeacher;
 use App\AssigncityTeacher;
 use App\ProductItem;
 use App\User;
+use App\UserType;
 use App\RedeemLog;
 use App\Card;
 use App\UserGoal;
