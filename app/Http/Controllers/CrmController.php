@@ -145,13 +145,20 @@ class CrmController extends ApiBaseController
             if ($from && $to) { $q->whereBetween('orders.created_at', [$from, $to]); }
             return $q;
         };
+        // who paid, on what: orders.package_name is almost always empty, so the
+        // package title comes from the packages table (cakes) via package_id.
         $withCustomer = function ($q) {
-            return $q->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'orders.user_id');
+            return $q->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'orders.user_id')
+                     ->leftJoin('cakes', 'cakes.id', '=', 'orders.package_id');
         };
-        $orderCols = ['orders.id', 'orders.order_id', 'user_profiles.name as customer', 'orders.package_name', 'orders.total_price', 'orders.created_at', 'orders.expiry_date'];
-        $orderColumns = ['ID', 'Order', 'Customer', 'Package', 'Amount', 'Created', 'Expiry'];
+        $orderCols = ['orders.id', 'orders.order_id', 'user_profiles.name as customer', 'orders.mobile',
+            'cakes.title as package_title', 'orders.package_name', 'orders.total_price',
+            'orders.payment_option', 'orders.created_at', 'orders.expiry_date'];
+        $orderColumns = ['ID', 'Order', 'Customer', 'Mobile', 'Package', 'Amount', 'Paid via', 'Created', 'Expiry'];
         $mapOrder = function ($r) {
-            return [$r->id, $r->order_id, $r->customer, $r->package_name, $r->total_price, substr((string) $r->created_at, 0, 10), substr((string) $r->expiry_date, 0, 10)];
+            $pkg = $r->package_name ?: ($r->package_title ?: null);
+            return [$r->id, $r->order_id, $r->customer, $r->mobile, $pkg, $r->total_price,
+                $r->payment_option, substr((string) $r->created_at, 0, 10), substr((string) $r->expiry_date, 0, 10)];
         };
 
         $columns = []; $rows = []; $total = 0; $sum = null;
