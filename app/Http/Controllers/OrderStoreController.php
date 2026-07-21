@@ -50,6 +50,7 @@ use App\Helpers\FCM;
 use App\Helpers\TinyUrlHelper;
 use App\Wallet;
 use App\Transaction;
+use App\SettingsPaymentGateway;
 
 use App\Http\Controllers\CartController as CartController;
 use Carbon\Carbon;
@@ -4085,5 +4086,59 @@ class OrderStoreController extends ApiBaseController
         }
 
         return null;
+    }
+
+    public function viewpaymentgateway()
+    {
+        $data = SettingsPaymentGateway::where('status','active')->get();
+
+        return  $this->sendOk($data,'Payment Gateway Fetched Successfully','301');
+    }
+    public function activgateway($id)
+    {
+        $data = Branch::with(['city', 'city.country'])->find($id);
+
+        return  $this->sendOk($data,'Active Gateway Fetched Successfully','301');
+    }
+
+    public function updategateway(Request $request, $id)
+    {
+        // 1. Get the authenticated user
+        $loginuser = JWTAuth::parseToken()->authenticate();
+
+        // 2. Fetch the UserType once to check for 'admin'
+        $usertype = UserType::find($loginuser->type);
+        
+        
+        // Check if user is actually an admin (Strict Type Check)
+        if (!$usertype || strtolower($usertype->name) !== 'super admin') {
+            return $this->sendNotOk("Access Denied: Only Admins can perform this action.", '403');
+        }
+
+        // 3. Find the Branch (using the ID from the request)
+        $branch = Branch::find($request->id);
+        if (!$branch) {
+            return $this->sendError('Branch not found.', 404);
+        }
+
+        // 4. Permission Check (Optional: If you still want to check the JSON permissions table)
+        $permission = Userpermission::where('user_type', $usertype->name)
+            ->where('section', 'settings')
+            ->first();
+            
+        $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+
+        if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+            return $this->sendNotOk("You don't have the specific edit permissions for this module.", '302');
+        }
+
+        // 5. Update the Gateway
+        $branch->payment_gateway_id = $request->payment_gateway_id;
+
+        if ($branch->save()) {
+            return $this->sendOk($branch, 'Gateway Updated Successfully', 200);
+        }
+
+        return $this->sendError('Failed to update gateway.', 500);
     }
 }
