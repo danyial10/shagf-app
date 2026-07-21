@@ -22,6 +22,11 @@ class CrmController extends ApiBaseController
     // of this name has a booked free trial (recorded by the system).
     const FREE_TRIAL = 'Free trial (one session)';
 
+    // The free-trial package id, and the slot statuses that mean the customer
+    // actually has the session booked (anything else = took it, never booked).
+    const FREE_TRIAL_PACKAGE = 384;
+    const BOOKED_STATUSES = ['scheduled', 'confirmed', 'completed'];
+
     private function me()
     {
         return JWTAuth::parseToken()->authenticate();
@@ -123,7 +128,6 @@ class CrmController extends ApiBaseController
         return $this->sendOk(['assigned' => $count, 'since' => $since], 'ok', 200);
     }
 
-    // POST admin/crm/reset — clear all assignments (manager only)
     /**
      * GET admin/crm/metric/{key}?start_date&end_date
      * The actual records behind a dashboard number. Each query mirrors the exact
@@ -161,13 +165,18 @@ class CrmController extends ApiBaseController
                 $r->payment_option, substr((string) $r->created_at, 0, 10), substr((string) $r->expiry_date, 0, 10)];
         };
 
-        $columns = []; $rows = []; $total = 0; $sum = null;
+        $columns = []; $rows = []; $total = 0; $sum = null; $summary = null;
 
         switch ($key) {
             case 'revenue':
-                $q = $paid();
+                // real package sales only — the free trial is excluded (it is
+                // always 0.00, so the money total is unchanged).
+                $q = $paid()->where(function ($w) {
+                    $w->whereNull('orders.package_id')->orWhere('orders.package_id', '!=', self::FREE_TRIAL_PACKAGE);
+                });
                 $total = (clone $q)->count();
                 $sum = (float) (clone $q)->sum('total_price');
+                $summary = 'Paid packages only — free trials excluded.';
                 $data = $withCustomer($q)->orderBy('orders.id', 'desc')->limit($LIMIT)->get($orderCols);
                 $columns = $orderColumns; $rows = $data->map($mapOrder)->all();
                 break;
@@ -201,11 +210,40 @@ class CrmController extends ApiBaseController
                 break;
 
             case 'free_package':
-                $q = \DB::table('orders')->where('orders.package_id', 384);
+                // Who took a free trial — and did they actually book the session?
+                // Booked = the order has a slot with status scheduled/confirmed/
+                // completed. Everyone else took the trial but never booked it.
+                $q = \DB::table('orders')->where('orders.package_id', self::FREE_TRIAL_PACKAGE);
                 if ($from && $to) { $q->whereBetween('orders.created_at', [$from, $to]); }
                 $total = (clone $q)->count();
-                $data = $withCustomer($q)->orderBy('orders.id', 'desc')->limit($LIMIT)->get($orderCols);
-                $columns = $orderColumns; $rows = $data->map($mapOrder)->all();
+                $bookedTotal = (clone $q)->whereExists(function ($sub) {
+                    $sub->select(\DB::raw(1))->from('service_provider_slots')
+                        ->whereRaw('service_provider_slots.order_id = orders.id')
+                        ->whereIn('service_provider_slots.status', self::BOOKED_STATUSES);
+                })->count();
+                $summary = $bookedTotal . ' booked the session · ' . ($total - $bookedTotal) . ' took the trial but never booked.';
+
+                $data = $withCustomer($q)->orderBy('orders.id', 'desc')->limit($LIMIT)
+                    ->get(['orders.id', 'orders.order_id', 'user_profiles.name as customer', 'orders.mobile', 'orders.created_at']);
+                // latest slot per order
+                $slots = [];
+                $ids = $data->pluck('id')->all();
+                if (count($ids)) {
+                    foreach (\DB::table('service_provider_slots')->whereIn('order_id', $ids)
+                        ->orderBy('id', 'desc')->get(['order_id', 'status', 'date']) as $sl) {
+                        if (!isset($slots[$sl->order_id])) { $slots[$sl->order_id] = $sl; }
+                    }
+                }
+                $columns = ['ID', 'Order', 'Customer', 'Mobile', 'Taken on', 'Booked?', 'Session status', 'Session date'];
+                $rows = $data->map(function ($r) use ($slots) {
+                    $sl = isset($slots[$r->id]) ? $slots[$r->id] : null;
+                    $isBooked = $sl && in_array(strtolower((string) $sl->status), self::BOOKED_STATUSES);
+                    return [$r->id, $r->order_id, $r->customer, $r->mobile,
+                        substr((string) $r->created_at, 0, 10),
+                        $isBooked ? 'Yes' : 'No',
+                        $sl ? $sl->status : 'not booked',
+                        $sl ? substr((string) $sl->date, 0, 10) : null];
+                })->all();
                 break;
 
             case 'active_users':
@@ -240,12 +278,13 @@ class CrmController extends ApiBaseController
         }
 
         return $this->sendOk([
-            'key' => $key, 'total' => $total, 'sum' => $sum,
+            'key' => $key, 'total' => $total, 'sum' => $sum, 'summary' => $summary,
             'shown' => count($rows), 'limit' => $LIMIT,
             'columns' => $columns, 'rows' => $rows,
         ], 'ok', 200);
     }
 
+    // POST admin/crm/reset — clear all assignments (manager only)
     public function resetAssignments()
     {
         if ($this->isRep($this->me()->id)) {
