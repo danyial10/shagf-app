@@ -124,6 +124,121 @@ class CrmController extends ApiBaseController
     }
 
     // POST admin/crm/reset — clear all assignments (manager only)
+    /**
+     * GET admin/crm/metric/{key}?start_date&end_date
+     * The actual records behind a dashboard number. Each query mirrors the exact
+     * filters used by Admin\DashboardController@dashboard, so the list can be
+     * counted against the tile.
+     */
+    public function metric($key, Request $request)
+    {
+        $s = $request->input('start_date');
+        $e = $request->input('end_date');
+        $from = $s ? $s . ' 00:00:00' : null;
+        $to = $e ? $e . ' 23:59:59' : null;
+        $now = Carbon::now();
+        $LIMIT = 200;
+
+        // paid-order base used by revenue / active / expired / pending
+        $paid = function () use ($from, $to) {
+            $q = \DB::table('orders')->where('orders.order_status_id', 1)->whereIn('orders.payment_status_id', [2, 7]);
+            if ($from && $to) { $q->whereBetween('orders.created_at', [$from, $to]); }
+            return $q;
+        };
+        $withCustomer = function ($q) {
+            return $q->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'orders.user_id');
+        };
+        $orderCols = ['orders.id', 'orders.order_id', 'user_profiles.name as customer', 'orders.package_name', 'orders.total_price', 'orders.created_at', 'orders.expiry_date'];
+        $orderColumns = ['ID', 'Order', 'Customer', 'Package', 'Amount', 'Created', 'Expiry'];
+        $mapOrder = function ($r) {
+            return [$r->id, $r->order_id, $r->customer, $r->package_name, $r->total_price, substr((string) $r->created_at, 0, 10), substr((string) $r->expiry_date, 0, 10)];
+        };
+
+        $columns = []; $rows = []; $total = 0; $sum = null;
+
+        switch ($key) {
+            case 'revenue':
+                $q = $paid();
+                $total = (clone $q)->count();
+                $sum = (float) (clone $q)->sum('total_price');
+                $data = $withCustomer($q)->orderBy('orders.id', 'desc')->limit($LIMIT)->get($orderCols);
+                $columns = $orderColumns; $rows = $data->map($mapOrder)->all();
+                break;
+
+            case 'active_sale':
+                $q = \DB::table('orders')->where('orders.order_status_id', 1)->whereIn('orders.payment_status_id', [2, 7])
+                    ->where('orders.expiry_date', '>=', $now);
+                if ($from && $to) { $q->whereBetween('orders.date_of_purchase', [$from, $to]); }
+                $total = (clone $q)->count();
+                $data = $withCustomer($q)->orderBy('orders.id', 'desc')->limit($LIMIT)->get($orderCols);
+                $columns = $orderColumns; $rows = $data->map($mapOrder)->all();
+                break;
+
+            case 'expire_sale':
+                $q = $paid()->where('orders.payment_option', '!=', 'Free')->where('orders.expiry_date', '<=', $now);
+                $total = (clone $q)->count();
+                $data = $withCustomer($q)->orderBy('orders.id', 'desc')->limit($LIMIT)->get($orderCols);
+                $columns = $orderColumns; $rows = $data->map($mapOrder)->all();
+                break;
+
+            case 'pending_requests':
+                $q = $paid()->whereNull('orders.service_provider_id')
+                    ->whereNotExists(function ($sub) {
+                        $sub->select(\DB::raw(1))->from('order_items')
+                            ->whereRaw('order_items.order_id = orders.id')
+                            ->whereIn('order_items.product_id', [383, 384]);
+                    });
+                $total = (clone $q)->count();
+                $data = $withCustomer($q)->orderBy('orders.id', 'desc')->limit($LIMIT)->get($orderCols);
+                $columns = $orderColumns; $rows = $data->map($mapOrder)->all();
+                break;
+
+            case 'free_package':
+                $q = \DB::table('orders')->where('orders.package_id', 384);
+                if ($from && $to) { $q->whereBetween('orders.created_at', [$from, $to]); }
+                $total = (clone $q)->count();
+                $data = $withCustomer($q)->orderBy('orders.id', 'desc')->limit($LIMIT)->get($orderCols);
+                $columns = $orderColumns; $rows = $data->map($mapOrder)->all();
+                break;
+
+            case 'active_users':
+                $q = \DB::table('users')->where('users.type', 6)->where('users.status', 'active');
+                if ($from && $to) { $q->whereBetween('users.created_at', [$from, $to]); }
+                $total = (clone $q)->count();
+                $data = $q->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                    ->leftJoin('cities', 'cities.id', '=', 'user_profiles.city_id')
+                    ->orderBy('users.id', 'desc')->limit($LIMIT)
+                    ->get(['users.id', 'user_profiles.name as customer', 'users.mobileno', 'cities.title as city', 'users.created_at', 'users.status']);
+                $columns = ['ID', 'Customer', 'Mobile', 'City', 'Registered', 'Status'];
+                $rows = $data->map(function ($r) {
+                    return [$r->id, $r->customer, $r->mobileno, $r->city, substr((string) $r->created_at, 0, 10), $r->status];
+                })->all();
+                break;
+
+            case 'total_sessions':
+                $q = \DB::table('service_provider_slots')->where('service_provider_slots.status', 'scheduled');
+                if ($from && $to) { $q->whereBetween('service_provider_slots.created_at', [$from, $to]); }
+                $total = (clone $q)->count();
+                $data = $q->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'service_provider_slots.user_id')
+                    ->orderBy('service_provider_slots.id', 'desc')->limit($LIMIT)
+                    ->get(['service_provider_slots.id', 'user_profiles.name as customer', 'service_provider_slots.date', 'service_provider_slots.time', 'service_provider_slots.status', 'service_provider_slots.created_at']);
+                $columns = ['ID', 'Customer', 'Date', 'Time', 'Status', 'Created'];
+                $rows = $data->map(function ($r) {
+                    return [$r->id, $r->customer, substr((string) $r->date, 0, 10), $r->time, $r->status, substr((string) $r->created_at, 0, 10)];
+                })->all();
+                break;
+
+            default:
+                return $this->sendNotOk('Unknown metric', 400);
+        }
+
+        return $this->sendOk([
+            'key' => $key, 'total' => $total, 'sum' => $sum,
+            'shown' => count($rows), 'limit' => $LIMIT,
+            'columns' => $columns, 'rows' => $rows,
+        ], 'ok', 200);
+    }
+
     public function resetAssignments()
     {
         if ($this->isRep($this->me()->id)) {
