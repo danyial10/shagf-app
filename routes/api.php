@@ -759,6 +759,9 @@ Route::prefix('admin')->group( function () {
     Route::get('crm/user-name/{id}', 'CrmController@userName')->middleware('jwt.auth');
     Route::post('crm/reset', 'CrmController@resetAssignments')->middleware('jwt.auth');
     Route::get('crm/metric/{key}', 'CrmController@metric')->middleware('jwt.auth');
+    Route::get('crm/excluded', 'CrmController@excludedList')->middleware('jwt.auth');
+    Route::post('crm/excluded', 'CrmController@excludeAdd')->middleware('jwt.auth');
+    Route::delete('crm/excluded/{id}', 'CrmController@excludeRemove')->middleware('jwt.auth');
     Route::get('ongoingorderLists', 'OrderController@ongoingorderLists')->middleware('jwt.auth');
     Route::post('saveColumnPreferences','OrderController@saveColumnPreferences')->middleware('jwt.auth');
     Route::post('getSelectedColumns','OrderController@getSelectedColumns')->middleware('jwt.auth');
