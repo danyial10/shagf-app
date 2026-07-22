@@ -27,6 +27,12 @@ class CrmController extends ApiBaseController
     const FREE_TRIAL_PACKAGE = 384;
     const BOOKED_STATUSES = ['scheduled', 'confirmed', 'completed'];
 
+    // A transferred package keeps the original order number with a -T… suffix
+    // (e.g. SH-1782142901205-T1784552008). It is not a new sale — the revenue
+    // was already counted when the package was first bought.
+    // TODO: replace this with a proper transfer flag on the order.
+    const TRANSFER_MARK = '%-T%';
+
     private function me()
     {
         return JWTAuth::parseToken()->authenticate();
@@ -173,10 +179,14 @@ class CrmController extends ApiBaseController
                 // always 0.00, so the money total is unchanged).
                 $q = $paid()->where(function ($w) {
                     $w->whereNull('orders.package_id')->orWhere('orders.package_id', '!=', self::FREE_TRIAL_PACKAGE);
+                })->where(function ($w) {
+                    // transfers: the package was moved to another person, so the
+                    // money was already counted on the original sale.
+                    $w->whereNull('orders.order_id')->orWhere('orders.order_id', 'not like', self::TRANSFER_MARK);
                 });
                 $total = (clone $q)->count();
                 $sum = (float) (clone $q)->sum('total_price');
-                $summary = 'Paid packages only — free trials excluded.';
+                $summary = 'Paid packages only — free trials and transfers excluded.';
                 $data = $withCustomer($q)->orderBy('orders.id', 'desc')->limit($LIMIT)->get($orderCols);
                 $columns = $orderColumns; $rows = $data->map($mapOrder)->all();
                 break;
