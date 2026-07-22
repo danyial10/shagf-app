@@ -33,6 +33,21 @@ class CrmController extends ApiBaseController
     // TODO: replace this with a proper transfer flag on the order.
     const TRANSFER_MARK = '%-T%';
 
+    /**
+     * Customers that must never count: any account whose name or email contains
+     * "test", plus anything manually added to crm_excluded_customers.
+     */
+    private $excludedCache = null;
+    private function excludedCustomerIds()
+    {
+        if ($this->excludedCache !== null) { return $this->excludedCache; }
+        $a = \DB::table('user_profiles')->where('name', 'like', '%test%')->pluck('user_id')->all();
+        $b = \DB::table('users')->where('email', 'like', '%test%')->pluck('id')->all();
+        $c = \Schema::hasTable('crm_excluded_customers')
+            ? \DB::table('crm_excluded_customers')->pluck('customer_id')->all() : [];
+        return $this->excludedCache = array_values(array_unique(array_merge($a, $b, $c)));
+    }
+
     private function me()
     {
         return JWTAuth::parseToken()->authenticate();
@@ -117,6 +132,8 @@ class CrmController extends ApiBaseController
         if (count($assigned)) {
             $q->whereNotIn('id', $assigned);
         }
+        $ex = $this->excludedCustomerIds();   // never hand test accounts to a rep
+        if (count($ex)) { $q->whereNotIn('id', $ex); }
         $customers = $q->orderBy('id')->pluck('id')->all();
 
         $n = count($repUserIds);
@@ -148,11 +165,13 @@ class CrmController extends ApiBaseController
         $to = $e ? $e . ' 23:59:59' : null;
         $now = Carbon::now();
         $LIMIT = 200;
+        $excluded = $this->excludedCustomerIds();
 
         // paid-order base used by revenue / active / expired / pending
-        $paid = function () use ($from, $to) {
+        $paid = function () use ($from, $to, $excluded) {
             $q = \DB::table('orders')->where('orders.order_status_id', 1)->whereIn('orders.payment_status_id', [2, 7]);
             if ($from && $to) { $q->whereBetween('orders.created_at', [$from, $to]); }
+            if (count($excluded)) { $q->whereNotIn('orders.user_id', $excluded); }
             return $q;
         };
         // who paid, on what: orders.package_name is almost always empty, so the
@@ -171,7 +190,7 @@ class CrmController extends ApiBaseController
                 $r->payment_option, substr((string) $r->created_at, 0, 10), substr((string) $r->expiry_date, 0, 10)];
         };
 
-        $columns = []; $rows = []; $total = 0; $sum = null; $summary = null;
+        $columns = []; $rows = []; $total = 0; $sum = null; $summary = null; $extra = null;
 
         switch ($key) {
             case 'revenue':
@@ -194,6 +213,7 @@ class CrmController extends ApiBaseController
             case 'active_sale':
                 $q = \DB::table('orders')->where('orders.order_status_id', 1)->whereIn('orders.payment_status_id', [2, 7])
                     ->where('orders.expiry_date', '>=', $now);
+                if (count($excluded)) { $q->whereNotIn('orders.user_id', $excluded); }
                 if ($from && $to) { $q->whereBetween('orders.date_of_purchase', [$from, $to]); }
                 $total = (clone $q)->count();
                 $data = $withCustomer($q)->orderBy('orders.id', 'desc')->limit($LIMIT)->get($orderCols);
@@ -225,6 +245,7 @@ class CrmController extends ApiBaseController
                 // completed. Everyone else took the trial but never booked it.
                 $q = \DB::table('orders')->where('orders.package_id', self::FREE_TRIAL_PACKAGE);
                 if ($from && $to) { $q->whereBetween('orders.created_at', [$from, $to]); }
+                if (count($excluded)) { $q->whereNotIn('orders.user_id', $excluded); }
                 $total = (clone $q)->count();
                 $bookedTotal = (clone $q)->whereExists(function ($sub) {
                     $sub->select(\DB::raw(1))->from('service_provider_slots')
@@ -259,6 +280,7 @@ class CrmController extends ApiBaseController
             case 'active_users':
                 $q = \DB::table('users')->where('users.type', 6)->where('users.status', 'active');
                 if ($from && $to) { $q->whereBetween('users.created_at', [$from, $to]); }
+                if (count($excluded)) { $q->whereNotIn('users.id', $excluded); }
                 $total = (clone $q)->count();
                 $data = $q->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'users.id')
                     ->leftJoin('cities', 'cities.id', '=', 'user_profiles.city_id')
@@ -273,6 +295,7 @@ class CrmController extends ApiBaseController
             case 'total_sessions':
                 $q = \DB::table('service_provider_slots')->where('service_provider_slots.status', 'scheduled');
                 if ($from && $to) { $q->whereBetween('service_provider_slots.created_at', [$from, $to]); }
+                if (count($excluded)) { $q->whereNotIn('service_provider_slots.user_id', $excluded); }
                 $total = (clone $q)->count();
                 $data = $q->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'service_provider_slots.user_id')
                     ->orderBy('service_provider_slots.id', 'desc')->limit($LIMIT)
@@ -283,15 +306,79 @@ class CrmController extends ApiBaseController
                 })->all();
                 break;
 
+            case 'newusers':
+                $q = \DB::table('users')->where('users.type', 6);
+                if ($from && $to) { $q->whereBetween('users.created_at', [$from, $to]); }
+                if (count($excluded)) { $q->whereNotIn('users.id', $excluded); }
+                $total = (clone $q)->count();
+                // city breakdown over ALL of them (not a page sample)
+                $cities = (clone $q)->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                    ->leftJoin('cities', 'cities.id', '=', 'user_profiles.city_id')
+                    ->select(\DB::raw('COALESCE(cities.title, "Unknown") as city'), \DB::raw('count(*) as c'))
+                    ->groupBy('city')->orderBy('c', 'desc')->limit(10)->get();
+                $extra = $cities->map(function ($r) { return ['city' => $r->city, 'count' => (int) $r->c]; })->all();
+                $data = (clone $q)->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                    ->leftJoin('cities', 'cities.id', '=', 'user_profiles.city_id')
+                    ->orderBy('users.id', 'desc')->limit($LIMIT)
+                    ->get(['users.id', 'user_profiles.name as customer', 'users.mobileno', 'cities.title as city', 'users.created_at', 'users.status']);
+                $columns = ['ID', 'Customer', 'Mobile', 'City', 'Registered', 'Status'];
+                $rows = $data->map(function ($r) {
+                    return [$r->id, $r->customer, $r->mobileno, $r->city, substr((string) $r->created_at, 0, 10), $r->status];
+                })->all();
+                break;
+
             default:
                 return $this->sendNotOk('Unknown metric', 400);
         }
 
         return $this->sendOk([
-            'key' => $key, 'total' => $total, 'sum' => $sum, 'summary' => $summary,
+            'key' => $key, 'total' => $total, 'sum' => $sum, 'summary' => $summary, 'extra' => $extra,
             'shown' => count($rows), 'limit' => $LIMIT,
             'columns' => $columns, 'rows' => $rows,
         ], 'ok', 200);
+    }
+
+    // GET admin/crm/excluded — who is excluded from every CRM number
+    public function excludedList()
+    {
+        $auto = \DB::table('users')->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+            ->whereRaw("(user_profiles.name LIKE '%test%' OR users.email LIKE '%test%')")
+            ->orderBy('users.id', 'desc')->limit(500)
+            ->get(['users.id', 'user_profiles.name as name', 'users.email']);
+        $manual = \Schema::hasTable('crm_excluded_customers')
+            ? \DB::table('crm_excluded_customers')->orderBy('id', 'desc')->get() : collect();
+        return $this->sendOk([
+            'auto_count' => $auto->count(),
+            'auto' => $auto->map(function ($u) { return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email]; })->all(),
+            'manual' => $manual,
+            'total' => count($this->excludedCustomerIds()),
+        ], 'ok', 200);
+    }
+
+    // POST admin/crm/excluded {customer_id, reason?} — exclude an account by hand
+    public function excludeAdd(Request $request)
+    {
+        $id = (int) $request->input('customer_id');
+        if (!$id) { return $this->sendNotOk('customer_id required', 400); }
+        $u = User::with('userprofile')->find($id);
+        $exists = \DB::table('crm_excluded_customers')->where('customer_id', $id)->exists();
+        if (!$exists) {
+            \DB::table('crm_excluded_customers')->insert([
+                'customer_id' => $id,
+                'name' => ($u && $u->userprofile) ? $u->userprofile->name : null,
+                'reason' => $request->input('reason'),
+                'created_by' => $this->me()->id,
+                'created_at' => Carbon::now(),
+            ]);
+        }
+        return $this->sendOk([], 'excluded', 200);
+    }
+
+    // DELETE admin/crm/excluded/{id} — put an account back into the numbers
+    public function excludeRemove($id)
+    {
+        \DB::table('crm_excluded_customers')->where('customer_id', (int) $id)->delete();
+        return $this->sendOk([], 'removed', 200);
     }
 
     // POST admin/crm/reset — clear all assignments (manager only)
@@ -312,6 +399,8 @@ class CrmController extends ApiBaseController
         if ($this->isRep($me->id)) {
             $q->where('owner_user_id', $me->id);
         }
+        $ex = $this->excludedCustomerIds();
+        if (count($ex)) { $q->whereNotIn('customer_id', $ex); }
         $rows = $q->get();
         $custIds = $rows->pluck('customer_id')->all();
         $follows = CrmFollowup::whereIn('customer_id', $custIds)->orderBy('id')->get()->groupBy('customer_id');
