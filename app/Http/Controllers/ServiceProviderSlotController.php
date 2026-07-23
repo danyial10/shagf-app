@@ -11360,7 +11360,7 @@ class ServiceProviderSlotController extends ApiBaseController
         // Only update the note if session exists
         $note = $request->note ?? '';  // Get note text from the request
         $data->note = $note;  // Update the note field
-        $data->trainer_rating  = $request->rating ?? "NULL";
+        $data->trainer_rating  = $request->rating ?? null;
 
         if ($data->save()) {
             // Return success response
