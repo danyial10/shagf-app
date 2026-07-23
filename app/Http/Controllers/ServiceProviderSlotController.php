@@ -11340,6 +11340,7 @@ class ServiceProviderSlotController extends ApiBaseController
         $validator = Validator::make($request->all(), [
             'session_id' => 'required|integer',
             'note' => 'required|string', // Ensure the note is a string, and optional
+            'rating' => 'nullable|integer|min:1|max:5', // Added rating
         ]);
         
         $lang = $request->language ?? 'en';
@@ -11359,6 +11360,7 @@ class ServiceProviderSlotController extends ApiBaseController
         // Only update the note if session exists
         $note = $request->note ?? '';  // Get note text from the request
         $data->note = $note;  // Update the note field
+        $data->trainer_rating  = $request->rating ?? "NULL";
 
         if ($data->save()) {
             // Return success response
