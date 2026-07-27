@@ -13139,7 +13139,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         return response()->json($response, 200);
     }
 
-     public function teamleadreport(Request $request)
+      public function teamleadreport(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -13196,8 +13196,8 @@ public function getRecipientDetails(Request $request, $phone_number)
             }
         }
 
-        // Make sure to eager load 'userprofile' if the follower's name lives on userprofile
-        $followers = TrainerTeam::with(['follower.serviceProviderProfile'])
+        // Eager load relations to fetch both English and Arabic details
+        $followers = TrainerTeam::with(['follower.userprofile', 'follower.serviceProviderProfile'])
             ->where('leader_id', $user->id)
             ->get();
 
@@ -13211,8 +13211,29 @@ public function getRecipientDetails(Request $request, $phone_number)
         $followersActivePackages   = 0;
         $followersInactivePackages = 0;
 
+        // Collections to aggregate all followers' orders and sessions
+        $allFollowerOrders   = collect();
+        $allFollowerSessions = collect();
+
         foreach ($followers as $follower) {
-            
+            $followerUser = $follower->follower;
+
+            // 1. Resolve English Name
+            $followerName = trim(($followerUser->first_name ?? '') . ' ' . ($followerUser->last_name ?? ''));
+            if (empty($followerName)) {
+                $followerName = $followerUser->name 
+                    ?? $followerUser->serviceProviderProfile->name 
+                    ?? $followerUser->userprofile->name 
+                    ?? 'Unknown';
+            }
+
+            // 2. Resolve Arabic Name
+            $followerNameAr = $followerUser->name_ar 
+                ?? $followerUser->serviceProviderProfile->name_ar 
+                ?? $followerUser->userprofile->name_ar 
+                ?? $followerName; // Fallback to English name if Arabic name is null
+
+            // 3. Query Follower Orders
             $followerOrdersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
                 ->where('service_provider_id', $follower->follower_id);
 
@@ -13238,12 +13259,12 @@ public function getRecipientDetails(Request $request, $phone_number)
             $followerInactivePackages = $followerOrders->where('expiry_date', '<', now())->count();
 
             if (!$useDateFilter) {
-                $allFollowerOrders = Order::where('service_provider_id', $follower->follower_id)->get();
-                $followerActivePackages   = $allFollowerOrders->where('expiry_date', '>=', now())->count();
-                $followerInactivePackages = $allFollowerOrders->where('expiry_date', '<', now())->count();
+                $allUnfilteredOrders = Order::where('service_provider_id', $follower->follower_id)->get();
+                $followerActivePackages   = $allUnfilteredOrders->where('expiry_date', '>=', now())->count();
+                $followerInactivePackages = $allUnfilteredOrders->where('expiry_date', '<', now())->count();
             }
 
-            // follower slots
+            // 4. Query Follower Slots/Sessions
             $followerSlotsQuery = ServiceProviderSlot::with([
                 'customer.userprofile',
                 'serviceProviderProfile',
@@ -13258,28 +13279,30 @@ public function getRecipientDetails(Request $request, $phone_number)
 
             $followerSlots = $followerSlotsQuery->get();
 
-            // update global counters
+            // Dynamically override profile names in slots to ensure full consistency
+            $followerSlots->transform(function ($slot) use ($followerName, $followerNameAr) {
+                if ($slot->serviceProviderProfile) {
+                    $slot->serviceProviderProfile->name    = $followerName;
+                    $slot->serviceProviderProfile->name_ar = $followerNameAr;
+                }
+                return $slot;
+            });
+
+            // 5. Update global summary counters
             $followersTotalPackages    += $followerOrders->count();
             $followersFreePackages     += $followerFreePackages;
             $followersPaidPackages     += $followerPaidPackages;
             $followersActivePackages   += $followerActivePackages;
             $followersInactivePackages += $followerInactivePackages;
 
-            // Extract follower name cleanly
-            $followerUser = $follower->follower;
-
-            $followerName = trim(($followerUser->first_name ?? '') . ' ' . ($followerUser->last_name ?? ''));
-            
-            // Fallback to name attribute or userprofile if first/last name don't exist directly on User
-            if (empty($followerName)) {
-                $followerName = $followerUser->name 
-                    ?? $followerUser->serviceProviderProfile->name 
-                    ?? 'Unknown';
-            }
+            // 6. Merge sessions & orders into global collections
+            $allFollowerOrders   = $allFollowerOrders->merge($followerOrders);
+            $allFollowerSessions = $allFollowerSessions->merge($followerSlots);
 
             $followersDetail[] = [
                 'follower_id'        => $follower->follower_id,
                 'follower_name'      => $followerName,
+                'follower_name_ar'   => $followerNameAr,
                 'total_orders'       => $followerOrders->count(),
                 'total_customers'    => $followerOrders->pluck('user_id')->unique()->count(),
                 'total_packages'     => $followerOrders->count(),
@@ -13305,13 +13328,12 @@ public function getRecipientDetails(Request $request, $phone_number)
             'followers_detail'           => $followersDetail,
 
             // Raw trainer data
-            'followerorders'   => $followerOrders ?? [],
-            'followersessions' => $followerSlots ?? [],
+            'followerorders'   => $allFollowerOrders,
+            'followersessions' => $allFollowerSessions,
         ];
 
         return response()->json($response, 200);
     }
-
     public function viewteammember($id, Request $request)
     {
         $trainer = User::with('userprofile')->find($id);
