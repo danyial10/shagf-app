@@ -12971,7 +12971,7 @@ public function getRecipientDetails(Request $request, $phone_number)
 
 
 
-    public function teamleadreport(Request $request)
+    public function teamleadreport1(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
 
@@ -13134,6 +13134,179 @@ public function getRecipientDetails(Request $request, $phone_number)
             // Raw trainer data
             'followerorders'   => $followerOrders,
             'followersessions' => $followerSlots,
+        ];
+
+        return response()->json($response, 200);
+    }
+
+     public function teamleadreport(Request $request)
+    {
+        $user = JWTAuth::parseToken()->toUser();
+
+        if ($user->type != 24) {
+            return $this->sendNotOk("Access denied. Only trainers can access this report.", 403);
+        }
+
+        $trainer = User::with('userprofile')->find($user->id);
+
+        $useDateFilter = (
+            $request->filled('date') &&
+            $request->filled('end_date') &&
+            strtolower($request->date) !== 'null' &&
+            strtolower($request->end_date) !== 'null'
+        );
+
+        $query = ServiceProviderSlot::with([
+            'customer.userprofile',
+            'serviceProviderProfile',
+            'order.cakepackage:id,title'
+        ])
+            ->where('service_provider_id', $user->id)
+            ->orderBy('date', 'desc');
+
+        if ($useDateFilter) {
+            $query->whereBetween('date', [$request->date, $request->end_date]);
+        }
+
+        $slots = $query->get();
+
+        $uniqueOrderIds = $slots->pluck('order_id')->filter()->unique();
+        $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+            ->whereIn('id', $uniqueOrderIds);
+
+        if ($useDateFilter) {
+            $ordersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
+        }
+
+        $orders = $ordersQuery->get();
+
+        $totalPackages    = $orders->count();
+        $activePackages   = $orders->where('expiry_date', '>=', now())->count();
+        $inactivePackages = $orders->where('expiry_date', '<', now())->count();
+
+        $freePackages = 0;
+        $paidPackages = 0;
+        foreach ($orders as $order) {
+            foreach ($order->orderitems as $item) {
+                if ($item->product_id == 384) {
+                    $freePackages++;
+                } else {
+                    $paidPackages++;
+                }
+            }
+        }
+
+        // Make sure to eager load 'userprofile' if the follower's name lives on userprofile
+        $followers = TrainerTeam::with(['follower.serviceProviderProfile'])
+            ->where('leader_id', $user->id)
+            ->get();
+
+        $followersCount = $followers->count();
+        $followersDetail = [];
+
+        // Global counters for all followers
+        $followersTotalPackages    = 0;
+        $followersFreePackages     = 0;
+        $followersPaidPackages     = 0;
+        $followersActivePackages   = 0;
+        $followersInactivePackages = 0;
+
+        foreach ($followers as $follower) {
+            
+            $followerOrdersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+                ->where('service_provider_id', $follower->follower_id);
+
+            if ($useDateFilter) {
+                $followerOrdersQuery->whereBetween('expiry_date', [$request->date, $request->end_date]);
+            }
+
+            $followerOrders = $followerOrdersQuery->get();
+
+            $followerFreePackages = 0;
+            $followerPaidPackages = 0;
+            foreach ($followerOrders as $fOrder) {
+                foreach ($fOrder->orderitems as $item) {
+                    if ($item->product_id == 384) {
+                        $followerFreePackages++;
+                    } else {
+                        $followerPaidPackages++;
+                    }
+                }
+            }
+
+            $followerActivePackages   = $followerOrders->where('expiry_date', '>=', now())->count();
+            $followerInactivePackages = $followerOrders->where('expiry_date', '<', now())->count();
+
+            if (!$useDateFilter) {
+                $allFollowerOrders = Order::where('service_provider_id', $follower->follower_id)->get();
+                $followerActivePackages   = $allFollowerOrders->where('expiry_date', '>=', now())->count();
+                $followerInactivePackages = $allFollowerOrders->where('expiry_date', '<', now())->count();
+            }
+
+            // follower slots
+            $followerSlotsQuery = ServiceProviderSlot::with([
+                'customer.userprofile',
+                'serviceProviderProfile',
+                'order.cakepackage:id,title'
+            ])
+                ->where('service_provider_id', $follower->follower_id)
+                ->orderBy('date', 'desc');
+
+            if ($useDateFilter) {
+                $followerSlotsQuery->whereBetween('date', [$request->date, $request->end_date]);
+            }
+
+            $followerSlots = $followerSlotsQuery->get();
+
+            // update global counters
+            $followersTotalPackages    += $followerOrders->count();
+            $followersFreePackages     += $followerFreePackages;
+            $followersPaidPackages     += $followerPaidPackages;
+            $followersActivePackages   += $followerActivePackages;
+            $followersInactivePackages += $followerInactivePackages;
+
+            // Extract follower name cleanly
+            $followerUser = $follower->follower;
+
+            $followerName = trim(($followerUser->first_name ?? '') . ' ' . ($followerUser->last_name ?? ''));
+            
+            // Fallback to name attribute or userprofile if first/last name don't exist directly on User
+            if (empty($followerName)) {
+                $followerName = $followerUser->name 
+                    ?? $followerUser->serviceProviderProfile->name 
+                    ?? 'Unknown';
+            }
+
+            $followersDetail[] = [
+                'follower_id'        => $follower->follower_id,
+                'follower_name'      => $followerName,
+                'total_orders'       => $followerOrders->count(),
+                'total_customers'    => $followerOrders->pluck('user_id')->unique()->count(),
+                'total_packages'     => $followerOrders->count(),
+                'free_packages'      => $followerFreePackages,
+                'paid_packages'      => $followerPaidPackages,
+                'active_packages'    => $followerActivePackages,
+                'inactive_packages'  => $followerInactivePackages,
+            ];
+        }
+
+        $response = [
+            'status'                     => 'ok',
+            'statuscode'                 => 200,
+            'message'                    => 'Trainer Team Lead report fetched successfully',
+
+            // Followers summary
+            'followers_count'            => $followersCount,
+            'followers_total_packages'   => $followersTotalPackages,
+            'followers_free_packages'    => $followersFreePackages,
+            'followers_paid_packages'    => $followersPaidPackages,
+            'followers_active_packages'  => $followersActivePackages,
+            'followers_inactive_packages'=> $followersInactivePackages,
+            'followers_detail'           => $followersDetail,
+
+            // Raw trainer data
+            'followerorders'   => $followerOrders ?? [],
+            'followersessions' => $followerSlots ?? [],
         ];
 
         return response()->json($response, 200);
