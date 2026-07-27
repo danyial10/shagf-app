@@ -13210,6 +13210,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         $followersPaidPackages     = 0;
         $followersActivePackages   = 0;
         $followersInactivePackages = 0;
+        $followersTotalSessions    = 0; // Added: Global counter for all sessions across followers
 
         // Collections to aggregate all followers' orders and sessions
         $allFollowerOrders   = collect();
@@ -13278,6 +13279,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             }
 
             $followerSlots = $followerSlotsQuery->get();
+            $followerSessionsCount = $followerSlots->count(); // Added: Individual session count
 
             // Dynamically override profile names in slots to ensure full consistency
             $followerSlots->transform(function ($slot) use ($followerName, $followerNameAr) {
@@ -13294,6 +13296,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             $followersPaidPackages     += $followerPaidPackages;
             $followersActivePackages   += $followerActivePackages;
             $followersInactivePackages += $followerInactivePackages;
+            $followersTotalSessions    += $followerSessionsCount; // Added to total summary
 
             // 6. Merge sessions & orders into global collections
             $allFollowerOrders   = $allFollowerOrders->merge($followerOrders);
@@ -13306,6 +13309,7 @@ public function getRecipientDetails(Request $request, $phone_number)
                 'total_orders'       => $followerOrders->count(),
                 'total_customers'    => $followerOrders->pluck('user_id')->unique()->count(),
                 'total_packages'     => $followerOrders->count(),
+                'total_sessions'     => $followerSessionsCount, // Added: Individual session count per follower
                 'free_packages'      => $followerFreePackages,
                 'paid_packages'      => $followerPaidPackages,
                 'active_packages'    => $followerActivePackages,
@@ -13321,6 +13325,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             // Followers summary
             'followers_count'            => $followersCount,
             'followers_total_packages'   => $followersTotalPackages,
+            'followers_total_sessions'   => $followersTotalSessions, // Added: Overall total session count
             'followers_free_packages'    => $followersFreePackages,
             'followers_paid_packages'    => $followersPaidPackages,
             'followers_active_packages'  => $followersActivePackages,
