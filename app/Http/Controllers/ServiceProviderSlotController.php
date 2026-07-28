@@ -13157,9 +13157,9 @@ public function getRecipientDetails(Request $request, $phone_number)
         // 1. Fetch team followers
         $followers = TrainerTeam::where('leader_id', $user->id)
             ->with([
-                'follower:id,first_name,last_name,name,name_ar',
-                'follower.serviceProviderProfile:id,user_id,name,name_ar',
-                'follower.userprofile:id,user_id,name,name_ar'
+                'follower:id',
+                'follower.serviceProviderProfile:id,service_provider_id,name,name_ar',
+                'follower.userprofile:id,user_id,name'
             ])
             ->get();
     
@@ -13192,8 +13192,8 @@ public function getRecipientDetails(Request $request, $phone_number)
         $slotsQuery = ServiceProviderSlot::whereIn('service_provider_id', $followerIds)
             ->with([
                 'customer:id',
-                'customer.userprofile:id,user_id,first_name,last_name',
-                'serviceProviderProfile:id,user_id,name,name_ar',
+                'customer.userprofile:id,user_id,name',
+                'serviceProviderProfile:id,service_provider_id,name,name_ar',
                 'order:id,cakepackage_id',
                 'order.cakepackage:id,title'
             ])
