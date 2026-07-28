@@ -13157,7 +13157,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         // Get follower IDs directly without eager-loading models
         $followers = TrainerTeam::where('leader_id', $user->id)
             ->with(['follower' => function ($q) {
-                $q->select('id', 'follower_id', 'leader_id');
+                $q->select('id');
             }, 'follower.serviceProviderProfile:id,user_id,name,name_ar', 
                'follower.userprofile:id,user_id'])
             ->get();
