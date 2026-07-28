@@ -6552,7 +6552,7 @@ class ServiceProviderSlotController extends ApiBaseController
     {
         // Define maximum boundary date (Exactly 4 months from today)
         $maxDateLimit = Carbon::today()->addMonths(4)->format('Y-m-d');
-
+    
         // Validate input
         $validator = Validator::make($request->all(), [
             'trainer_id' => 'required|integer',
@@ -6595,18 +6595,18 @@ class ServiceProviderSlotController extends ApiBaseController
             'date_from.before_or_equal' => "The starting date cannot exceed 4 months from today ($maxDateLimit).",
             'date_to.before_or_equal' => "The ending date cannot exceed 4 months from today ($maxDateLimit)."
         ]);
-
+    
         if ($validator->fails()) {
             return $this->sendError('Validation Failed', $validator->messages());
         }
-
+    
         $loginuser = JWTAuth::parseToken()->authenticate();
         $usertype = UserType::where('id', $loginuser->type)->first();
         $name = $usertype->name;
-
+    
         // Retrieve user permissions
         $permission = Userpermission::where('user_type', $name)->where('section', 'trainers')->first();
-
+    
         if ($permission) {
             $permissionsArray = json_decode($permission->permission, true);
         } else {
@@ -6616,7 +6616,7 @@ class ServiceProviderSlotController extends ApiBaseController
         if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
             return $this->sendNotOk("You don't have permission to access this module.", '302');
         }
-
+    
         // Convert shift times to array
         $shifts = [];
         if (!empty($request->first_shift_start_time) && !empty($request->first_shift_end_time)) {
@@ -6625,24 +6625,24 @@ class ServiceProviderSlotController extends ApiBaseController
                 'end_time' => $request->first_shift_end_time
             ];
         }
-
+    
         if (!empty($request->second_shift_start_time) && !empty($request->second_shift_end_time)) {
             $shifts[] = [
                 'start_time' => $request->second_shift_start_time,
                 'end_time' => $request->second_shift_end_time
             ];
         }
-
+    
         if (empty($shifts)) {
             return $this->sendNotOk('No shift times provided', '400');
         }
-
+    
         // Default slot duration and gap
         $slotDuration = 60; 
         $slotGap = $request->slot_gap ?? 0;
         $workingDays = $request->working_days;
         $period = CarbonPeriod::create($request->date_from, $request->date_to);
-
+    
         // Check if at least one working day is available in the date range
         $validDaysExist = false;
         foreach ($period as $date) {
@@ -6651,32 +6651,33 @@ class ServiceProviderSlotController extends ApiBaseController
                 break;
             }
         }
-
+    
         if (!$validDaysExist) {
             return $this->sendNotOk('Your Selected working days are not available in your selected dates', '400');
         }
-
+    
         $slotsAdded = false;
-
+    
         // Iterate through the selected date range
         foreach ($period as $date) {
             if (in_array($date->format('l'), $workingDays)) {
                 foreach ($shifts as $shift) {
                     $time = Carbon::parse($shift['start_time']);
                     $endTime = Carbon::parse($shift['end_time']);
-
+    
                     while ($time->lessThan($endTime)) {
-                        // FIX: Replaced syntax error layout with proper closing elements
+                        // Check if an ACTIVE slot exists (ignoring cancelled slots)
                         $slotExist = ServiceProviderSlot::where([
                             ['service_provider_id', '=', $request->trainer_id],
                             ['date', '=', $date->format('Y-m-d')],
-                            ['time', '=', $time->format('H:i')]
+                            ['time', '=', $time->format('H:i')],
+                            ['status', '!=', 'cancelled'] // Ignore cancelled slots
                         ])->exists();
-
+    
                         if ($slotExist) {
-                            return $this->sendNotOk("Slot already exists for date " . $date->format('Y-m-d'), '400');
+                            return $this->sendNotOk("Slot already exists for date " . $date->format('Y-m-d') . " at " . $time->format('H:i'), '400');
                         }
-
+    
                         // Add new slot
                         $data = new ServiceProviderSlot;
                         $data->service_provider_id = $request->trainer_id;
@@ -6685,19 +6686,18 @@ class ServiceProviderSlotController extends ApiBaseController
                         $data->status = "free";
                         $data->save();
                         $slotsAdded = true;
-
+    
                         // Move to the next slot, considering the gap time
                         $time->addMinutes($slotDuration + $slotGap);
                     }
                 }
             }
         }
-
+    
         return $slotsAdded 
             ? $this->sendOk('true', 'Slots added successfully', '302') 
             : $this->sendNotOk('Slots already exists', '302');
     }
-
 
     public function adminUpdateSessionStatus(Request $request) {
     $validator = Validator::make($request->all(), [
