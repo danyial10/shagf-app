@@ -3082,7 +3082,79 @@ class UserAccountController extends ApiBaseController
          
              return $this->sendResponse('User details updated successfully', '304');
          }
-         
+
+        /*
+        * Inline update of a single customer profile field (gender / city / goals).
+        * Used by the customer view page for instant, per-field saving.
+        * Only touches the fields that are sent, so it does NOT reset unrelated
+        * settings the way userEdit() does.
+        *
+        * http://localhost:8003/api/admin/customer-profile-field/{id}
+        * METHOD: POST
+        */
+        public function updateCustomerProfileField(Request $request, $id)
+        {
+            $validator = Validator::make($request->all(), [
+                'gender'  => 'sometimes|in:male,female,other',
+                'city_id' => 'sometimes|nullable|integer|exists:cities,id',
+                'goals'   => 'sometimes|array',
+                'goals.*' => 'integer',
+            ]);
+
+            if ($validator->fails()) {
+                return $this->sendError('Validation Failed', $validator->messages());
+            }
+
+            $loginuser = JWTAuth::parseToken()->authenticate();
+            $usertype  = UserType::where('id', $loginuser->type)->first();
+
+            $permission = Userpermission::where('user_type', $usertype->name)
+                ->where('section', 'customers')->first();
+            $permissionsArray = $permission ? json_decode($permission->permission, true) : [];
+
+            if (!isset($permissionsArray['edit']) || !$permissionsArray['edit']) {
+                return $this->sendNotOk("You don't have permission to access this module.", '302');
+            }
+
+            $user = User::find($id);
+            if (!$user) {
+                return $this->sendNotOk('Invalid User ID', '301');
+            }
+
+            $userprofile = $user->userprofile;
+            if (!$userprofile) {
+                return $this->sendNotOk('Invalid User', '304');
+            }
+
+            if ($request->has('gender')) {
+                $userprofile->gender = $request->gender;
+            }
+            if ($request->has('city_id')) {
+                $userprofile->city_id = $request->city_id;
+            }
+            $userprofile->save();
+
+            if ($request->has('goals') && is_array($request->goals)) {
+                UserGoal::where('user_id', $user->id)->delete();
+                foreach ($request->goals as $goalId) {
+                    $userGoal = new UserGoal();
+                    $userGoal->goal_id = $goalId;
+                    $userGoal->user_id = $user->id;
+                    $userGoal->save();
+                }
+            }
+
+            // Return the fresh values so the UI can refresh the field in place.
+            $userprofile->load('city');
+            $userGoals = UserGoal::with('goal')->where('user_id', $user->id)->get();
+
+            return $this->sendOk([
+                'gender'     => $userprofile->gender,
+                'city'       => $userprofile->city,
+                'user_goals' => $userGoals,
+            ], 'Profile updated successfully', '200');
+        }
+
 
          /*
         *display userAddressView
