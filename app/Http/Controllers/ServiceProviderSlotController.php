@@ -13191,7 +13191,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         $slotsBaseQuery = ServiceProviderSlot::whereIn('service_provider_id', $followerIds)
             ->with([
                 'customer:id',
-                'customer.userprofile:id,user_id,first_name,last_name',
+                'customer.userprofile:id,user_id,name',
                 'serviceProviderProfile:id,user_id,name,name_ar',
                 'order:id,cakepackage_id',
                 'order.cakepackage:id,title'
