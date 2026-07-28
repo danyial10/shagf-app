@@ -13172,25 +13172,25 @@ public function getRecipientDetails(Request $request, $phone_number)
     
         if (empty($followerIds)) {
             return response()->json([
-                'status'                       => 'ok',
-                'statuscode'                   => 200,
-                'message'                      => 'Trainer Team Lead report fetched successfully',
+                'status'                      => 'ok',
+                'statuscode'                  => 200,
+                'message'                     => 'Trainer Team Lead report fetched successfully',
                 'followers_count'             => 0,
-                'followers_total_packages'     => 0,
-                'followers_total_sessions'     => 0,
-                'followers_free_packages'      => 0,
-                'followers_paid_packages'      => 0,
-                'followers_active_packages'    => 0,
-                'followers_inactive_packages'  => 0,
-                'followers_detail'             => [],
-                'followerorders'               => [],
-                'followersessions'             => [],
+                'followers_total_packages'    => 0,
+                'followers_total_sessions'    => 0,
+                'followers_free_packages'     => 0,
+                'followers_paid_packages'     => 0,
+                'followers_active_packages'   => 0,
+                'followers_inactive_packages' => 0,
+                'followers_detail'            => [],
+                'followerorders'              => [],
+                'followersessions'            => [],
             ], 200);
         }
     
         $now = now();
     
-        // 2. Aggregate Order & Free/Paid metrics directly at the Database Level
+        // 2. Aggregate Order & Free/Paid metrics
         $orderStatsQuery = \DB::table('orders as o')
             ->leftJoin('order_items as oi', 'o.id', '=', 'oi.order_id')
             ->whereIn('o.service_provider_id', $followerIds)
@@ -13223,7 +13223,7 @@ public function getRecipientDetails(Request $request, $phone_number)
     
         $expiryStats = $expiryStatsQuery->groupBy('service_provider_id')->get()->keyBy('service_provider_id');
     
-        // 4. Aggregate Session/Slot Counts at Database Level
+        // 4. Aggregate Session Counts
         $sessionStatsQuery = \DB::table('service_provider_slots')
             ->whereIn('service_provider_id', $followerIds)
             ->select('service_provider_id', \DB::raw('COUNT(id) as total_sessions'));
@@ -13234,8 +13234,8 @@ public function getRecipientDetails(Request $request, $phone_number)
     
         $sessionStats = $sessionStatsQuery->groupBy('service_provider_id')->get()->keyBy('service_provider_id');
     
-        // 5. Fetch Full Records efficiently for raw data response payload
-        $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
+        // 5. Fetch Follower Orders - restricted to id, user_id, service_provider_id, package_id
+        $ordersQuery = Order::select('id', 'user_id', 'service_provider_id', 'package_id')
             ->whereIn('service_provider_id', $followerIds);
     
         if ($useDateFilter) {
@@ -13244,13 +13244,10 @@ public function getRecipientDetails(Request $request, $phone_number)
     
         $allFollowerOrders = $ordersQuery->get();
     
-        $slotsQuery = ServiceProviderSlot::with([
-            'customer.userprofile:id,user_id,name',
-            'serviceProviderProfile:id,service_provider_id,name,name_ar',
-            'order.cakepackage:id,title'
-        ])
-        ->whereIn('service_provider_id', $followerIds)
-        ->orderBy('date', 'desc');
+        // 6. Fetch Follower Sessions - restricted to id, service_provider_id, order_id, user_id, status, date, time
+        $slotsQuery = ServiceProviderSlot::select('id', 'service_provider_id', 'order_id', 'user_id', 'status', 'date', 'time')
+            ->whereIn('service_provider_id', $followerIds)
+            ->orderBy('date', 'desc');
     
         if ($useDateFilter) {
             $slotsQuery->whereBetween('date', [$request->date, $request->end_date]);
@@ -13258,10 +13255,9 @@ public function getRecipientDetails(Request $request, $phone_number)
     
         $allFollowerSessions = $slotsQuery->get();
     
-        // Map Name Overrides for Sessions batch
+        // Map Name Overrides & Build Details
         $followerNameMap = [];
     
-        // Counters for global summary
         $followersTotalPackages    = 0;
         $followersFreePackages     = 0;
         $followersPaidPackages     = 0;
@@ -13278,7 +13274,6 @@ public function getRecipientDetails(Request $request, $phone_number)
                 continue;
             }
     
-            // Resolve English Name
             $followerName = trim(($followerUser->first_name ?? '') . ' ' . ($followerUser->last_name ?? ''));
             if (empty($followerName)) {
                 $followerName = $followerUser->name 
@@ -13287,7 +13282,6 @@ public function getRecipientDetails(Request $request, $phone_number)
                     ?? 'Unknown';
             }
     
-            // Resolve Arabic Name
             $followerNameAr = $followerUser->name_ar 
                 ?? $followerUser->serviceProviderProfile->name_ar 
                 ?? $followerUser->userprofile->name_ar 
@@ -13298,7 +13292,6 @@ public function getRecipientDetails(Request $request, $phone_number)
                 'name_ar' => $followerNameAr,
             ];
     
-            // Retrieve pre-computed Database stats
             $oStat = $orderStats->get($fId);
             $eStat = $expiryStats->get($fId);
             $sStat = $sessionStats->get($fId);
@@ -13311,7 +13304,6 @@ public function getRecipientDetails(Request $request, $phone_number)
             $fInactivePackages= $eStat->inactive_packages ?? 0;
             $fTotalSessions   = $sStat->total_sessions ?? 0;
     
-            // Aggregate Global Counters
             $followersTotalPackages    += $fTotalOrders;
             $followersFreePackages     += $fFreePackages;
             $followersPaidPackages     += $fPaidPackages;
@@ -13333,15 +13325,6 @@ public function getRecipientDetails(Request $request, $phone_number)
                 'inactive_packages'  => $fInactivePackages,
             ];
         }
-    
-        // Apply consistency transforms efficiently across raw sessions
-        $allFollowerSessions->transform(function ($slot) use ($followerNameMap) {
-            if (isset($followerNameMap[$slot->service_provider_id]) && $slot->serviceProviderProfile) {
-                $slot->serviceProviderProfile->name    = $followerNameMap[$slot->service_provider_id]['name'];
-                $slot->serviceProviderProfile->name_ar = $followerNameMap[$slot->service_provider_id]['name_ar'];
-            }
-            return $slot;
-        });
     
         return response()->json([
             'status'                       => 'ok',
