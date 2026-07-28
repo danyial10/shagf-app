@@ -13243,8 +13243,8 @@ public function getRecipientDetails(Request $request, $phone_number)
     
             $fOrderIds = (clone $individualOrdersQuery)->pluck('id');
     
-            $freeCount = OrderItem::whereIn('order_id', $fOrderIds)->where('product_id', 384)->count();
-            $paidCount = OrderItem::whereIn('order_id', $fOrderIds)->where('product_id', '!=', 384)->count();
+            $freeCount = Order_item::whereIn('order_id', $fOrderIds)->where('product_id', 384)->count();
+            $paidCount = Order_item::whereIn('order_id', $fOrderIds)->where('product_id', '!=', 384)->count();
     
             $activeCount   = (clone $individualOrdersQuery)->where('expiry_date', '>=', now())->count();
             $inactiveCount = (clone $individualOrdersQuery)->where('expiry_date', '<', now())->count();
