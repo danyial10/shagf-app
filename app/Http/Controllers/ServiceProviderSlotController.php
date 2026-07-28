@@ -13158,7 +13158,7 @@ public function getRecipientDetails(Request $request, $phone_number)
         $followers = TrainerTeam::where('leader_id', $user->id)
             ->with(['follower' => function ($q) {
                 $q->select('id');
-            }, 'follower.serviceProviderProfile:id,user_id,name,name_ar', 
+            }, 'follower.serviceProviderProfile:id,service_provider_id,name,name_ar', 
                'follower.userprofile:id,user_id'])
             ->get();
     
