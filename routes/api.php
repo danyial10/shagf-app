@@ -796,6 +796,7 @@ Route::prefix('admin')->group( function () {
     Route::get('users-matching-zone-by-address/{id}', 'UserAccountController@matchingZoneByAddress');
 
     Route::post('userEdit/{id}', 'UserAccountController@userEdit');
+    Route::post('customer-profile-field/{id}', 'UserAccountController@updateCustomerProfileField');
     Route::post('customeradd', 'UserAccountController@customeradd');
     Route::post('notificationUpdate/{id}', 'UserAccountController@notificationUpdate');
     Route::post('usersStatusUpdate/{id}', 'UserAccountController@usersStatusUpdate');
