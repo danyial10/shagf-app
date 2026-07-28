@@ -13207,7 +13207,7 @@ public function getRecipientDetails(Request $request, $phone_number)
                 (clone $followerOrdersBaseQuery)->pluck('id')
             )->where('product_id', 384)->count();
     
-            $paidPackagesCount = OrderItem::whereIn(
+            $paidPackagesCount = Order_item::whereIn(
                 'order_id', 
                 (clone $followerOrdersBaseQuery)->pluck('id')
             )->where('product_id', '!=', 384)->count();
