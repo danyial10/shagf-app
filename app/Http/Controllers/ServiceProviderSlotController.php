@@ -51,7 +51,6 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 use Illuminate\Support\Facades\Storage;
 use App\Events\TrainerLocationUpdated;
-use DB;
 
 class ServiceProviderSlotController extends ApiBaseController
 {
