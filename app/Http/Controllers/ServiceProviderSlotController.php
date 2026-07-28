@@ -13192,8 +13192,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             ->with([
                 'customer:id',
                 'customer.userprofile:id,user_id,name',
-                'serviceProviderProfile:id,user_id,name,name_ar',
-                'order:id,cakepackage_id',
+                'serviceProviderProfile:id,service_provider_id,name,name_ar',
                 'order.cakepackage:id,title'
             ])
             ->orderBy('date', 'desc');
