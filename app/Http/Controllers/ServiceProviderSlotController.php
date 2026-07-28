@@ -13202,7 +13202,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             $totalCustomers   = (clone $followerOrdersBaseQuery)->distinct('user_id')->count('user_id');
     
             // Free vs Paid Packages Count
-            $freePackagesCount = OrderItem::whereIn(
+            $freePackagesCount = Order_item::whereIn(
                 'order_id', 
                 (clone $followerOrdersBaseQuery)->pluck('id')
             )->where('product_id', 384)->count();
