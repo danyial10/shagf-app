@@ -13139,86 +13139,43 @@ public function getRecipientDetails(Request $request, $phone_number)
         return response()->json($response, 200);
     }
 
-      public function teamleadreport(Request $request)
+    public function teamleadreport(Request $request)
     {
         $user = JWTAuth::parseToken()->toUser();
-
+    
         if ($user->type != 24) {
             return $this->sendNotOk("Access denied. Only trainers can access this report.", 403);
         }
-
-        $trainer = User::with('userprofile')->find($user->id);
-
+    
         $useDateFilter = (
             $request->filled('date') &&
             $request->filled('end_date') &&
             strtolower($request->date) !== 'null' &&
             strtolower($request->end_date) !== 'null'
         );
-
-        $query = ServiceProviderSlot::with([
-            'customer.userprofile',
-            'serviceProviderProfile',
-            'order.cakepackage:id,title'
-        ])
-            ->where('service_provider_id', $user->id)
-            ->orderBy('date', 'desc');
-
-        if ($useDateFilter) {
-            $query->whereBetween('date', [$request->date, $request->end_date]);
-        }
-
-        $slots = $query->get();
-
-        $uniqueOrderIds = $slots->pluck('order_id')->filter()->unique();
-        $ordersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
-            ->whereIn('id', $uniqueOrderIds);
-
-        if ($useDateFilter) {
-            $ordersQuery->whereBetween('created_at', [$request->date, $request->end_date]);
-        }
-
-        $orders = $ordersQuery->get();
-
-        $totalPackages    = $orders->count();
-        $activePackages   = $orders->where('expiry_date', '>=', now())->count();
-        $inactivePackages = $orders->where('expiry_date', '<', now())->count();
-
-        $freePackages = 0;
-        $paidPackages = 0;
-        foreach ($orders as $order) {
-            foreach ($order->orderitems as $item) {
-                if ($item->product_id == 384) {
-                    $freePackages++;
-                } else {
-                    $paidPackages++;
-                }
-            }
-        }
-
-        // Eager load relations to fetch both English and Arabic details
-        $followers = TrainerTeam::with(['follower.userprofile', 'follower.serviceProviderProfile'])
-            ->where('leader_id', $user->id)
+    
+        // Get follower IDs directly without eager-loading models
+        $followers = TrainerTeam::where('leader_id', $user->id)
+            ->with(['follower' => function ($q) {
+                $q->select('id', 'first_name', 'last_name', 'name', 'name_ar');
+            }, 'follower.serviceProviderProfile:id,user_id,name,name_ar', 
+               'follower.userprofile:id,user_id,name,name_ar'])
             ->get();
-
+    
         $followersCount = $followers->count();
         $followersDetail = [];
-
-        // Global counters for all followers
+    
         $followersTotalPackages    = 0;
         $followersFreePackages     = 0;
         $followersPaidPackages     = 0;
         $followersActivePackages   = 0;
         $followersInactivePackages = 0;
-        $followersTotalSessions    = 0; // Added: Global counter for all sessions across followers
-
-        // Collections to aggregate all followers' orders and sessions
-        $allFollowerOrders   = collect();
-        $allFollowerSessions = collect();
-
+        $followersTotalSessions   = 0;
+    
         foreach ($followers as $follower) {
             $followerUser = $follower->follower;
-
+            if (!$followerUser) continue;
+    
             // 1. Resolve English Name
             $followerName = trim(($followerUser->first_name ?? '') . ' ' . ($followerUser->last_name ?? ''));
             if (empty($followerName)) {
@@ -13227,119 +13184,88 @@ public function getRecipientDetails(Request $request, $phone_number)
                     ?? $followerUser->userprofile->name 
                     ?? 'Unknown';
             }
-
+    
             // 2. Resolve Arabic Name
             $followerNameAr = $followerUser->name_ar 
                 ?? $followerUser->serviceProviderProfile->name_ar 
                 ?? $followerUser->userprofile->name_ar 
-                ?? $followerName; // Fallback to English name if Arabic name is null
-
-            // 3. Query Follower Orders
-            $followerOrdersQuery = Order::with(['cakepackage:id,title', 'orderitems'])
-                ->where('service_provider_id', $follower->follower_id);
-
+                ?? $followerName;
+    
+            // 3. Count Orders via Direct DB Aggregation (Memory Efficient)
+            $followerOrdersBaseQuery = Order::where('service_provider_id', $follower->follower_id);
+    
             if ($useDateFilter) {
-                $followerOrdersQuery->whereBetween('expiry_date', [$request->date, $request->end_date]);
+                $followerOrdersBaseQuery->whereBetween('expiry_date', [$request->date, $request->end_date]);
             }
-
-            $followerOrders = $followerOrdersQuery->get();
-
-            $followerFreePackages = 0;
-            $followerPaidPackages = 0;
-            foreach ($followerOrders as $fOrder) {
-                foreach ($fOrder->orderitems as $item) {
-                    if ($item->product_id == 384) {
-                        $followerFreePackages++;
-                    } else {
-                        $followerPaidPackages++;
-                    }
-                }
-            }
-
-            $followerActivePackages   = $followerOrders->where('expiry_date', '>=', now())->count();
-            $followerInactivePackages = $followerOrders->where('expiry_date', '<', now())->count();
-
-            if (!$useDateFilter) {
-                $allUnfilteredOrders = Order::where('service_provider_id', $follower->follower_id)->get();
-                $followerActivePackages   = $allUnfilteredOrders->where('expiry_date', '>=', now())->count();
-                $followerInactivePackages = $allUnfilteredOrders->where('expiry_date', '<', now())->count();
-            }
-
-            // 4. Query Follower Slots/Sessions
-            $followerSlotsQuery = ServiceProviderSlot::with([
-                'customer.userprofile',
-                'serviceProviderProfile',
-                'order.cakepackage:id,title'
-            ])
-                ->where('service_provider_id', $follower->follower_id)
-                ->orderBy('date', 'desc');
-
+    
+            $totalOrdersCount = (clone $followerOrdersBaseQuery)->count();
+            $totalCustomers   = (clone $followerOrdersBaseQuery)->distinct('user_id')->count('user_id');
+    
+            // Free vs Paid Packages Count
+            $freePackagesCount = OrderItem::whereIn(
+                'order_id', 
+                (clone $followerOrdersBaseQuery)->pluck('id')
+            )->where('product_id', 384)->count();
+    
+            $paidPackagesCount = OrderItem::whereIn(
+                'order_id', 
+                (clone $followerOrdersBaseQuery)->pluck('id')
+            )->where('product_id', '!=', 384)->count();
+    
+            // Active vs Inactive Packages
+            $activePackages = (clone $followerOrdersBaseQuery)->where('expiry_date', '>=', now())->count();
+            $inactivePackages = (clone $followerOrdersBaseQuery)->where('expiry_date', '<', now())->count();
+    
+            // 4. Count Slots/Sessions directly from DB
+            $followerSlotsQuery = ServiceProviderSlot::where('service_provider_id', $follower->follower_id);
+    
             if ($useDateFilter) {
                 $followerSlotsQuery->whereBetween('date', [$request->date, $request->end_date]);
             }
-
-            $followerSlots = $followerSlotsQuery->get();
-            $followerSessionsCount = $followerSlots->count(); // Added: Individual session count
-
-            // Dynamically override profile names in slots to ensure full consistency
-            $followerSlots->transform(function ($slot) use ($followerName, $followerNameAr) {
-                if ($slot->serviceProviderProfile) {
-                    $slot->serviceProviderProfile->name    = $followerName;
-                    $slot->serviceProviderProfile->name_ar = $followerNameAr;
-                }
-                return $slot;
-            });
-
-            // 5. Update global summary counters
-            $followersTotalPackages    += $followerOrders->count();
-            $followersFreePackages     += $followerFreePackages;
-            $followersPaidPackages     += $followerPaidPackages;
-            $followersActivePackages   += $followerActivePackages;
-            $followersInactivePackages += $followerInactivePackages;
-            $followersTotalSessions    += $followerSessionsCount; // Added to total summary
-
-            // 6. Merge sessions & orders into global collections
-            $allFollowerOrders   = $allFollowerOrders->merge($followerOrders);
-            $allFollowerSessions = $allFollowerSessions->merge($followerSlots);
-
+    
+            $followerSessionsCount = $followerSlotsQuery->count();
+    
+            // 5. Update Summary Totals
+            $followersTotalPackages    += $totalOrdersCount;
+            $followersFreePackages     += $freePackagesCount;
+            $followersPaidPackages     += $paidPackagesCount;
+            $followersActivePackages   += $activePackages;
+            $followersInactivePackages += $inactivePackages;
+            $followersTotalSessions    += $followerSessionsCount;
+    
             $followersDetail[] = [
                 'follower_id'        => $follower->follower_id,
                 'follower_name'      => $followerName,
                 'follower_name_ar'   => $followerNameAr,
-                'total_orders'       => $followerOrders->count(),
-                'total_customers'    => $followerOrders->pluck('user_id')->unique()->count(),
-                'total_packages'     => $followerOrders->count(),
-                'total_sessions'     => $followerSessionsCount, // Added: Individual session count per follower
-                'free_packages'      => $followerFreePackages,
-                'paid_packages'      => $followerPaidPackages,
-                'active_packages'    => $followerActivePackages,
-                'inactive_packages'  => $followerInactivePackages,
+                'total_orders'       => $totalOrdersCount,
+                'total_customers'    => $totalCustomers,
+                'total_packages'     => $totalOrdersCount,
+                'total_sessions'     => $followerSessionsCount,
+                'free_packages'      => $freePackagesCount,
+                'paid_packages'      => $paidPackagesCount,
+                'active_packages'    => $activePackages,
+                'inactive_packages'  => $inactivePackages,
             ];
         }
-
+    
         $response = [
-            'status'                     => 'ok',
-            'statuscode'                 => 200,
-            'message'                    => 'Trainer Team Lead report fetched successfully',
-
-            // Followers summary
-            'followers_count'            => $followersCount,
-            'followers_total_packages'   => $followersTotalPackages,
-            'followers_total_sessions'   => $followersTotalSessions, // Added: Overall total session count
-            'followers_free_packages'    => $followersFreePackages,
-            'followers_paid_packages'    => $followersPaidPackages,
-            'followers_active_packages'  => $followersActivePackages,
-            'followers_inactive_packages'=> $followersInactivePackages,
-            'followers_detail'           => $followersDetail,
-
-            // Raw trainer data
-            'followerorders'   => $allFollowerOrders,
-            'followersessions' => $allFollowerSessions,
+            'status'                      => 'ok',
+            'statuscode'                  => 200,
+            'message'                     => 'Trainer Team Lead report fetched successfully',
+            'followers_count'             => $followersCount,
+            'followers_total_packages'    => $followersTotalPackages,
+            'followers_total_sessions'    => $followersTotalSessions,
+            'followers_free_packages'     => $followersFreePackages,
+            'followers_paid_packages'     => $followersPaidPackages,
+            'followers_active_packages'   => $followersActivePackages,
+            'followers_inactive_packages' => $followersInactivePackages,
+            'followers_detail'            => $followersDetail,
         ];
-
+    
         return response()->json($response, 200);
     }
-    public function viewteammember($id, Request $request)
+
+         public function viewteammember($id, Request $request)
     {
         $trainer = User::with('userprofile')->find($id);
 
