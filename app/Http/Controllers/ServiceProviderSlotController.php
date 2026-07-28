@@ -13234,7 +13234,9 @@ public function getRecipientDetails(Request $request, $phone_number)
     
         $sessionStats = $sessionStatsQuery->groupBy('service_provider_id')->get()->keyBy('service_provider_id');
     
-        // 5. Fetch Follower Orders - restricted to id, user_id, service_provider_id, package_id
+        // 5. Paginated Follower Orders (Default: 20 per page)
+        $perPage = $request->input('per_page', 20);
+    
         $ordersQuery = Order::select('id', 'user_id', 'service_provider_id', 'package_id')
             ->whereIn('service_provider_id', $followerIds);
     
@@ -13242,9 +13244,9 @@ public function getRecipientDetails(Request $request, $phone_number)
             $ordersQuery->whereBetween('expiry_date', [$request->date, $request->end_date]);
         }
     
-        $allFollowerOrders = $ordersQuery->get();
+        $followerOrders = $ordersQuery->paginate($perPage, ['*'], 'orders_page');
     
-        // 6. Fetch Follower Sessions - restricted to id, service_provider_id, order_id, user_id, status, date, time
+        // 6. Paginated Follower Sessions (Default: 20 per page)
         $slotsQuery = ServiceProviderSlot::select('id', 'service_provider_id', 'order_id', 'user_id', 'status', 'date', 'time')
             ->whereIn('service_provider_id', $followerIds)
             ->orderBy('date', 'desc');
@@ -13253,11 +13255,9 @@ public function getRecipientDetails(Request $request, $phone_number)
             $slotsQuery->whereBetween('date', [$request->date, $request->end_date]);
         }
     
-        $allFollowerSessions = $slotsQuery->get();
+        $followerSessions = $slotsQuery->paginate($perPage, ['*'], 'sessions_page');
     
-        // Map Name Overrides & Build Details
-        $followerNameMap = [];
-    
+        // Build Details
         $followersTotalPackages    = 0;
         $followersFreePackages     = 0;
         $followersPaidPackages     = 0;
@@ -13286,11 +13286,6 @@ public function getRecipientDetails(Request $request, $phone_number)
                 ?? $followerUser->serviceProviderProfile->name_ar 
                 ?? $followerUser->userprofile->name_ar 
                 ?? $followerName;
-    
-            $followerNameMap[$fId] = [
-                'name'    => $followerName,
-                'name_ar' => $followerNameAr,
-            ];
     
             $oStat = $orderStats->get($fId);
             $eStat = $expiryStats->get($fId);
@@ -13338,10 +13333,10 @@ public function getRecipientDetails(Request $request, $phone_number)
             'followers_active_packages'    => $followersActivePackages,
             'followers_inactive_packages'  => $followersInactivePackages,
             'followers_detail'             => $followersDetail,
-            'followerorders'               => $allFollowerOrders,
-            'followersessions'             => $allFollowerSessions,
+            'followerorders'               => $followerOrders,
+            'followersessions'             => $followerSessions,
         ], 200);
-    }  
+    } 
     public function viewteammember($id, Request $request)
     {
         $trainer = User::with('userprofile')->find($id);
