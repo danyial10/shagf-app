@@ -13151,7 +13151,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             $request->filled('date') &&
             $request->filled('end_date') &&
             strtolower($request->date) !== 'null' &&
-            strtolower($request->end_date) !== 'null'
+            strtolower($request->end_date) !== 'null's
         );
     
         // 1. Fetch team followers
@@ -13159,7 +13159,7 @@ public function getRecipientDetails(Request $request, $phone_number)
             ->with([
                 'follower:id',
                 'follower.serviceProviderProfile:id,service_provider_id,name,name_ar',
-                'follower.userprofile:id,user_id,name,name_ar'
+                'follower.userprofile:id,user_id,name'
             ])
             ->get();
     
