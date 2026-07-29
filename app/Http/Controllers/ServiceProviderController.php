@@ -6819,37 +6819,50 @@ class ServiceProviderController extends ApiBaseController
         
         return $this->sendOk($employee,'Employee Request View Successfully','200');   
     }
-
-    public function adminupdateemployeerequest(Request $request,$id)
+	public function adminupdateemployeerequest(Request $request, $id)
     {
+        $employee = LeaveRequest::where('id', $id)->first();
 
-        $employee = LeaveRequest::where('id',$id)->first();
+        if (!$employee) {
+            return $this->sendNotOk('Leave request not found', 404);
+        }
 
         $employee->status = $request->status;
         $employee->save();
 
-        $user = $employee;
+        $userProfile = User::with('serviceProviderProfile')->where('id', $employee->service_provider_id)->first();
 
 
-        $userProfile = User::where('id', $user->service_provider_id)->first();
+        if ($userProfile) {
+            // Construct localized messages
+            $statusStr = $employee->status;
+            $message_en = "Your Leave Request status has been updated to {$statusStr}";
+            $message_ar = "تم تحديث حالة طلب الإجازة الخاصة بك إلى {$statusStr}";
 
+            // Determine user preferred language
+            $userLanguage = ($userProfile->serviceProviderProfile && $userProfile->serviceProviderProfile->language == 'ar') ? 'ar' : 'en';
 
-        $sendData['trainer_tokens'] = Device_token::where('user_id', $user->user_id)->pluck('token')->toArray();
-        $sendData['sms'] = 'active';
-        $sendData['email'] = "";
-        $sendData['push'] =  'active';
-        $sendData['mobile']= $userProfile->mobileno;
-        $sendData['customer'] = $userProfile;
-        $sendData['subject'] = "Leave Request Status Updated";
-        $sendData['message'] = "Your Leave Request status is updated to {$employee->status}";
-        $sendData['message'] = "Your Leave Request status is updated to {$employee->status}";
-        (new CommonController())->SendTrainerNotification($sendData);
+            $sendData['trainer_tokens'] = Device_token::where('user_id', $employee->service_provider_id)->pluck('token')->toArray();
+            $sendData['sms']            = 'active';
+            $sendData['email']          = "";
+            $sendData['push']           = 'active';
+            $sendData['mobile']         = $userProfile->mobileno;
+            $sendData['customer']       = $userProfile;
+            
+            // Bilingual keys
+            $sendData['message_en']     = $message_en;
+            $sendData['message_ar']     = $message_ar;
+            $sendData['message']        = ($userLanguage == 'ar') ? $message_ar : $message_en;
+            
+            $sendData['subject']        = "Leave Request Status Updated";
+            $sendData['subject_ar']     = "تم تحديث حالة طلب الإجازة";
 
+            (new CommonController())->SendTrainerNotification($sendData);
+        }
 
-        return $this->sendOk($employee,'Employee Request Updated Successfully','200');
-
+        return $this->sendOk($employee, 'Employee Request Updated Successfully', 200);
     }
-
+    
     public function adminleavetype(Request $request)
     {
          $validator = Validator::make($request->all(), [
