@@ -6823,7 +6823,7 @@ class ServiceProviderController extends ApiBaseController
     public function adminupdateemployeerequest(Request $request,$id)
     {
 
-        $employee = LeaveRequest::where('service_provider_id',$id)->first();
+        $employee = LeaveRequest::where('id',$id)->first();
 
         $employee->status = $request->status;
         $employee->save();
